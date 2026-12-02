@@ -1,0 +1,96 @@
+{
+  "source": "technical-team plugin 0.41.0 commands — short prompts that hand the process to the packaged pipeline instead of spelling it out",
+  "drafts": [
+    {
+      "title": "[P1] Build feature qua technical-team",
+      "description": "Mô tả tính năng + quyết định đã chốt; pipeline ba → design → build → review → qa → docs tự chạy theo tier.",
+      "category": "Engineer",
+      "isTemplate": true,
+      "content": "/technical-team:feature {{feature_summary}} {{tier_flag}}\n\n## What the user gets\n{{expected_behaviour_bullets}}\n\n## Decided already\n{{decisions_or_none}}\n\n## Constraints\n- Out of scope: {{out_of_scope}}\n- Never touch production data or remote services without my explicit OK; never commit or push.\n- Ask me only for decisions the code cannot answer."
+    },
+    {
+      "title": "[P1] Fix bug qua technical-team",
+      "description": "Dán lỗi hoặc ID issue; debugger tìm root cause, developer sửa kèm regression test, rồi review + test.",
+      "category": "Engineer",
+      "isTemplate": true,
+      "content": "/technical-team:fix {{bug_or_issue_id}}\n\n## Repro\n- Ran: {{command_or_steps}}\n- Expected: {{expected}}\n- Got:\n```\n{{error_log}}\n```\n\n## Constraints\n- Root cause with file:line evidence before any change.\n- Do not run tests that hit live services; never commit or push."
+    },
+    {
+      "title": "[P1] Tiếp tục việc đang dở",
+      "description": "Resume từ .team/STATE.md sau khi mở session mới hoặc bị compact.",
+      "category": "Engineer",
+      "isTemplate": false,
+      "content": "/technical-team:run\n\nResume the open item from .team/STATE.md. First tell me in 3 lines: item, current step, next step. Then continue; stop only for a decision that is mine."
+    },
+    {
+      "title": "[P1] Review thay đổi trước khi commit",
+      "description": "code-reviewer ∥ security trên diff hiện tại, một verdict PASS/FAIL, không sửa code.",
+      "category": "Engineer",
+      "isTemplate": true,
+      "content": "/technical-team:review {{branch_path_or_range}}\n\nFocus: {{risk_areas}}. Rank findings blocker → minor, each with file:line and a concrete failure scenario. No code changes."
+    },
+    {
+      "title": "[P2] Giao bất kỳ yêu cầu nào cho team",
+      "description": "Không chắc dùng lệnh nào: orchestrator tự phân loại và chọn pipeline.",
+      "category": "Engineer",
+      "isTemplate": true,
+      "content": "/technical-team:run {{request}}\n\nTell me which pipeline and tier you picked and why in one line before the first agent starts."
+    },
+    {
+      "title": "[P2] Standup & dọn board",
+      "description": "Status report trên TASKS.md; tidy dọn item đã đóng khỏi TASKS.md và ISSUES.md.",
+      "category": "Engineer",
+      "isTemplate": true,
+      "content": "/technical-team:standup {{mode_empty_or_tidy_or_close}}\n\nShow me only: blockers, risks, what is next and whose move it is."
+    },
+    {
+      "title": "[P2] Xếp hạng issue / bug tồn",
+      "description": "qa phân loại, ba/architect tư vấn, pm đặt priority; mình chọn cái để fix.",
+      "category": "Engineer",
+      "isTemplate": true,
+      "content": "/technical-team:triage {{issue_list_or_file}}\n\nMerge duplicates, flag rows that need info, then show the top 5 by priority with a one-line reason each."
+    },
+    {
+      "title": "[P2] Viết test còn thiếu",
+      "description": "qa viết integration/E2E/acceptance test theo AC và chỉ ra unit coverage thiếu.",
+      "category": "Engineer",
+      "isTemplate": true,
+      "content": "/technical-team:test {{scope_or_item_slug}}\n\nCover the acceptance criteria first, then edge cases. Never run tests against live services; list what you could not run."
+    },
+    {
+      "title": "[P2] Kiểm tra sẵn sàng release",
+      "description": "qa ∥ security ∥ devops (∥ dba) → changelog → GO/NO-GO; không deploy.",
+      "category": "Engineer",
+      "isTemplate": true,
+      "content": "/technical-team:release {{version}}\n\nGive me GO/NO-GO with the blocking reasons, the manual steps I must run (migrations, tag, push) as exact commands, and the draft release notes."
+    },
+    {
+      "title": "[P3] Lập sprint",
+      "description": "Lên sprint từ mục tiêu/epic: ba → architect → pm, mở sprint khi mình OK.",
+      "category": "Engineer",
+      "isTemplate": true,
+      "content": "/technical-team:standup plan {{weeks}} {{capacity_days}} {{goal_or_epic}}"
+    },
+    {
+      "title": "[P3] Dự án mới từ ý tưởng",
+      "description": "Từ idea/PRD: requirements → kiến trúc ∥ thiết kế → milestone → build từng milestone → release check.",
+      "category": "Engineer",
+      "isTemplate": true,
+      "content": "/technical-team:new {{idea_or_prd_path}}\n\n## Users and the one job they hire it for\n{{users_and_job}}\n\n## Must use / must avoid\n{{stack_constraints}}"
+    },
+    {
+      "title": "[P3] CI/CD, Docker, hạ tầng",
+      "description": "devops đề xuất → làm → review ∥ security → runbook; bước remote đưa lệnh cho mình chạy.",
+      "category": "Engineer",
+      "isTemplate": true,
+      "content": "/technical-team:infra {{infra_request}}\n\nVerify locally only; give me every remote step (deploy, secrets, DNS) as exact commands instead of running them."
+    },
+    {
+      "title": "[P3] Retro team agent",
+      "description": "Audit cách team làm việc 7–30 ngày qua từ transcript thật, đề xuất thay đổi plugin có bằng chứng.",
+      "category": "Engineer",
+      "isTemplate": true,
+      "content": "/technical-team:retrospect {{days_7_to_30}}"
+    }
+  ]
+}

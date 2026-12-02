@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Prompt Store</title>
+    <script>
+      // Pre-paint theme: key and values must match ThemeToggle (prompt-store-theme: light | dark | system).
+      ;(function () {
+        var dark = false
+        try {
+          var stored = null
+          try {
+            stored = window.localStorage.getItem('prompt-store-theme')
+          } catch (e) {
+            stored = null
+          }
+          if (stored === 'dark') dark = true
+          else if (stored !== 'light') dark = window.matchMedia('(prefers-color-scheme: dark)').matches
+        } catch (e) {
+          dark = false
+        }
+        if (dark) document.documentElement.classList.add('dark')
+      })()
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

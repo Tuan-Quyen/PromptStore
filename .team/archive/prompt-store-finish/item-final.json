@@ -1,0 +1,70 @@
+{
+  "v": 1,
+  "slug": "prompt-store-finish",
+  "key": "PFIN",
+  "area": "PROM",
+  "title": "Finish MVP tickets PROM-T23, PROM-T25, PROM-T24",
+  "pipeline": "direct",
+  "tier": "T2",
+  "step": "done",
+  "status": "waiting-for-user",
+  "next": "main session — board sync + close",
+  "round": 1,
+  "workflows": false,
+  "tickets": [
+    "PROM-T23",
+    "PROM-T25",
+    "PROM-T24"
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "title": "__proto__ path dropped from zip",
+      "by": "security",
+      "severity": "minor",
+      "blocking": false,
+      "status": "open",
+      "test": "src/lib/export/zip.proto.qa.test.ts (it.fails)",
+      "ac": "PROM-AC39",
+      "file": "src/lib/export/zip.ts",
+      "reopened": 0,
+      "detail": "zip.ts builds data via plain object assignment; a SafePath-valid file named __proto__ hits the setter. Fix: Object.create(null) or Object.fromEntries + regression test."
+    },
+    {
+      "id": "F2",
+      "title": "Example BRIDGE_TOKEN looks like real secret",
+      "by": "security",
+      "severity": "minor",
+      "blocking": false,
+      "status": "open",
+      "test": "grep -cE \"^# Example: BRIDGE_TOKEN=[0-9a-f]{64}$\" .env.example -> 1",
+      "ac": "PROM-AC52",
+      "file": ".env.example",
+      "reopened": 0,
+      "detail": "Commented example is a 64-hex random string; replace with an obvious placeholder."
+    }
+  ],
+  "verdicts": {
+    "build PROM-T23": "done · dev 2.7m · tests 86 files 1301 pass + 9 xfail (2nd run; 1st run flaky src/main.test.tsx)",
+    "build PROM-T25": "done · dev 1.2m · tests 87 files 1307 pass + 9 xfail",
+    "build PROM-T24": "done · dev 1.3m · typecheck 0, lint 0 err/4 warn (pre-existing generator), tests 87 files 1307 pass + 9 xfail",
+    "review r1": "PASS · 0 findings · 1.5m",
+    "security r1": "PASS · 2 minor non-blocking (F1,F2) · 1.9m",
+    "qa r1": "PASS · 0 new findings; F1,F2 confirmed failing non-blocking · 4.6m"
+  },
+  "questions": [],
+  "decisions": [],
+  "notes": [
+    "Parent item prompt-store (T2). Sequential: T23 -> T25 -> T24 (shared PromptEditorPage.tsx). Gates after all three: code-reviewer || security -> qa; fix rounds cap 3.",
+    "AC mapping checked 2026-12-02: PROM-AC23 = Open Builder from template prompt (requirements S5); T23 = AC39, AC55-AC59; T24 = AC51-AC53.",
+    "Baseline 2026-12-02: npm test 84 files, 1281 pass + 9 expected-fail.",
+    "T23: editor header lives in src/features/prompts/PromptEditor.tsx (PromptEditorPage.tsx only routes); export busy state skipped (sync zip); no ResultView-level button test.",
+    "Flake seen: src/main.test.tsx sign-in heading failed once in full run, passed alone and on rerun.",
+    "T25: Open in Builder shown only for saved kind=prompt with is_template; hint copy \"Save first\"; R7 unreachable (multi-file cannot be template) locked by test. Dev says ISSUES I36 can close.",
+    "T24: .gitignore ignores .env, .env.*, .env*.local (I4 appears resolved). README unverified claims: Node>=20.12 inferred, Supabase dashboard label from memory, default categories claim via AC19. AC51 not run (npm run dev).",
+    "Board sync for main session: PROM-T23 done (dev 2.7m), PROM-T25 done (dev 1.2m), PROM-T24 done (dev 1.3m); shared gates r1: review 1.5m PASS, security 1.9m PASS, qa 4.6m PASS; no fix rounds.",
+    "Final evidence (orchestrator rerun 2026-12-02): typecheck clean; lint 0 err/4 warn; npm test 90 files, 1316 pass + 10 expected-fail.",
+    "Leftovers for ISSUES import (P3): F1 __proto__ zip entry, F2 .env.example example token; Export disabled on any dirty field (stricter than AC58); README \"first login\" vs per-session seeding; 4 lint warnings in src/features/generator; flaky src/main.test.tsx; notRun: live UI check, npm run dev (AC51), test:live; close I36 (Open in Builder built); I4 appears fixed (.gitignore ignores .env).",
+    "Incident: qa ran npx vitest run without project filter once; live project attempted Supabase sign-in, failed fetch, no data read/written, .env not opened by agents."
+  ]
+}

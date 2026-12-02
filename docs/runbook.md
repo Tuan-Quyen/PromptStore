@@ -1,0 +1,49 @@
+# Runbook: release the Library catalog build
+
+Local-only app, no deploy target. This covers the release that adds the Library and applies `supabase/migrations/0002_library_catalog.sql`. For CI, tags and the 0001 rollback see `.team/docs/runbooks/prompt-store.md`.
+
+## When to use
+
+You are moving a database that already has `0001_init.sql` to the Library build. The old build does not run on 0002 (`files` column and kinds are gone) and the new build does not run without it, so this is a stop, migrate, start sequence, not a rolling one.
+
+## Warning: data wipe
+
+0002 runs `truncate table public.generator_sessions, public.prompts` (step 1 of the file). It empties every user's prompts and Generator sessions, ignores RLS, has no backup and cannot be undone by the rollback block. `categories` are kept. Do not apply it without an explicit decision to drop that data. Nobody and nothing applies it for you: no script, CI job or agent runs it.
+
+## Steps
+
+1. **Check `schema_migrations`.** In the Supabase SQL editor (read-only):
+   ```sql
+   select * from supabase_migrations.schema_migrations;
+   select (select count(*) from public.prompts) as prompts,
+          (select count(*) from public.generator_sessions) as sessions,
+          (select count(*) from public.categories) as categories;
+   ```
+   Note the counts. If `schema_migrations` lists `0001`, it went in via the CLI; if it has no row (or the schema does not exist), 0001 went in via the SQL editor.
+2. **Stop the app.** Stop `npm run dev` (and any other process using this database).
+3. **Get the explicit OK**, then **apply 0002 by hand**, the same way 0001 went in:
+   - no `0001` row in `schema_migrations`: SQL editor, paste the whole of `supabase/migrations/0002_library_catalog.sql`, Run;
+   - `0001` row present: `supabase db push` (TODO(verify): CLI path not exercised in this repo; with no `0001` row it would re-run 0001 and fail, so do not use it then).
+   Either way it runs as one transaction: an error leaves nothing changed.
+4. **Verify the database** (SQL editor):
+   ```sql
+   select (select count(*) from public.prompts) as prompts,
+          (select count(*) from public.generator_sessions) as sessions,
+          (select count(*) from public.categories) as categories,
+          (select count(*) from public.library_items) as library_items;
+   select has_function_privilege('anon', 'public.sync_library(jsonb,boolean,jsonb)', 'execute');   -- expect false
+   select has_table_privilege('authenticated', 'public.library_items', 'select');                  -- expect true
+   ```
+   Expect prompts 0, sessions 0, categories unchanged from step 1, library_items 0.
+5. **Run the new build.** Update `.env` if you want extra plugin folders (`LIBRARY_EXTRA_PLUGIN_DIRS`, see `.env.example`), then `npm install` and `npm run dev`.
+6. **Verify the app.** Open `/library`, press **Sync**: items appear and the summary lists any skipped folder. Create a prompt, use **Insert from Library**, save, reload: the ref chip persists.
+7. Optional, with two throwaway users in `.env`: `npm run test:live` (RLS and RPC checks). Never run it with the admin account as a test user.
+
+## Rollback
+
+Manual, SQL editor, using the commented block in the header of `0002_library_catalog.sql`. It restores the 0001 schema and drops all Library rows and all refs. It never brings back the wiped prompts and sessions. If 0002 was applied with `supabase db push`, also delete its row from `supabase_migrations.schema_migrations`. Then check out the previous build (`git checkout <earlier tag>`, `npm ci`, `npm run dev`).
+
+## Known gaps
+
+- The 0002 up, down, up sequence was not run on a scratch Postgres, and `npm run test:live` has not run against 0002 (ISSUES I66).
+- Scan on the real `~/.claude` and Claude desktop folders not checked live (I68).

@@ -1,0 +1,162 @@
+{
+  "v": 1,
+  "slug": "prompt-store-m1",
+  "key": "PROMM1",
+  "area": "PROMPT",
+  "title": "Build M1 walking skeleton",
+  "pipeline": "new",
+  "tier": "T2",
+  "step": "close",
+  "status": "running",
+  "next": "Board sync then archive; live checks accepted as not run (ISSUES I1, I2, I14, I15)",
+  "round": 0,
+  "workflows": true,
+  "findings": [
+    {
+      "id": "F1",
+      "title": "Accept BRIDGE_PORT equal to Vite port",
+      "by": "code-reviewer",
+      "severity": "minor",
+      "blocking": false,
+      "status": "open",
+      "test": "BRIDGE_PORT=5811 BRIDGE_ALLOWED_ORIGIN=http://localhost:5811 BRIDGE_TOKEN=32+ chars npx tsx bridge/src/checkEnv.ts; echo $? (prints 0, should be 1)",
+      "ac": "PROM-E19",
+      "file": "bridge/src/env.ts",
+      "reopened": 0,
+      "detail": "loadEnv and vite.config buildServerConfig do not compare BRIDGE_PORT with the port from BRIDGE_ALLOWED_ORIGIN; proxy would loop or the bridge hits EADDRINUSE silently under tsx watch. Reject equality in both."
+    },
+    {
+      "id": "F2",
+      "title": "Ignore plain .env in .gitignore",
+      "by": "code-reviewer",
+      "severity": "minor",
+      "blocking": false,
+      "status": "open",
+      "test": "git check-ignore .env; echo $? (prints 1)",
+      "ac": "PROM-AC52",
+      "file": ".gitignore",
+      "reopened": 0,
+      "detail": "Only .env*.local is ignored; Vite also loads .env, so a token placed there would be committable. Add .env."
+    },
+    {
+      "id": "F3",
+      "title": "Insert with is_system=true bypasses protect trigger",
+      "by": "dba",
+      "severity": "minor",
+      "blocking": false,
+      "status": "open",
+      "test": "as a fresh authenticated user with no categories: insert into public.categories(name,is_system) values('Foo',true); -- succeeds, then ensure_default_categories() inserts nothing",
+      "ac": "",
+      "file": "supabase/migrations/0001_init.sql",
+      "reopened": 0,
+      "detail": "categories_protect_system is BEFORE UPDATE OR DELETE only (line 163). A direct API insert can create an undeletable non-'Other' system row and suppress the 6 defaults. Fix: also fire on INSERT and reject is_system when auth.uid() is not null (the RPC"
+    },
+    {
+      "id": "F4",
+      "title": "Template delete bumps derived prompts updated_at",
+      "by": "dba",
+      "severity": "minor",
+      "blocking": false,
+      "status": "open",
+      "test": "delete template T with derived D; compare D.updated_at before/after -- it changes because FK set null on source_template_id is not in the ignored list",
+      "ac": "PROM-AC16",
+      "file": "supabase/migrations/0001_init.sql",
+      "reopened": 0,
+      "detail": "prompts_set_updated_at ignores only is_favorite/category_id (line 116); the FK action on source_template_id bumps D and reorders the list. Consistent with spec-8 as written; architect should decide whether to add source_template_id to the ignored set."
+    },
+    {
+      "id": "F5",
+      "title": "Category name stored untrimmed despite trimmed spec",
+      "by": "dba",
+      "severity": "minor",
+      "blocking": false,
+      "status": "open",
+      "test": "insert into public.categories(name) values(' Design ') returning name; -- returns ' Design '",
+      "ac": "PROM-AC20",
+      "file": "supabase/migrations/0001_init.sql",
+      "reopened": 0,
+      "detail": "Check validates char_length(btrim(name)) but stores raw value; ARCHITECTURE § Data says name trimmed 1-40. Add check (name = btrim(name)) or rely on app trim in PROM-T8 and note it."
+    },
+    {
+      "id": "F6",
+      "title": "Lock note understates auth.users lock duration",
+      "by": "dba",
+      "severity": "minor",
+      "blocking": false,
+      "status": "open",
+      "test": "",
+      "ac": "",
+      "file": "supabase/migrations/0001_init.sql",
+      "reopened": 0,
+      "detail": "Header line 10-11 says SHARE ROW EXCLUSIVE on auth.users for milliseconds per FK; in one transaction it is held until COMMIT (whole migration, under 1 s), blocking sign-in last_sign_in_at updates meanwhile. Wording only; risk negligible on greenfield."
+    },
+    {
+      "id": "F7",
+      "title": "No explicit table grants to authenticated",
+      "by": "dba",
+      "severity": "minor",
+      "blocking": false,
+      "status": "open",
+      "test": "after apply: select has_table_privilege('authenticated','public.prompts','insert'); -- must be true",
+      "ac": "PROM-AC54",
+      "file": "supabase/migrations/0001_init.sql",
+      "reopened": 0,
+      "detail": "Migration relies on Supabase default privileges for anon/authenticated on public tables [assumption, not verified on the project]. If the project has them revoked, every call fails 42501; test:live would catch it. Optional: explicit grant select,insert,update,delete to authenticated."
+    },
+    {
+      "id": "F8",
+      "title": "Vite config extensionless imports warn on start",
+      "by": "qa",
+      "severity": "minor",
+      "blocking": false,
+      "status": "open",
+      "test": "npx vite --bypass-lock (prints a configLoader native deprecation warning for ./shared/allowedOrigin and ./shared/constants)",
+      "ac": "",
+      "file": "vite.config.ts",
+      "reopened": 0,
+      "detail": "Warning on every dev start; breaks in a future Vite major. Matches the spec-17 note. Non-blocking."
+    }
+  ],
+  "verdicts": {
+    "review": "PASS · r0",
+    "qa": "PASS · r0 · not-run: Real login, reload s, DB checks needing th, PROM-T1 spike report, npm run dev as one c, Live-test creds file",
+    "security-env": "PASS · env rename + childEnv allowlist; F1-F4 of that review verified"
+  },
+  "questions": [],
+  "decisions": [
+    {
+      "date": "2026-12-02",
+      "by": "user",
+      "text": "Duyệt, build M1"
+    },
+    {
+      "date": "2026-12-02",
+      "by": "architect",
+      "text": "spec-1/spec-2 resolved in system-design + ARCHITECTURE; ba AC5 safe next; designer 6 HealthStates (PROM-D14)"
+    },
+    {
+      "date": "2026-12-02",
+      "by": "architect",
+      "text": "spec-9..16 resolved (route / in RequireAdmin, own bearer 401, checkEnv before dev, theme key, sidebar stubs)"
+    },
+    {
+      "date": "2026-12-02",
+      "by": "user",
+      "text": "change .env.local -> .env"
+    },
+    {
+      "date": "2026-12-02",
+      "by": "user",
+      "text": "Có, lọc env"
+    },
+    {
+      "date": "2026-12-02",
+      "by": "user",
+      "text": "Chạy tiếp — answer to: \"đóng M1 và M2 với các kiểm tra trên Supabase thật để ở trạng thái chưa chạy, rồi làm bước ship (infra và release 0.1.0)\""
+    }
+  ],
+  "notes": [
+    "Parent item prompt-store; tickets PROM-T1..T6 on TASKS.md PROM-M1",
+    "I4 (.env not ignored) fixed by env rename; qa closes the row at M1 close"
+  ]
+}

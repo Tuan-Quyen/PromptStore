@@ -1,0 +1,140 @@
+{
+  "v": 1,
+  "slug": "prompt-store",
+  "key": "PROM",
+  "title": "Build local Prompt Store app",
+  "pipeline": "new",
+  "tier": "T2",
+  "step": "closed",
+  "status": "done",
+  "next": "–",
+  "round": 0,
+  "workflows": true,
+  "findings": [
+    {
+      "id": "F1",
+      "source": "code-reviewer",
+      "severity": "minor",
+      "file": ".github/workflows/ci.yml:3",
+      "summary": "push+pull_request unfiltered: PR branches run CI twice, never cancel each other (user approved triggers as written)",
+      "status": "deferred",
+      "round": 1
+    },
+    {
+      "id": "F2",
+      "source": "code-reviewer",
+      "severity": "minor",
+      "file": ".github/workflows/ci.yml:11",
+      "summary": "cancel-in-progress also cancels runs on main",
+      "status": "deferred",
+      "round": 1
+    },
+    {
+      "id": "F3",
+      "source": "code-reviewer",
+      "severity": "minor",
+      "file": "repo",
+      "summary": "no commits yet; ci.yml, .nvmrc, package-lock.json must be in the first commit",
+      "status": "deferred",
+      "round": 1
+    },
+    {
+      "id": "S1",
+      "source": "security",
+      "severity": "low",
+      "file": ".github/workflows/ci.yml:20",
+      "summary": "actions pinned by tag, not SHA",
+      "status": "deferred",
+      "round": 1
+    },
+    {
+      "id": "S2",
+      "source": "security",
+      "severity": "low",
+      "file": ".github/workflows/ci.yml:20",
+      "summary": "checkout persist-credentials default true",
+      "status": "deferred",
+      "round": 1
+    }
+  ],
+  "verdicts": {
+    "plan-tickets": "done · r1 · 24 tickets, 0 issues",
+    "infra-build": "done · devops · files match approved scope, npm run check PASS (typecheck ok, lint 0/4w, 90 files 1316 pass + 10 xfail), actionlint not run",
+    "infra-review": "PASS · r1 · code-reviewer 0 blocking (3 minor, 3 nit) · security 0 blocking (2 low, 2 info)",
+    "infra-runbook": "done · writer .team/docs/runbooks/prompt-store.md + README Node 24/check/CI/I44 · architect Operations updated",
+    "release-0.1.0": "GO · qa PASS (check exit 0, 1316 pass + 10 xfail) · security PASS (npm audit, gitleaks not run) · devops PASS (vite build not run) · dba PASS (static; not applied, I1) · CHANGELOG.md written (22 known bugs, 8 not-verified) · no blocker/critical/P1 issues · live checks accepted not-run",
+    "close": "ba PRODUCT.md updated (BR-3, archive list) · qa ISSUES +I49..I57, -I44 · specs archived under archive/prompt-store/{requirements,system-design,frontend-design}/"
+  },
+  "questions": [],
+  "decisions": [
+    {
+      "date": "2026-12-02",
+      "by": "user",
+      "text": "Stack fixed by user: React, TypeScript strict, Vite, Tailwind, shadcn/ui, React Router, TanStack Query, RHF+Zod, Lucide, Supabase cloud (Auth+Postgres+RLS), Node Hono bridge calling Claude Code headless; Vitest+RTL."
+    },
+    {
+      "date": "2026-12-02",
+      "by": "user",
+      "text": "Q1: Chuyển sang Other (Recommended)"
+    },
+    {
+      "date": "2026-12-02",
+      "by": "user",
+      "text": "Q2: Thêm kind \"set\""
+    },
+    {
+      "date": "2026-12-02",
+      "by": "user",
+      "text": "Q3: App tạo lúc login (Recommended)"
+    },
+    {
+      "date": "2026-12-02",
+      "by": "user",
+      "text": "Token: Vite proxy gắn header (Recommended)"
+    },
+    {
+      "date": "2026-12-02",
+      "by": "user",
+      "text": "Zip lib: fflate (Recommended)"
+    },
+    {
+      "date": "2026-12-02",
+      "by": "user",
+      "text": "Zip layout: Skill trong <name>/, còn lại ở gốc (Recommended)"
+    },
+    {
+      "date": "2026-12-02",
+      "by": "user",
+      "text": "Thêm vào MVP: Export .zip trong editor, Trang lịch sử Generator"
+    },
+    {
+      "date": "2026-12-02",
+      "by": "user",
+      "text": "Duyệt, build M1"
+    },
+    {
+      "date": "2026-12-02",
+      "by": "user",
+      "text": "Chạy tiếp — answer to: \"đóng M1 và M2 với các kiểm tra trên Supabase thật để ở trạng thái chưa chạy, rồi làm bước ship (infra và release 0.1.0)\""
+    },
+    {
+      "date": "2026-12-02",
+      "by": "user",
+      "text": "Duyệt — approves infra proposal: .github/workflows/ci.yml, .nvmrc (24), package.json script check (devops may edit package.json for it)"
+    },
+    {
+      "date": "2026-12-02",
+      "by": "user",
+      "text": "chạy ở session phụ đi."
+    }
+  ],
+  "notes": [
+    "Full user request text is in .team/requirements/prompt-store.md once ba writes it",
+    "Assumption by ba: Other category also cannot be renamed",
+    "2026-12-02 compaction (wf_e355d455-998) rewrote 6 specs; verifier could not diff (no git commits, no baseline). Main session check: requirements keep all PROM-AC1..AC64+AC22a+AC38a and E1..E22; PROM-D1..D21 present; ADR-0001..0005 referenced; I12 drift fixed (security definer). Open nits: PRODUCT.md archive list misses m1/m2, BR-3 rename/dup-name wording; frontend-design/prompt-store.md one 304-char line.",
+    "2026-12-02 infra build-loop wf_7d6c8a89-71c stopped mid-run on user request; files present: .github/workflows/ci.yml, .nvmrc (24), package.json scripts.check — unverified, unreviewed. Ship continues in side session ship-release.",
+    "2026-12-02 side session ship-release took ownership of this item JSON; infra steps run inline (workflow run was stopped).",
+    "2026-12-02 release gate run inline (4 gate agents in parallel) instead of the team-release workflow; same gates and NO-GO rules.",
+    "2026-12-02 closed. pm risks: R3 covered by src/lib/bridge.test.ts (5xx→unreachable) + I47 live; R4 covered by npm run check (tsc+vitest) + I47 (vite/tsx runtime); R6 process-only. ADR-0001 line 8 still cites old path .team/requirements/prompt-store.md (now archive/prompt-store/requirements/)."
+  ]
+}

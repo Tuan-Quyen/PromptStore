@@ -1,0 +1,281 @@
+import { Bot, FolderX, Inbox, Plus, SearchX, Star } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router'
+import { EmptyState } from '@/components/EmptyState'
+import { ErrorState } from '@/components/ErrorState'
+import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
+import { PageHeader } from '@/app/PageHeader'
+import { useCategories } from '@/features/categories'
+import type { PromptListItem } from './api'
+import { DeletePromptDialog } from './DeletePromptDialog'
+import { isUuid, parseListFilters, promptCountLabel, withSearchText } from './helpers'
+import { usePromptList } from './hooks'
+import { PromptCard } from './PromptCard'
+import { PromptSearch } from './PromptSearch'
+import { useToggleFavorite } from './useToggleFavorite'
+
+const SKELETON_CARDS = 6
+/** Typing pauses this long before the text goes into the URL (PROM-AC17). */
+export const SEARCH_DEBOUNCE_MS = 300
+const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4'
+
+type FocusTarget = { star: string } | 'heading'
+type DeleteState = { prompt: PromptListItem; opener: HTMLElement | null } | null
+
+const focusHeading = () => document.querySelector<HTMLElement>('#main-content h1')?.focus()
+
+/** True when a key press should not start the `/` shortcut: the user is typing somewhere. */
+function isTypingTarget(target: EventTarget | null) {
+  return target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
+}
+
+/**
+ * Prompt list (S-List, `/prompts`): filters live in the URL (PROM-D1, D20), cards sorted starred first, search
+ * debounced 300 ms, star updates optimistic (PROM-AC15), delete behind a confirm (PROM-AC12).
+ */
+export function PromptListPage() {
+  const { search } = useLocation()
+  const navigate = useNavigate()
+  const filters = parseListFilters(search)
+  const { favorites, categoryId, q } = filters
+  const categories = useCategories()
+  const toggleFavorite = useToggleFavorite()
+  const [deleting, setDeleting] = useState<DeleteState>(null)
+  const [announcement, setAnnouncement] = useState('')
+  // The text in the field. The URL only gets it after the debounce; a different filter starts from its own `q`.
+  const [searchText, setSearchText] = useState(q)
+  const filterKey = `${favorites}|${categoryId ?? ''}`
+  const [seenFilterKey, setSeenFilterKey] = useState(filterKey)
+  if (seenFilterKey !== filterKey) {
+    setSeenFilterKey(filterKey)
+    setSearchText(q)
+  }
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const searchInput = useRef<HTMLInputElement>(null)
+  const latestSearch = useRef(search)
+  const focusAfterRender = useRef<FocusTarget | null>(null)
+
+  useEffect(() => {
+    latestSearch.current = search
+  }, [search])
+
+  // A pending write belongs to the filter it was typed under; leaving or unmounting drops it.
+  useEffect(() => () => clearTimeout(searchTimer.current), [filterKey])
+
+  // PROM-D20: `view=favorites` beats `category`; the URL is replaced, not pushed.
+  useEffect(() => {
+    const params = new URLSearchParams(search)
+    if (params.get('view') !== 'favorites' || !params.has('category')) return
+    params.delete('category')
+    void navigate(`/prompts?${params.toString()}`, { replace: true })
+  }, [search, navigate])
+
+  // `/` focuses the search field when the user is not typing (DESIGN Copy and accessibility).
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey || isTypingTarget(event.target)) return
+      event.preventDefault()
+      searchInput.current?.focus()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  // Which part of the category filter we can trust: nothing is requested for an unknown or unvalidated id.
+  const category = categoryId ? categories.categories.find((c) => c.id === categoryId) : undefined
+  let gate: 'ok' | 'waiting' | 'failed' | 'unknown' = 'ok'
+  if (categoryId && !category) {
+    if (!isUuid(categoryId) || categories.status === 'ready') gate = 'unknown'
+    else if (categories.status === 'seedFailed' || categories.status === 'error') gate = 'failed'
+    else gate = 'waiting'
+  }
+
+  const query = usePromptList(filters, gate === 'ok')
+  const prompts = query.data
+
+  // D2: keep the keyboard position after a star moved or removed a card (runs after the list re-rendered).
+  useEffect(() => {
+    const target = focusAfterRender.current
+    if (!target) return
+    focusAfterRender.current = null
+    if (target === 'heading') return focusHeading()
+    document.querySelector<HTMLElement>(`[data-star-for="${target.star}"]`)?.focus()
+  }, [prompts])
+
+  const categoryNames = useMemo(() => new Map(categories.categories.map((c) => [c.id, c.name])), [categories.categories])
+
+  function onToggleFavorite(prompt: PromptListItem, next: boolean) {
+    if (favorites && !next) {
+      // The card leaves Favorites: focus goes to the next card's star, else the heading.
+      const index = prompts?.findIndex((p) => p.id === prompt.id) ?? -1
+      const following = index >= 0 ? prompts?.[index + 1] : undefined
+      focusAfterRender.current = following ? { star: following.id } : 'heading'
+    } else {
+      focusAfterRender.current = { star: prompt.id }
+    }
+    setAnnouncement(next ? `Added "${prompt.title}" to favorites` : `Removed "${prompt.title}" from favorites`)
+    toggleFavorite(prompt.id, next)
+  }
+
+  function commitSearch(value: string) {
+    const next = withSearchText(latestSearch.current, value)
+    if (next === (latestSearch.current || '')) return
+    void navigate({ pathname: '/prompts', search: next }, { replace: true })
+  }
+
+  function typeSearch(value: string) {
+    setSearchText(value)
+    clearTimeout(searchTimer.current)
+    searchTimer.current = setTimeout(() => commitSearch(value), SEARCH_DEBOUNCE_MS)
+  }
+
+  function clearSearch() {
+    clearTimeout(searchTimer.current)
+    setSearchText('')
+    commitSearch('')
+  }
+
+  /** Dialog closed: cancel returns to the menu button; after a delete the opener is gone, so the heading (FL4). */
+  function returnFocus(event: Event) {
+    event.preventDefault()
+    const opener = deleting?.opener
+    if (opener?.isConnected) opener.focus()
+    else focusHeading()
+  }
+
+  const title = favorites ? 'Favorites' : category ? category.name : categoryId ? 'Prompts' : 'All prompts'
+  const newPromptTo = category ? `/prompts/new?category=${encodeURIComponent(category.id)}` : '/prompts/new'
+
+  const header = (
+    <PageHeader
+      title={title}
+      description={favorites ? 'Starred prompts, newest first.' : !categoryId ? 'Search, copy and edit your saved prompts.' : undefined}
+      actions={
+        <>
+          <PromptSearch value={searchText} onChange={typeSearch} onClear={clearSearch} inputRef={searchInput} />
+          <Button asChild>
+            <Link to={newPromptTo}>
+              <Plus aria-hidden="true" />
+              New prompt
+            </Link>
+          </Button>
+        </>
+      }
+    />
+  )
+
+  let body
+  if (gate === 'unknown') {
+    body = (
+      <EmptyState
+        icon={FolderX}
+        title="This category doesn't exist"
+        action={
+          <Button asChild variant="outline">
+            <Link to="/prompts">Show all prompts</Link>
+          </Button>
+        }
+      />
+    )
+  } else if (gate === 'failed') {
+    body = <ErrorState title="Couldn't load prompts" onRetry={categories.retry} />
+  } else if (gate === 'waiting' || query.isPending) {
+    body = (
+      <div className={GRID} aria-busy="true">
+        <span className="sr-only">Loading prompts…</span>
+        {Array.from({ length: SKELETON_CARDS }, (_, i) => (
+          <Skeleton key={i} className="h-44 rounded-lg" />
+        ))}
+      </div>
+    )
+  } else if (query.isError || !prompts) {
+    body = (
+      <ErrorState
+        title="Couldn't load prompts"
+        description="Check your connection and try again."
+        onRetry={() => void query.refetch()}
+        retrying={query.isFetching}
+      />
+    )
+  } else if (prompts.length === 0) {
+    body = q ? (
+      <EmptyState
+        icon={SearchX}
+        title={`No prompts match "${q}"`}
+        action={
+          <Button type="button" variant="outline" onClick={clearSearch}>
+            Clear search
+          </Button>
+        }
+      />
+    ) : favorites ? (
+      <EmptyState icon={Star} title="No favorites yet" hint="Star a prompt to pin it here." />
+    ) : category ? (
+      <EmptyState
+        icon={Inbox}
+        title={`No prompts in ${category.name}`}
+        action={
+          <Button asChild variant="outline">
+            <Link to={newPromptTo}>New prompt</Link>
+          </Button>
+        }
+      />
+    ) : (
+      <EmptyState
+        icon={Inbox}
+        title="No prompts yet"
+        hint="Create one or generate it from an idea."
+        action={
+          <div className="flex items-center gap-2">
+            <Button asChild variant="outline">
+              <Link to={newPromptTo}>New prompt</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link to="/generator">
+                <Bot aria-hidden="true" />
+                Open Generator
+              </Link>
+            </Button>
+          </div>
+        }
+      />
+    )
+  } else {
+    body = (
+      <>
+        <p role="status" className="mb-4 text-sm text-muted-foreground tabular-nums">
+          {promptCountLabel(prompts.length)}
+        </p>
+        <div className={GRID}>
+          {prompts.map((prompt) => (
+            <PromptCard
+              key={prompt.id}
+              prompt={prompt}
+              categoryName={prompt.category_id ? categoryNames.get(prompt.category_id) : undefined}
+              onToggleFavorite={onToggleFavorite}
+              onDelete={(p, opener) => setDeleting({ prompt: p, opener })}
+            />
+          ))}
+        </div>
+      </>
+    )
+  }
+
+  return (
+    <>
+      {header}
+      <div className="min-h-0 flex-1 overflow-y-auto p-6">{body}</div>
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
+      {deleting && (
+        <DeletePromptDialog
+          prompt={deleting.prompt}
+          onClose={() => setDeleting(null)}
+          onCloseAutoFocus={returnFocus}
+        />
+      )}
+    </>
+  )
+}

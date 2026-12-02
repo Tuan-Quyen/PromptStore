@@ -1,0 +1,143 @@
+{
+  "v": 1,
+  "slug": "prompt-store-m2",
+  "key": "PROMM2",
+  "area": "PROMPT",
+  "title": "Build M2 categories and prompts",
+  "pipeline": "new",
+  "tier": "T2",
+  "step": "close",
+  "status": "running",
+  "next": "Board sync then archive; live checks accepted as not run (ISSUES I1, I2, I14, I15)",
+  "round": 2,
+  "workflows": true,
+  "findings": [
+    {
+      "id": "F1",
+      "title": "Back link dead after saving direct-visit new prompt",
+      "by": "code-reviewer",
+      "severity": "major",
+      "blocking": false,
+      "status": "verified",
+      "test": "src/features/prompts/flow.qa.test.tsx::F1: Back after saving a new prompt (PROM-D3) direct visit to /prompts/new, save, Back: lands on the list",
+      "ac": "AC9",
+      "file": "src/features/prompts/PromptEditor.tsx",
+      "reopened": 0,
+      "detail": "After create, navigate replace gives a non-default location.key, so Back runs navigate(-1); on a direct visit there is no earlier entry. Track whether the user came from the list in state."
+    },
+    {
+      "id": "F2",
+      "title": "Router test races the post-create remount",
+      "by": "code-reviewer",
+      "severity": "major",
+      "blocking": true,
+      "status": "verified",
+      "test": "npx vitest run --project unit (full run; failed 5 of 9) - src/app/router.test.tsx:203 'List - New prompt - save - list: ... Back works'",
+      "ac": "AC53",
+      "file": "src/app/router.test.tsx",
+      "reopened": 0,
+      "detail": "After the toast the editor remounts on a skeleton without Back; the sync getByRole races it. Use findByRole. Green in 3 reruns of src/app and 2 full runs."
+    },
+    {
+      "id": "F3",
+      "title": "Editor keeps deleted category id",
+      "by": "code-reviewer",
+      "severity": "minor",
+      "blocking": false,
+      "status": "verified",
+      "test": "src/features/prompts/flow.qa.test.tsx::F3: category deleted while its prompt is open in the editor Save after the delete does not send the deleted category id",
+      "ac": "AC22",
+      "file": "src/features/prompts/PromptEditor.tsx",
+      "reopened": 0,
+      "detail": "Form categoryId is not reset when the category disappears; save hits FK 23503 and shows a generic toast. Reset to null when the id leaves the loaded list."
+    },
+    {
+      "id": "F4",
+      "title": "Search treats asterisk as wildcard",
+      "by": "code-reviewer",
+      "severity": "minor",
+      "blocking": false,
+      "status": "verified",
+      "test": "src/features/prompts/flow.qa.test.tsx::F4: PostgREST reads * in ilike as % a typed asterisk is not sent as a raw * in the pattern",
+      "ac": "AC17",
+      "file": "src/features/prompts/searchPattern.ts",
+      "reopened": 0,
+      "detail": "Fixed r1: toIlike sends * as _ (PostgREST has no literal *); _ may over-match one char. qa to judge vs E9."
+    },
+    {
+      "id": "F5",
+      "title": "Create does not seed detail cache",
+      "by": "code-reviewer",
+      "severity": "minor",
+      "blocking": false,
+      "status": "verified",
+      "test": "src/features/prompts/flow.qa.test.tsx::F5: create does not seed the detail cache after Save on a new prompt the form stays on screen while the saved row loads",
+      "ac": "AC9",
+      "file": "src/features/prompts/hooks.ts",
+      "reopened": 0,
+      "detail": "useCreatePrompt only invalidates lists. The /prompts/:id route refetches (gcTime 0) and a refetch error would show Couldn't load prompt after a successful create. setQueryData with the saved row."
+    },
+    {
+      "id": "F6",
+      "title": "Unsaved-changes guard disabled after create",
+      "by": "code-reviewer",
+      "severity": "major",
+      "blocking": true,
+      "status": "verified",
+      "test": "Probe, removed: renderApp('/prompts/new'), fill, Save, type in Title, click Back - findByRole('alertdialog') fails (Unable to find role=alertdialog)",
+      "ac": "FL3",
+      "file": "src/features/prompts/PromptEditor.tsx",
+      "reopened": 0,
+      "detail": "Line 129 sets leaving.current=true on create. The editor now stays mounted (keepEditor), so the ref never resets and the blocker ignores later dirty edits. Reset it after navigate."
+    }
+  ],
+  "verdicts": {
+    "review": "PASS · r2",
+    "qa": "PASS · r2 · not-run: AC13 prompt-template, AC16 updated_at beha, AC19 seed idempotent, AC22/AC22a category , AC49 focus ring (liv, AC50 no horizontal s, PostgREST real behav"
+  },
+  "questions": [],
+  "decisions": [
+    {
+      "date": "2026-12-02",
+      "by": "designer",
+      "text": "F-seed/F-files settled: PROM-D16 seed error + Retry, Add disabled until seed ok; D17 multi-file edits existing file contents only, content recomputed; D18-D21 copy/defaults"
+    },
+    {
+      "date": "2026-12-02",
+      "by": "architect",
+      "text": "ensureDefaults gates the category list; mainContent(kind, files) in src/features/prompts/mainContent.ts (moves to shared/generator in PROM-T13); set index = # Prompt set + - <path> lines"
+    },
+    {
+      "date": "2026-12-02",
+      "by": "architect",
+      "text": "F-copy settled: system-design line 86 follows PROM-D18 (multi-file Copy uses saved content, disabled while dirty)"
+    },
+    {
+      "date": "2026-12-02",
+      "by": "orchestrator",
+      "text": "PROM-T9 one-line staleTime 30s in src/features/categories/hooks.ts (PROM-T8 file, M2 scope) accepted for review; suite green 57 files/858 tests"
+    },
+    {
+      "date": "2026-12-02",
+      "by": "qa",
+      "text": "F2 blocking major: router.test.tsx:203 races post-create navigation, failed 5 of 9 unit runs, npm test unreliable"
+    },
+    {
+      "date": "2026-12-02",
+      "by": "qa",
+      "text": "Fix F1, F3, F4, F5 in the same round as F2 (their flow.qa.test.tsx cases are intentionally red)"
+    },
+    {
+      "date": "2026-12-02",
+      "by": "user",
+      "text": "Chạy tiếp — answer to: \"đóng M1 và M2 với các kiểm tra trên Supabase thật để ở trạng thái chưa chạy, rồi làm bước ship (infra và release 0.1.0)\""
+    }
+  ],
+  "notes": [
+    "Parent item prompt-store; tickets PROM-T7..T10 on TASKS.md PROM-M2",
+    "Shared folder with main session fixing I3/I5: env.ts, vite.config.ts, 0001_init.sql, shared/** off limits",
+    "For M4 pm: PROM-T13 needs files src/features/prompts/{mainContent,PromptEditorPage} and depends on PROM-T10 (architect, 2026-12-02)",
+    "ADR-0005 lines 14/16 still say security invoker / BEFORE UPDATE OR DELETE (architect, non-blocking)",
+    "qa leftovers added ISSUES.md rows I13-I16 (workflow leftovers line); main-session rows untouched"
+  ]
+}

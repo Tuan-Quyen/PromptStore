@@ -1,0 +1,50 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import { FavoriteToggle } from './FavoriteToggle'
+
+describe('FavoriteToggle (PROM-AC15)', () => {
+  it('unstarred: "Add" name, aria-pressed=false, requests true', async () => {
+    const onToggle = vi.fn()
+    render(<FavoriteToggle pressed={false} title="SEO brief" onToggle={onToggle} />)
+    const button = screen.getByRole('button', { name: 'Add "SEO brief" to favorites' })
+    expect(button).toHaveAttribute('aria-pressed', 'false')
+    await userEvent.click(button)
+    expect(onToggle).toHaveBeenCalledExactlyOnceWith(true)
+  })
+
+  it('starred: "Remove" name, aria-pressed=true, filled star, requests false', async () => {
+    const onToggle = vi.fn()
+    const { container } = render(<FavoriteToggle pressed title="SEO brief" onToggle={onToggle} />)
+    const button = screen.getByRole('button', { name: 'Remove "SEO brief" from favorites' })
+    expect(button).toHaveAttribute('aria-pressed', 'true')
+    expect(container.querySelector('svg')).toHaveClass('fill-current')
+    await userEvent.click(button)
+    expect(onToggle).toHaveBeenCalledExactlyOnceWith(false)
+  })
+
+  it('is controlled: it follows `pressed` (the caller reverts a failed star)', () => {
+    const { rerender } = render(<FavoriteToggle pressed title="t" onToggle={() => {}} />)
+    expect(screen.getByRole('button')).toHaveAttribute('aria-pressed', 'true')
+    rerender(<FavoriteToggle pressed={false} title="t" onToggle={() => {}} />)
+    expect(screen.getByRole('button')).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('toggles with Enter and Space and keeps focus', async () => {
+    const onToggle = vi.fn()
+    render(<FavoriteToggle pressed={false} title="t" onToggle={onToggle} />)
+    await userEvent.tab()
+    expect(screen.getByRole('button')).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    await userEvent.keyboard(' ')
+    expect(onToggle).toHaveBeenCalledTimes(2)
+    expect(screen.getByRole('button')).toHaveFocus()
+  })
+
+  it('disabled: no toggle', async () => {
+    const onToggle = vi.fn()
+    render(<FavoriteToggle pressed={false} title="t" onToggle={onToggle} disabled />)
+    await userEvent.click(screen.getByRole('button'))
+    expect(onToggle).not.toHaveBeenCalled()
+  })
+})

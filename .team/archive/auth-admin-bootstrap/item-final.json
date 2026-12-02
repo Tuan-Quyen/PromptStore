@@ -1,0 +1,150 @@
+{
+  "v": 1,
+  "slug": "auth-admin-bootstrap",
+  "key": "ADMB",
+  "area": "PROM",
+  "title": "Admin bootstrap script, hide admin email",
+  "pipeline": "direct",
+  "tier": "T2",
+  "step": "close",
+  "status": "running",
+  "next": "qa ISSUES import (F2,F3,F6, .team doc drift, live checks), archive",
+  "round": 2,
+  "workflows": false,
+  "findings": [
+    {
+      "id": "F1",
+      "title": "Stale VITE vars served to browser in dev",
+      "by": "security",
+      "severity": "major",
+      "blocking": true,
+      "status": "verified",
+      "test": "VITE_CJS_TRACE=true or NODE_ENV=development in .env → loadEnv returns VITE_CJS_TRACE / VITE_USER_NODE_ENV → assertNoForbiddenViteVars throws",
+      "ac": "",
+      "file": "vite.config.ts",
+      "reopened": 1
+    },
+    {
+      "id": "F2",
+      "title": "Admin email hash guessable by dictionary",
+      "by": "security",
+      "severity": "minor",
+      "blocking": false,
+      "status": "open",
+      "test": "",
+      "ac": "",
+      "file": "vite.config.ts",
+      "reopened": 0
+    },
+    {
+      "id": "F3",
+      "title": "Bare 422 treated as admin exists",
+      "by": "security",
+      "severity": "minor",
+      "blocking": false,
+      "status": "open",
+      "test": "",
+      "ac": "",
+      "file": "scripts/adminBootstrap.ts",
+      "reopened": 0
+    },
+    {
+      "id": "F4",
+      "title": "No test for stale auth event guard",
+      "by": "code-reviewer",
+      "severity": "major",
+      "blocking": false,
+      "status": "verified",
+      "test": "",
+      "ac": "",
+      "file": "src/features/auth/AuthProvider.test.tsx",
+      "reopened": 0
+    },
+    {
+      "id": "F5",
+      "title": "signOut does not bump latestEvent",
+      "by": "code-reviewer",
+      "severity": "minor",
+      "blocking": false,
+      "status": "verified",
+      "test": "",
+      "ac": "",
+      "file": "src/features/auth/AuthProvider.tsx",
+      "reopened": 0
+    },
+    {
+      "id": "F6",
+      "title": "getEnv throw leaves status loading",
+      "by": "code-reviewer",
+      "severity": "minor",
+      "blocking": false,
+      "status": "open",
+      "test": "",
+      "ac": "",
+      "file": "src/features/auth/AuthProvider.tsx",
+      "reopened": 0
+    },
+    {
+      "id": "F7",
+      "title": "scripts folder not in tsconfig include",
+      "by": "code-reviewer",
+      "severity": "minor",
+      "blocking": false,
+      "status": "verified",
+      "test": "",
+      "ac": "",
+      "file": "tsconfig.json",
+      "reopened": 0
+    },
+    {
+      "id": "F8",
+      "title": "Bare 422 message lacks Dashboard hint",
+      "by": "code-reviewer",
+      "severity": "minor",
+      "blocking": false,
+      "status": "verified",
+      "test": "",
+      "ac": "",
+      "file": "scripts/adminBootstrap.ts",
+      "reopened": 0
+    },
+    {
+      "id": "F9",
+      "title": "Quoting advice contradicts; README hash wording",
+      "by": "code-reviewer",
+      "severity": "minor",
+      "blocking": false,
+      "status": "verified",
+      "test": "",
+      "ac": "",
+      "file": ".env.example",
+      "reopened": 0
+    }
+  ],
+  "verdicts": {
+    "build": "done · dev ~8m · 91 files 1350 pass",
+    "review": "PASS · r3",
+    "security": "PASS · r2 · F1 leak closed (dev, build, checkEnv)"
+  },
+  "questions": [],
+  "decisions": [
+    {
+      "date": "2026-12-02",
+      "by": "user",
+      "text": "hãy tạo 1 scripts migration tạo user default admin. pwd được lấy từ file .env của tôi nhé (không đọc file .env, chỉ xem .env.example và lấy field để code). tôi có thêm 1 field VITE_ADMIN_PASSWORD để set password account."
+    },
+    {
+      "date": "2026-12-02",
+      "by": "user",
+      "text": "Variable name: \"1, nhưng change luôn VITE_ADMIN_EMAIL vì cũng lộ info của tôi.\" (= ADMIN_PASSWORD, and rename VITE_ADMIN_EMAIL so the email is not exposed)"
+    },
+    {
+      "date": "2026-12-02",
+      "by": "user",
+      "text": "Script + service key (Recommended): Node script npm run admin:create using auth.admin.createUser with SUPABASE_SERVICE_ROLE_KEY (no VITE_ prefix)"
+    }
+  ],
+  "notes": [
+    "Parent prompt-store already archived by ship-release."
+  ]
+}

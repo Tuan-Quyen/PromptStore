@@ -1,0 +1,146 @@
+{
+  "v": 1,
+  "slug": "prompt-store-core",
+  "key": "PCORE",
+  "area": "PROMPT",
+  "title": "Build generator core, parser, zip helpers",
+  "pipeline": "new",
+  "tier": "T2",
+  "step": "close",
+  "status": "waiting-for-user",
+  "next": "When TASKS.md free: pm board sync (7 tickets done, T16 Files +index.ts), leftovers F3-F8 to ISSUES.md by qa, spec updates, then archive",
+  "round": 1,
+  "workflows": true,
+  "findings": [
+    {
+      "id": "F1",
+      "title": "Abort during mkdtemp never kills the child",
+      "by": "code-reviewer",
+      "severity": "major",
+      "blocking": true,
+      "status": "verified",
+      "test": "Scratch probe: runClaude({bin:'x',prompt:'p',schema:{},maxTurns:3,timeoutMs:60000,signal:ac.signal},{spawn:mock,killTree:mock,killGraceMs:300}); ac.abort() synchronously. Result: still pending after 1",
+      "ac": "AC40",
+      "file": "bridge/src/claude/run.ts",
+      "reopened": 0,
+      "detail": "signal.aborted is checked only before await mkdtemp. After it, execute() adds the abort listener to an already-aborted signal, so the event never fires. The child runs to the timeout and /cancel gives up after 5s. Fix: re-check signal.aborted after mkdtemp,"
+    },
+    {
+      "id": "F2",
+      "title": "Cancel during mkdtemp ignored; child runs to timeout",
+      "by": "security",
+      "severity": "major",
+      "blocking": true,
+      "status": "verified",
+      "test": "tsx script: runClaude({bin:'claude',prompt:'x',schema:{},maxTurns:3,timeoutMs:1500,signal:ac.signal},{spawn:fakeChild,killTree}) then ac.abort() synchronously - spawned=1, rejects code 'timeout' after",
+      "ac": "AC45",
+      "file": "bridge/src/claude/run.ts",
+      "reopened": 0,
+      "detail": "Signal aborted during await mkdtemp (line 79): addEventListener on an aborted signal never fires and line 160 checks only `reason`. Child spawns; runs.cancel drops entry after 5 s, allowing a second concurrent child. Fix: check signal.aborted before spawn."
+    },
+    {
+      "id": "F3",
+      "title": "Quadratic pickTag blocks bridge event loop",
+      "by": "security",
+      "severity": "minor",
+      "blocking": false,
+      "status": "open",
+      "test": "npx tsx: untrustedData([{name:'intent',text:'user_data_0 ... user_data_31999 user_data'}]) took 1836 ms",
+      "ac": "",
+      "file": "bridge/src/prompts/generate.ts",
+      "reopened": 0,
+      "detail": "pickTag rescans all data per candidate tag; token holder can stall all routes incl. cancel/health. Use one regex pass (max N + 1) or a random nonce tag."
+    },
+    {
+      "id": "F4",
+      "title": "History Message payload and at unbounded",
+      "by": "security",
+      "severity": "minor",
+      "blocking": false,
+      "status": "open",
+      "test": "TurnRequest.safeParse({...turn,history:[{role:'user',step:'generate',payload:{message:'x'.repeat(2e7)},at:'x'.repeat(2e7)}]}).success === true",
+      "ac": "",
+      "file": "shared/generator/schemas.ts",
+      "reopened": 0,
+      "detail": "N7 bounds history count only; payload z.json() and at have no size limit, so stdin size is unbounded. Bound at and serialized payload or total history size."
+    },
+    {
+      "id": "F5",
+      "title": "zipEntries trusts unvalidated export name",
+      "by": "security",
+      "severity": "minor",
+      "blocking": false,
+      "status": "open",
+      "test": "zipEntries('skill','../../evil',{'SKILL.md':'x'}) - {ok:true,value:{'../../evil/SKILL.md':'x'}}",
+      "ac": "",
+      "file": "src/lib/export/layout.ts",
+      "reopened": 0,
+      "detail": "exportName returns name unchecked and zipEntries prefixes it; no caller yet, GenerationResult.name is kebab-validated. Defense in depth: validate name with KEBAB_CASE, fall back to slug."
+    },
+    {
+      "id": "F6",
+      "title": "Fresh temp cwd per run may break --resume",
+      "by": "code-reviewer",
+      "severity": "major",
+      "blocking": false,
+      "status": "open",
+      "test": "",
+      "ac": "",
+      "file": "bridge/src/claude/run.ts",
+      "reopened": 0,
+      "detail": "Claude stores sessions per cwd; mkdtemp per run likely makes --resume return 'No conversation found' on turn 2+ (unverified, spike reused one dir). Falls back to RESTART_WITH_HISTORY. Verify manually; reuse one temp cwd per sessionId."
+    },
+    {
+      "id": "F7",
+      "title": "Template regex quadratic on unclosed {{a|",
+      "by": "qa",
+      "severity": "minor",
+      "blocking": false,
+      "status": "open",
+      "test": "parseTemplate('{{a|'.repeat(25000)) takes 4828 ms (100 KB; 1000 repeats are fast)",
+      "ac": "AC24",
+      "file": "src/features/builder/template.ts",
+      "reopened": 0,
+      "detail": "[^}\\r\\n]* rescans to end of text for each unclosed start. The live preview re-parses on each keystroke. Needs many unclosed starts, so not an everyday case."
+    },
+    {
+      "id": "F8",
+      "title": "checkFiles throws on non-string file value",
+      "by": "qa",
+      "severity": "minor",
+      "blocking": false,
+      "status": "open",
+      "test": "npx tsx -e \"import {checkFiles} from './shared/generator/index'; checkFiles('skill',{'SKILL.md':5})\" - TypeError files[main].trim is not a function",
+      "ac": "AC59",
+      "file": "shared/generator/files.ts",
+      "reopened": 0,
+      "detail": "The DB only checks jsonb_typeof(files)='object', so a stored non-string value makes export throw instead of showing 'Cannot export: reason'. Outside AC59's three listed cases."
+    }
+  ],
+  "verdicts": {
+    "qa:pre-check": "spec-issues resolved by architect D1-D6 (advise only, spec files not edited yet)",
+    "review": "PASS · r1",
+    "qa": "PASS · r1 · not-run: Live Claude CLI: --r, Mutation probe on a , Linux/macOS process-, UI ACs owned by late, src/lib/bridge.ts ru",
+    "live-smoke": "2 real runs via createApp().request: clarify 200 (7.7s) + generate 200 with --resume from a fresh temp cwd (5.5s), same claudeSessionId; F6 not reproduced"
+  },
+  "questions": [],
+  "decisions": [
+    {
+      "date": "2026-12-02",
+      "by": "orchestrator session (prompt-store)",
+      "text": "Yes: PROM-T16 may edit bridge/src/index.ts, limited to passing env.claudeTimeoutMs / env.claudeBin into createApp (plus its test if needed). Record the file-scope addition so pm adds it to PROM-T16 Files at the next board sync."
+    },
+    {
+      "date": "2026-12-02",
+      "by": "architect",
+      "text": "D1-D6, N1-N7 resolve qa pre-check spec issues (full text in build-loop context); D6 env.ts export overridden: default stays in app.ts (env.ts owned by I3/I5 session). N5 output language = language of intent text, pending user confirmation."
+    }
+  ],
+  "notes": [
+    "Parent item prompt-store; tickets PROM-T11, T13, T14, T15, T16, T17, T21 from TASKS.md (M3, M4, M5) that need only M1; no boardBrief: statuses go to the user",
+    "Shared folder: M2 session owns src/components/**, src/features/categories/**, src/features/prompts/**, src/lib/errors.ts, src/app/**, .team/TASKS.md; I3/I5 session owns bridge/src/env.ts, vite.config.ts, supabase/**, .team/ISSUES.md",
+    "PROM-T16 Files + bridge/src/index.ts (timeout/claudeBin wiring only); pm to add at next board sync",
+    "Spec lines to update later (architect/ba/pm when tree free): system-design Contracts machine/appendMessage/checkFiles/exportName; ARCHITECTURE Key flows, Bridge API, Generator model; ADR-0003 max-turns 3 and timeout wiring; requirements E21, AC25 note",
+    "2026-12-02 group check 2 blocked only by M2-owned failing tests (src/app/Layout.test.tsx, src/app/router.test.tsx, src/features/prompts/PromptListPage.test.tsx); orchestrator verified: M2 UI behaviour, not bridge.ts"
+  ]
+}

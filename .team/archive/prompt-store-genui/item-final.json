@@ -1,0 +1,135 @@
+{
+  "v": 1,
+  "slug": "prompt-store-genui",
+  "key": "PGUI",
+  "area": "PROM",
+  "title": "Build generator UI: idea, clarify, result, session, history",
+  "pipeline": "direct",
+  "tier": "T2",
+  "step": "close",
+  "status": "waiting-for-main-session",
+  "next": "main session — board sync + close (PROM-T18, T19, T20, T22 -> done; T20 Files += useGeneratorSession.ts, src/app/router.test.tsx, src/features/prompts/api.ts; T22 Files += keys.ts, src/app/Placeholder.tsx deleted); qa imports leftovers F1-F5 to ISSUES.md; then archive",
+  "round": 1,
+  "workflows": false,
+  "tickets": [
+    "PROM-T18",
+    "PROM-T19",
+    "PROM-T20",
+    "PROM-T22"
+  ],
+  "groups": [
+    [
+      "PROM-T18",
+      "PROM-T19"
+    ],
+    [
+      "PROM-T20"
+    ],
+    [
+      "PROM-T22"
+    ]
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "title": "Edited files skip size cap before save",
+      "by": "security",
+      "severity": "minor",
+      "blocking": false,
+      "status": "open",
+      "test": "checkFiles('set',{'a.md':'x'.repeat(5e6),'b.md':'y'}) returns {ok:true}; SaveToStoreDialog inserts it (scratchpad probe sec.probe.test.tsx)",
+      "ac": "",
+      "file": "src/features/generator/SaveToStoreDialog.tsx",
+      "reopened": 0,
+      "detail": "Editor textarea has no length cap; Save inserts files over CONTENT_MAX into prompts.files. Cap each file at CONTENT_MAX before insert and before REFINE, as prompts/schema.ts does. · qa r1: verified-open (qa it.fails probe in tests/qa/generator.qa.test.tsx)"
+    },
+    {
+      "id": "F2",
+      "title": "Cancel during assistant write leaves orphan pair",
+      "by": "code-reviewer",
+      "severity": "minor",
+      "blocking": false,
+      "status": "open",
+      "test": "",
+      "ac": "AC40",
+      "file": "src/features/generator/useGeneratorSession.ts",
+      "reopened": 0,
+      "detail": "Cancel while the assistant message is being written: DB keeps the user/assistant pair, UI returns to the previous step; next turn diverges from DB until reload. · qa r1: not reproduced"
+    },
+    {
+      "id": "F3",
+      "title": "Interrupted alert flashes before autostart",
+      "by": "code-reviewer",
+      "severity": "minor",
+      "blocking": false,
+      "status": "open",
+      "test": "",
+      "ac": "AC29",
+      "file": "src/features/generator/SessionPage.tsx",
+      "reopened": 0,
+      "detail": "New session loads as error(interrupted); the alert renders one commit before the autostart effect runs (assumed, not observed). · qa r1: verified-open (qa it.fails probe, observed)"
+    },
+    {
+      "id": "F4",
+      "title": "Router test heading assertion race-prone",
+      "by": "code-reviewer",
+      "severity": "minor",
+      "blocking": false,
+      "status": "open",
+      "test": "npx vitest run src/app/router.test.tsx (3/3 green)",
+      "ac": "AC53",
+      "file": "src/app/router.test.tsx",
+      "reopened": 0,
+      "detail": "await heading() may match the previous page H1, then sync getByRole; same flake pattern as M2 F2. · qa r1: not reproduced"
+    },
+    {
+      "id": "F5",
+      "title": "Stale test name",
+      "by": "code-reviewer",
+      "severity": "minor",
+      "blocking": false,
+      "status": "open",
+      "test": "",
+      "ac": "AC53",
+      "file": "src/features/generator/tests/flow/generatorFlow.test.tsx",
+      "reopened": 0,
+      "detail": "Test name still says keeps its placeholder until PROM-T22. · qa r1: verified-open"
+    }
+  ],
+  "verdicts": {
+    "security": "PASS · r1",
+    "review": "PASS · r1",
+    "qa": "PASS · r1 · not-run: live browser walkthrough (cloud Supabase forbidden), live Claude smoke (optional, skipped), F2 race, visual/DESIGN.md + screen-reader pass, 1024px layout"
+  },
+  "questions": [],
+  "decisions": [
+    {
+      "date": "2026-12-02",
+      "by": "orchestrator",
+      "text": "UI split: T18/T19 build presentational components driven by props (no bridge or machine effects); T20 owns the effect hook (useGeneratorSession.ts) and SessionPage. IdeaPage creates the session row and navigates to /generator/:id with state {autostart:true}; SessionPage starts the clarify turn (SUBMIT_IDEA). Turn error alert lives in BridgeProgress.tsx (TurnErrorAlert); RefineChat takes an error slot so T19 does not import T18."
+    },
+    {
+      "date": "2026-12-02",
+      "by": "orchestrator",
+      "text": "Export .zip in ResultView is PROM-T23 (later ticket); T19 leaves a toolbar slot only."
+    },
+    {
+      "date": "2026-12-02",
+      "by": "orchestrator",
+      "text": "PromptInput in src/features/prompts/api.ts widened in PROM-T20 (kind: Kind, files?: Record<string,string>) to drop the as-unknown cast in SaveToStoreDialog; M2 is closed and no parallel session owns prompts/**"
+    }
+  ],
+  "notes": [
+    "Parent item prompt-store; tickets PROM-T18, T19, T20, T22 from TASKS.md (M4, M5). Reuses prompt-store-core (archived: .team/archive/prompt-store-core/) machine.ts, api.ts, src/lib/bridge.ts and M2 prompts hooks.",
+    "Shared checkout with session builder-t12 (owns src/features/builder/**, adds one route to src/app/router.tsx). No package.json/lockfile changes, no installs, no whole-tree formatter. bridge/**, shared/**, supabase/** off limits.",
+    "No board sync from this session: TASKS.md/ISSUES.md untouched; statuses and leftovers recorded here for the main session.",
+    "2026-12-02 baseline before build: typecheck 0, lint 0, npm test 69 files / 1118 tests pass",
+    "PROM-T18 build done (developer ~3m): IdeaPage, ClarifyQuestion, ClarifyStep, BridgeProgress (+TurnErrorAlert, turnErrorMessage, healthCopy) + tests/clarify 35 tests; typecheck clean; 4 react-refresh warnings. Assumptions: H1 \"Generate with Claude\"; healthCopy duplicates HealthBadge reasons (src/components off limits); 409 code session_busy; create error = inline Alert",
+    "PROM-T19 build done (developer ~4m): ResultView, RefineChat (+RefineTurn, refineTurns), SaveToStoreDialog + tests/result 30 tests (fake supabase db). Chat panel not collapsible yet; Save disabled while refining",
+    "PROM-T20 build done (developer ~7m): useGeneratorSession.ts (added file), SessionPage, index.ts, tests/flow (27 tests, fake bridge + fake generator_sessions), router.tsx generator lines, router.test.tsx H1 assertions, prompts/api.ts PromptInput widened, cast removed; optional blockedReason props + persist_failed copy in T18/T19 components. npm test 82 files / 1262 pass + 7 expected-fail (builder it.fails, not ours). Limits: BridgeProgress no focus to Cancel; narrow race cancel during final assistant write; once-per-turn guard not mutation-covered",
+    "PROM-T22 build done (developer ~4m): HistoryPage, DeleteSessionDialog, keys.ts, tests/history 15 tests; IdeaPage History link; index.ts; router.tsx history line; src/app/Placeholder.tsx deleted (no importers). npm test 83 files / 1277 pass + 7 expected-fail (builder). 1024px layout not checked (jsdom)",
+    "2026-12-02 gates: review PASS r1, security PASS r1, qa PASS r1; no fix round needed. Orchestrator verify: typecheck 0, lint 0 errors/4 react-refresh warnings, npm test 84 files 1281 pass + 9 expected-fail (7 builder it.fails, 2 qa probes F1/F3)",
+    "Agent times: T18 dev ~3m, T19 dev ~4m, T20 dev ~7m, T22 dev ~4m, review ~4m, security ~2m, qa ~8m",
+    "Leftovers (non-blocking): F1 per-file size cap missing before save/refine (quick fix worth doing); F2-F5 minor; react-refresh warnings x4; healthCopy duplicates HealthBadge reasons; BridgeProgress does not focus Cancel; RefineChat panel not collapsible; Export .zip slot left for PROM-T23 (ResultView toolbarExtra); src/main.test.tsx timed out once under parallel load (passes on rerun, outside scope)"
+  ]
+}

@@ -1,0 +1,95 @@
+{
+  "v": 1,
+  "slug": "prompt-store-builder",
+  "key": "PBLD",
+  "area": "PROM",
+  "title": "Build builder page (PROM-T12)",
+  "pipeline": "direct",
+  "tier": "T2",
+  "step": "done",
+  "status": "waiting-for-main",
+  "next": "main session — board sync + close",
+  "round": 1,
+  "workflows": false,
+  "findings": [
+    {
+      "id": "F1",
+      "title": "Preview drops value of __proto__ variable",
+      "by": "code-reviewer+security",
+      "severity": "minor",
+      "blocking": false,
+      "status": "open",
+      "test": "src/features/builder/known.qa.test.ts::F1 (it.fails; QA_KNOWN=1 shows red)",
+      "ac": "AC24",
+      "file": "src/features/builder/model.ts",
+      "reopened": 0,
+      "detail": "marked[name]= hits the __proto__ setter; build marked with Object.create(null) or a Map. No prototype pollution."
+    },
+    {
+      "id": "F2",
+      "title": "Multi-file template copy saves empty files",
+      "by": "code-reviewer",
+      "severity": "minor",
+      "blocking": false,
+      "status": "open",
+      "test": "src/features/builder/known.qa.test.ts::F2 (it.fails; QA_KNOWN=1 shows red)",
+      "ac": "AC27",
+      "file": "src/features/builder/model.ts",
+      "reopened": 0,
+      "detail": "Unreachable today (editor offers template only for kind prompt; generator saves is_template false). Spec silent on multi-file templates."
+    },
+    {
+      "id": "F3",
+      "title": "Preview differs from Copy for U+E000, spaced placeholder",
+      "by": "qa",
+      "severity": "minor",
+      "blocking": false,
+      "status": "open",
+      "test": "src/features/builder/known.qa.test.ts::N1,N1b (it.fails)",
+      "ac": "AC24",
+      "file": "src/features/builder/model.ts",
+      "reopened": 0,
+      "detail": "toSegments strips U+E000/E001 from values; {{ a }} shown as {{a}} while Copy keeps source"
+    },
+    {
+      "id": "F4",
+      "title": "Save dialog does not return focus to opener",
+      "by": "qa",
+      "severity": "minor",
+      "blocking": false,
+      "status": "open",
+      "test": "src/features/builder/focus.qa.test.tsx::N2 (it.fails)",
+      "ac": "AC49",
+      "file": "src/features/builder/SaveAsNewDialog.tsx",
+      "reopened": 0,
+      "detail": "DESIGN.md line 90 requires focus return; other dialogs use onCloseAutoFocus"
+    }
+  ],
+  "verdicts": {
+    "review": "PASS · r1",
+    "security": "PASS · r1",
+    "qa": "PASS · r1 · not-run: builder in real app shell in browser, dark theme/skeleton look, real Supabase RLS+FK, full browser Tab sequence"
+  },
+  "questions": [],
+  "decisions": [
+    {
+      "date": "2026-12-02",
+      "by": "orchestrator",
+      "text": "Direct pipeline from main session: developer -> code-reviewer || security -> qa -> fix (cap 3). No qa pre-check (T11 parser and ACs already verified in prompt-store-core)."
+    }
+  ],
+  "notes": [
+    "Parent item prompt-store; ticket PROM-T12 on TASKS.md PROM-M3; board sync left to main session",
+    "Parallel with session generator-ui on src/features/generator/** and router generator lines",
+    "Off limits: src/features/generator/**, bridge/**, shared/**, supabase/**, package.json/lockfile, src/features/prompts/** (T10 owned), TASKS.md, ISSUES.md",
+    "Reuse src/features/builder/template.ts (T11) unchanged",
+    "developer r0 done ~5m: builder/{api,hooks,model,VariableForm,TemplatePreview,SaveAsNewDialog,BuilderPage,index} + tests; router builderRoute; builder 5 files/68 tests green; full npm test 1200/1201 (fail in generator ResultView.test.tsx, other session)",
+    "Developer decisions: plain-text preview with sentinel highlight; copy keeps description; save/copy disabled on blank render; Mark as template only for kind prompt",
+    "Gates r1: review PASS, security PASS, qa PASS; no fix round needed (0 blocking)",
+    "Agent time: developer ~5m, code-reviewer ~1.5m, security ~1m, qa ~6m (total ~14m)",
+    "Evidence (qa r1): typecheck clean; lint 0 errors / 4 warnings in src/features/generator (other session); npm test 82 files, 1262 passed, 7 expected-fail; builder 8 files 95 tests (88 pass + 7 it.fails repros)",
+    "Board sync for pm: PROM-T12 done ~14m",
+    "Leftovers for qa ISSUES import (P3): F1..F4 above; enhancement: Copy disabled with no hint when render is whitespace-only; editor 'Open in Builder' entry (S-Editor) not built - lives in src/features/prompts, needs a ticket; multi-file template rendering unspecified (ba/designer)",
+    "When F1-F4 get fixed, drop it.fails in known.qa.test.ts / focus.qa.test.tsx (they flip red on fix)"
+  ]
+}

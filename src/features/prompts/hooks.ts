@@ -1,0 +1,66 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { create, get, list, remove, update, type PromptInput, type PromptListItem, type PromptRow } from './api'
+import { promptKeys, type PromptFilters } from './keys'
+
+/** The list for one filter combination. `enabled` is false while a category filter is not yet validated. */
+export function usePromptList(filters: PromptFilters, enabled: boolean) {
+  return useQuery({
+    queryKey: promptKeys.list(filters),
+    queryFn: () => list(filters),
+    enabled,
+    retry: false,
+  })
+}
+
+/**
+ * One prompt for the editor. Never served from an old cache and never refetched behind the form (window focus
+ * would otherwise change `row` under a user who is typing, PROM-E8): the form starts from what this load returns.
+ */
+export function usePrompt(id: string, enabled: boolean) {
+  return useQuery({
+    queryKey: promptKeys.detail(id),
+    queryFn: () => get(id),
+    enabled,
+    retry: false,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  })
+}
+
+/** Creates a prompt: the detail cache takes the saved row (the editor at `/prompts/:id` opens on it), the lists refetch (PROM-AC9). */
+export function useCreatePrompt() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: PromptInput) => create(input),
+    onSuccess: (saved: PromptRow) => {
+      queryClient.setQueryData(promptKeys.detail(saved.id), saved)
+      void queryClient.invalidateQueries({ queryKey: promptKeys.lists })
+    },
+  })
+}
+
+/** Saves an edit: the detail cache takes the saved row, the lists refetch (title, order and `updated_at` changed). */
+export function useUpdatePrompt() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, patch }: { id: string; patch: Record<string, unknown> }) => update(id, patch),
+    onSuccess: (saved: PromptRow) => {
+      queryClient.setQueryData(promptKeys.detail(saved.id), saved)
+      void queryClient.invalidateQueries({ queryKey: promptKeys.lists })
+    },
+  })
+}
+
+/** Deletes one prompt and drops it from every cached list at once (PROM-AC12). */
+export function useDeletePrompt() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => remove(id),
+    onSuccess: (_void, id) => {
+      for (const [key, data] of queryClient.getQueriesData<PromptListItem[]>({ queryKey: promptKeys.lists })) {
+        if (data) queryClient.setQueryData(key, data.filter((p) => p.id !== id))
+      }
+      // No refetch: it could return a prompt whose star request is still in flight in its old state.
+    },
+  })
+}
