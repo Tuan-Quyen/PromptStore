@@ -425,14 +425,14 @@ describe('synced plugins: invalid names and no escape (LSYN-AC5)', () => {
     const r = await f.scanRaw()
     expect(r.truncated).toBe(true)
     expect(plugins(r).map((p) => p.name)).toEqual(['p'])
-  })
+  }, 20_000) // ~2,500 fs ops: 0.4 s alone, but up to 5.2 s (timed out at 5 s) in the full parallel `npm test`
 
   it('F5: exactly LIBRARY_MAX_ITEMS entries are not truncated', async () => {
     const f = get()
     await folder(f, synced(f, 'r', 'p'), 'p')
     await manifest(f, 'r', repeated(LIBRARY_MAX_ITEMS))
     expect((await f.scanRaw()).truncated).toBe(false)
-  })
+  }, 20_000) // same as above: CPU/IO contention in the full parallel `npm test`, not a slow scan
 
   it.each(['COM0', 'lpt0', 'com0.txt', 'LPT9'])('F6: device name %s is rejected as a plugin name', async (name) => {
     const f = get()
