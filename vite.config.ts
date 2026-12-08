@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import path from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig, loadEnv, type ServerOptions } from 'vite'
+import { defineConfig, loadEnv, type ServerOptions, type UserConfig } from 'vite'
 import { z } from 'zod'
 // Relative on purpose: this file is loaded by Vite before its own `@shared` alias exists.
 import { parseAllowedOrigin } from './shared/allowedOrigin'
@@ -111,9 +111,17 @@ export function assertNoForbiddenViteVars(env: Record<string, string | undefined
   )
 }
 
-export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, process.cwd(), '')
+/**
+ * The bridge exists only behind the dev server (ADR-0009): `vite build` and `vite preview` produce the hosted SPA,
+ * so the `server` block (and its BRIDGE_* checks) is built only here and `__BRIDGE_ENABLED__` lets the bundler drop
+ * every bridge-only branch. Pure: takes the env as an argument so tests never touch `.env`.
+ */
+export function buildViteConfig(
+  { command, isPreview = false }: { command: 'build' | 'serve'; mode: string; isPreview?: boolean },
+  env: Record<string, string | undefined>,
+): UserConfig {
   assertNoForbiddenViteVars(env)
+  const bridge = command === 'serve' && !isPreview
   return {
     plugins: [react(), tailwindcss()],
     resolve: {
@@ -122,7 +130,12 @@ export default defineConfig(({ mode }) => {
         '@shared': path.resolve(import.meta.dirname, 'shared'),
       },
     },
-    define: { 'import.meta.env.VITE_ADMIN_EMAIL_SHA256': JSON.stringify(adminEmailSha256(env)) },
-    server: buildServerConfig(env),
+    define: {
+      'import.meta.env.VITE_ADMIN_EMAIL_SHA256': JSON.stringify(adminEmailSha256(env)),
+      __BRIDGE_ENABLED__: JSON.stringify(bridge),
+    },
+    ...(bridge ? { server: buildServerConfig(env) } : {}),
   }
-})
+}
+
+export default defineConfig((configEnv) => buildViteConfig(configEnv, loadEnv(configEnv.mode, process.cwd(), '')))

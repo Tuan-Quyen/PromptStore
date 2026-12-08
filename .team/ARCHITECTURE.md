@@ -5,16 +5,20 @@
 > State: MVP built (milestones M1–M5, tickets PROM-T1..T25 done and passed).
 
 ## Purpose and context
-- Local-only web app for one admin to store, categorise, template and generate prompts, Claude Code skills, plugins and MCP configs (`.team/PRODUCT.md`).
-- Browser talks to Supabase cloud (Auth, Postgres + RLS) and, via the Vite proxy, to a local Hono bridge running the Claude Code CLI headless.
+- Web app for one admin to store, categorise, template and generate prompts, Claude Code skills, plugins and MCP configs (`.team/PRODUCT.md`).
+- Two run modes, one Supabase project: local dev (full app with the bridge) and a hosted Vercel build with bridge features off (planned, DEPLOY, ADR-0009).
+- Browser talks to Supabase cloud (Auth, Postgres + RLS) and, in local dev only, via the Vite proxy to a local Hono bridge running the Claude Code CLI headless.
 - Stack: ADR-0001.
 
 ```
+Local dev (vite serve, __BRIDGE_ENABLED__ = true)
 Browser (React SPA, origin from BRIDGE_ALLOWED_ORIGIN)
-  ├─ supabase-js (publishable key + user JWT) ───────► Supabase cloud (Auth, Postgres, RLS)
+  ├─ supabase-js (publishable key + user JWT) ───────► Supabase cloud project prompt-store (Auth, Postgres, RLS)
   └─ fetch /api/*  ─► Vite dev proxy (adds Authorization, ADR-0002)
                           └─► Bridge (Hono, server.ts:BIND_HOST:BRIDGE_PORT, ADR-0003)
                                  └─ spawn claude -p … (no tools, temp cwd, timeout/kill)
+Hosted (vite build → Vercel static, Production only, __BRIDGE_ENABLED__ = false; ADR-0009)
+Browser (Vercel origin) ── supabase-js ──────────────► same Supabase project; no /api, no bridge
 ```
 
 ## Building blocks
@@ -107,7 +111,7 @@ Schemas in `shared/generator/schemas.ts`; `--json-schema` comes from `jsonSchema
 - Max 3 clarify rounds is enforced by the frontend state machine `src/features/generator/machine.ts`, not by Claude.
 
 ## Data
-Supabase Postgres; schema in `supabase/migrations/0001_init.sql` (applied via SQL editor or `supabase db push`; CLI use `unverified`, README states one).
+Supabase Postgres; schema in `supabase/migrations/` (0001–0003 on the remote); apply by MCP `apply_migration` or SQL editor after user OK, never `supabase db push` (ADR-0009).
 - Every table: `user_id uuid not null default auth.uid() references auth.users on delete cascade`, RLS on, `created_at`, `updated_at` (trigger).
 - Policies per table for select/insert/update/delete, `to authenticated`, `using (user_id = auth.uid())`, `with check (user_id = auth.uid())` (PROM-AC8).
 - `categories`: `id`, `user_id`, `name` (trimmed, length check), `is_system bool` ("Other"); unique `(user_id, lower(btrim(name)))`; partial unique `(user_id) where is_system`.
@@ -135,7 +139,9 @@ Supabase Postgres; schema in `supabase/migrations/0001_init.sql` (applied via SQ
 - Env names (in `.env.example`): `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `ADMIN_EMAIL` (the browser gets only `VITE_ADMIN_EMAIL_SHA256`), `ADMIN_PASSWORD` and `SUPABASE_SECRET_KEY` (only for `npm run admin:create`), `BRIDGE_TOKEN`, `BRIDGE_PORT`, `BRIDGE_ALLOWED_ORIGIN`.
   - Optional `BRIDGE_CLAUDE_TIMEOUT_MS`; live test `LIVE_TEST_USER_A_EMAIL`, `LIVE_TEST_USER_A_PASSWORD`, same for `B`.
   - Missing required var → bridge exits, Vite config throws, or app shows a config error, each naming the variable (PROM-E19).
-- No deploy, no build target (out of scope).
+- Hosted build (planned, DEPLOY, ADR-0009): `vite build` → Vercel static, Production only; `vite.config.ts` sets `server` only for `command === 'serve'` and defines `__BRIDGE_ENABLED__`, so the build needs no `BRIDGE_*`.
+  - Bridge off: Generator, Inbox, `HealthBadge`, Library Sync hidden; Library read-only; `/generator*`, `/inbox` redirect to `/prompts`. SPA rewrites and security headers in `vercel.json` (DEPLOY-T1).
+  - Vercel env (build-time): `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `ADMIN_EMAIL`; never `SUPABASE_SECRET_KEY` or `BRIDGE_*`. Creating the project, env and pushes are user actions.
 
 ## Conventions
 - Feature folders own their components, hooks, queries and tests; cross-feature imports go through the feature's `index.ts`.
@@ -166,6 +172,7 @@ Design: `.team/system-design/library-catalog.md`. Replaces the kind/export parts
 | 0006 | Read-only Library scan route on the bridge | proposed |
 | 0007 | Fresh-start schema, Library table and prompt refs as jsonb | proposed |
 | 0008 | Template variable metadata in prompts.variables jsonb; defaults stay in the text | proposed |
+| 0009 | Hosted Vercel build of the SPA without the bridge | accepted |
 
 ## Decision log
 - 2026-12-02 · Stack recorded from the user request · ADR-0001
@@ -189,3 +196,4 @@ Design: `.team/system-design/library-catalog.md`. Replaces the kind/export parts
 - 2026-12-02 · Turn write order, messages-only derive, `/cancel` waits for settle, uuid `claudeSessionId`, missing `structured_output` = 502 · qa pre-check D3, D5, N1, N2
 - 2026-12-02 · Request bounds in `TurnRequest`; `.`/`..` path segments rejected · qa pre-check N3, N7
 - 2026-12-02 · Builder feature removed; template pieces move into prompts; Hint/Example in `prompts.variables` · user decision; ADR-0008, `.team/system-design/prompts-template-editor.md`
+- 2026-12-09 · SPA also deployed to Vercel with bridge features off, keyed on Vite command; shared Supabase project; no tunnel, no server-side generator · user decision; ADR-0009

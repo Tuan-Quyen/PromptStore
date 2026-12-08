@@ -1,0 +1,715 @@
+{
+  "v": 2,
+  "nextIssue": 81,
+  "sprint": {
+    "current": null,
+    "next": null
+  },
+  "issues": [
+    {
+      "id": "I1",
+      "title": "Run RLS live test and apply migration",
+      "type": "debt",
+      "status": "open",
+      "severity": "major",
+      "priority": "P3",
+      "area": "DB",
+      "source": "prompt-store-m1, -finish qa, notRun"
+    },
+    {
+      "id": "I2",
+      "title": "Check real login, reload, expiry, admin:create",
+      "type": "debt",
+      "status": "open",
+      "severity": "major",
+      "priority": "P3",
+      "area": "AUTH",
+      "source": "prompt-store-m1, auth-admin-bootstrap qa, notRun"
+    },
+    {
+      "id": "I6",
+      "title": "Template delete bumps derived prompts updated_at",
+      "type": "bug",
+      "status": "open",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "DB",
+      "source": "prompt-store-m1#F4"
+    },
+    {
+      "id": "I7",
+      "title": "Category name stored untrimmed",
+      "type": "bug",
+      "status": "open",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "DB",
+      "source": "prompt-store-m1#F5"
+    },
+    {
+      "id": "I8",
+      "title": "Migration lock note understates auth.users lock",
+      "type": "debt",
+      "status": "open",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "DB",
+      "source": "prompt-store-m1#F6"
+    },
+    {
+      "id": "I9",
+      "title": "Vite config extensionless imports warn on start",
+      "type": "debt",
+      "status": "open",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "SETUP",
+      "source": "prompt-store-m1 qa run, spec-17"
+    },
+    {
+      "id": "I10",
+      "title": "No explicit table grants to authenticated",
+      "type": "bug",
+      "status": "needs-info",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "DB",
+      "source": "prompt-store-m1#F7"
+    },
+    {
+      "id": "I11",
+      "title": "Plain insert before RPC suppresses Other",
+      "type": "bug",
+      "status": "open",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "DB",
+      "source": "fix-i3-i5#F3 dba review"
+    },
+    {
+      "id": "I12",
+      "title": "Design docs still say security invoker, UPDATE-only trigger",
+      "type": "debt",
+      "status": "open",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "DB",
+      "source": "fix-i3-i5 qa run, spec drift"
+    },
+    {
+      "id": "I13",
+      "title": "Typed asterisk in search also matches any char",
+      "type": "bug",
+      "status": "open",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "PROMPTS",
+      "source": "prompt-store-m2#F4"
+    },
+    {
+      "id": "I14",
+      "title": "Run M2 live DB checks (AC13, AC16, AC19,",
+      "type": "debt",
+      "status": "open",
+      "severity": "major",
+      "priority": "P3",
+      "area": "DB",
+      "source": "prompt-store-m2 qa run, notRun"
+    },
+    {
+      "id": "I15",
+      "title": "Check AC49 focus ring, AC50 no h-scroll live",
+      "type": "debt",
+      "status": "open",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "UI",
+      "source": "prompt-store-m2 qa run, notRun"
+    },
+    {
+      "id": "I16",
+      "title": "Search query can span title/content boundary",
+      "type": "bug",
+      "status": "open",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "DB",
+      "source": "prompt-store-m2 qa run, AC17"
+    },
+    {
+      "id": "I17",
+      "title": "Quadratic pickTag blocks bridge event loop",
+      "type": "bug",
+      "status": "open",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "BRIDGE",
+      "source": "prompt-store-core#F3"
+    },
+    {
+      "id": "I18",
+      "title": "History message payload and at unbounded",
+      "type": "bug",
+      "status": "open",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "GENERATOR",
+      "source": "prompt-store-core#F4"
+    },
+    {
+      "id": "I19",
+      "title": "zipEntries trusts unvalidated export name",
+      "type": "bug",
+      "status": "open",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "EXPORT",
+      "source": "prompt-store-core#F5"
+    },
+    {
+      "id": "I20",
+      "title": "Template regex quadratic on unclosed \"{{a\\",
+      "type": "bug",
+      "status": "open",
+      "area": "P3",
+      "source": "open"
+    },
+    {
+      "id": "I21",
+      "title": "checkFiles throws on non-string file value",
+      "type": "bug",
+      "status": "open",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "GENERATOR",
+      "source": "prompt-store-core#F8"
+    },
+    {
+      "id": "I22",
+      "title": "Live check: claude.exe tree kill, 50-file, schema",
+      "type": "debt",
+      "status": "open",
+      "severity": "major",
+      "priority": "P3",
+      "area": "BRIDGE",
+      "source": "prompt-store-core qa run, notRun"
+    },
+    {
+      "id": "I23",
+      "title": "Check Linux/macOS kill and real client-disconnect abort",
+      "type": "debt",
+      "status": "open",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "BRIDGE",
+      "source": "prompt-store-core qa run, notRun"
+    },
+    {
+      "id": "I24",
+      "title": "Install gitleaks and run secret scan",
+      "type": "debt",
+      "status": "open",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "SETUP",
+      "source": "prompt-store-core qa run, notRun"
+    },
+    {
+      "id": "I25",
+      "title": "Live generator and builder save walkthrough, real Supabase",
+      "type": "debt",
+      "status": "new",
+      "severity": "major",
+      "priority": "P3",
+      "area": "GENERATOR",
+      "source": "prompt-store-genui, -finish qa, notRun"
+    },
+    {
+      "id": "I26",
+      "title": "Check dark theme, Tab order, 1024px, screen reader",
+      "type": "debt",
+      "status": "new",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "UI",
+      "source": "builder/genui/finish qa runs, notRun"
+    },
+    {
+      "id": "I27",
+      "title": "Edited files skip size cap before save/refine",
+      "type": "bug",
+      "status": "new",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "GENERATOR",
+      "source": "prompt-store-genui#F1"
+    },
+    {
+      "id": "I28",
+      "title": "Preview drops value of __proto__ variable",
+      "type": "bug",
+      "status": "new",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "BUILDER",
+      "source": "prompt-store-builder#F1"
+    },
+    {
+      "id": "I30",
+      "title": "Preview differs from Copy for U+E000, {{ a",
+      "type": "bug",
+      "status": "new",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "BUILDER",
+      "source": "prompt-store-builder#F3"
+    },
+    {
+      "id": "I32",
+      "title": "Cancel during assistant write leaves orphan pair",
+      "type": "bug",
+      "status": "new",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "GENERATOR",
+      "source": "prompt-store-genui#F2, not reproduced"
+    },
+    {
+      "id": "I33",
+      "title": "Interrupted alert flashes before autostart",
+      "type": "bug",
+      "status": "new",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "GENERATOR",
+      "source": "prompt-store-genui#F3"
+    },
+    {
+      "id": "I34",
+      "title": "BridgeProgress does not focus Cancel button",
+      "type": "bug",
+      "status": "new",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "GENERATOR",
+      "source": "prompt-store-genui leftovers"
+    },
+    {
+      "id": "I35",
+      "title": "Copy disabled without hint on blank render",
+      "type": "enhancement",
+      "status": "new",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "BUILDER",
+      "source": "prompt-store-builder leftovers"
+    },
+    {
+      "id": "I37",
+      "title": "RefineChat panel not collapsible",
+      "type": "enhancement",
+      "status": "new",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "GENERATOR",
+      "source": "prompt-store-genui leftovers"
+    },
+    {
+      "id": "I38",
+      "title": "healthCopy duplicates HealthBadge reasons",
+      "type": "debt",
+      "status": "new",
+      "severity": "trivial",
+      "priority": "P3",
+      "area": "GENERATOR",
+      "source": "prompt-store-genui leftovers"
+    },
+    {
+      "id": "I39",
+      "title": "Router test heading assertion race-prone",
+      "type": "debt",
+      "status": "new",
+      "severity": "trivial",
+      "priority": "P3",
+      "area": "TEST",
+      "source": "prompt-store-genui#F4"
+    },
+    {
+      "id": "I40",
+      "title": "src/main.test.tsx timed out once under load",
+      "type": "debt",
+      "status": "new",
+      "severity": "trivial",
+      "priority": "P3",
+      "area": "TEST",
+      "source": "genui, finish full-run flake"
+    },
+    {
+      "id": "I41",
+      "title": "Four react-refresh lint warnings in generator",
+      "type": "debt",
+      "status": "new",
+      "severity": "trivial",
+      "priority": "P3",
+      "area": "GENERATOR",
+      "source": "genui, finish lint"
+    },
+    {
+      "id": "I42",
+      "title": "Stale test name in generatorFlow test",
+      "type": "debt",
+      "status": "new",
+      "severity": "trivial",
+      "priority": "P3",
+      "area": "TEST",
+      "source": "prompt-store-genui#F5"
+    },
+    {
+      "id": "I43",
+      "title": "Export disabled on any dirty field",
+      "type": "bug",
+      "status": "new",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "EXPORT",
+      "source": "prompt-store-finish, stricter than AC58"
+    },
+    {
+      "id": "I45",
+      "title": "__proto__ path dropped from zip",
+      "type": "bug",
+      "status": "new",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "EXPORT",
+      "source": "prompt-store-finish#F1, security"
+    },
+    {
+      "id": "I46",
+      "title": ".env.example BRIDGE_TOKEN example looks real",
+      "type": "bug",
+      "status": "new",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "SETUP",
+      "source": "prompt-store-finish#F2, security"
+    },
+    {
+      "id": "I47",
+      "title": "Run npm run dev check (AC51, SHA256 guard)",
+      "type": "debt",
+      "status": "new",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "SETUP",
+      "source": "prompt-store-finish, auth-admin-bootstrap qa, notRun"
+    },
+    {
+      "id": "I48",
+      "title": "Bare npx vitest run starts live project",
+      "type": "debt",
+      "status": "new",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "TEST",
+      "source": "prompt-store-finish qa incident"
+    },
+    {
+      "id": "I49",
+      "title": "CI runs twice on PR branches",
+      "type": "debt",
+      "status": "new",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "CI",
+      "source": "prompt-store#F1, infra review"
+    },
+    {
+      "id": "I50",
+      "title": "CI cancel-in-progress also cancels main runs",
+      "type": "debt",
+      "status": "new",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "CI",
+      "source": "prompt-store#F2, infra review"
+    },
+    {
+      "id": "I51",
+      "title": "CI actions pinned by tag, not SHA",
+      "type": "debt",
+      "status": "new",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "CI",
+      "source": "prompt-store#S1, security"
+    },
+    {
+      "id": "I52",
+      "title": "CI checkout leaves GITHUB_TOKEN in .git/config",
+      "type": "debt",
+      "status": "new",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "CI",
+      "source": "prompt-store#S2, security"
+    },
+    {
+      "id": "I53",
+      "title": "DB rollback leaves 0001 schema_migrations row",
+      "type": "debt",
+      "status": "new",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "DB",
+      "source": "release dba N2"
+    },
+    {
+      "id": "I55",
+      "title": "README says dev checks .env, only bridge vars",
+      "type": "debt",
+      "status": "new",
+      "severity": "trivial",
+      "priority": "P3",
+      "area": "DOCS",
+      "source": "release devops, README section 4"
+    },
+    {
+      "id": "I56",
+      "title": "Run npm audit and vite build",
+      "type": "debt",
+      "status": "new",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "SETUP",
+      "source": "release qa, notRun"
+    },
+    {
+      "id": "I57",
+      "title": "Install actionlint, see first GitHub Actions run",
+      "type": "debt",
+      "status": "new",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "CI",
+      "source": "release qa, notRun"
+    },
+    {
+      "id": "I58",
+      "title": "Bare 422 treated as admin exists",
+      "type": "bug",
+      "status": "new",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "SETUP",
+      "source": "auth-admin-bootstrap#F3, security"
+    },
+    {
+      "id": "I59",
+      "title": "getEnv throw leaves auth status loading",
+      "type": "bug",
+      "status": "new",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "AUTH",
+      "source": "auth-admin-bootstrap#F6, review"
+    },
+    {
+      "id": "I60",
+      "title": "Admin email SHA-256 guessable by dictionary",
+      "type": "enhancement",
+      "status": "new",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "AUTH",
+      "source": "auth-admin-bootstrap#F2, accepted local"
+    },
+    {
+      "id": "I61",
+      "title": "Specs still name VITE_ADMIN_EMAIL",
+      "type": "debt",
+      "status": "new",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "DOCS",
+      "source": "auth-admin-bootstrap qa, spec drift"
+    },
+    {
+      "id": "I62",
+      "title": "Scan route lacks single-flight",
+      "type": "bug",
+      "status": "new",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "LIBRARY",
+      "source": "library-catalog#F2, qa run"
+    },
+    {
+      "id": "I63",
+      "title": "Truncated alert always says Too many items",
+      "type": "bug",
+      "status": "new",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "LIBRARY",
+      "source": "library-catalog#F3, qa run"
+    },
+    {
+      "id": "I64",
+      "title": "Quadratic comment regex stalls frontmatter parse",
+      "type": "bug",
+      "status": "new",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "LIBRARY",
+      "source": "library-catalog#F4, qa run"
+    },
+    {
+      "id": "I65",
+      "title": "NUL in scanned description fails whole Sync",
+      "type": "bug",
+      "status": "new",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "LIBRARY",
+      "source": "library-catalog#F5, qa run"
+    },
+    {
+      "id": "I66",
+      "title": "Verify 0002 up-down-up and run rls.live tests (AC5,",
+      "type": "debt",
+      "status": "new",
+      "severity": "major",
+      "priority": "P3",
+      "area": "DB",
+      "source": "library-catalog qa notRun, R14, R17"
+    },
+    {
+      "id": "I67",
+      "title": "Live Generator turn with Library items on real",
+      "type": "debt",
+      "status": "new",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "GENERATOR",
+      "source": "library-catalog qa notRun, R12, R13"
+    },
+    {
+      "id": "I68",
+      "title": "Check scan on real ~/.claude and Claude desktop",
+      "type": "debt",
+      "status": "new",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "LIBRARY",
+      "source": "library-catalog qa notRun, R9, R10"
+    },
+    {
+      "id": "I69",
+      "title": "Library list load-fail and bridge-down live checks",
+      "type": "debt",
+      "status": "new",
+      "severity": "trivial",
+      "priority": "P3",
+      "area": "LIBRARY",
+      "source": "library-catalog qa notRun, AC8, E13"
+    },
+    {
+      "id": "I71",
+      "title": "Quick-add inserts at stale selection range",
+      "type": "bug",
+      "status": "new",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "PROMPTS",
+      "source": "prompts-template-editor F2"
+    },
+    {
+      "id": "I72",
+      "title": "No DB-side size cap on prompts.variables",
+      "type": "debt",
+      "status": "new",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "DB",
+      "source": "prompts-template-editor F3, F4"
+    },
+    {
+      "id": "I73",
+      "title": "Live check hint and e.g. in quick-use dialog",
+      "type": "debt",
+      "status": "new",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "PROMPTS",
+      "source": "prompts-template-editor qa notRun, AC18-AC22"
+    },
+    {
+      "id": "I74",
+      "title": "Live glass check: login, session screen, fallback",
+      "type": "debt",
+      "status": "new",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "UI",
+      "source": "prompts-template-editor qa notRun, AC30-32, E11, E17"
+    },
+    {
+      "id": "I75",
+      "title": "Live check ui-refresh: login, inbox drafts, history rows",
+      "type": "debt",
+      "status": "new",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "UI",
+      "source": "ui-refresh qa notRun"
+    },
+    {
+      "id": "I76",
+      "title": "Live check card star click, focus after failed",
+      "type": "debt",
+      "status": "new",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "PROMPTS",
+      "source": "prompts-quick-use qa notRun, PQU-E1"
+    },
+    {
+      "id": "I77",
+      "title": "Verify 0003 applied as prompt_variables; run live asserts",
+      "type": "debt",
+      "status": "new",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "DB",
+      "source": "prompts-template-editor qa notRun, migration name differs"
+    },
+    {
+      "id": "I78",
+      "title": "Hosted bundle still ships library scan sync mutation",
+      "type": "debt",
+      "status": "new",
+      "severity": "minor",
+      "area": "LIBRARY",
+      "source": "DEPLOY#F1"
+    },
+    {
+      "id": "I79",
+      "title": "CSP connect-src hardcodes Supabase origin",
+      "type": "debt",
+      "status": "new",
+      "severity": "minor",
+      "area": "CI",
+      "source": "DEPLOY#F4"
+    },
+    {
+      "id": "I80",
+      "title": "verifyDist tests skip secret-key and CSP hash checks",
+      "type": "debt",
+      "status": "new",
+      "severity": "minor",
+      "area": "TEST",
+      "source": "DEPLOY#F8"
+    }
+  ]
+}

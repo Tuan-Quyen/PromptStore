@@ -40,7 +40,7 @@ export default defineConfig({
         test: {
           name: 'bridge',
           environment: 'node',
-          include: ['bridge/**/*.test.ts'],
+          include: ['bridge/**/*.test.ts', 'scripts/**/*.test.ts'],
           env: {
             ...fakeEnv,
             // Deliberately shorter than BRIDGE_TOKEN_MIN_LENGTH: never usable as a real token.

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { adminEmailSha256, assertNoForbiddenViteVars, buildServerConfig, findForbiddenViteVars } from '../../vite.config'
+import {
+  adminEmailSha256,
+  assertNoForbiddenViteVars,
+  buildServerConfig,
+  buildViteConfig,
+  findForbiddenViteVars,
+} from '../../vite.config'
 
 // vite.config.ts reads nothing at import; `buildServerConfig` takes a plain object, so the real .env is never touched.
 const TOKEN = 'fake-token-fake-token-fake-token-0123' // 37 chars, test only
@@ -140,5 +146,46 @@ describe('assertNoForbiddenViteVars (F1: Vite serves every VITE_* var to the bro
 
   it('also rejects blank VITE_ variables and similarly named ones', () => {
     expect(findForbiddenViteVars({ VITE_FOO: '', VITE_SUPABASE_URL_X: 'x', MY_VITE_Y: 'y' })).toEqual(['VITE_FOO', 'VITE_SUPABASE_URL_X'])
+  })
+})
+
+describe('buildViteConfig: bridge only for the dev server (ADR-0009)', () => {
+  const publicEnv = { VITE_SUPABASE_URL: 'u', VITE_SUPABASE_PUBLISHABLE_KEY: 'k', ADMIN_EMAIL: 'admin@example.test' }
+
+  it('build without BRIDGE_* env does not throw, sets __BRIDGE_ENABLED__ false and has no server', () => {
+    const config = buildViteConfig({ command: 'build', mode: 'production' }, publicEnv)
+    expect(config.define).toMatchObject({ __BRIDGE_ENABLED__: 'false' })
+    expect(config.server).toBeUndefined()
+  })
+
+  it('build stays hosted even with BRIDGE_* set and in mode development', () => {
+    const config = buildViteConfig({ command: 'build', mode: 'development' }, { ...publicEnv, ...env })
+    expect(config.define).toMatchObject({ __BRIDGE_ENABLED__: 'false' })
+    expect(config.server).toBeUndefined()
+  })
+
+  it('vite preview of a build is hosted too: no bridge, no BRIDGE_* needed', () => {
+    const config = buildViteConfig({ command: 'serve', mode: 'production', isPreview: true }, publicEnv)
+    expect(config.define).toMatchObject({ __BRIDGE_ENABLED__: 'false' })
+    expect(config.server).toBeUndefined()
+  })
+
+  it('dev server enables the bridge and builds the proxy config', () => {
+    const config = buildViteConfig({ command: 'serve', mode: 'development' }, { ...publicEnv, ...env })
+    expect(config.define).toMatchObject({ __BRIDGE_ENABLED__: 'true' })
+    expect(config.server).toMatchObject({ host: 'localhost', port: 5173, strictPort: true })
+  })
+
+  it('dev server still throws naming a missing BRIDGE_* variable', () => {
+    expect(() => buildViteConfig({ command: 'serve', mode: 'development' }, publicEnv)).toThrow('BRIDGE_TOKEN is not set in .env')
+  })
+
+  it('keeps the admin hash define and the VITE_ guard in every mode', () => {
+    expect(buildViteConfig({ command: 'build', mode: 'production' }, publicEnv).define).toMatchObject({
+      'import.meta.env.VITE_ADMIN_EMAIL_SHA256': JSON.stringify(adminEmailSha256(publicEnv)),
+    })
+    expect(() => buildViteConfig({ command: 'build', mode: 'production' }, { ...publicEnv, VITE_ADMIN_PASSWORD: 'x' })).toThrow(
+      'VITE_ADMIN_PASSWORD',
+    )
   })
 })

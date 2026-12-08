@@ -1,0 +1,77 @@
+{
+  "v": 2,
+  "key": "DEPLOY",
+  "slug": "deploy-vercel",
+  "title": "Deploy SPA to Vercel",
+  "status": "done",
+  "pipeline": "infra",
+  "gates": [
+    "code-reviewer",
+    "security"
+  ],
+  "contract": {
+    "scope": "Hosted Vercel build of the SPA against the existing Supabase project: vite build works without BRIDGE_* vars, bridge features off in the build, vercel.json with SPA rewrites and security headers, CI builds, runbook.",
+    "accept": [
+      "vite.config.test.ts: build config without BRIDGE_* env does not throw and sets __BRIDGE_ENABLED__ false",
+      "src: hosted build hides Generator, Inbox, HealthBadge, Library Sync and redirects bridge routes to /prompts (component tests)",
+      "npm run check and npm run build pass with no BRIDGE_* env",
+      "npm run verify:dist passes: no sb_secret_[A-Za-z0-9_-]{16,}, no BRIDGE_TOKEN literal, no plain ADMIN_EMAIL, inline script hash in CSP"
+    ],
+    "out": [
+      "Porting the generator to a server function",
+      "Tunnel to the local bridge",
+      "A separate Supabase prod project",
+      "Applying any migration",
+      "Creating the Vercel project, env vars or pushing (user does or OKs)"
+    ]
+  },
+  "tickets": [
+    {
+      "id": "DEPLOY-T1",
+      "title": "Vercel config and CI build",
+      "owner": "devops",
+      "status": "done",
+      "files": [
+        "vercel.json",
+        ".github/workflows/ci.yml",
+        "package.json",
+        "scripts/verifyDist.ts"
+      ],
+      "closed": "2026-12-08"
+    },
+    {
+      "id": "DEPLOY-T2",
+      "title": "Bridge off in hosted build",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "vite.config.ts",
+        "src/",
+        "vitest.config.ts"
+      ],
+      "closed": "2026-12-08"
+    }
+  ],
+  "decisions": [
+    {
+      "date": "2026-12-09",
+      "by": "user",
+      "text": "OK, làm theo đề xuất — option (a) hide bridge features in prod; reuse Supabase project prompt-store; no migrations; never supabase db push; ADR-0009; env Production-only VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY, ADMIN_EMAIL; never SUPABASE_SECRET_KEY"
+    },
+    {
+      "date": "2026-12-09",
+      "by": "user",
+      "text": "OK, build — devops proposal and ADR-0009 approved; sb_secret_ AC becomes pattern-based"
+    },
+    {
+      "date": "2026-12-09",
+      "by": "user",
+      "text": "Sửa F2 F3 F7"
+    }
+  ],
+  "suggest": [
+    "devops",
+    "writer"
+  ],
+  "closed": "2026-12-08"
+}

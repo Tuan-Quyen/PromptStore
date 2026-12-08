@@ -1,0 +1,120 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+// Hosted build (ADR-0009): `__BRIDGE_ENABLED__` is false. `routes` and `NAV_GROUPS` read it at import, so every
+// module is imported fresh after the stub, all in one batch so the mocked Supabase is the same instance.
+vi.mock('@/lib/supabase', async () => ({ supabase: (await import('@/features/auth/fakeSupabase')).fakeSupabase }))
+const libraryRows = vi.hoisted(() => ({ current: [] as unknown[] }))
+vi.mock('@/features/library/api', () => ({
+  list: vi.fn(async () => libraryRows.current),
+  removeItem: vi.fn(),
+  syncLibrary: vi.fn(),
+}))
+vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() }, Toaster: () => null }))
+
+async function load(bridge: boolean) {
+  vi.stubGlobal('__BRIDGE_ENABLED__', bridge)
+  vi.resetModules()
+  const [{ routes }, { Providers }, auth, cats] = await Promise.all([
+    import('./router'),
+    import('./providers'),
+    import('@/features/auth/fakeSupabase'),
+    import('@/features/categories/fakeCategoriesDb'),
+  ])
+  auth.fakeSupabase.reset()
+  cats.createFakeCategoriesDb().install()
+  auth.fakeSupabase.initialSession = auth.makeSession(auth.ADMIN_EMAIL)
+  return {
+    render(url: string) {
+      const router = createMemoryRouter(routes, { initialEntries: [url] })
+      render(
+        <Providers>
+          <RouterProvider router={router} />
+        </Providers>,
+      )
+      return { where: () => `${router.state.location.pathname}${router.state.location.search}` }
+    },
+  }
+}
+
+const nav = () => screen.getByRole('navigation', { name: 'Main' })
+const fetchMock = vi.fn(async () => new Response('{}', { headers: { 'Content-Type': 'application/json' } }))
+
+beforeEach(() => {
+  libraryRows.current = []
+  document.cookie = 'sidebar_state=; max-age=0; path=/'
+  fetchMock.mockClear()
+  vi.stubGlobal('fetch', fetchMock)
+})
+afterEach(() => vi.unstubAllGlobals())
+
+describe('hosted build: bridge features are off', () => {
+  it('the sidebar has no Inbox, Generator or Generator history, and no bridge badge', async () => {
+    const app = await load(false)
+    app.render('/prompts')
+    await screen.findByRole('link', { name: 'Engineer' })
+    const labels = within(nav()).getAllByRole('link').map((l) => l.textContent)
+    expect(labels).toContain('Library')
+    expect(labels).not.toContain('Inbox')
+    expect(labels).not.toContain('Generator')
+    expect(labels).not.toContain('Generator history')
+    expect(screen.queryByText(/Bridge|Checking…/)).not.toBeInTheDocument()
+  })
+
+  it('makes no /api request (no health poll)', async () => {
+    const app = await load(false)
+    app.render('/prompts')
+    await screen.findByRole('link', { name: 'Engineer' })
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it.each(['/generator', '/generator/history', '/generator/some-session-id', '/inbox'])(
+    '%s redirects to /prompts',
+    async (url) => {
+      const app = await load(false)
+      const { where } = app.render(url)
+      await waitFor(() => expect(where()).toBe('/prompts'))
+      expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('All prompts')
+    },
+  )
+
+  it('Library has no Sync button, in the header or the empty state, and no Sync hint', async () => {
+    const app = await load(false)
+    app.render('/library')
+    expect(await screen.findByRole('heading', { name: 'Nothing synced yet' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^sync/i })).not.toBeInTheDocument()
+    expect(screen.queryByText(/Sync reads/)).not.toBeInTheDocument()
+  })
+})
+
+describe('hosted build: Library is read-only', () => {
+  it('a missing item offers no Remove', async () => {
+    libraryRows.current = [
+      { id: 'i1', type: 'skill', name: 'old-skill', plugin: '', marketplace: '', description: null, transport: null, details: {}, missing: true, last_seen_at: new Date().toISOString() },
+    ]
+    const app = await load(false)
+    app.render('/library?item=i1')
+    expect((await screen.findAllByText('Not found on last sync')).length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: /^remove/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^sync/i })).not.toBeInTheDocument()
+  })
+})
+
+describe('dev build: bridge features stay on', () => {
+  it('shows Inbox, Generator, Generator history and the health badge', async () => {
+    const app = await load(true)
+    app.render('/prompts')
+    await screen.findByRole('link', { name: 'Engineer' })
+    const labels = within(nav()).getAllByRole('link').map((l) => l.textContent)
+    expect(labels).toEqual(expect.arrayContaining(['Inbox', 'Generator', 'Generator history']))
+    expect(await screen.findByRole('button', { name: /Bridge|Checking/ })).toBeInTheDocument()
+  })
+
+  it('/generator renders the generator page, not a redirect', async () => {
+    const app = await load(true)
+    const { where } = app.render('/generator')
+    expect(await screen.findByRole('heading', { level: 1 })).not.toHaveTextContent('All prompts')
+    expect(where()).toBe('/generator')
+  })
+})

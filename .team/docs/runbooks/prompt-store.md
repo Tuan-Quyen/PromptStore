@@ -1,6 +1,7 @@
 # Runbook: Prompt Store
 
 Local-only app (Vite + Hono bridge + Supabase cloud). There is no deploy target: "release" means a git tag, "rollback" means checking out an earlier tag.
+Hosted Vercel build (SPA without the bridge): see `deploy-vercel.md` in this folder.
 Commands below are for the operator to run. Every statement was checked against the repo files named in it.
 
 ## 1. Local setup and run

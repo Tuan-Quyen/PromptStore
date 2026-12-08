@@ -2,6 +2,10 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 import { afterEach, vi } from 'vitest'
 
+// Tests run the dev (bridge) build by default; hosted tests stub it to false (vite.config.ts defines it in real builds).
+// Assigned, not stubbed, so `vi.unstubAllGlobals()` restores it to true.
+;(globalThis as { __BRIDGE_ENABLED__?: boolean }).__BRIDGE_ENABLED__ = true
+
 afterEach(() => {
   cleanup()
   vi.unstubAllEnvs()

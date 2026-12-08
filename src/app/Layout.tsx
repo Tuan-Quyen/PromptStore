@@ -118,7 +118,7 @@ export function Layout() {
         </SidebarContent>
         <SidebarFooter className="border-t border-sidebar-border pt-2">
           <div className="flex items-center justify-between gap-1">
-            <HealthBadge />
+            {__BRIDGE_ENABLED__ ? <HealthBadge /> : <span />}
             <ThemeToggle />
           </div>
           <div className="flex items-center justify-between gap-2 group-data-[collapsible=icon]:justify-center">

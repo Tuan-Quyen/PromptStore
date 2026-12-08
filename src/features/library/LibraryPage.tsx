@@ -185,7 +185,7 @@ export function LibraryPage() {
                 )}
               </span>
             )}
-            {!empty && <SyncButton pending={sync.isPending} onClick={() => void runSync()} />}
+            {__BRIDGE_ENABLED__ && !empty && <SyncButton pending={sync.isPending} onClick={() => void runSync()} />}
           </>
         }
       />
@@ -231,16 +231,18 @@ export function LibraryPage() {
           <EmptyState
             icon={LibraryIcon}
             title="Nothing synced yet"
-            hint="Sync reads the plugins, skills and MCP servers in ~/.claude."
+            hint={__BRIDGE_ENABLED__ ? 'Sync reads the plugins, skills and MCP servers in ~/.claude.' : undefined}
             action={
-              <div className="flex flex-col items-center gap-2">
-                <SyncButton pending={sync.isPending} onClick={() => void runSync()} />
-                {sync.isPending && (
-                  <p role="status" className="text-sm text-muted-foreground tabular-nums">
-                    Reading ~/.claude… {elapsed} s
-                  </p>
-                )}
-              </div>
+              __BRIDGE_ENABLED__ ? (
+                <div className="flex flex-col items-center gap-2">
+                  <SyncButton pending={sync.isPending} onClick={() => void runSync()} />
+                  {sync.isPending && (
+                    <p role="status" className="text-sm text-muted-foreground tabular-nums">
+                      Reading ~/.claude… {elapsed} s
+                    </p>
+                  )}
+                </div>
+              ) : undefined
             }
           />
         )}

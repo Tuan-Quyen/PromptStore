@@ -140,15 +140,18 @@ export function LibraryDetail({ selectedId, rows, onSelect, onClear }: Props) {
           <AlertTitle>Not found on last sync</AlertTitle>
           <AlertDescription className="gap-3">
             <p>Prompts that use it keep their text.</p>
-            <div>
-              <RemoveItemDialog
-                row={row}
-                childCount={children.length}
-                onRemoved={(id) => {
-                  if (id === selectedId) onClear()
-                }}
-              />
-            </div>
+            {/* Hosted (ADR-0009): the Library is read-only. */}
+            {__BRIDGE_ENABLED__ && (
+              <div>
+                <RemoveItemDialog
+                  row={row}
+                  childCount={children.length}
+                  onRemoved={(id) => {
+                    if (id === selectedId) onClear()
+                  }}
+                />
+              </div>
+            )}
           </AlertDescription>
         </Alert>
       )}

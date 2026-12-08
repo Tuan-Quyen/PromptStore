@@ -24,6 +24,22 @@ const generatorSessionRoute = {
 }
 
 /**
+ * Bridge screens (Generator, Inbox) exist only when `__BRIDGE_ENABLED__`; in a hosted build (ADR-0009) the constant is
+ * false, the bundler drops them with their `/api` code, and those paths redirect to the prompt list.
+ */
+const bridgeRoutes: RouteObject[] = __BRIDGE_ENABLED__
+  ? [
+      { path: 'inbox', element: <InboxPage /> },
+      { path: 'generator', element: <IdeaPage /> },
+      { path: 'generator/history', element: <HistoryPage /> },
+      { path: 'generator/:sessionId', ...generatorSessionRoute },
+    ]
+  : ['inbox', 'generator', 'generator/history', 'generator/:sessionId'].map((path) => ({
+      path,
+      element: <Navigate to="/prompts" replace />,
+    }))
+
+/**
  * Route table, exported so tests can run it under a memory router. `/` is a protected index route to
  * `/prompts` (PROM-AC1); `/login` and `*` are public.
  * `/prompts/new` and `/prompts/:id` are the prompt editor (PROM-T10); `/library?item=<id>` is the Library (LIB-T7),
@@ -48,10 +64,7 @@ export const routes: RouteObject[] = [
           { path: 'prompts/new', ...promptEditorRoute },
           { path: 'prompts/:id', ...promptEditorRoute },
           { path: 'library', element: <LibraryPage /> },
-          { path: 'inbox', element: <InboxPage /> },
-          { path: 'generator', element: <IdeaPage /> },
-          { path: 'generator/history', element: <HistoryPage /> },
-          { path: 'generator/:sessionId', ...generatorSessionRoute },
+          ...bridgeRoutes,
         ],
       },
     ],
