@@ -58,7 +58,7 @@ Never `supabase db push` with this repo: the remote history uses timestamp versi
 
 Removing the old rows: on the Library page, Select all then Delete (irreversible; prompt refs show "missing" until the item is added again, then resolve with no prompt edit).
 - Legacy rows have `marketplace <> ''`: delete an old item in the UI before re-adding it with Add item, else a duplicate row appears.
-- Legacy `type = 'plugin'` rows are hidden in the UI, so they cannot be deleted there, and they still count toward the 500 cap. If any exist, the user may run, by hand and scoped to their own id: `delete from public.library_items where type = 'plugin' and user_id = '<id>';` (the SQL editor bypasses RLS, so the `user_id` filter is mandatory).
+- Legacy `type = 'plugin'` rows are hidden in the UI, so they cannot be deleted there. They do not count toward the 500 cap (checked in the browser against the loaded list, which excludes plugin rows) and are harmless clutter. To remove them anyway, the user may run, by hand and scoped to their own id: `delete from public.library_items where type = 'plugin' and user_id = '<id>';` (the SQL editor bypasses RLS, so the `user_id` filter is mandatory).
 - Optional reference only: `supabase/rollback/0004_library_sync_prune.down.sql` restores the 0002 function body (re-apply `0004_library_sync_prune.sql` to undo). Not needed.
 
 Not run: `npm run test:live` (test accounts A/B), which now also covers the Add item merge upsert (same id on re-save; a forged `user_id` fails with 42501) and the import, through real PostgREST. `TODO(verify)`: the import's `upsert ... ignoreDuplicates` with the defaulted `user_id` on the live project.

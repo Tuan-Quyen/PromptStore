@@ -4,11 +4,8 @@
   "slug": "library-manual-list",
   "area": "LIBRARY",
   "title": "Library as a user-managed list with import",
-  "status": "blocked",
+  "status": "done",
   "pipeline": "feature",
-  "step": "6 — fix round 2 (non-blocking findings)",
-  "next": "User changed Add item: type + dropped file, no form; MCP tools via bridge. ba updates requirements, architect designs, plan to the user, then build. Database steps still pending.",
-  "round": 2,
   "gates": [
     "code-reviewer",
     "security",
@@ -37,7 +34,7 @@
       "id": "LMAN-T1",
       "title": "Live RLS tests for plain insert and import",
       "owner": "dba",
-      "status": "doing",
+      "status": "done",
       "files": [
         "supabase/tests/rls.live.test.ts"
       ],
@@ -49,15 +46,14 @@
         "LMAN-E2",
         "LMAN-E3"
       ],
-      "desc": "Replace sync cases with own-row insert/update/delete, other user blocked, 23505 duplicate, ignoreDuplicates returns new rows, command without plugin 23514. Throwaway DB only; no migration.",
       "group": "db",
-      "built": true
+      "closed": "2026-12-09"
     },
     {
       "id": "LMAN-T2",
       "title": "Shared contracts: item draft, slim scan shape",
       "owner": "developer",
-      "status": "doing",
+      "status": "done",
       "files": [
         "shared/library.ts",
         "shared/library.test.ts",
@@ -71,15 +67,14 @@
         "LMAN-AC14",
         "LMAN-AC20"
       ],
-      "desc": "Add LibraryItemDraft; shrink strict ScannedItem/ScanResponse; drop plugin/scope types and extraPluginDirs. Keep LIBRARY_NAME, refKey, referenceText, PromptRef.",
       "group": "shared",
-      "built": true
+      "closed": "2026-12-09"
     },
     {
       "id": "LMAN-T3",
       "title": "Bridge: user-scope scan reader",
       "owner": "developer",
-      "status": "doing",
+      "status": "done",
       "files": [
         "bridge/src/library/scan.ts",
         "bridge/src/library/scan.test.ts",
@@ -101,15 +96,14 @@
         "LMAN-E4",
         "LMAN-E5"
       ],
-      "desc": "Rewrite scan.ts to user scope only (≤400 lines); delete enabled, dedupe and old tests; app.ts calls scanLibrary({ claudeHome }); unreadable source goes to skipped.",
       "group": "a",
-      "built": true
+      "closed": "2026-12-09"
     },
     {
       "id": "LMAN-T4",
       "title": "Bridge: drop extraPluginDirs from config and settings",
       "owner": "developer",
-      "status": "doing",
+      "status": "done",
       "files": [
         "bridge/src/config.ts",
         "bridge/src/config.test.ts",
@@ -122,15 +116,14 @@
       "acs": [
         "LMAN-AC20"
       ],
-      "desc": "Remove extraPluginDirs; the loader ignores the old key in an existing .data/bridge.json (no failure, not written back). Test with a file that still holds it.",
       "group": "b",
-      "built": true
+      "closed": "2026-12-09"
     },
     {
       "id": "LMAN-T5",
       "title": "Client data layer: api, model, hooks",
       "owner": "developer",
-      "status": "doing",
+      "status": "done",
       "files": [
         "src/features/library/api.ts",
         "src/features/library/api.test.ts",
@@ -150,15 +143,14 @@
         "LMAN-AC17",
         "LMAN-AC22"
       ],
-      "desc": "Add addItem, updateItem, importItems (upsert ignoreDuplicates), plain removeItems; flat three-section view; refStatus by refKey. Delete syncLibrary, keepScopes, childrenOf, useSyncLibrary.",
       "group": "a",
-      "built": true
+      "closed": "2026-12-09"
     },
     {
       "id": "LMAN-T6",
       "title": "Add/edit item form dialog",
       "owner": "developer",
-      "status": "doing",
+      "status": "done",
       "files": [
         "src/features/library/ItemFormDialog.tsx",
         "src/features/library/ItemFormDialog.test.tsx"
@@ -176,15 +168,14 @@
         "LMAN-E1",
         "LMAN-E8"
       ],
-      "desc": "Form with type, name, plugin, description; Zod field messages; 23505 shows Already in the list; keeps input on failure; rename hint; 500 cap refusal.",
       "group": "b",
-      "built": true
+      "closed": "2026-12-09"
     },
     {
       "id": "LMAN-T7",
       "title": "Import dialog and bridge scan client",
       "owner": "developer",
-      "status": "doing",
+      "status": "done",
       "files": [
         "src/features/library/ImportDialog.tsx",
         "src/features/library/ImportDialog.test.tsx",
@@ -205,15 +196,14 @@
         "LMAN-E3",
         "LMAN-E6"
       ],
-      "desc": "Tick list grouped by type then plugin, search, existing items disabled, cap check, Bridge unreachable with Retry and Cancel. bridge.ts parses the new ScanResponse.",
       "group": "b",
-      "built": true
+      "closed": "2026-12-09"
     },
     {
       "id": "LMAN-T8",
       "title": "Remove Not found and plugin tree from views",
       "owner": "developer",
-      "status": "doing",
+      "status": "done",
       "files": [
         "src/features/library/LibraryList.tsx",
         "src/features/library/LibraryList.test.tsx",
@@ -234,15 +224,14 @@
         "LMAN-AC23",
         "LMAN-AC24"
       ],
-      "desc": "Drop Not found badge/alert, scopes and source lines, plugin tree, children text; Detail gets an Edit button. Picker shows no missing items.",
       "group": "b",
-      "built": true
+      "closed": "2026-12-09"
     },
     {
       "id": "LMAN-T9",
       "title": "Library page: remove Sync, add Add and Import",
       "owner": "developer",
-      "status": "blocked",
+      "status": "done",
       "files": [
         "src/features/library/LibraryPage.tsx",
         "src/features/library/LibraryPage.test.tsx"
@@ -264,15 +253,14 @@
         "LMAN-AC21",
         "LMAN-E10"
       ],
-      "desc": "Remove Sync, last synced, warnings. Add Add item and Import from Claude (bridge build only, behind __BRIDGE_ENABLED__); empty state; keep Select-all and SelectionBar wiring.",
       "group": "c",
-      "built": false
+      "closed": "2026-12-09"
     },
     {
       "id": "LMAN-T10",
       "title": "Settings: no extra folders field",
       "owner": "developer",
-      "status": "doing",
+      "status": "done",
       "files": [
         "src/features/settings/BridgeConnectDialog.tsx",
         "src/features/settings/BridgeConnectDialog.test.tsx"
@@ -283,15 +271,14 @@
       "acs": [
         "LMAN-AC20"
       ],
-      "desc": "At HEAD no folder field exists. Add a test: no extra folders, Choose folder or Add path in Settings; change code only if one remains.",
       "group": "a",
-      "built": true
+      "closed": "2026-12-09"
     },
     {
       "id": "LMAN-T11",
       "title": "Shared file parsers; scan reuses them",
       "owner": "developer",
-      "status": "doing",
+      "status": "done",
       "files": [
         "shared/libraryFiles.ts",
         "shared/libraryFiles.test.ts",
@@ -310,15 +297,14 @@
         "LMAN-AC37",
         "LMAN-E8"
       ],
-      "desc": "Move frontmatter parsing and item builders to shared/libraryFiles.ts; add drop/repo cap constants; delete bridge frontmatter files; scan.test.ts stays green.",
       "group": "n",
-      "built": true
+      "closed": "2026-12-09"
     },
     {
       "id": "LMAN-T12",
       "title": "Save as merge upsert; classify",
       "owner": "developer",
-      "status": "doing",
+      "status": "done",
       "files": [
         "src/features/library/api.ts",
         "src/features/library/api.test.ts",
@@ -337,15 +323,14 @@
         "LMAN-E3",
         "LMAN-E4"
       ],
-      "desc": "Add classify (New/Update/Unchanged/Invalid, null never overwrites); saveItems one upsert without ignoreDuplicates; useSaveItems replaces addItem/updateItem hooks; checkRoom counts New only.",
       "group": "n",
-      "built": true
+      "closed": "2026-12-09"
     },
     {
       "id": "LMAN-T13",
       "title": "CSP allows GitHub hosts",
       "owner": "devops",
-      "status": "doing",
+      "status": "done",
       "files": [
         "vercel.json"
       ],
@@ -354,15 +339,14 @@
         "LMAN-AC18",
         "LMAN-AC35"
       ],
-      "desc": "Add https://api.github.com and https://raw.githubusercontent.com to CSP connect-src only; nothing else in the header changes.",
       "group": "a",
-      "built": true
+      "closed": "2026-12-09"
     },
     {
       "id": "LMAN-T14",
       "title": "Live test: merge upsert",
       "owner": "dba",
-      "status": "doing",
+      "status": "done",
       "files": [
         "supabase/tests/rls.live.test.ts"
       ],
@@ -371,15 +355,14 @@
         "LMAN-AC30",
         "LMAN-E1"
       ],
-      "desc": "Add live case: upsert updates own row with same id; other user's row untouched. Written only; the user runs npm run test:live.",
       "group": "a",
-      "built": true
+      "closed": "2026-12-09"
     },
     {
       "id": "LMAN-T15",
       "title": "Drop reader and item builders",
       "owner": "developer",
-      "status": "doing",
+      "status": "done",
       "files": [
         "src/features/library/dropFiles.ts",
         "src/features/library/dropFiles.test.ts",
@@ -400,15 +383,14 @@
         "LMAN-E7",
         "LMAN-E8"
       ],
-      "desc": "Dropped files or folder to VFile list with size, entry and depth caps; build skill, plugin and .mcp.json candidates (names only, never run).",
       "group": "b",
-      "built": true
+      "closed": "2026-12-09"
     },
     {
       "id": "LMAN-T16",
       "title": "GitHub reader: every plugin in repo",
       "owner": "developer",
-      "status": "doing",
+      "status": "done",
       "files": [
         "src/features/library/github.ts",
         "src/features/library/github.test.ts"
@@ -420,15 +402,14 @@
         "LMAN-AC35",
         "LMAN-AC36"
       ],
-      "desc": "Repo URL to plugin sources: two API calls, capped raw files, no credentials, abort on close, one message per failure.",
       "group": "b",
-      "built": true
+      "closed": "2026-12-09"
     },
     {
       "id": "LMAN-T17",
       "title": "Add dialog; remove form and Edit",
       "owner": "developer",
-      "status": "doing",
+      "status": "done",
       "files": [
         "src/features/library/ItemTickList.tsx",
         "src/features/library/ItemTickList.test.tsx",
@@ -457,15 +438,14 @@
         "LMAN-AC42",
         "LMAN-AC44"
       ],
-      "desc": "One Add dialog: type switch, drop zone, URL fetch, tick-list preview, Add N items. Remove ItemFormDialog and Edit; share ItemTickList with Import.",
       "group": "d",
-      "built": true
+      "closed": "2026-12-09"
     },
     {
       "id": "LMAN-T18",
       "title": "List filters, plugin chips, plugin tag",
       "owner": "developer",
-      "status": "todo",
+      "status": "done",
       "files": [
         "src/features/library/model.ts",
         "src/features/library/model.test.ts",
@@ -474,14 +454,18 @@
         "src/features/library/LibraryPage.tsx",
         "src/features/library/LibraryPage.test.tsx"
       ],
-      "depends": ["LMAN-T17"],
-      "acs": ["LMAN-AC47", "LMAN-AC48", "LMAN-AC49"],
-      "desc": "Type filter All/Commands/Skills/MCP, multi-select plugin chips, plugin tag on every row with a plugin.",
-      "group": "e"
+      "depends": [
+        "LMAN-T17"
+      ],
+      "acs": [
+        "LMAN-AC47",
+        "LMAN-AC48",
+        "LMAN-AC49"
+      ],
+      "group": "e",
+      "closed": "2026-12-09"
     }
   ],
-  "findings": [],
-  "questions": [],
   "decisions": [
     {
       "date": "2026-12-09",
@@ -524,25 +508,9 @@
       "text": "Plan T11+ approved with: \"Duyệt, MCP chỉ lấy tên\" — no bridge route that runs a server; MCP = name + transport from the file, same on local and hosted (replaces the earlier \"Bridge chạy server lấy tools\"). GitHub repo with several plugins: \"Đọc mọi plugin trong repo\" (list them to tick)."
     }
   ],
-  "notes": [
-    "Supersedes LPROJ (dropped) and LFOLD (removed, npm run check green, 2219 tests). Aim: less complexity; prefer deleting code and rules over adding.",
-    "Migrations: never supabase db push; connector or SQL editor, only on the user's OK; no agent applies. T1 runs on a throwaway local DB; if it finds a migration is needed, that is a finding for the user.",
-    "User-run, no ticket: rollback of 0004 and delete of the 42 library_items rows (after the new build runs). Exact SQL is in the system design.",
-    "Docs after the gates (writer): README, CHANGELOG, runbook, ARCHITECTURE minus LFOLD text, keep the 0004-live and never-db-push facts; mark ADR-0012/13/14 and LFOLD/LPROJ specs superseded.",
-    "Undecided raw idea, ask, do not build: per-project label for skills/plugins installed inside a project (prompts not shared across projects). Build one ticket per message."
-  ],
   "suggest": [
     "devops",
     "writer"
   ],
-  "verdicts": {
-    "security": {
-      "v": "PASS",
-      "round": 0
-    },
-    "code-reviewer": {
-      "v": "PASS",
-      "round": 2
-    }
-  }
+  "closed": "2026-12-09"
 }
