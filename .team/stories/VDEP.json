@@ -1,0 +1,71 @@
+{
+  "v": 2,
+  "key": "VDEP",
+  "slug": "deploy-vercel-branch-filter",
+  "area": "DEPLOY",
+  "title": "Vercel builds master without system env",
+  "status": "doing",
+  "pipeline": "infra",
+  "step": "1 — devops build",
+  "next": "devops replaces ignoreCommand with git.deploymentEnabled master-only; then checks, code-reviewer, commit and push",
+  "round": 1,
+  "findings": [
+    {
+      "id": "F1",
+      "title": "\"*\" does not block branches with /",
+      "by": "code-reviewer",
+      "severity": "major",
+      "blocking": true,
+      "status": "fixed",
+      "test": "node -e \"console.log(require('minimatch').minimatch('feat/x','*'))\" -> false",
+      "owner": "VDEP-T1",
+      "file": "vercel.json",
+      "detail": "Use \"**\": false; update runbook sections 1 and 6 to match."
+    }
+  ],
+  "contract": {
+    "scope": "vercel.json: drop ignoreCommand (reads VERCEL_GIT_COMMIT_REF, empty with system env off, so every build is skipped); restrict Git deploys to master with git.deploymentEnabled; update deploy-vercel.md.",
+    "accept": [
+      "vercel.json has no ignoreCommand and git.deploymentEnabled allows master only (JSON parse check)",
+      "npm run build && npm run verify:dist pass locally",
+      "Vercel production deployment of master reaches READY"
+    ],
+    "out": [
+      "Re-enabling autoExposeSystemEnvs",
+      "Changing the VITE_* guard in vite.config.ts",
+      "Custom domain, Supabase dashboard settings"
+    ]
+  },
+  "tickets": [
+    {
+      "id": "VDEP-T1",
+      "title": "Branch filter via git.deploymentEnabled",
+      "owner": "devops",
+      "status": "doing",
+      "files": [
+        "vercel.json",
+        ".team/docs/runbooks/deploy-vercel.md"
+      ],
+      "built": true
+    }
+  ],
+  "gates": [
+    "code-reviewer"
+  ],
+  "decisions": [
+    {
+      "date": "2026-12-10",
+      "by": "user",
+      "text": "Dùng git.deploymentEnabled"
+    }
+  ],
+  "suggest": [
+    "devops"
+  ],
+  "verdicts": {
+    "code-reviewer": {
+      "v": "PASS",
+      "round": 1
+    }
+  }
+}

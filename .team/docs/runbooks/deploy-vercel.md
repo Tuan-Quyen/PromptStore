@@ -7,7 +7,7 @@ Every step marked **[user]** is an outward action: the user does it or gives an 
 
 - Build command (`vercel.json`): `npm run build && npm run verify:dist`; install `npm ci`; output `dist`; framework `vite`. Node `24.x` (`package.json` `engines`; CI reads `.nvmrc`, which holds `24`).
 - `vite build` does not need `BRIDGE_*`: `vite.config.ts` builds the `server` block only for `vite` dev (`command === 'serve'`, not preview) and sets `__BRIDGE_ENABLED__` false for builds.
-- Build only for `master`: `ignoreCommand` is `test "$VERCEL_GIT_COMMIT_REF" != "master"`, so a push to any other branch skips the build.
+- Build only for `master`: `vercel.json` has `git.deploymentEnabled` = `{"master": true, "**": false}` (minimatch globs; `**` also matches branch names containing `/`, `*` would not; a branch matching any `true` rule deploys, so `master` deploys and every other branch gets no deployment). There is no `ignoreCommand`: it read `VERCEL_GIT_COMMIT_REF`, which is empty when system env exposure is off (step 3.5), so `test` returned 0 and Vercel cancelled every build (dpl_AJjcFYFyfW7EfFsXjFKUVozomKvL, 2026-12-10).
 - `vite.config.ts` fails the build if any `VITE_*` variable other than `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` or Vite's own internal names is in the environment. The error names the variable, not its value.
 - No admin value is built in: the admin gate is the account role `app_metadata.role = "admin"` (ADR-0011), set by `npm run admin:create` run locally. A hosted sign-in works only for an account that has the role.
 - The CSP `connect-src` in `vercel.json` is pinned to one Supabase project host. The hosted site can connect to that project only; a browser-side Supabase connection to another host is blocked by the CSP.
@@ -42,7 +42,7 @@ Verify: the sign-up toggle reads off; the redirect list shows both origins.
 
 4. Never add `SUPABASE_SECRET_KEY`, `ADMIN_PASSWORD`, `ADMIN_EMAIL`, any `BRIDGE_*` or any `LIVE_TEST_*` variable. `ADMIN_EMAIL` is not needed on Vercel any more.
    Before the first hosted sign-in, run `npm run admin:create` once from a local checkout so the admin account has the role (see `prompt-store.md`).
-5. Untick "Automatically expose System Environment Variables". `[assumption, verify on first build]` Vercel would otherwise expose `VITE_VERCEL_*`-style names that the `VITE_*` guard in `vite.config.ts` rejects, failing the build. If the first build fails on a `VITE_VERCEL_*` name, this is the cause.
+5. Untick "Automatically expose System Environment Variables" (project `autoExposeSystemEnvs: false`). Vercel would otherwise expose `VITE_VERCEL_*` names that the `VITE_*` guard in `vite.config.ts` rejects, failing the build `[assumption, not tested with it on]`. Observed 2026-12-10: with it off, `VERCEL_GIT_*` variables are empty in the build, so never branch on them in `vercel.json` or build scripts; use `git.deploymentEnabled`.
 6. Deploy. Then return to step 1, item 3, with the production host.
 
 ## 3. What `verify:dist` checks, and what to do on failure
@@ -108,7 +108,7 @@ First deploy that must be undone: Vercel > Settings > Domains > remove the domai
 - **Rotate the publishable key:** rotate in Supabase (Project Settings > API Keys), update `VITE_SUPABASE_PUBLISHABLE_KEY` in Vercel (Production), then redeploy (the key is baked in at build time; env edits alone do not change a built deployment) and run section 4. Update the local `.env` too.
 - **Change the Supabase URL:** same pattern, update Vercel env and redeploy. A new Supabase host also needs the `connect-src` host in `vercel.json` changed (finding F4: it can drift from `VITE_SUPABASE_URL`).
 - **Redeploy without a code change:** Vercel > Deployments > Redeploy.
-- **Builds for other branches** are skipped by `ignoreCommand`.
+- **Builds for other branches** get no deployment: `git.deploymentEnabled` in `vercel.json` allows `master` only. To preview another branch, add its name with `true` there (or deploy it with the Vercel CLI).
 
 ## 7. Hosted limits
 
