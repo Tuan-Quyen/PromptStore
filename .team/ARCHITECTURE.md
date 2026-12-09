@@ -8,8 +8,7 @@
 - Web app for one admin to store, categorise, template and generate prompts, Claude Code skills, plugins and MCP configs (`.team/PRODUCT.md`).
 - Two run modes, one Supabase project: local dev (full app with the bridge) and a hosted Vercel build with bridge features off (ADR-0009).
 - Browser talks to Supabase cloud (Auth, Postgres + RLS) and, in local dev only, directly to a local Hono bridge running the Claude Code CLI headless (CORS, URL + bearer token paired in Settings; ADR-0010).
-- Connection values are runtime, not env: Supabase URL + publishable key in browser `localStorage` (build `VITE_SUPABASE_*` as default; ADR-0011); bridge port/token/origin in `.data/bridge.json`.
-- Stack: ADR-0001.
+- Connection values are runtime, not env: Supabase URL + publishable key in browser `localStorage` (build `VITE_SUPABASE_*` as default; ADR-0011); bridge port/token/origin in `.data/bridge.json`. Stack: ADR-0001.
 
 ```
 Local dev (vite serve on localhost:DEV_SERVER_PORT, strictPort, __BRIDGE_ENABLED__ = true)
@@ -34,6 +33,7 @@ Browser (Vercel origin) ── supabase-js ────────────�
 | prompts/template | `template.ts:parseTemplate` / `renderTemplate` pure functions, `variableMeta.ts` (Hint/Example), preview, variable form (ADR-0008) | pure TS | `src/features/prompts/template/` |
 | categories | Sidebar, CRUD dialogs, `ensure_default_categories` call after login | TanStack Query | `src/features/categories/` |
 | generator | Idea form, Library picker, clarify rounds, result view/preview, refine chat, save to store, history page | TanStack Query | `src/features/generator/` |
+| inbox | Drafts from `npm run prompt:send` or an intent (bridge), saved to prompts or discarded; dev build only, polled every 15 s | TanStack Query | `src/features/inbox/` |
 | Shared | `shared/generator/`: Zod schemas, safe-path rule, single-file `checkFiles` / `mainContent`, JSON Schema; `library.ts`, `inbox.ts`, `bridgeSettings.ts`, `allowedOrigin.ts`, `constants.ts` | Zod 4 | `shared/` |
 | Bridge | Config file, guard chain + CORS, `/api/health`, generator, inbox, library scan, settings, Claude runner, prompt templates | Hono, `@hono/node-server`, `child_process` | `bridge/src/` |
 | library | Catalog page, Sync, bulk delete, picker + ref chips (§ Library) | TanStack Query | `src/features/library/` |
@@ -170,7 +170,7 @@ Catalog of the admin's Claude Code plugins (with their commands, skills, MCP ser
 | 0005 | Category invariants enforced in Postgres | accepted |
 | 0006 | Read-only Library scan route on the bridge | accepted |
 | 0007 | Fresh-start schema, Library table and prompt refs as jsonb | accepted |
-| 0008 | Template variable metadata in prompts.variables jsonb; defaults stay in the text | proposed |
+| 0008 | Template variable metadata in prompts.variables jsonb; defaults stay in the text | accepted |
 | 0009 | Hosted Vercel build of the SPA without the bridge | accepted |
 | 0010 | Bridge config in a generated local file; the browser pairs by URL + token | accepted |
 | 0011 | Supabase connection chosen at runtime while signed out; admin gate by app_metadata role | accepted |

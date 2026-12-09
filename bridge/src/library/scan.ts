@@ -51,7 +51,7 @@ import { parseFrontmatter } from './frontmatter'
 export type ScanOptions = {
   /** Folder that holds `.claude/` and `.claude.json` (os.homedir() in production). */
   claudeHome: string
-  /** Absolute dirs from LIBRARY_EXTRA_PLUGIN_DIRS; direct children holding a plugin manifest are plugins. */
+  /** Absolute dirs from `extraPluginDirs` in .data/bridge.json (PUT /api/settings); direct children holding a plugin manifest are plugins. */
   extraPluginDirs: readonly string[]
 }
 
