@@ -37,8 +37,7 @@
         "package.json",
         "scripts/verifyDist.ts"
       ],
-      "closed": "2026-12-08",
-      "commit": "bda0fba"
+      "closed": "2026-12-08"
     },
     {
       "id": "DEPLOY-T2",
@@ -50,8 +49,7 @@
         "src/",
         "vitest.config.ts"
       ],
-      "closed": "2026-12-08",
-      "commit": "bda0fba"
+      "closed": "2026-12-08"
     }
   ],
   "decisions": [

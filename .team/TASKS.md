@@ -81,3 +81,9 @@ Sprint: none open
 | UISET-T12 | Hosted gate for new bridge surfaces | developer | done | – | UISET-T11 | scripts/verifyDist.ts scripts/verifyDist.test.ts src/app/hosted.test.tsx |
 | UISET-T13 | Heart icon, icon colours, hover ripple | developer | done | – | UISET-T11 UISET-T6 UISET-T7 | src/components/FavoriteToggle.tsx src/components/FavoriteToggle.test.tsx src/app/navigation.ts src/index.css src/app/Lay |
 | UISET-T14 | Docs: env, pairing, admin role | developer | done | – | UISET-T9 UISET-T5 | .env.example .team/docs/runbooks/prompt-store.md README.md |
+
+## [DEPLOY] VDEP — Vercel builds master without system env · done
+
+| Ticket | Title | Owner | Status | Sprint | Depends on | Files |
+|---|---|---|---|---|---|---|
+| VDEP-T1 | Branch filter via git.deploymentEnabled | devops | done | – | – | vercel.json .team/docs/runbooks/deploy-vercel.md |
