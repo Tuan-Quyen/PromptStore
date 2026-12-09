@@ -62,7 +62,8 @@
         "UISET-AC10"
       ],
       "group": "G1",
-      "closed": "2026-12-09"
+      "closed": "2026-12-09",
+      "commit": "2df0b5b"
     },
     {
       "id": "UISET-T2",
