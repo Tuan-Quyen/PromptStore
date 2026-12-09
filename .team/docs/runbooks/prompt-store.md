@@ -81,37 +81,30 @@ Re-run: Actions > `CI` > Run workflow (pick the branch), or "Re-run jobs" on the
 ### Known CI caveats (accepted or deferred)
 
 - PR branches run CI twice (the `push` and the `pull_request` triggers are both unfiltered). Accepted: the cost is small for a personal repo.
-- `cancel-in-progress: true` also applies to `main`, so a quick second push can cancel the run of the first. Accepted.
+- `cancel-in-progress: true` also applies to `master`, so a quick second push can cancel the run of the first. Accepted.
 - Actions are pinned by tag (`@v4`), not by commit SHA. Deferred.
 - `actions/checkout` keeps its default `persist-credentials`. Deferred; the token is read-only (`contents: read`).
 
 ## 4. Release and tag (first release v0.1.0)
 
-The repo has no commits yet. The user runs these steps; nothing here is automated. Replace the placeholders.
+The repo already has commits and a remote (`origin`, default branch `master`); no tag exists yet. The user runs these steps; nothing here is automated.
 
-1. Secret scan before the first commit (history is permanent once pushed): `gitleaks detect --no-git --source .` Fix anything it reports. Confirm `.env` is not staged: `git status` must not list it (`.gitignore` excludes `.env` and `.env.*` except `.env.example`).
+1. Secret scan before pushing (history is permanent once pushed): `gitleaks detect --no-git --source .` Fix anything it reports. Confirm `.env` is not staged: `git status` must not list it (`.gitignore` excludes `.env` and `.env.*` except `.env.example`).
 2. Local gate: `npm run check` must pass.
-3. First commit, on the default branch name `main`:
+3. Merge the release work into `master` and push it:
    ```
-   git branch -M main
-   git add .
    git status
-   git commit -m "chore: initial commit"
+   git push origin master
    ```
-   Review `git status` before committing; stop if anything unexpected is listed.
-4. Remote and push (create the empty GitHub repo first):
-   ```
-   git remote add origin <repo-url>
-   git push -u origin main
-   ```
-5. Wait for the `CI` run on `main` to go green (section 3).
-6. Tag and push:
+   Review `git status` first; stop if anything unexpected is listed.
+4. Wait for the `CI` run on `master` to go green (section 3).
+5. Tag (from `master`) and push the tag:
    ```
    git tag -a v0.1.0 -m "v0.1.0"
    git push origin v0.1.0
    ```
-7. Later releases: `package.json` and `package-lock.json` already read `0.1.0`. Bump with `npm version <x.y.z> --no-git-tag-version` (updates both files), add the `## [<x.y.z>] - <date>` section to `CHANGELOG.md`, and commit.
-   Then push, wait for `CI` to go green (section 3), and tag `v<x.y.z>` as in step 6.
+6. Later releases: `package.json` and `package-lock.json` already read `0.1.0`. Bump with `npm version <x.y.z> --no-git-tag-version` (updates both files), add the `## [<x.y.z>] - <date>` section to `CHANGELOG.md`, and commit.
+   Then push, wait for `CI` to go green (section 3), and tag `v<x.y.z>` as in step 5.
 
 Verify: `git tag --list` shows `v0.1.0`; `git ls-remote --tags origin` lists it.
 
@@ -129,7 +122,7 @@ No deploy exists. To go back to an earlier release:
 2. `git checkout v0.1.0` (detached HEAD; to keep working, `git switch -c <branch> v0.1.0`).
 3. `npm ci`, then `npm run dev`.
 
-A bad commit on `main` is undone with `git revert <sha>` and a push, not by rewriting history.
+A bad commit on `master` is undone with `git revert <sha>` and a push, not by rewriting history.
 
 ### Database (migration `0001_init.sql`)
 

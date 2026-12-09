@@ -37,6 +37,7 @@ Browser (Vercel origin) ── supabase-js ────────────�
 | Export | Pure zip layout + file checks (`layout.ts`), fflate `zipSync` + download (`zip.ts`); used by generator result and prompt editor | fflate | `src/lib/export/` |
 | Shared | Kinds + `MAIN_FILE`, Zod schemas, safe-path rule, `checkFiles`, `mainContent`, JSON Schema; `allowedOrigin.ts`, `constants.ts` | Zod 4 | `shared/generator/`, `shared/` |
 | Bridge | Config file, guard chain + CORS, `/api/health`, generator, inbox, library scan, settings, Claude runner, prompt templates | Hono, `@hono/node-server`, `child_process` | `bridge/src/` |
+| library | Catalog page, Sync, bulk delete, picker + ref chips (§ Library) | TanStack Query | `src/features/library/` |
 | Database | Tables, RLS, triggers, RPC | Postgres (Supabase) | `supabase/migrations/` |
 
 Bridge files under `bridge/src/`:
@@ -163,11 +164,17 @@ Supabase Postgres; schema in `supabase/migrations/` (0001–0003 on the remote);
 - No Claude child inherits the bridge env: every spawn/execFile passes `env: childEnv(process.env)` (case-insensitive allowlist; `CLAUDE_CODE_*` only an explicit list; ADR-0003 §7); bridge secrets never use `CLAUDE_` / `ANTHROPIC_` prefixes.
 - Future connectors: new routes under `/api/connectors/*` behind the same guard chain (not designed).
 
-## Planned: library-catalog (not built)
-Design: `.team/system-design/library-catalog.md`. Replaces the kind/export parts above once built.
-- Bridge: `GET /api/library/scan`, read-only metadata scan of fixed `~/.claude` roots (plugins, skills incl. `synced`, user and project MCP) plus server env `LIBRARY_EXTRA_PLUGIN_DIRS`, deduped to the newest copy; no client input, no Claude spawn (ADR-0006).
-- Data: migration `0002_library_catalog.sql` wipes prompts and sessions, kind/output_type = `prompt` only, `prompts.files` dropped, `prompts.refs`, `generator_sessions.library_items`, table `library_items`, RPC `sync_library`; manual apply after explicit user OK (ADR-0007).
-- Frontend: feature `src/features/library/` (page, `LibraryPicker`, `RefChip`); `src/lib/export/`, `KindBadge`, `FileTree`, multi-file editor removed; Generator sends `libraryItems` instead of `outputType`; result = one prompt file.
+## Library
+Catalog of the admin's Claude Code plugins (with their commands, skills, MCP servers), standalone skills and MCP servers, stored in Supabase so prompts can reference them. Designs: `.team/archive/library-catalog/system-design/library-catalog.md` (contracts, dedupe, RPC); later scope: `.team/archive/library-synced-plugins/requirements/`, `.team/archive/library-active-only/requirements/`. ADR-0006 (scan route), ADR-0007 (schema, refs).
+- Building blocks:
+  - Bridge: `routes/library.ts:libraryRoute` (`GET /api/library/scan`, reads nothing from the request, 404 `claude_dir_not_found`, 500 fixed text); `library/scan.ts` (read-only scanner, fixed roots, metadata projection, caps), `library/dedupe.ts` (newest-copy comparators), `library/enabled.ts` (enable/blocklist/skill-override/MCP-disabled filters from settings files), `library/frontmatter.ts` (own `name`/`description` reader).
+  - Shared: `shared/library.ts` (Zod `ScannedItem`, `ScanResponse`, `PromptRef`, limits, `LIBRARY_NAME`, `referenceText`).
+  - Frontend `src/features/library/`: `api.ts` (list, `syncLibrary`, `removeItems`), `hooks.ts`, `model.ts`, `LibraryPage`/`LibraryList`/`LibraryDetail`, `DeleteLibraryItemsDialog`, `LibraryPicker` + `RefChip` (used by prompts and generator).
+  - Data (`0002_library_catalog.sql`): table `library_items` (identity `(user_id, marketplace, plugin, type, name)`, `missing`, `last_seen_at`, RLS as every table), RPC `sync_library`, `prompts.refs` and `generator_sessions.library_items` (jsonb, checked by `library_refs_valid`).
+- Scan roots (`scan.ts`): installed plugins (`~/.claude/plugins/installed_plugins.json`), account-synced plugins (`~/.claude/plugins/synced/*/manifest.json`, listed entries only), `extraPluginDirs` from `.data/bridge.json`, `~/.claude/skills` incl. `synced/` (depth ≤ `MAX_SYNCED_DEPTH`), `~/.claude.json` MCP (user + project). Only active items are kept (`enabled.ts`); an unreadable settings file never hides anything.
+- **Sync** (dev build only, `__BRIDGE_ENABLED__`): Library page → `GET /api/library/scan` via `src/lib/bridge.ts` → `api.ts:syncLibrary` → RPC `sync_library(items, mark_missing = !truncated, keep = keepScopes(skipped))`: upsert + mark absent rows `missing` in one transaction; a skipped source's scope protects its rows. The bridge never writes to Supabase (ADR-0004 pattern).
+- **Hosted build**: lists and deletes `library_items` through Supabase only; Sync button and hint are hidden (`LibraryPage.tsx`), so rows come only from a Sync in the local app.
+- **Delete** (both builds): `api.ts:removeItems` → `chunkedDelete.ts:deleteInChunks` by id; non-plugin rows first, a plugin row only after every one of its children was deleted, else it is reported `failed` (no transaction). Nothing is uninstalled; the next Sync re-adds installed items. Prompts keep refs to deleted items and show them missing.
 
 ## Decision index
 | ADR | Title | Status |
@@ -210,3 +217,4 @@ Design: `.team/system-design/library-catalog.md`. Replaces the kind/export parts
 - 2026-12-09 · Vite proxy dropped; browser pairs with the bridge by URL + token, config in `.data/bridge.json` · user Q1 A; ADR-0010
 - 2026-12-09 · Supabase connection at runtime with build defaults, edited signed out; admin gate by `app_metadata.role` · user decisions; ADR-0011
 - 2026-12-09 · Dev server fixed at 4717 with `strictPort` · UISET F1: 5173 shared with every Vite project's storage; ADR-0010
+- 2026-12-09 · "Planned: library-catalog" replaced by § Library as built (scan, Sync RPC, hosted read/delete, plugin-last delete) · section was stale
