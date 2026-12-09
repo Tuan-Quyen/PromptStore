@@ -1,6 +1,6 @@
 # ADR 0006 — Read-only Library scan route on the bridge
 
-Status: proposed · Date: 2026-12-02 · Item: library-catalog
+Status: accepted (built and shipped, checked against `bridge/src/routes/library.ts`, `library/scan.ts`, 2026-12-09) · Date: 2026-12-02 · Item: library-catalog
 
 > Owner: **team-architect**. File: `.team/adr/ADR-0006-library-scan-route.md`. Extends ADR-0003 (guard chain, BR-9). Detail: `.team/system-design/library-catalog.md` § Contracts.
 
@@ -30,3 +30,9 @@ Status: proposed · Date: 2026-12-02 · Item: library-catalog
 - Bad: `skills/synced` and the desktop plugin folder are internal layouts of the desktop app; a change skips items, never crashes.
 - Risk `unverified`: junctions reported by `lstat().isSymbolicLink()` on Windows; realpath containment backs it up.
 - A future change of Claude Code's file layout breaks Sync softly (items skipped with reasons), never the app.
+
+## Decision log
+- 2026-12-09 · Accepted: route reads nothing from the request, fixed roots, field-by-field metadata, caps 500 items / 100 KB / 5 MB, no Claude spawn, skip scopes feed `sync_library` keep · matches `routes/library.ts:libraryRoute`, `scan.ts`, `shared/library.ts`
+- 2026-12-09 · Drift: extra plugin dirs come from `.data/bridge.json` `extraPluginDirs` (settable by `PUT /api/settings`), not env `LIBRARY_EXTRA_PLUGIN_DIRS` · ADR-0010; `scan.ts:ScanOptions` comment still names the env var
+- 2026-12-09 · Drift: roots added beyond the list above: account-synced plugins `~/.claude/plugins/synced/*/manifest.json`; Claude settings files read to keep only active items (`enabled.ts`); plugin MCP servers listed · later scope library-synced-plugins, library-active-only
+- 2026-12-09 · Drift: extra file-read budget `shared/library.ts:LIBRARY_MAX_FILES_READ` (truncated scan never marks rows missing) · not in the original caps

@@ -28,14 +28,13 @@ Browser (Vercel origin) ── supabase-js ────────────�
 | App shell | Router, providers (Query, Theme, Auth), layout, 404, error boundary; pre-router `ConnectSupabaseScreen` when no Supabase config | React Router, TanStack Query | `src/app/` |
 | Lib | `env.ts` (build defaults `VITE_SUPABASE_*` only), `connection/supabaseConfig.ts` (stored config, hosted host rule, probe), `connection/bridgeConfig.ts` (stored pairing, probe, connect), `supabase.ts` (client from resolved config), `bridge.ts` (URL + bearer, error mapping), `chunkedDelete.ts`, `errors.ts`, `queryKeys.ts` | supabase-js, Zod | `src/lib/` |
 | settings | Sign-in Settings (Supabase edit, signed out only); shell Settings (Supabase view-only, Bridge connect + live settings, dev build only) | TanStack Query, RHF | `src/features/settings/` |
-| UI kit | shadcn/ui components, theme toggle, `MarkdownPreview`, `ExportZipButton` | shadcn/ui, Tailwind v4 (OKLCH tokens), Lucide, react-markdown + remark-gfm | `src/components/ui/`, `src/components/` |
+| UI kit | shadcn/ui components, `ThemeToggle`, `MarkdownPreview`, `CopyButton`, `FavoriteToggle`, `SelectionBar`, `HealthBadge`, empty/error states | shadcn/ui, Tailwind v4 (OKLCH tokens), Lucide, react-markdown + remark-gfm | `src/components/ui/`, `src/components/` |
 | auth | Login form, `AuthProvider` (session, admin gate), `RequireAdmin` guard, remembered path | Supabase Auth, RHF + Zod | `src/features/auth/` |
-| prompts | List (search, filters in URL), card, editor (`editorModel.ts`), star (optimistic), copy, delete, kind badge | TanStack Query, RHF + Zod | `src/features/prompts/` |
+| prompts | List (search, filters in URL), card, detail dialog, editor (`editorModel.ts`, refs, `VariablePanel`), Quick use, star (optimistic), copy, delete / bulk delete | TanStack Query, RHF + Zod | `src/features/prompts/` |
+| prompts/template | `template.ts:parseTemplate` / `renderTemplate` pure functions, `variableMeta.ts` (Hint/Example), preview, variable form (ADR-0008) | pure TS | `src/features/prompts/template/` |
 | categories | Sidebar, CRUD dialogs, `ensure_default_categories` call after login | TanStack Query | `src/features/categories/` |
-| builder | `parseTemplate` / `renderTemplate` pure functions, form + live preview, save-as-new. Planned (prompts-template-editor): feature removed, kept pieces move to `src/features/prompts/template/` | pure TS | `src/features/builder/` |
-| generator | Idea form, clarify rounds, result view/preview, refine chat, save, export, history page | TanStack Query | `src/features/generator/` |
-| Export | Pure zip layout + file checks (`layout.ts`), fflate `zipSync` + download (`zip.ts`); used by generator result and prompt editor | fflate | `src/lib/export/` |
-| Shared | Kinds + `MAIN_FILE`, Zod schemas, safe-path rule, `checkFiles`, `mainContent`, JSON Schema; `allowedOrigin.ts`, `constants.ts` | Zod 4 | `shared/generator/`, `shared/` |
+| generator | Idea form, Library picker, clarify rounds, result view/preview, refine chat, save to store, history page | TanStack Query | `src/features/generator/` |
+| Shared | `shared/generator/`: Zod schemas, safe-path rule, single-file `checkFiles` / `mainContent`, JSON Schema; `library.ts`, `inbox.ts`, `bridgeSettings.ts`, `allowedOrigin.ts`, `constants.ts` | Zod 4 | `shared/` |
 | Bridge | Config file, guard chain + CORS, `/api/health`, generator, inbox, library scan, settings, Claude runner, prompt templates | Hono, `@hono/node-server`, `child_process` | `bridge/src/` |
 | library | Catalog page, Sync, bulk delete, picker + ref chips (§ Library) | TanStack Query | `src/features/library/` |
 | Database | Tables, RLS, triggers, RPC | Postgres (Supabase) | `supabase/migrations/` |
@@ -68,18 +67,10 @@ Bridge files under `bridge/src/`:
   - Zero questions → generate directly (PROM-E12). Refine sends current file contents (PROM-AC37).
 - **Cancel / timeout**: frontend aborts its fetch, shows `canceling` (submit disabled) and awaits `POST /api/generator/cancel` (either outcome), then returns to the previous step; bridge also aborts on client disconnect; all kill the tree (PROM-AC40, AC45).
   - `/cancel` answers only after the run has settled (child closed, registry entry gone, at most `runs.ts:SETTLE_TIMEOUT_MS`), so a following `/turn` never gets 409.
-- **Save result**: one `prompts` row, `kind` = output type, `files` = `{path: content}`, `content` = main file (PROM-AC38, AC38a).
-  - Main file: prompt = its only file; set = generated index of its files; skill/plugin/mcp = `kinds.ts:MAIN_FILE[kind]`. Rule: `mainContent(kind, files)`; set index format in system-design.
-  - Generator save uses `shared/generator/files.ts:mainContent`; the editor (`editorModel.ts`, `schema.ts`) still imports the M2 copy `src/features/prompts/mainContent.ts` (same output; the planned single copy was not completed).
-  - Editor save: multi-file kinds edit existing files only, `content` recomputed with `mainContent` on every save (system-design § Contracts, Editor save).
-- **Zip export** (PROM-AC39, AC55–AC59, E16, E21): one builder `src/lib/export/` for the generator result and the prompt editor.
-  - Layout: skill → every file under `<name>/` (so `<name>/SKILL.md`); plugin, mcp and set → files at zip root unprefixed; kind `prompt` has no export.
-  - Name: generator result `name`; stored row → kebab slug of `title`, cut to 64, empty → the kind. File `<name>.zip`.
-  - Before zipping, `checkFiles` runs (safe path, unique, main file present, `.json` parses); any failure → "Cannot export: <reason>", no download.
-  - fflate `zipSync` with flat `"dir/file"` keys (fflate README: directory paths may be written out in keys), `strToU8` per file; download via `Blob` + object URL.
+- **Save result** (PROM-AC38, LIB-AC23): `SaveToStoreDialog` runs `checkFiles` (exactly 1 file), then inserts one `prompts` row through the editor's create path: `content` = `mainContent` (the single file), `refs` = selected Library items the text uses; `kind` is the DB default `prompt`.
+- **Editor save**: `editorModel.ts:toCreateInput` / `toUpdatePatch` send title, description, category, `is_template`, content, `refs`, `variables` (`toStoredVariables`); never `is_favorite`, `kind` or files. No export anywhere (ADR-0007).
 - **Bulk delete** (prompts, Library; both builds): `chunkedDelete.ts:deleteInChunks`, ≤ 100 ids per request; an id is deleted only if returned or confirmed absent by one follow-up `select`; a plugin row goes only after all its children. Detail: `.team/archive/app-ui-settings/system-design/app-ui-settings.md`.
-- **Generator history** (PROM-AC60–AC64): `/generator/history` lists the newest 100 sessions (`updated_at desc`); open → `/generator/:sessionId`; delete = one RLS delete, 0 rows treated as success (E22).
-  - Unknown or malformed `:sessionId` (Zod uuid check first) → "Session not found", no bridge call (AC64).
+- **Generator history** (PROM-AC60–AC64): `/generator/history` lists the newest 100 sessions (`updated_at desc`); open → `/generator/:sessionId`; delete = one RLS delete, 0 rows treated as success (E22). Unknown or malformed `:sessionId` (Zod uuid check first) → "Session not found", no bridge call (AC64).
 
 ## Bridge API
 All routes under `/api`, behind `guard.ts:guardChain` (ADR-0003, amended by ADR-0010). Error body `guard.ts:errorBody` = `{ "error": { "code", "message" } }`; never the token or raw stderr (PROM-E13). The browser calls the bridge directly; no proxy.
@@ -92,13 +83,11 @@ All routes under `/api`, behind `guard.ts:guardChain` (ADR-0003, amended by ADR-
 | POST/PUT: `Content-Type: application/json`, body parses with the route's Zod schema | 415 `unsupported_media_type` / 400 `invalid_request` |
 
 - `GET /api/settings` → `{ claudeTimeoutMs, extraPluginDirs, port, allowedOrigin }` (never the token); `PUT /api/settings` `{ claudeTimeoutMs?, extraPluginDirs? }` → written to the file, applied live; 500 `config_write_failed`. Port, token, origin change only by file edit + restart. Contract: `.team/archive/app-ui-settings/system-design/app-ui-settings.md`.
-
-- `GET /api/health` → 200 `{ bridge: "ok", claude: { available: boolean, version: string | null } }` (PROM-AC46).
-  - Runs `claude --version` (`claude/health.ts:VERSION_TIMEOUT_MS`); only `available: true` is cached (`HEALTH_CACHE_MS`), a failure never, so "Check again" after installing sees it. Network/proxy failure on the client = "bridge unreachable".
+- `GET /api/health` → 200 `{ bridge: "ok", claude: { available: boolean, version: string | null } }` (PROM-AC46). Runs `claude --version` (`claude/health.ts:VERSION_TIMEOUT_MS`); only `available: true` is cached (`HEALTH_CACHE_MS`), a failure never, so "Check again" after installing sees it. Network/proxy failure on the client = "bridge unreachable".
 - `POST /api/generator/turn` request:
-  - `{ sessionId: uuid, claudeSessionId: uuid | null, step: "clarify" | "generate" | "refine", outputType: Kind, intent }`; a non-uuid `claudeSessionId` → 400 before any spawn (N1).
+  - `{ sessionId: uuid, claudeSessionId: uuid | null, step: "clarify" | "generate" | "refine", libraryItems (default []), intent }`; a non-uuid `claudeSessionId` → 400 before any spawn (N1); unknown keys are stripped.
   - plus optional `answers`, `files`, `message`, `history` (only to restart after PROM-E14). Bounds: `shared/generator/schemas.ts:TurnRequest` (N7); no raw body-size 413 (backlog).
-- Response 200 `{ claudeSessionId: string, data }`; `data` is `ClarifyResponse` for step `clarify`, else `GenerationResult`.
+- Response 200 `{ claudeSessionId: string, data }`; `data` is `ClarifyResponse` for step `clarify`, else `PromptResult`.
 - Turn errors:
   - 409 `session_busy` (run active for `sessionId`, PROM-E15); 422 `schema_violation` only when `structured_output` is present but fails Zod ("Unexpected response from Claude", PROM-AC35).
   - 410 `session_expired` (unknown `--resume` id, PROM-E14); 502 `claude_failed` (non-zero exit, non-JSON, empty, `is_error`, or exit 0 with no `structured_output`, N2).
@@ -108,13 +97,11 @@ All routes under `/api`, behind `guard.ts:guardChain` (ADR-0003, amended by ADR-
 
 ## Generator model
 Schemas in `shared/generator/schemas.ts`; `--json-schema` comes from `jsonSchema.ts` (`z.toJSONSchema`); refinements are not in JSON Schema, so the bridge re-validates with Zod. Bounds live in the schemas, not here.
-- `Kind` (`kinds.ts`) = `"prompt" | "set" | "skill" | "plugin" | "mcp"`.
 - `ClarifyResponse` = `{ summary, assumptions[], questions: Question[] }` (0 questions allowed).
 - `Question` = `{ id, text, options: { id, label }[], recommendedOptionId }`; refine: `recommendedOptionId` ∈ option ids (one recommended by construction).
 - Free-text answers are UI-only. `Answer` = `{ questionId, optionId: string | null, freeText: string | null }`.
-- `GenerationResult` = `{ name: kebab-case, summary, files: GeneratedFile[] }`; `GeneratedFile` = `{ path: SafePath, content }`.
-- `name` (PROM-D11) drives the result H1, the zip filename `<name>.zip`, the skill folder `<name>/`, and the default prompt title on save.
-- Result refines (`generationResultFor` → `files.ts:checkFiles`): unique paths; no path is a folder of another; main file present and not blank; `.json` parses; prompt = 1 file; set ≥ 2 files.
+- `GenerationResult` = `{ name: kebab-case, summary, files: GeneratedFile[] }`; `GeneratedFile` = `{ path: SafePath, content }`. A generator result is `PromptResult`: exactly 1 file (`PromptResultShape` feeds `--json-schema`).
+- `name` (PROM-D11) drives the result H1 and the default prompt title on save. `PromptResult` refine (`files.ts:checkFiles`): 1 file, safe path, body not blank, `.json` parses.
 - `SafePath` (`safePath.ts:isSafePath`): relative POSIX path, segments `[A-Za-z0-9._-]+` and never exactly `.` or `..`, no leading `/`, no `\`, no drive letter (PROM-E16, N3).
 - `Message` (in `generator_sessions.messages`) = `{ role: "user" | "assistant", step, payload, at }`.
 - Max 3 clarify rounds is enforced by the frontend state machine `src/features/generator/machine.ts`, not by Claude.
@@ -123,14 +110,13 @@ Schemas in `shared/generator/schemas.ts`; `--json-schema` comes from `jsonSchema
 Supabase Postgres; schema in `supabase/migrations/` (0001–0003 on the remote); apply by MCP `apply_migration` or SQL editor after user OK, never `supabase db push` (ADR-0009).
 - Every table: `user_id uuid not null default auth.uid() references auth.users on delete cascade`, RLS on, `created_at`, `updated_at` (trigger).
 - Policies per table for select/insert/update/delete, `to authenticated`, `using (user_id = auth.uid())`, `with check (user_id = auth.uid())` (PROM-AC8).
-- `categories`: `id`, `user_id`, `name` (trimmed, length check), `is_system bool` ("Other"); unique `(user_id, lower(btrim(name)))`; partial unique `(user_id) where is_system`.
-  - Protect + reassign triggers and RPC `ensure_default_categories()` (ADR-0005).
+- `categories`: `id`, `user_id`, `name` (trimmed, length check), `is_system bool` ("Other"); unique `(user_id, lower(btrim(name)))`; partial unique `(user_id) where is_system`; protect + reassign triggers and RPC `ensure_default_categories()` (ADR-0005).
 - `prompts`: `id`, `user_id`, `category_id` → categories (nullable, PROM-E11), `title`, `description` (default ''), `content` (length checks mirror the Zod schemas).
-  - `kind` check ∈ Kind (default `prompt`), `files jsonb not null default '{}'` (path → content), `is_template bool`, `is_favorite bool`.
+  - `kind` check = `prompt` only (0002, ADR-0007; `files` column dropped), `is_template bool`, `is_favorite bool`, `refs jsonb` (§ Library).
   - `source_template_id` → prompts `on delete set null` (PROM-AC13); generated `search_text = lower(title || ' ' || content)`.
-  - Planned `variables jsonb` (template Hint/Example per name; migration 0003, ADR-0008); defaults stay inline in `content`.
+  - `variables jsonb not null default '{}'` (object check; template Hint/Example per name, shape owned by `template/variableMeta.ts`; migration 0003, ADR-0008); defaults stay inline in `content`.
   - Index `(user_id, is_favorite desc, updated_at desc)`; `updated_at` trigger ignores updates touching only `is_favorite` / `category_id`.
-- `generator_sessions`: `id`, `user_id`, `intent`, `output_type` ∈ Kind, `messages jsonb not null default '[]'`, `claude_session_id text null`.
+- `generator_sessions`: `id`, `user_id`, `intent`, `output_type` = `prompt` (default), `library_items jsonb` (§ Library), `messages jsonb not null default '[]'`, `claude_session_id text null`.
   - `status` ∈ `clarifying | generating | ready | error | canceled`; index `(user_id, updated_at desc)` for the history page.
 - Seed: the default category list lives in `ensure_default_categories()`; no per-user seed rows (user decision Q3).
 
@@ -143,8 +129,7 @@ Supabase Postgres; schema in `supabase/migrations/` (0001–0003 on the remote);
 - `npm test` → Vitest projects `unit` (jsdom, `src/` + `shared/`) and `bridge` (node); no `.env*` file loaded, fake `VITE_*` pinned (`vitest.config.ts`).
 - `npm run test:live` → Vitest project `live`: RLS live test reading `LIVE_TEST_*` from `.env`; excluded from `npm test`.
 - `npm run lint` (ESLint), `npm run typecheck` (`tsc --noEmit`); `npm run check` = typecheck && lint && `npm test`.
-- CI `.github/workflows/ci.yml`: on push, pull_request, workflow_dispatch; `ubuntu-latest`, `permissions: contents: read`, Node from `.nvmrc`.
-  - Steps: `npm ci` → typecheck → lint → `npm test`; no secrets, never `test:live`.
+- CI `.github/workflows/ci.yml`: on push, pull_request, workflow_dispatch; `ubuntu-latest`, `permissions: contents: read`, Node from `.nvmrc`. Steps: `npm ci` → typecheck → lint → `npm test`; no secrets, never `test:live`.
 - Runbook: `.team/docs/runbooks/prompt-store.md`.
 - Env names (in `.env.example`), all optional for `npm run dev`: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (build default connection; also `admin:create`, `test:live`); `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `SUPABASE_SECRET_KEY` (only `npm run admin:create`); `LIVE_TEST_USER_{A,B}_{EMAIL,PASSWORD}`. `BRIDGE_*` and `LIBRARY_EXTRA_PLUGIN_DIRS` moved to `.data/bridge.json`.
 - Hosted build (ADR-0009): `vite build` → Vercel static, Production only; `vite.config.ts` sets `server` only for `command === 'serve'` and defines `__BRIDGE_ENABLED__`, so the bundle carries no bridge code (checked by `npm run verify:dist`).
@@ -154,7 +139,7 @@ Supabase Postgres; schema in `supabase/migrations/` (0001–0003 on the remote);
 
 ## Conventions
 - Feature folders own their components, hooks, queries and tests; cross-feature imports go through the feature's `index.ts`.
-- Pure logic (template parser, generator schemas, arg builder, path rule, zip mapping) is framework-free and unit-tested.
+- Pure logic (template parser, generator schemas, arg builder, path rule, Library scan) is framework-free and unit-tested.
 - Supabase access lives in each feature's `api.ts`; tests mock `api.ts`; generator tests mock `src/lib/bridge.ts` (no live bridge in `npm test`).
 - Validation limits are declared once in Zod schemas and mirrored by DB checks.
 - Only the two public `VITE_SUPABASE_*` values reach the bundle (`vite.config.ts:assertNoForbiddenViteVars`); the bridge token reaches the browser only through pairing (ADR-0010); `.gitignore` has `.env`, `.env.*` except `.env.example`, `.data/`, and `.history/`.
@@ -162,7 +147,6 @@ Supabase Postgres; schema in `supabase/migrations/` (0001–0003 on the remote);
 - Markdown preview (`src/components/MarkdownPreview.tsx`): react-markdown + remark-gfm with `skipHtml`, default `urlTransform`; never `rehype-raw` (generated content is untrusted).
 - The bridge never gives Claude tools; any change to `buildClaudeArgs` updates its unit test (PROM-AC44).
 - No Claude child inherits the bridge env: every spawn/execFile passes `env: childEnv(process.env)` (case-insensitive allowlist; `CLAUDE_CODE_*` only an explicit list; ADR-0003 §7); bridge secrets never use `CLAUDE_` / `ANTHROPIC_` prefixes.
-- Future connectors: new routes under `/api/connectors/*` behind the same guard chain (not designed).
 
 ## Library
 Catalog of the admin's Claude Code plugins (with their commands, skills, MCP servers), standalone skills and MCP servers, stored in Supabase so prompts can reference them. Designs: `.team/archive/library-catalog/system-design/library-catalog.md` (contracts, dedupe, RPC); later scope: `.team/archive/library-synced-plugins/requirements/`, `.team/archive/library-active-only/requirements/`. ADR-0006 (scan route), ADR-0007 (schema, refs).
@@ -184,8 +168,8 @@ Catalog of the admin's Claude Code plugins (with their commands, skills, MCP ser
 | 0003 | Bridge guard chain and locked-down Claude CLI invocation | accepted |
 | 0004 | Generator session state written by the frontend; bridge stateless | accepted |
 | 0005 | Category invariants enforced in Postgres | accepted |
-| 0006 | Read-only Library scan route on the bridge | proposed |
-| 0007 | Fresh-start schema, Library table and prompt refs as jsonb | proposed |
+| 0006 | Read-only Library scan route on the bridge | accepted |
+| 0007 | Fresh-start schema, Library table and prompt refs as jsonb | accepted |
 | 0008 | Template variable metadata in prompts.variables jsonb; defaults stay in the text | proposed |
 | 0009 | Hosted Vercel build of the SPA without the bridge | accepted |
 | 0010 | Bridge config in a generated local file; the browser pairs by URL + token | accepted |
@@ -193,23 +177,19 @@ Catalog of the admin's Claude Code plugins (with their commands, skills, MCP ser
 
 ## Decision log
 - 2026-12-02 · Stack recorded from the user request · ADR-0001
-- 2026-12-02 · Bridge token injected by the Vite proxy `headers` option · user decision; ADR-0002
-- 2026-12-02 · Zip library fflate (`zipSync`) over JSZip, no ADR · user decision; easy to reverse
-- 2026-12-02 · Zip layout: skill under `<name>/`, plugin/mcp/set at root · user decision
-- 2026-12-02 · One export builder `src/lib/export/` for generator and editor; history page in generator feature · user added both to MVP
+- 2026-12-02 · History page in the generator feature · user added it to MVP
+- 2026-12-02 · Kinds skill/plugin/mcp/set and zip export removed; one body per prompt; fresh-start wipe · user decision; ADR-0007
 - 2026-12-02 · Generator view derived from `messages`; `status` = last turn outcome · cancel returns to previous step (AC40) while history shows a status (AC60)
 - 2026-12-02 · Claude binary = `claude` from PATH only (`CLAUDE_BIN` removed: users run the default install), no `.cmd` shim resolution · ADR-0003
 - 2026-12-02 · Markdown preview = react-markdown + remark-gfm, `skipHtml`, no rehype-raw · generated content untrusted; raw HTML disabled (DESIGN.md)
 - 2026-12-02 · Tailwind v4 with OKLCH tokens · ADR-0001; designer request
-- 2026-12-02 · `BRIDGE_ALLOWED_ORIGIN` drives Vite host/port (`strictPort`) and bridge allowlist, both loopback names · port drift made every call 403; no ADR
 - 2026-12-02 · Unit tests load no `.env*` file · Vitest mode `test` would load the real env file
-- 2026-12-02 · Single git-ignored `.env` holds app, bridge and `LIVE_TEST_*` vars · user request; user merged the env files
 - 2026-12-02 · Health caches only a found CLI, never a failure; no `?fresh` param · Check again must see a fresh install; no new API surface
 - 2026-12-02 · Bearer check is own code, not `hono/bearer-auth` · that middleware answers 400 to malformed headers, AC42 requires 401; ADR-0003
-- 2026-12-02 · `npm run dev` validates bridge env before `concurrently` · `tsx watch` stays up after an env exit, so kill-others-on-fail never fired
+- 2026-12-02 · `npm run dev` runs `checkEnv.ts` before `concurrently` · `tsx watch` stays up after a config exit, so kill-others-on-fail never fired
 - 2026-12-02 · Claude children get allowlisted env via `childEnv`, not `process.env` · user decision; `.env` secrets are in the bridge env; ADR-0003 §7
 - 2026-12-02 · `childEnv` drops `CLAUDE_CODE_*` except a list, case-insensitive · security: host session token leaked via `CLAUDE_` prefix
-- 2026-12-02 · Category create gated on successful seed RPC; editor and generator save share the `mainContent` rule · qa findings; app-side only
+- 2026-12-02 · Category create gated on successful seed RPC · qa finding; app-side only
 - 2026-12-02 · Turn write order, messages-only derive, `/cancel` waits for settle, uuid `claudeSessionId`, missing `structured_output` = 502 · qa pre-check D3, D5, N1, N2
 - 2026-12-02 · Request bounds in `TurnRequest`; `.`/`..` path segments rejected · qa pre-check N3, N7
 - 2026-12-02 · Builder feature removed; template pieces move into prompts; Hint/Example in `prompts.variables` · user decision; ADR-0008, `.team/system-design/prompts-template-editor.md`
@@ -217,4 +197,4 @@ Catalog of the admin's Claude Code plugins (with their commands, skills, MCP ser
 - 2026-12-09 · Vite proxy dropped; browser pairs with the bridge by URL + token, config in `.data/bridge.json` · user Q1 A; ADR-0010
 - 2026-12-09 · Supabase connection at runtime with build defaults, edited signed out; admin gate by `app_metadata.role` · user decisions; ADR-0011
 - 2026-12-09 · Dev server fixed at 4717 with `strictPort` · UISET F1: 5173 shared with every Vite project's storage; ADR-0010
-- 2026-12-09 · "Planned: library-catalog" replaced by § Library as built (scan, Sync RPC, hosted read/delete, plugin-last delete) · section was stale
+- 2026-12-09 · ADR-0006, ADR-0007 accepted as built; drift logged in each ADR · Library shipped (UISET)
