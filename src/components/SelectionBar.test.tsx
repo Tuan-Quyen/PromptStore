@@ -28,6 +28,18 @@ describe('SelectionBar (UISET-AC1, UISET-AC2)', () => {
     expect(screen.getByRole('checkbox', { name: 'Select all 5' })).toBeChecked()
   })
 
+  it('shows a visible Select all button when partial and it calls onToggleAll', async () => {
+    const user = userEvent.setup()
+    const props = renderBar()
+    await user.click(screen.getByRole('button', { name: 'Select all' }))
+    expect(props.onToggleAll).toHaveBeenCalledTimes(1)
+  })
+
+  it('hides the Select all button when everything is selected', () => {
+    renderBar({ count: 5 })
+    expect(screen.queryByRole('button', { name: 'Select all' })).not.toBeInTheDocument()
+  })
+
   it('a disabled reason disables Delete selected and says why', async () => {
     const user = userEvent.setup()
     const props = renderBar({ disabledReason: 'Wait for Sync to finish.' })

@@ -26,6 +26,11 @@ export function SelectionBar({ count, total, allSelected = count === total, onTo
       <p role="status" className="text-sm tabular-nums">
         {count} selected
       </p>
+      {!allSelected && (
+        <Button type="button" variant="ghost" size="sm" onClick={onToggleAll}>
+          Select all
+        </Button>
+      )}
       <Button type="button" variant="ghost" size="sm" onClick={onClear}>
         Clear selection
       </Button>
