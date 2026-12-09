@@ -21,7 +21,8 @@ export type GeneratorRouteDeps = {
   runner: ClaudeRunner
   runs: RunRegistry
   bin: string
-  timeoutMs: number
+  /** Read per run, so a settings change applies to the next run. */
+  getTimeoutMs: () => number
 }
 
 const invalid = (c: Context, message = 'Invalid request') => c.json(errorBody('invalid_request', message), 400)
@@ -54,7 +55,7 @@ function plan(req: TurnRequest): { prompt: string; schema: Record<string, unknow
   }
 }
 
-export function generatorRoute({ runner, runs, bin, timeoutMs }: GeneratorRouteDeps) {
+export function generatorRoute({ runner, runs, bin, getTimeoutMs }: GeneratorRouteDeps) {
   const app = new Hono()
 
   app.post('/generator/turn', async (c) => {
@@ -79,7 +80,7 @@ export function generatorRoute({ runner, runs, bin, timeoutMs }: GeneratorRouteD
         schema: built.schema,
         maxTurns: CLAUDE_MAX_TURNS,
         resumeId: req.claudeSessionId ?? undefined,
-        timeoutMs,
+        timeoutMs: getTimeoutMs(),
         signal: run.controller.signal,
       })
       const schema = req.step === 'clarify' ? ClarifyResponse : PromptResult

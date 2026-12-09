@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ScanResponse } from '@shared/library'
 import { fakeSupabase } from '@/features/auth/fakeSupabase'
-import { keepScopes, list, removeItem, syncLibrary } from './api'
+import { keepScopes, list, removeItems, syncLibrary } from './api'
 
 vi.mock('@/lib/supabase', async () => ({ supabase: (await import('@/features/auth/fakeSupabase')).fakeSupabase }))
 
@@ -15,7 +15,7 @@ const pgError = { code: '42501', message: 'not_authenticated', details: '', hint
 /** A thenable PostgREST-like builder that records every call made on it. */
 function builder(result: Result, calls: string[]) {
   const b: Record<string, unknown> = {}
-  for (const method of ['select', 'delete', 'eq']) {
+  for (const method of ['select', 'delete', 'eq', 'in']) {
     b[method] = (...args: unknown[]) => {
       calls.push(`${method}(${args.map((a) => JSON.stringify(a)).join(', ')})`)
       return b
@@ -164,30 +164,117 @@ describe('syncLibrary (LIB-AC5, LIB-AC6, LIB-E22)', () => {
   })
 })
 
-describe('removeItem (LIB-AC28)', () => {
-  it('deletes a plugin with its children in one statement on marketplace + plugin', async () => {
-    patchFrom({ data: [{ id: '1' }, { id: '2' }, { id: '3' }], error: null })
-    await expect(removeItem({ id: '1', type: 'plugin', plugin: 'tt', marketplace: 'mk' })).resolves.toBe(3)
-    expect(calls).toEqual(['from("library_items")', 'delete()', 'eq("marketplace", "mk")', 'eq("plugin", "tt")', 'select("id")'])
+describe('removeItems (UISET-AC2)', () => {
+  const ids = (n: number) => Array.from({ length: n }, (_, i) => `id${i}`)
+
+  /** One result per request, in order; `in(...)` calls are recorded in `calls`. */
+  function patchSequence(results: Result[]) {
+    calls = []
+    let i = 0
+    fakeSupabase.from.mockImplementation((table: string) => {
+      calls.push(`from(${JSON.stringify(table)})`)
+      return builder(results[i++] ?? { data: [], error: null }, calls)
+    })
+  }
+
+  it('deletes by id with one .in request and reports every id deleted', async () => {
+    patchSequence([{ data: [{ id: 'a' }, { id: 'b' }], error: null }])
+    await expect(removeItems(['a', 'b'])).resolves.toEqual({ deleted: ['a', 'b'], failed: [] })
+    expect(calls).toEqual(['from("library_items")', 'delete()', 'in("id", ["a","b"])', 'select("id")'])
   })
 
-  it('deletes any other item by id', async () => {
-    patchFrom({ data: [{ id: '9' }], error: null })
-    await expect(removeItem({ id: '9', type: 'skill', plugin: '', marketplace: '' })).resolves.toBe(1)
-    expect(calls).toEqual(['from("library_items")', 'delete()', 'eq("id", "9")', 'select("id")'])
+  it('an id not returned and gone already counts as deleted, after one lookup (F13)', async () => {
+    patchSequence([
+      { data: [{ id: 'a' }], error: null },
+      { data: [], error: null },
+    ])
+    await expect(removeItems(['a', 'ghost'])).resolves.toEqual({ deleted: ['a', 'ghost'], failed: [] })
+    expect(calls.slice(4)).toEqual(['from("library_items")', 'select("id")', 'in("id", ["ghost"])'])
   })
 
-  it('a command is removed by id alone, never by its plugin family', async () => {
-    patchFrom({ data: [{ id: '4' }], error: null })
-    await removeItem({ id: '4', type: 'command', plugin: 'tt', marketplace: 'mk' })
-    expect(calls.join(' ')).toContain('eq("id", "4")')
-    expect(calls.join(' ')).not.toContain('plugin')
+  it('an id not returned and still there (RLS kept it) is failed (F13)', async () => {
+    patchSequence([
+      { data: [{ id: 'a' }], error: null },
+      { data: [{ id: 'kept' }], error: null },
+    ])
+    await expect(removeItems(['a', 'kept'])).resolves.toEqual({ deleted: ['a'], failed: ['kept'] })
   })
 
-  it('resolves 0 when the row is already gone, and throws the PostgREST error as is', async () => {
-    patchFrom({ data: [], error: null })
-    await expect(removeItem({ id: '9', type: 'mcp', plugin: '', marketplace: '' })).resolves.toBe(0)
-    patchFrom({ data: null, error: pgError })
-    await expect(removeItem({ id: '9', type: 'mcp', plugin: '', marketplace: '' })).rejects.toBe(pgError)
+  it('a failing lookup fails the unreturned ids', async () => {
+    patchSequence([
+      { data: [{ id: 'a' }], error: null },
+      { data: null, error: pgError },
+    ])
+    await expect(removeItems(['a', 'b'])).resolves.toEqual({ deleted: ['a'], failed: ['b'] })
+  })
+
+  describe('a plugin and its children (F12)', () => {
+    const plugins = { p: ['c1', 'c2'] }
+    const sent = () => calls.filter((c) => c.startsWith('in('))
+
+    it('deletes the children first, then the plugin row alone', async () => {
+      patchSequence([
+        { data: [{ id: 'c1' }, { id: 'c2' }, { id: 's' }], error: null },
+        { data: [{ id: 'p' }], error: null },
+      ])
+      await expect(removeItems(['p', 'c1', 'c2', 's'], plugins)).resolves.toEqual({ deleted: ['c1', 'c2', 's', 'p'], failed: [] })
+      expect(sent()).toEqual(['in("id", ["c1","c2","s"])', 'in("id", ["p"])'])
+    })
+
+    it('keeps the plugin, and reports it failed, when a child was not deleted', async () => {
+      patchSequence([
+        { data: [{ id: 'c1' }], error: null },
+        { data: [{ id: 'c2' }], error: null },
+      ])
+      const result = await removeItems(['p', 'c1', 'c2'], plugins)
+      expect(result).toEqual({ deleted: ['c1'], failed: ['c2', 'p'] })
+      expect(sent()).toEqual(['in("id", ["c1","c2"])', 'in("id", ["c2"])'])
+    })
+
+    it('keeps the plugin when the children request errors', async () => {
+      patchSequence([{ data: null, error: pgError }])
+      await expect(removeItems(['p', 'c1', 'c2'], plugins)).resolves.toEqual({ deleted: [], failed: ['c1', 'c2', 'p'] })
+      expect(sent()).toEqual(['in("id", ["c1","c2"])'])
+    })
+
+    it('a plugin without children is deleted straight away', async () => {
+      patchSequence([{ data: [{ id: 'p' }], error: null }])
+      await expect(removeItems(['p'], { p: [] })).resolves.toEqual({ deleted: ['p'], failed: [] })
+    })
+
+    it('a plugin whose children were not all asked for stays', async () => {
+      patchSequence([{ data: [{ id: 'c1' }], error: null }])
+      const result = await removeItems(['p', 'c1'], plugins)
+      expect(result).toEqual({ deleted: ['c1'], failed: ['p'] })
+      expect(sent()).toEqual(['in("id", ["c1"])'])
+    })
+  })
+
+  it('splits into chunks of at most 100 ids', async () => {
+    patchSequence([
+      { data: ids(100).map((id) => ({ id })), error: null },
+      { data: ids(250).slice(100, 200).map((id) => ({ id })), error: null },
+      { data: ids(250).slice(200).map((id) => ({ id })), error: null },
+    ])
+    const result = await removeItems(ids(250))
+    expect(result.deleted).toEqual(ids(250))
+    const sizes = calls.filter((c) => c.startsWith('in(')).map((c) => JSON.parse(c.slice(c.indexOf('[')).replace(/\)$/, '')).length)
+    expect(sizes).toEqual([100, 100, 50])
+  })
+
+  it('a failed chunk is reported failed and the other chunks still run', async () => {
+    patchSequence([
+      { data: null, error: pgError },
+      { data: ids(150).slice(100).map((id) => ({ id })), error: null },
+    ])
+    const result = await removeItems(ids(150))
+    expect(result.failed).toEqual(ids(150).slice(0, 100))
+    expect(result.deleted).toEqual(ids(150).slice(100))
+  })
+
+  it('no ids sends nothing', async () => {
+    patchSequence([])
+    await expect(removeItems([])).resolves.toEqual({ deleted: [], failed: [] })
+    expect(calls).toEqual([])
   })
 })

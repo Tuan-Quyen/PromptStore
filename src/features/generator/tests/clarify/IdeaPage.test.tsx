@@ -11,7 +11,7 @@ import { IdeaPage } from '../../IdeaPage'
 vi.mock('../../api', () => ({ createSession: vi.fn() }))
 const createMock = vi.mocked(createSession)
 // Patched at the Supabase boundary of the Library feature; the real hook, picker and cmdk run.
-vi.mock('@/features/library/api', () => ({ list: vi.fn(), removeItem: vi.fn(), syncLibrary: vi.fn() }))
+vi.mock('@/features/library/api', () => ({ list: vi.fn(), syncLibrary: vi.fn() }))
 const listMock = vi.mocked(list)
 
 const json = (body: unknown) =>

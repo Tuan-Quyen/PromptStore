@@ -1,8 +1,10 @@
 import { AuthApiError } from '@supabase/supabase-js'
-import { render, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SUPABASE_STORAGE_KEY } from '@/lib/connection/supabaseConfig'
 import { AuthProvider } from './AuthProvider'
 import { ADMIN_EMAIL, fakeSupabase, makeSession } from './fakeSupabase'
 import { LoginPage } from './LoginPage'
@@ -16,19 +18,22 @@ function Where() {
 }
 
 function renderLogin(url = '/login') {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
-    <AuthProvider>
-      <MemoryRouter initialEntries={[url]}>
-        <Routes>
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="*" element={<Where />} />
-        </Routes>
-      </MemoryRouter>
-    </AuthProvider>,
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <MemoryRouter initialEntries={[url]}>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="*" element={<Where />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>
+    </QueryClientProvider>,
   )
 }
 
-const adminUser = { id: 'user-1', email: ADMIN_EMAIL }
+const adminUser = { id: 'user-1', email: ADMIN_EMAIL, app_metadata: { role: 'admin' } }
 
 async function fillAndSubmit(email: string, password: string) {
   const user = userEvent.setup()
@@ -38,7 +43,18 @@ async function fillAndSubmit(email: string, password: string) {
   await user.click(screen.getByRole('button', { name: 'Sign in' }))
 }
 
-beforeEach(() => fakeSupabase.reset())
+const SAVED = { url: 'https://abcd.supabase.co', publishableKey: 'sb_publishable_abc' }
+const fetchMock = vi.fn()
+
+beforeEach(() => {
+  fakeSupabase.reset()
+  localStorage.clear()
+  localStorage.setItem(SUPABASE_STORAGE_KEY, JSON.stringify(SAVED))
+  fetchMock.mockReset()
+  fetchMock.mockResolvedValue(new Response('{}', { status: 200 }))
+  vi.stubGlobal('fetch', fetchMock)
+})
+afterEach(() => vi.unstubAllGlobals())
 
 describe('LoginPage form', () => {
   it('shows the title, labelled fields and no sign-up path (PROM-AC5)', async () => {
@@ -170,5 +186,59 @@ describe('LoginPage with a session (PROM-AC5)', () => {
     fakeSupabase.initialSession = makeSession('other@example.test')
     renderLogin()
     expect(await screen.findByRole('alert')).toHaveTextContent('This account is not allowed')
+  })
+})
+
+describe('LoginPage Settings (UISET-AC7, UISET-AC8)', () => {
+  it('shows the status chip, host and a Settings button below the card; probes once on open', async () => {
+    renderLogin()
+    expect(await screen.findByText('Connected')).toBeInTheDocument()
+    expect(screen.getByText('abcd.supabase.co')).toBeInTheDocument()
+    const settings = screen.getByRole('button', { name: 'Settings' })
+    const card = screen.getByRole('heading', { name: 'Sign in to Prompt Store' }).closest('[data-slot="card"]')!
+    expect(card.compareDocumentPosition(settings) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(card).not.toContainElement(settings)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock.mock.calls[0][0]).toBe('https://abcd.supabase.co/auth/v1/settings')
+    expect(screen.queryByText("Can't reach your Supabase project")).not.toBeInTheDocument()
+  })
+
+  it('Settings opens the editable Supabase dialog with no Bridge row', async () => {
+    renderLogin()
+    await userEvent.click(await screen.findByRole('button', { name: 'Settings' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Supabase connection' })
+    expect(within(dialog).getByLabelText('Project URL')).toHaveValue(SAVED.url)
+    expect(within(dialog).getByLabelText('Publishable key')).toHaveValue(SAVED.publishableKey)
+    expect(screen.queryByText(/bridge/i)).not.toBeInTheDocument()
+  })
+
+  it('an unreachable project marks Settings and shows the alert; Open settings opens the dialog', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
+    renderLogin()
+    expect(await screen.findByText("Can't reach your Supabase project")).toBeInTheDocument()
+    expect(screen.getByText(/abcd\.supabase\.co didn't answer/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Settings.*needs attention/ })).toBeInTheDocument()
+    // The sign-in form stays usable.
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Open settings' }))
+    expect(await screen.findByRole('dialog', { name: 'Supabase connection' })).toBeInTheDocument()
+  })
+
+  it('a successful Connect saves the connection and reloads', async () => {
+    const reload = vi.fn()
+    const realLocation = window.location
+    Object.defineProperty(window, 'location', { configurable: true, value: { ...realLocation, reload } })
+    try {
+      renderLogin()
+      await userEvent.click(await screen.findByRole('button', { name: 'Settings' }))
+      const url = await screen.findByLabelText('Project URL')
+      await userEvent.clear(url)
+      await userEvent.type(url, 'https://wxyz.supabase.co')
+      await userEvent.click(screen.getByRole('button', { name: 'Connect' }))
+      await waitFor(() => expect(reload).toHaveBeenCalledTimes(1))
+      expect(JSON.parse(localStorage.getItem(SUPABASE_STORAGE_KEY)!).url).toBe('https://wxyz.supabase.co')
+    } finally {
+      Object.defineProperty(window, 'location', { configurable: true, value: realLocation })
+    }
   })
 })

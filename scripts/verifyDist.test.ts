@@ -1,20 +1,28 @@
-import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { checkDist, type DistFile } from './verifyDist'
 
 const EMAIL = 'Owner@Example.Test'
-const HASH = createHash('sha256').update('owner@example.test').digest('hex')
 const goodEnv = {
   VITE_SUPABASE_URL: 'https://x.example.test',
   VITE_SUPABASE_PUBLISHABLE_KEY: 'pk',
   ADMIN_EMAIL: EMAIL,
 }
-const clean = (extra = ''): DistFile[] => [{ name: 'assets/index.js', text: `var h="${HASH}";${extra}` }]
-const run = (files: DistFile[], env: Record<string, string | undefined> = goodEnv, vercel = false) =>
-  checkDist(files, { csp: '', env, vercel })
+const CSP = "default-src 'self'; connect-src 'self' https://x.example.test; object-src 'none'"
+const clean = (extra = ''): DistFile[] => [{ name: 'assets/index.js', text: `var h="x";${extra}` }]
+const run = (files: DistFile[], env: Record<string, string | undefined> = goodEnv, vercel = false, csp = CSP) =>
+  checkDist(files, { csp, env, vercel })
 
 describe('F2: bridge leftovers', () => {
-  it.each(['BRIDGE_TOKEN', '/api/generator/turn', '/api/generator/cancel', '/api/inbox', '/api/health'])(
+  it.each([
+    'BRIDGE_TOKEN',
+    '/api/generator/turn',
+    '/api/generator/cancel',
+    '/api/inbox',
+    '/api/health',
+    '/api/settings',
+    'promptstore.bridge',
+    '127.0.0.1:8787',
+  ])(
     'fails on %s',
     (needle) => {
       const { problems } = run(clean(`fetch("${needle}")`))
@@ -28,17 +36,23 @@ describe('F2: bridge leftovers', () => {
 })
 
 describe('F3: Vercel build env', () => {
-  it.each(['VITE_SUPABASE_URL', 'VITE_SUPABASE_PUBLISHABLE_KEY', 'ADMIN_EMAIL'])('fails on Vercel when %s is blank', (name) => {
+  it.each(['VITE_SUPABASE_URL', 'VITE_SUPABASE_PUBLISHABLE_KEY'])('fails on Vercel when %s is blank', (name) => {
     const { problems } = run(clean(), { ...goodEnv, [name]: '  ' }, true)
     expect(problems.some((p) => p.includes(name))).toBe(true)
   })
 
-  it('fails on Vercel when the bundle lacks the admin email hash', () => {
-    const { problems } = run([{ name: 'assets/index.js', text: 'var h="";' }], goodEnv, true)
-    expect(problems.some((p) => p.includes('VITE_ADMIN_EMAIL_SHA256'))).toBe(true)
+  it('does not need ADMIN_EMAIL on Vercel and does not look for an admin hash (UISET-AC8)', () => {
+    const { ADMIN_EMAIL: _unused, ...env } = goodEnv
+    void _unused
+    const r = run([{ name: 'assets/index.js', text: 'var h="";' }], env, true)
+    expect(r.problems).toEqual([])
   })
 
-  it('passes on Vercel with full env and the hash in the bundle', () => {
+  it('passes on Vercel with a blank ADMIN_EMAIL', () => {
+    expect(run(clean(), { ...goodEnv, ADMIN_EMAIL: '  ' }, true).problems).toEqual([])
+  })
+
+  it('passes on Vercel with the Supabase env set', () => {
     expect(run(clean(), goodEnv, true).problems).toEqual([])
   })
 
@@ -64,5 +78,41 @@ describe('F7: plain-email check skipped', () => {
     const r = run(clean(`"${EMAIL.toLowerCase()}"`))
     expect(r.notes).toEqual([])
     expect(r.problems.some((p) => p.includes('plain ADMIN_EMAIL'))).toBe(true)
+  })
+})
+
+describe('UISET-AC9/AC10: Supabase host in the CSP connect-src', () => {
+  it('passes on Vercel when the build-time host is in connect-src', () => {
+    expect(run(clean(), goodEnv, true).problems).toEqual([])
+  })
+
+  it('fails on Vercel when the host is missing from connect-src (names the check, not the host)', () => {
+    const csp = "default-src 'self'; connect-src 'self' https://other.example.test; object-src 'none'"
+    const { problems } = run(clean(), goodEnv, true, csp)
+    expect(problems.some((p) => p.includes('connect-src'))).toBe(true)
+    expect(problems.join('\n')).not.toContain('x.example.test')
+  })
+
+  it('does not accept the host from another directive', () => {
+    const csp = "default-src https://x.example.test; connect-src 'self'; img-src https://x.example.test"
+    expect(run(clean(), goodEnv, true, csp).problems.some((p) => p.includes('connect-src'))).toBe(true)
+  })
+
+  it('does not accept a host that only shares a prefix', () => {
+    const csp = "connect-src 'self' https://x.example.test.evil.test"
+    expect(run(clean(), goodEnv, true, csp).problems.some((p) => p.includes('connect-src'))).toBe(true)
+  })
+
+  it('fails on Vercel when the CSP has no connect-src', () => {
+    expect(run(clean(), goodEnv, true, "default-src 'self'").problems.some((p) => p.includes('connect-src'))).toBe(true)
+  })
+
+  it('is not checked outside Vercel', () => {
+    expect(run(clean(), goodEnv, false, "connect-src 'self'").problems).toEqual([])
+  })
+
+  it('skips the host check when the URL is blank (the blank-env problem already fails)', () => {
+    const { problems } = run(clean(), { ...goodEnv, VITE_SUPABASE_URL: ' ' }, true)
+    expect(problems.some((p) => p.includes('connect-src'))).toBe(false)
   })
 })

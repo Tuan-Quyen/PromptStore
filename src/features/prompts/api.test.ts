@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeSupabase } from '@/features/auth/fakeSupabase'
-import { create, get, list, PromptNotFoundError, remove, setFavorite, update } from './api'
+import { create, get, list, PromptNotFoundError, remove, removeMany, setFavorite, update } from './api'
 import { createFakePromptsDb, networkError, type FakePromptsDb } from './fakePromptsDb'
 
 vi.mock('@/lib/supabase', async () => ({ supabase: (await import('@/features/auth/fakeSupabase')).fakeSupabase }))
@@ -153,5 +153,68 @@ describe('prompts api: variable metadata (PTE-AC18, AC24, E12)', () => {
     const updated = await update(saved.id, { variables: next })
     expect(updated.variables).toEqual(next)
     expect((await get(saved.id))?.variables).toEqual(next)
+  })
+})
+
+describe('prompts api: removeMany (UISET-AC1)', () => {
+  const ids = (n: number) => Array.from({ length: n }, (_, i) => `id${i}`)
+
+  it('deletes with one .in request and reports every id deleted', async () => {
+    db.add({ id: 'a' })
+    db.add({ id: 'b' })
+    db.add({ id: 'c' })
+    const result = await removeMany(['a', 'b'])
+    expect(result).toEqual({ deleted: ['a', 'b'], failed: [] })
+    expect(db.calls.filter((c) => c.startsWith('delete:'))).toEqual(['delete:a,b'])
+    expect(db.rows.map((r) => r.id)).toEqual(['c'])
+  })
+
+  it('an id the DB did not return and that is gone already counts as deleted, after one lookup (F13)', async () => {
+    db.add({ id: 'a' })
+    expect(await removeMany(['a', 'ghost'])).toEqual({ deleted: ['a', 'ghost'], failed: [] })
+    expect(db.calls).toEqual(['delete:a,ghost', 'list'])
+  })
+
+  it('every id returned needs no lookup', async () => {
+    db.add({ id: 'a' })
+    await removeMany(['a'])
+    expect(db.calls).toEqual(['delete:a'])
+  })
+
+  it('when the lookup itself fails, the unreturned ids are failed', async () => {
+    db.add({ id: 'a' })
+    db.fail('list')
+    expect(await removeMany(['a', 'ghost'])).toEqual({ deleted: ['a'], failed: ['ghost'] })
+  })
+
+  it('a row RLS filtered out (0 rows, no error) is failed and stays; the others are deleted (F13)', async () => {
+    db.add({ id: 'a' })
+    db.add({ id: 'b' })
+    db.protectedIds.add('b')
+    expect(await removeMany(['a', 'b'])).toEqual({ deleted: ['a'], failed: ['b'] })
+    expect(db.rows.map((r) => r.id)).toEqual(['b'])
+  })
+
+  it('splits into chunks of at most 100 ids', async () => {
+    for (const id of ids(250)) db.add({ id })
+    const result = await removeMany(ids(250))
+    expect(result.deleted).toHaveLength(250)
+    const sizes = db.calls.filter((c) => c.startsWith('delete:')).map((c) => c.slice(7).split(',').length)
+    expect(sizes).toEqual([100, 100, 50])
+    expect(db.rows).toHaveLength(0)
+  })
+
+  it('a failed chunk is reported failed and the other chunks still run', async () => {
+    for (const id of ids(150)) db.add({ id })
+    db.fail('delete')
+    const result = await removeMany(ids(150))
+    expect(result.failed).toEqual(ids(150).slice(0, 100))
+    expect(result.deleted).toEqual(ids(150).slice(100))
+    expect(db.rows.map((r) => r.id)).toEqual(ids(150).slice(0, 100))
+  })
+
+  it('no ids sends nothing', async () => {
+    expect(await removeMany([])).toEqual({ deleted: [], failed: [] })
+    expect(db.calls).toEqual([])
   })
 })

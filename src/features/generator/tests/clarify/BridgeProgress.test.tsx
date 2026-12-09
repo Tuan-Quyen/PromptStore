@@ -47,9 +47,10 @@ describe('turnErrorMessage (copy table)', () => {
     ['schema_violation', 'Unexpected response from Claude.'],
     ['session_busy', 'A request is already running for this session.'],
     ['session_expired', 'This Claude session has expired.'],
-    ['unreachable', 'Run `npm run dev`, then check again.'],
-    ['unauthorized', /BRIDGE_TOKEN/],
-    ['forbidden', /doesn't accept this address/],
+    ['unreachable', 'Start the bridge, then check again.'],
+    ['unauthorized', 'The bridge rejected the token. Reconnect it in Settings.'],
+    ['not_configured', 'Connect the bridge to use Sync, the Generator and the Inbox.'],
+    ['forbidden', /doesn't accept this page's address/],
     ['interrupted', 'The last request did not finish.'],
     ['claude_failed', 'Claude returned an error. Try again.'],
     ['something_else', 'Claude returned an error. Try again.'],
@@ -89,7 +90,7 @@ describe('TurnErrorAlert (PROM-AC35, E14)', () => {
 
   it('forbidden: message without Retry', () => {
     render(<TurnErrorAlert code="forbidden" onRetry={() => {}} onRestart={() => {}} />)
-    expect(screen.getByRole('alert')).toHaveTextContent(/doesn't accept this address/)
+    expect(screen.getByRole('alert')).toHaveTextContent(/doesn't accept this page's address/)
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 })

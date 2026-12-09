@@ -1,10 +1,9 @@
-import { createHash } from 'node:crypto'
 import path from 'node:path'
 import react from '@vitejs/plugin-react'
 import { loadEnv } from 'vite'
 import { defineConfig } from 'vitest/config'
 
-// Standalone on purpose: never import vite.config.ts (it reads BRIDGE_TOKEN and the real .env).
+// Standalone on purpose: never import vite.config.ts (it loads the real .env).
 const root = import.meta.dirname
 const alias = {
   '@': path.resolve(root, 'src'),
@@ -14,8 +13,6 @@ const alias = {
 const fakeEnv = {
   VITE_SUPABASE_URL: 'http://127.0.0.1:9',
   VITE_SUPABASE_PUBLISHABLE_KEY: 'test-publishable-key',
-  // SHA-256 of the fake admin email 'admin@example.test' (what vite.config.ts injects from ADMIN_EMAIL).
-  VITE_ADMIN_EMAIL_SHA256: createHash('sha256').update('admin@example.test').digest('hex'),
 }
 
 export default defineConfig({
@@ -41,13 +38,7 @@ export default defineConfig({
           name: 'bridge',
           environment: 'node',
           include: ['bridge/**/*.test.ts', 'scripts/**/*.test.ts'],
-          env: {
-            ...fakeEnv,
-            // Deliberately shorter than BRIDGE_TOKEN_MIN_LENGTH: never usable as a real token.
-            BRIDGE_TOKEN: 'test-bridge-token',
-            BRIDGE_PORT: '8799',
-            BRIDGE_ALLOWED_ORIGIN: 'http://localhost:5199',
-          },
+          env: fakeEnv,
         },
       },
       {

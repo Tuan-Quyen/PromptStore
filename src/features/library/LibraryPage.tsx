@@ -1,4 +1,5 @@
 import { AlertTriangle, Library as LibraryIcon, Loader2, RefreshCw, Search, SearchX } from 'lucide-react'
+import { useIsMutating } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
@@ -6,15 +7,17 @@ import { LIBRARY_MAX_ITEMS, type SkipReason, type SkippedEntry } from '@shared/l
 import { PageHeader } from '@/app/PageHeader'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorState } from '@/components/ErrorState'
+import { SelectionBar } from '@/components/SelectionBar'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Kbd } from '@/components/ui/kbd'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useLibrary, useSyncLibrary, type SyncOutcome } from './hooks'
+import { DeleteLibraryItemsDialog } from './DeleteLibraryItemsDialog'
 import { LibraryDetail } from './LibraryDetail'
 import { LibraryList } from './LibraryList'
-import { LibrarySaveError, buildLibraryView, lastSyncedAt, syncErrorCopy } from './model'
+import { LibrarySaveError, buildLibraryView, childrenOf, lastSyncedAt, syncErrorCopy, type LibraryRow } from './model'
 
 const SKELETON_SECTIONS = 3
 const SKELETON_ROWS = 3
@@ -81,9 +84,9 @@ function isTypingTarget(target: EventTarget | null) {
   return target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
 }
 
-function SyncButton({ pending, onClick }: { pending: boolean; onClick: () => void }) {
+function SyncButton({ pending, blocked = false, onClick }: { pending: boolean; blocked?: boolean; onClick: () => void }) {
   return (
-    <Button type="button" disabled={pending} aria-busy={pending} onClick={onClick}>
+    <Button type="button" disabled={pending || blocked} aria-busy={pending} onClick={onClick}>
       {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : <RefreshCw aria-hidden="true" />}
       {pending ? 'Syncing…' : 'Sync'}
     </Button>
@@ -105,10 +108,27 @@ function ListSkeleton() {
   )
 }
 
+type Deleting = { items: LibraryRow[]; opener: HTMLElement | null }
+
+/** Where focus goes after a single row's delete: the next row's trash in its section, else the section heading. */
+type FocusAfter = { trashOf: string | null; headingId: string | null }
+
+function focusAfterRowDelete(trash: HTMLElement): FocusAfter {
+  const section = trash.closest('section')
+  const own = trash.closest('li')
+  const next = [...(section?.querySelectorAll<HTMLElement>('[data-library-trash]') ?? [])].find(
+    (el) => trash.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING && !own?.contains(el),
+  )
+  return { trashOf: next?.dataset.libraryTrash ?? null, headingId: section?.querySelector('h2')?.id ?? null }
+}
+
+const focusHeading = () => document.querySelector<HTMLElement>('#main-content h1')?.focus()
+
 /**
  * Library (S-Library, `/library?item=<id>`): the plugins, skills and MCP connectors synced from `~/.claude`
  * (LIB-AC10). Sync reads them through the bridge and saves them (LIB-AC1-AC8, LIB-E11); a missing item can be
- * removed (LIB-AC28). The list is the admin's own rows (LIB-AC27, RLS).
+ * deleted (LIB-AC28). Rows can be deleted one by one or ticked and deleted together behind one confirm, on both
+ * builds (UISET-AC2); the selection is cleared when the search changes. The list is the admin's own rows (LIB-AC27, RLS).
  */
 export function LibraryPage() {
   const library = useLibrary()
@@ -117,7 +137,20 @@ export function LibraryPage() {
   const selectedId = params.get('item')
   const [query, setQuery] = useState('')
   const [notice, setNotice] = useState<Notice | null>(null)
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set())
+  const [deleting, setDeleting] = useState<Deleting | null>(null)
+  const [anchorId, setAnchorId] = useState<string | null>(null)
+  // What the open delete dialog needs when it closes (read after it has unmounted): did anything go, and where focus lands.
+  const closing = useRef({ deleted: false, after: null as FocusAfter | null, opener: null as HTMLElement | null })
+  // The selection is ids of the rows in view: a new search drops it.
+  const [seenQuery, setSeenQuery] = useState(query)
+  if (seenQuery !== query) {
+    setSeenQuery(query)
+    if (ticked.size) setTicked(new Set())
+    setAnchorId(null)
+  }
   const searchInput = useRef<HTMLInputElement>(null)
+  const deletingNow = useIsMutating({ mutationKey: ['library', 'delete'] }) > 0
   const elapsed = useElapsedSeconds(sync.isPending)
 
   const rows = library.data
@@ -127,6 +160,62 @@ export function LibraryPage() {
   const loadFailed = rows === undefined && library.isError
   const loading = rows === undefined && !loadFailed
   const synced = rows ? lastSyncedAt(rows) : null
+
+  // What the bar counts: ticked rows still in the Library, minus children already covered by a ticked plugin.
+  const chosen = useMemo(() => {
+    const all = rows ?? []
+    const coveredBy = new Set(all.filter((r) => r.type === 'plugin' && ticked.has(r.id)).flatMap((r) => childrenOf(r, all).map((c) => c.id)))
+    return all.filter((r) => ticked.has(r.id) && !coveredBy.has(r.id))
+  }, [rows, ticked])
+  const topLevel = [...view.skills, ...view.plugins.map((group) => group.plugin), ...view.connectors]
+
+  /** A click on a box: toggles it; with Shift, ticks (or unticks) the top-level rows from the last click to this one. */
+  function toggleRow(id: string, shiftKey: boolean) {
+    const adding = !ticked.has(id)
+    const from = anchorId ? topLevel.findIndex((r) => r.id === anchorId) : -1
+    const to = topLevel.findIndex((r) => r.id === id)
+    const span = shiftKey && from >= 0 && to >= 0 ? topLevel.slice(Math.min(from, to), Math.max(from, to) + 1).map((r) => r.id) : [id]
+    setTicked((current) => {
+      const next = new Set(current)
+      for (const rowId of span) {
+        if (adding) next.add(rowId)
+        else next.delete(rowId)
+      }
+      return next
+    })
+    setAnchorId(id)
+  }
+
+  const allTicked = topLevel.length > 0 && topLevel.every((r) => ticked.has(r.id))
+
+  function toggleAll() {
+    setAnchorId(null)
+    setTicked(allTicked ? new Set() : new Set(topLevel.map((r) => r.id)))
+  }
+
+  function openDelete(items: LibraryRow[], opener: HTMLElement | null, single = false) {
+    const after = single && opener?.dataset.libraryTrash ? focusAfterRowDelete(opener) : null
+    closing.current = { deleted: false, after, opener }
+    setDeleting({ items, opener })
+  }
+
+  /** Delete dialog closed: cancel returns to its opener; after a single row delete the next row's trash (else its section heading); after a bulk delete the page heading. */
+  function returnDeleteFocus(event: Event) {
+    event.preventDefault()
+    const { deleted, after, opener } = closing.current
+    if (!deleted) {
+      if (opener?.isConnected) opener.focus()
+      else focusHeading()
+      return
+    }
+    const next = after?.trashOf ? document.querySelector<HTMLElement>(`[data-library-trash="${CSS.escape(after.trashOf)}"]`) : null
+    const heading = after?.headingId ? document.getElementById(after.headingId) : null
+    ;(next ?? heading)?.focus()
+    if (!next && !heading) focusHeading()
+  }
+
+  // Rows still in the Library: a partial delete leaves only the failed ones in the open dialog.
+  const deletingItems = deleting && rows ? deleting.items.filter((item) => rows.some((r) => r.id === item.id)) : []
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -185,7 +274,7 @@ export function LibraryPage() {
                 )}
               </span>
             )}
-            {__BRIDGE_ENABLED__ && !empty && <SyncButton pending={sync.isPending} onClick={() => void runSync()} />}
+            {__BRIDGE_ENABLED__ && !empty && <SyncButton pending={sync.isPending} blocked={deletingNow} onClick={() => void runSync()} />}
           </>
         }
       />
@@ -298,7 +387,32 @@ export function LibraryPage() {
                     }
                   />
                 ) : (
-                  <LibraryList view={view} filtered={filtered} selectedId={selectedId} onSelect={select} />
+                  <>
+                    {chosen.length > 0 && (
+                      <SelectionBar
+                        count={chosen.length}
+                        total={topLevel.length}
+                        allSelected={allTicked}
+                        onToggleAll={toggleAll}
+                        onClear={() => {
+                          setTicked(new Set())
+                          setAnchorId(null)
+                        }}
+                        onDelete={(opener) => openDelete(chosen, opener)}
+                        disabledReason={__BRIDGE_ENABLED__ && sync.isPending ? 'Wait for Sync to finish.' : undefined}
+                      />
+                    )}
+                    <LibraryList
+                      view={view}
+                      filtered={filtered}
+                      selectedId={selectedId}
+                      onSelect={select}
+                      ticked={ticked}
+                      busy={__BRIDGE_ENABLED__ && sync.isPending}
+                      onToggle={toggleRow}
+                      onDelete={(row, opener) => openDelete([row], opener, true)}
+                    />
+                  </>
                 )}
               </div>
               <div className="min-h-0 overflow-y-auto rounded-lg border bg-card shadow-xs inset-shadow-glass" data-testid="library-detail-pane">
@@ -308,6 +422,20 @@ export function LibraryPage() {
           </>
         )}
       </div>
+      {deleting && rows && deletingItems.length > 0 && (
+        <DeleteLibraryItemsDialog
+          items={deletingItems}
+          rows={rows}
+          onDeleted={(ids) => {
+            const gone = new Set(ids)
+            closing.current.deleted = true
+            setTicked((current) => new Set([...current].filter((id) => !gone.has(id))))
+            if (selectedId && gone.has(selectedId)) select(null)
+          }}
+          onClose={() => setDeleting(null)}
+          onCloseAutoFocus={returnDeleteFocus}
+        />
+      )}
     </div>
   )
 }

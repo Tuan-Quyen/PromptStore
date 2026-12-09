@@ -1,14 +1,16 @@
-import { Bot, FolderX, Inbox, Plus, SearchX, Star } from 'lucide-react'
+import { Bot, FolderX, Heart, Inbox, Plus, SearchX } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorState } from '@/components/ErrorState'
+import { SelectionBar } from '@/components/SelectionBar'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { PageHeader } from '@/app/PageHeader'
 import { useCategories } from '@/features/categories'
 import type { PromptListItem } from './api'
 import { DeletePromptDialog } from './DeletePromptDialog'
+import { DeletePromptsDialog } from './DeletePromptsDialog'
 import { isUuid, parseListFilters, promptCountLabel, withSearchText } from './helpers'
 import { usePromptList } from './hooks'
 import { PromptCard } from './PromptCard'
@@ -21,6 +23,7 @@ export const SEARCH_DEBOUNCE_MS = 300
 const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4'
 
 type FocusTarget = { star: string } | 'heading'
+type BulkDelete = { opener: HTMLElement | null } | null
 type DeleteState = { prompt: PromptListItem; opener: HTMLElement | null } | null
 
 const focusHeading = () => document.querySelector<HTMLElement>('#main-content h1')?.focus()
@@ -32,7 +35,8 @@ function isTypingTarget(target: EventTarget | null) {
 
 /**
  * Prompt list (S-List, `/prompts`): filters live in the URL (PROM-D1, D20), cards sorted starred first, search
- * debounced 300 ms, star updates optimistic (PROM-AC15), delete behind a confirm (PROM-AC12).
+ * debounced 300 ms, star updates optimistic (PROM-AC15), delete behind a confirm (PROM-AC12). Ticked cards can be
+ * deleted together behind one confirm (UISET-AC1); the selection is cleared when the search or a filter changes.
  */
 export function PromptListPage() {
   const { search } = useLocation()
@@ -43,6 +47,9 @@ export function PromptListPage() {
   const toggleFavorite = useToggleFavorite()
   const [deleting, setDeleting] = useState<DeleteState>(null)
   const [announcement, setAnnouncement] = useState('')
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
+  const [bulkDeleting, setBulkDeleting] = useState<BulkDelete>(null)
+  const [anchorId, setAnchorId] = useState<string | null>(null)
   // The text in the field. The URL only gets it after the debounce; a different filter starts from its own `q`.
   const [searchText, setSearchText] = useState(q)
   const filterKey = `${favorites}|${categoryId ?? ''}`
@@ -50,6 +57,17 @@ export function PromptListPage() {
   if (seenFilterKey !== filterKey) {
     setSeenFilterKey(filterKey)
     setSearchText(q)
+  }
+  // The selection is ids of the cards in view: a new search or filter drops it.
+  const selectionKey = `${filterKey}|${q}`
+  const [seenSelectionKey, setSeenSelectionKey] = useState(selectionKey)
+  if (seenSelectionKey !== selectionKey) {
+    setSeenSelectionKey(selectionKey)
+    if (selected.size) {
+      setSelected(new Set())
+      setAnnouncement('Selection cleared')
+    }
+    setAnchorId(null)
   }
   const searchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const searchInput = useRef<HTMLInputElement>(null)
@@ -103,6 +121,53 @@ export function PromptListPage() {
     document.querySelector<HTMLElement>(`[data-star-for="${target.star}"]`)?.focus()
   }, [prompts])
 
+  // Only cards still in the list count (one deleted elsewhere drops out of the selection).
+  const selectedPrompts = useMemo(() => (prompts ?? []).filter((p) => selected.has(p.id)), [prompts, selected])
+
+  function clearSelection() {
+    if (!selected.size) return
+    setSelected(new Set())
+    setAnchorId(null)
+    setAnnouncement('Selection cleared')
+  }
+
+  function onSelectCard(prompt: PromptListItem, shiftKey: boolean) {
+    const list = prompts ?? []
+    const next = new Set(selected)
+    const adding = !selected.has(prompt.id)
+    const from = anchorId ? list.findIndex((p) => p.id === anchorId) : -1
+    if (shiftKey && from >= 0) {
+      const to = list.findIndex((p) => p.id === prompt.id)
+      for (const p of list.slice(Math.min(from, to), Math.max(from, to) + 1)) {
+        if (adding) next.add(p.id)
+        else next.delete(p.id)
+      }
+    } else if (adding) next.add(prompt.id)
+    else next.delete(prompt.id)
+    setAnchorId(prompt.id)
+    setSelected(next)
+  }
+
+  function toggleAll() {
+    setAnchorId(null)
+    setSelected(selectedPrompts.length === (prompts?.length ?? 0) ? new Set() : new Set((prompts ?? []).map((p) => p.id)))
+  }
+
+  /** Esc inside the grid or the bar clears the selection (a menu or dialog portalled out of them is not ours). */
+  function onGridKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (event.key !== 'Escape' || event.defaultPrevented || !selected.size) return
+    if (!event.currentTarget.contains(event.target as Node) || (event.target as HTMLElement).closest('[role="menu"]')) return
+    clearSelection()
+  }
+
+  /** Bulk dialog closed: cancel returns to Delete selected; after a delete that button is gone, so the heading. */
+  function returnBulkFocus(event: Event) {
+    event.preventDefault()
+    const opener = bulkDeleting?.opener
+    if (opener?.isConnected) opener.focus()
+    else focusHeading()
+  }
+
   const categoryNames = useMemo(() => new Map(categories.categories.map((c) => [c.id, c.name])), [categories.categories])
 
   function onToggleFavorite(prompt: PromptListItem, next: boolean) {
@@ -150,7 +215,7 @@ export function PromptListPage() {
   const header = (
     <PageHeader
       title={title}
-      description={favorites ? 'Starred prompts, newest first.' : !categoryId ? 'Search, copy and edit your saved prompts.' : undefined}
+      description={favorites ? 'Your favorite prompts, newest first.' : !categoryId ? 'Search, copy and edit your saved prompts.' : undefined}
       actions={
         <>
           <PromptSearch value={searchText} onChange={typeSearch} onClear={clearSearch} inputRef={searchInput} />
@@ -210,7 +275,7 @@ export function PromptListPage() {
         }
       />
     ) : favorites ? (
-      <EmptyState icon={Star} title="No favorites yet" hint="Star a prompt to pin it here." />
+      <EmptyState icon={Heart} title="No favorites yet" hint="Click the heart on a prompt to keep it here." />
     ) : category ? (
       <EmptyState
         icon={Inbox}
@@ -244,14 +309,25 @@ export function PromptListPage() {
   } else {
     body = (
       <>
-        <p role="status" className="mb-4 text-sm text-muted-foreground tabular-nums">
-          {promptCountLabel(prompts.length)}
-        </p>
+        {selectedPrompts.length > 0 ? (
+          <SelectionBar
+            count={selectedPrompts.length}
+            total={prompts.length}
+            onToggleAll={toggleAll}
+            onClear={clearSelection}
+            onDelete={(opener) => setBulkDeleting({ opener })}
+          />
+        ) : (
+          <p role="status" className="mb-4 text-sm text-muted-foreground tabular-nums">
+            {promptCountLabel(prompts.length)}
+          </p>
+        )}
         <div className={GRID}>
           {prompts.map((prompt) => (
             <PromptCard
               key={prompt.id}
               prompt={prompt}
+              selection={{ selected: selected.has(prompt.id), anySelected: selectedPrompts.length > 0, onSelect: onSelectCard }}
               categoryName={prompt.category_id ? categoryNames.get(prompt.category_id) : undefined}
               onToggleFavorite={onToggleFavorite}
               onDelete={(p, opener) => setDeleting({ prompt: p, opener })}
@@ -265,10 +341,23 @@ export function PromptListPage() {
   return (
     <>
       {header}
-      <div className="min-h-0 flex-1 overflow-y-auto p-6">{body}</div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-6" onKeyDown={onGridKeyDown}>
+        {body}
+      </div>
       <p role="status" className="sr-only">
         {announcement}
       </p>
+      {bulkDeleting && selectedPrompts.length > 0 && (
+        <DeletePromptsDialog
+          prompts={selectedPrompts}
+          onDeleted={(ids) => {
+            const gone = new Set(ids)
+            setSelected((current) => new Set([...current].filter((id) => !gone.has(id))))
+          }}
+          onClose={() => setBulkDeleting(null)}
+          onCloseAutoFocus={returnBulkFocus}
+        />
+      )}
       {deleting && (
         <DeletePromptDialog
           prompt={deleting.prompt}

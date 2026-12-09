@@ -13,18 +13,50 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Builder page removed**: `/prompts/:id/build` now shows the 404 page (no redirect), and the "Save as new prompt" dialog, the card menu item "Use template" and the editor's "Open in Builder" are gone. Use a template from its card instead (see Added). Prompts previously saved from the Builder stay ordinary prompts; the `prompts.source_template_id` column stays but nothing writes it.
 - **Migration `0003_prompt_variables.sql`** (additive, no data change): adds `prompts.variables jsonb not null default '{}'`. Apply it by hand (Supabase SQL editor or `supabase db push`) BEFORE starting the new build: the new build selects the column, so without it every prompt list and read fails. The old build ignores the column, so applying early is safe. Rollback (drops every stored Hint and Example) is in the file header.
 
+### Breaking (UI settings)
+
+- **Admin gate is an account role.** Signing in is allowed only for a user with `app_metadata.role = "admin"`, set by `npm run admin:create` (also on an existing user, password untouched). There is no admin email or hash in the bundle, and `ADMIN_EMAIL` is no longer a build input (not needed on Vercel). An existing admin is refused at sign-in until the script has run once.
+- **Bridge and connection config left `.env`.** Removed names: `BRIDGE_TOKEN`, `BRIDGE_PORT`, `BRIDGE_ALLOWED_ORIGIN`, `BRIDGE_CLAUDE_TIMEOUT_MS`, `LIBRARY_EXTRA_PLUGIN_DIRS` (now in `.data/bridge.json`) and `VITE_ADMIN_EMAIL_SHA256` (no longer produced). Leftover lines are ignored and `npm run dev` warns naming them. Vite no longer proxies `/api`: the browser calls the bridge directly.
+- **Dev server moved to fixed port 4717** (was Vite's 5173) with `strictPort`; the bridge's default allowed origin follows. A `.data/bridge.json` holding exactly `http://localhost:5173` is rewritten to 4717 when the bridge starts.
+
+### Added (UI settings)
+
+- Prompts: select several cards and **Delete selected**, one confirmation.
+- Prompt card click opens a detail dialog with **Copy** (templates with variables also get **Fill and copy**). Clicking a card no longer writes to the clipboard.
+- Library: a delete button on each row and multi-select **Delete selected**, one confirmation, also on the hosted build. A plugin expands to its commands, skills and MCP servers; an item deleted on hosted returns only after a Sync from the local app.
+- Sidebar-footer **Settings** with two items and a status each:
+  - **Supabase**: view-only after sign-in; editable from the sign-in screen (**Settings** under the card). **Connect** validates the key (secret and `service_role` keys are rejected), probes the project, saves it in the browser and reloads. With nothing saved and no build defaults, a connect screen appears before sign-in. On Vercel the host must be the pinned project.
+  - **Bridge** (local build only): **Connect** takes the address and token from `npm run bridge:token`, probes `/api/health` and saves the pairing in the browser. Claude timeout and extra plugin folders are editable here and apply live.
+- `npm run bridge:token`: prints the bridge address and token (creates `.data/bridge.json` on first use, mode 0600 where supported).
+- `.data/bridge.json` (git-ignored): the bridge's port, token, allowed origin, Claude timeout and extra plugin folders. Port, token and allowed origin change only by editing the file and restarting.
+- Optional `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` build defaults (both or neither); required on Vercel. A connection saved in the browser wins.
+
+### Changed (UI settings)
+
+- Favorites uses a heart icon (nav item and toggle).
+- Nav and action icons are coloured per icon, in light and dark themes.
+- Cards, rows and nav items show a hover ripple (off under `prefers-reduced-motion`).
+
+### Upgrade notes (UI settings)
+
+1. **New dev origin.** Open `http://localhost:4717`, not 5173. Browser storage is per origin, so pair the bridge again (`npm run bridge:token`, Settings > Bridge > Connect) and connect Supabase once more (or set the `VITE_SUPABASE_*` defaults). Add `http://localhost:4717` to Supabase Authentication > URL Configuration > Redirect URLs.
+2. **Give the admin its role.** Put `VITE_SUPABASE_URL`, `ADMIN_EMAIL` (your existing admin), `ADMIN_PASSWORD` and `SUPABASE_SECRET_KEY` in `.env`, run `npm run admin:create` once, then sign in. The password is not changed; `ADMIN_PASSWORD` and `SUPABASE_SECRET_KEY` can be removed afterwards.
+3. **Clean `.env`.** Delete the removed names above, and any `VITE_ADMIN_*` line (dev refuses to start while one is set). `.env` may be empty.
+4. **Vercel.** Keep only the two `VITE_SUPABASE_*` variables; `ADMIN_EMAIL` is not needed. Run step 2 locally before the first hosted sign-in.
+5. Another process serving on port 4717 stops `npm run dev` (strict port): free it. If the port is taken while Vite is down, that process shares the app's browser origin.
+
 ### Added
 
 - Library page (`/library`, under Tools): **Sync** scans `~/.claude` through the bridge (read-only `GET /api/library/scan`: installed plugins with their commands, skills and MCP servers, `~/.claude/skills` including `synced`, and user/project MCP servers from `~/.claude.json`) and saves the metadata to the new `library_items` table through the `sync_library` RPC (one transaction). Items no longer found are marked missing and can be removed. No url, command, args, env or headers are ever returned or stored. Duplicates across sources collapse to the newest copy.
-- `LIBRARY_EXTRA_PLUGIN_DIRS` (optional, `.env`): extra folders of Claude plugins to scan, such as the Claude desktop plugin folder. Absolute paths only; a missing folder is skipped and reported in the Sync summary, a relative path stops `npm run dev`.
-- Library Sync also lists plugins synced from your claude.ai account (the ones the Claude desktop app uses), read automatically from `~/.claude/plugins/synced/*/manifest.json`; `LIBRARY_EXTRA_PLUGIN_DIRS` is no longer needed for them. Only the active generation folder is read, the marketplace comes from the manifest (spaces become `-`), and the detail view shows "Synced from claude.ai". An explicit `enabledPlugins` false hides a plugin; the blocklist and `skillOverrides` off still apply. A broken manifest never marks stored rows missing; entries beyond 500 per manifest are dropped (truncated).
+- `LIBRARY_EXTRA_PLUGIN_DIRS` (optional; now set in Settings > Bridge, see below): extra folders of Claude plugins to scan, such as the Claude desktop plugin folder. Absolute paths only; a missing folder is skipped and reported in the Sync summary, a relative path stops `npm run dev`.
+- Library Sync also lists plugins synced from your claude.ai account (the ones the Claude desktop app uses), read automatically from `~/.claude/plugins/synced/*/manifest.json`; extra plugin folders are not needed for them. Only the active generation folder is read, the marketplace comes from the manifest (spaces become `-`), and the detail view shows "Synced from claude.ai". An explicit `enabledPlugins` false hides a plugin; the blocklist and `skillOverrides` off still apply. A broken manifest never marks stored rows missing; entries beyond 500 per manifest are dropped (truncated).
 - Prompt references: **Insert from Library** puts the reference text at the caret and adds a ref chip (stored in `prompts.refs`); prompt cards and Copy show how many referenced items are missing.
 - Generator composes prompts from Library items: pick up to 10 items on the idea form, the result shows which were used or not used, and saving stores the used refs. Output is prompt-only.
-- Quick use from the prompt list: clicking a card (or Enter/Space on it) copies a plain prompt at once; a template with variables opens a dialog with one field per variable and a live preview, then copies the filled text.
+- Quick use from the prompt list: a template with variables offers **Fill and copy** (from the card's detail dialog), which opens a dialog with one field per variable and a live preview, then copies the filled text. Clicking a card no longer copies (see UI settings below).
 - Template config in the prompt editor (shown while "Use as template" is on): a variable list beside the content (40/60 split) with **Add variable** (inserts `{{name}}` at the caret), a **Default** per variable (stored in the content as `{{name|default}}`), and a **Hint** and **Example** per variable (up to 200 characters each, stored in `prompts.variables`). In the quick-use dialog the Hint shows under the field label and the Example shows as an `e.g.` placeholder while the field is empty; it is never copied.
 - `supabase/migrations/0002_library_catalog.sql` with a documented manual rollback (restores the 0001 schema, never the wiped rows).
 - `docs/runbook.md`: release steps for this version.
-- `npm run admin:create`: creates the admin user in Supabase Auth through the Admin API (`ADMIN_EMAIL`, `ADMIN_PASSWORD`, `SUPABASE_SECRET_KEY`). Idempotent: an existing admin is left untouched, its password is not changed. Prints only variable names on bad config, never values.
+- `npm run admin:create`: creates the admin user in Supabase Auth through the Admin API (`ADMIN_EMAIL`, `ADMIN_PASSWORD`, `SUPABASE_SECRET_KEY`) and sets `app_metadata.role = "admin"`. Idempotent: an existing user only gets the role, its password is not changed. Prints only variable names on bad config, never values.
 
 ### Removed
 
@@ -34,8 +66,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Visual refresh of every screen (spacing, type scale, one primary button; behaviour unchanged) with the Inter variable font (`@fontsource-variable/inter`), then a liquid-glass theme in light and dark: tinted background, translucent surfaces with an edge highlight, blur only on the main panel, login card and overlays, opaque fallback without `backdrop-filter` or with reduced transparency. Text contrast stays at WCAG AA.
 - Library Sync lists only what Claude has in use: installed plugins enabled at user scope or in their own project's `.claude/settings.json` (blocklisted ones excluded), skills set `off` in `skillOverrides` excluded, MCP servers excluded only when disabled in every project that runs them, a plugin's MCP follows the plugin, extra-dir plugins kept. Disabled items show "Not found on last sync" and return when re-enabled; unreadable settings never hide anything.
-- **Breaking (.env)**: `VITE_ADMIN_EMAIL` is renamed to `ADMIN_EMAIL` and no longer reaches the browser. Vite injects only its SHA-256 (`VITE_ADMIN_EMAIL_SHA256`); the SPA hashes the signed-in email and compares. The gate still fails closed, and a missing or malformed `ADMIN_EMAIL` shows the config-error screen naming `ADMIN_EMAIL`. Rename the line in your `.env` and restart `npm run dev`.
-- **Breaking (.env)**: `vite.config.ts` (and `npm run dev` before it) now refuses to start while any `VITE_*` variable other than `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` is set, because Vite serves every `VITE_*` variable to the browser in dev. The error names only the variables. Remove old `VITE_ADMIN_EMAIL` / `VITE_ADMIN_PASSWORD` lines from `.env`.
+- `VITE_ADMIN_EMAIL` was renamed to `ADMIN_EMAIL` and no longer reaches the browser. Its SHA-256 build-time gate was then replaced by the account role (see UI settings below): `ADMIN_EMAIL` is now only an input of `npm run admin:create`.
+- **Breaking (.env)**: `vite.config.ts` (and `npm run dev` before it) now refuses to start while any `VITE_*` variable other than `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` is set (the allowed pair stays valid as optional build defaults), because Vite serves every `VITE_*` variable to the browser in dev. The error names only the variables. Remove old `VITE_ADMIN_EMAIL` / `VITE_ADMIN_PASSWORD` lines from `.env`.
 - **Breaking (.env)**: Supabase keys are renamed to the dashboard's current names: `VITE_SUPABASE_ANON_KEY` to `VITE_SUPABASE_PUBLISHABLE_KEY` (browser; value is the `sb_publishable_...` key, legacy `anon` still works) and `SUPABASE_SERVICE_ROLE_KEY` to `SUPABASE_SECRET_KEY` (server-only; `sb_secret_...`, legacy `service_role` still works). Rename both lines in your `.env`. The dev guard names the old `VITE_SUPABASE_ANON_KEY` and its replacement; `admin:create` says to rename `SUPABASE_SERVICE_ROLE_KEY` when only the old name is set.
 - `admin:create`: a bare 422 (no error code) reported as "already exists" now also points to Dashboard > Authentication > Users.
 - `VITE_ADMIN_PASSWORD` is replaced by `ADMIN_PASSWORD` (server-only, used by `admin:create`).

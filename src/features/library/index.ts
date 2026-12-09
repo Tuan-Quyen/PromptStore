@@ -1,5 +1,5 @@
 export type { SyncResult } from './api'
-export { useLibrary, useRemoveLibraryItem, useSyncLibrary, type SyncOutcome } from './hooks'
+export { useLibrary, useSyncLibrary, type SyncOutcome } from './hooks'
 export {
   LibrarySaveError,
   buildLibraryView,

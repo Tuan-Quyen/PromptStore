@@ -7,7 +7,10 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { RippleLayer } from '@/components/RippleLayer'
 import { SidebarMenuAction, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar'
+import { NAV_ICON_TONE } from '@/lib/iconTone'
+import { cn } from '@/lib/utils'
 import type { Category } from './api'
 import { categoryHref } from './helpers'
 
@@ -27,8 +30,9 @@ export function CategoryNavItem({ category, active, onRename, onDelete }: Props)
 
   return (
     <SidebarMenuItem>
-      <SidebarMenuButton asChild isActive={active} tooltip={category.name}>
+      <SidebarMenuButton asChild isActive={active} tooltip={category.name} className={cn('relative isolate', NAV_ICON_TONE.amber)}>
         <Link to={categoryHref(category.id)} aria-current={active ? 'page' : undefined}>
+          {!active && <RippleLayer fillClassName="text-sidebar-accent" />}
           <Folder aria-hidden="true" />
           <span>{category.name}</span>
         </Link>

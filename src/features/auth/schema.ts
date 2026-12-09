@@ -24,28 +24,12 @@ export function safeNext(next: string | null | undefined): string {
   return next
 }
 
-/** SHA-256 hex of the trimmed, lower-cased email: the form vite.config.ts injects, so the email never ships. */
-export async function hashEmail(email: string): Promise<string> {
-  const bytes = new TextEncoder().encode(email.trim().toLowerCase())
-  const digest = await crypto.subtle.digest('SHA-256', bytes)
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
-}
-
 /**
- * Admin gate (PROM-AC4): the user's email, hashed, must equal the configured admin hash (case-insensitive,
- * trimmed). Fails closed: a missing or blank value on either side, or a hashing failure (no `crypto.subtle`
- * outside a secure context), is never admin.
+ * Admin gate (PROM-AC4, UISET-AC8): the account carries `app_metadata.role === 'admin'`. `app_metadata` is writable
+ * only with the Supabase secret key (`npm run admin:create`), never by the user, unlike `user_metadata`. The email
+ * is not consulted. Fails closed on anything else, including a missing user. Still UX only: isolation is RLS.
  */
-export async function isAdminEmail(
-  email: string | null | undefined,
-  adminEmailSha256: string | null | undefined,
-): Promise<boolean> {
-  const user = email?.trim()
-  const admin = adminEmailSha256?.trim().toLowerCase()
-  if (!user || !admin) return false
-  try {
-    return (await hashEmail(user)) === admin
-  } catch {
-    return false
-  }
+export function isAdminUser(user: { email?: string; app_metadata?: unknown } | null | undefined): boolean {
+  const meta = user?.app_metadata
+  return typeof meta === 'object' && meta !== null && (meta as { role?: unknown }).role === 'admin'
 }

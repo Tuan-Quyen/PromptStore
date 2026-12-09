@@ -1,6 +1,6 @@
 ---
 name: prompt-store
-description: Send a reusable prompt to the user's local Prompt Store app (inbox at http://localhost:5173/inbox). Use when the user asks to save, store or turn something into a prompt ("lưu thành prompt", "tạo prompt cho việc này", "đưa vào prompt store", "save this as a prompt").
+description: Send a reusable prompt to the user's local Prompt Store app (inbox at http://localhost:4717/inbox). Use when the user asks to save, store or turn something into a prompt ("lưu thành prompt", "tạo prompt cho việc này", "đưa vào prompt store", "save this as a prompt").
 ---
 
 # prompt-store — send prompts to the Prompt Store inbox
@@ -49,4 +49,4 @@ Takes up to ~2 minutes; run it in the foreground with a 200 s timeout.
 
 ## Report
 
-One line per draft sent (title + category), then: "Mở http://localhost:5173/inbox để xem và Save."
+One line per draft sent (title + category), then: "Mở http://localhost:4717/inbox để xem và Save."

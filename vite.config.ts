@@ -1,70 +1,27 @@
-import { createHash } from 'node:crypto'
 import path from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv, type ServerOptions, type UserConfig } from 'vite'
-import { z } from 'zod'
 // Relative on purpose: this file is loaded by Vite before its own `@shared` alias exists.
-import { parseAllowedOrigin } from './shared/allowedOrigin'
-import { BRIDGE_TOKEN_MIN_LENGTH } from './shared/constants'
-
-function required(env: Record<string, string | undefined>, name: string): string {
-  const value = env[name]?.trim()
-  if (!value) throw new Error(`${name} is not set in .env`)
-  return value
-}
+import { DEV_SERVER_PORT } from './shared/constants'
 
 /**
- * Dev server host/port and the `/api` proxy (ADR-0002). Pure: takes the env as an argument so tests
- * never touch `.env`. Throws naming the variable (PROM-E19); the token never reaches client code.
+ * Dev server host and port (ADR-0010). The browser calls the bridge directly, so there is no `/api` proxy and no
+ * `BRIDGE_*` here: the bridge's own allowed origin defaults to this same host and port (`bridge/src/config.ts`).
  */
-export function buildServerConfig(env: Record<string, string | undefined>): ServerOptions {
-  const token = required(env, 'BRIDGE_TOKEN')
-  if (token.length < BRIDGE_TOKEN_MIN_LENGTH) {
-    throw new Error(`BRIDGE_TOKEN must be at least ${BRIDGE_TOKEN_MIN_LENGTH} characters`)
-  }
-  const bridgePort = Number(required(env, 'BRIDGE_PORT'))
-  if (!Number.isInteger(bridgePort) || bridgePort < 1 || bridgePort > 65535) {
-    throw new Error('BRIDGE_PORT must be an integer from 1 to 65535')
-  }
-  const { hostname, port } = parseAllowedOrigin(required(env, 'BRIDGE_ALLOWED_ORIGIN'))
-  // Same port would make the proxy loop to the dev server itself.
-  if (bridgePort === port) {
-    throw new Error('BRIDGE_PORT must differ from the port in BRIDGE_ALLOWED_ORIGIN')
-  }
+export function buildServerConfig(): ServerOptions {
   return {
-    host: hostname,
-    port,
-    // Exit instead of drifting to another port, which the bridge allowlist would reject.
+    host: 'localhost',
+    port: DEV_SERVER_PORT,
+    // Exit instead of drifting to another port, which the bridge's allowed origin would reject.
     strictPort: true,
-    proxy: {
-      '/api': {
-        target: `http://127.0.0.1:${bridgePort}`,
-        // Keep the browser's Host header: the bridge checks it against the allowlist.
-        changeOrigin: false,
-        headers: { Authorization: `Bearer ${token}` },
-      },
-    },
   }
 }
 
-/**
- * SHA-256 hex of the trimmed, lower-cased server-side `ADMIN_EMAIL`, injected as `VITE_ADMIN_EMAIL_SHA256`
- * so the email itself never reaches the bundle. Never throws: a blank value becomes '' and a malformed one
- * 'invalid', which the SPA's env check (src/lib/env.ts) turns into the config-error screen naming ADMIN_EMAIL.
- */
-export function adminEmailSha256(env: Record<string, string | undefined>): string {
-  const email = env.ADMIN_EMAIL?.trim().toLowerCase()
-  if (!email) return ''
-  if (!z.email().safeParse(email).success) return 'invalid'
-  return createHash('sha256').update(email).digest('hex')
-}
-
-/** `VITE_*` names the SPA may receive: the two public Supabase values and the hash this config injects itself. */
+/** `VITE_*` names the SPA may receive: the two public Supabase values. The admin gate is an account role (ADR-0011). */
 const ALLOWED_VITE_VARS: ReadonlySet<string> = new Set([
   'VITE_SUPABASE_URL',
   'VITE_SUPABASE_PUBLISHABLE_KEY',
-  'VITE_ADMIN_EMAIL_SHA256',
 ])
 
 /** Old name -> new name, so the guard error says what to rename instead of just "remove". Names only. */
@@ -113,7 +70,7 @@ export function assertNoForbiddenViteVars(env: Record<string, string | undefined
 
 /**
  * The bridge exists only behind the dev server (ADR-0009): `vite build` and `vite preview` produce the hosted SPA,
- * so the `server` block (and its BRIDGE_* checks) is built only here and `__BRIDGE_ENABLED__` lets the bundler drop
+ * so the `server` block is built only here and `__BRIDGE_ENABLED__` lets the bundler drop
  * every bridge-only branch. Pure: takes the env as an argument so tests never touch `.env`.
  */
 export function buildViteConfig(
@@ -131,10 +88,9 @@ export function buildViteConfig(
       },
     },
     define: {
-      'import.meta.env.VITE_ADMIN_EMAIL_SHA256': JSON.stringify(adminEmailSha256(env)),
       __BRIDGE_ENABLED__: JSON.stringify(bridge),
     },
-    ...(bridge ? { server: buildServerConfig(env) } : {}),
+    ...(bridge ? { server: buildServerConfig() } : {}),
   }
 }
 

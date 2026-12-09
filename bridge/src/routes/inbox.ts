@@ -12,14 +12,15 @@ export type InboxRouteDeps = {
   store: InboxStore
   runner: ClaudeRunner
   bin: string
-  timeoutMs: number
+  /** Read per run, so a settings change applies to the next run. */
+  getTimeoutMs: () => number
 }
 
 /**
  * GET /inbox lists pending drafts; POST /inbox adds ready drafts or asks Claude to write one from an intent;
  * DELETE /inbox/:id drops a draft (after the app saved it, or the admin discarded it).
  */
-export function inboxRoute({ store, runner, bin, timeoutMs }: InboxRouteDeps) {
+export function inboxRoute({ store, runner, bin, getTimeoutMs }: InboxRouteDeps) {
   const app = new Hono()
 
   app.get('/inbox', async (c) => c.json({ drafts: await store.list() }))
@@ -53,7 +54,7 @@ export function inboxRoute({ store, runner, bin, timeoutMs }: InboxRouteDeps) {
           prompt: buildInboxPrompt({ intent: req.intent, category: req.category }),
           schema: inboxGeneratedJsonSchema,
           maxTurns: CLAUDE_MAX_TURNS,
-          timeoutMs,
+          timeoutMs: getTimeoutMs(),
           signal: controller.signal,
         })
         output = result.structuredOutput

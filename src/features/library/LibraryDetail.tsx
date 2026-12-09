@@ -1,11 +1,11 @@
 import { AlertTriangle } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { referenceText, type LibraryType } from '@shared/library'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { DeleteLibraryItemsDialog } from './DeleteLibraryItemsDialog'
 import { childrenOf, type LibraryRow } from './model'
-import { RemoveItemDialog } from './RemoveItemDialog'
 import { RefLabel } from './RefChip'
 
 const TYPE_WORD: Record<LibraryType, string> = { plugin: 'Plugin', command: 'Command', skill: 'Skill', mcp: 'MCP connector' }
@@ -82,6 +82,39 @@ function ChildList({ title, rows, onSelect }: ChildListProps) {
   )
 }
 
+type DeleteMissingProps = { row: LibraryRow; rows: readonly LibraryRow[]; onDeleted: (id: string) => void }
+
+/** "Delete from Library" for a missing item, with its confirm. Cancel and Esc put focus back on the button. */
+function DeleteMissing({ row, rows, onDeleted }: DeleteMissingProps) {
+  const [open, setOpen] = useState(false)
+  const button = useRef<HTMLButtonElement>(null)
+  return (
+    <>
+      <Button
+        ref={button}
+        type="button"
+        variant="outline"
+        className="border-destructive text-destructive hover:text-destructive"
+        onClick={() => setOpen(true)}
+      >
+        Delete from Library
+      </Button>
+      {open && (
+        <DeleteLibraryItemsDialog
+          items={[row]}
+          rows={rows}
+          onDeleted={(ids) => ids.includes(row.id) && onDeleted(row.id)}
+          onClose={() => setOpen(false)}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            button.current?.focus()
+          }}
+        />
+      )}
+    </>
+  )
+}
+
 type Props = {
   /** `?item=`: null when nothing is selected. */
   selectedId: string | null
@@ -140,18 +173,16 @@ export function LibraryDetail({ selectedId, rows, onSelect, onClear }: Props) {
           <AlertTitle>Not found on last sync</AlertTitle>
           <AlertDescription className="gap-3">
             <p>Prompts that use it keep their text.</p>
-            {/* Hosted (ADR-0009): the Library is read-only. */}
-            {__BRIDGE_ENABLED__ && (
-              <div>
-                <RemoveItemDialog
-                  row={row}
-                  childCount={children.length}
-                  onRemoved={(id) => {
-                    if (id === selectedId) onClear()
-                  }}
-                />
-              </div>
-            )}
+            {/* Both builds: the Library rows live in Supabase (ADR-0009, amended). */}
+            <div>
+              <DeleteMissing
+                row={row}
+                rows={rows}
+                onDeleted={(id) => {
+                  if (id === selectedId) onClear()
+                }}
+              />
+            </div>
           </AlertDescription>
         </Alert>
       )}

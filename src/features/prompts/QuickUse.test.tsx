@@ -44,29 +44,44 @@ beforeEach(() => {
   db.install()
 })
 
-describe('plain prompt: click copies (PQU-AC1)', () => {
-  it('copies the full content, toasts, does not navigate and keeps focus on the card', async () => {
+describe('card click opens the detail dialog and copies nothing (UISET-AC3, was PQU-AC1)', () => {
+  it('opens the detail with the full content, writes nothing, does not navigate', async () => {
     const user = userEvent.setup()
     const content = 'Full stored content\nsecond line'
+    await navigator.clipboard.writeText('before')
     db.add({ id: 'a', title: 'Plain', content })
     const router = renderList()
     await user.click(await activator('Plain'))
-    expect(await navigator.clipboard.readText()).toBe(content)
-    expect(toastMock.success).toHaveBeenCalledWith('Copied')
+    const d = await dialog()
+    expect(d.querySelector('pre')?.textContent).toBe(content)
+    expect(await navigator.clipboard.readText()).toBe('before')
+    expect(toastMock.success).not.toHaveBeenCalled()
     expect(router.state.location.pathname).toBe('/prompts')
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(await activator('Plain')).toHaveFocus()
   })
 
-  it('a template with no variable copies like a plain prompt', async () => {
+  it('its Copy button copies the full content, toasts, closes and returns focus to the card', async () => {
+    const user = userEvent.setup()
+    const content = 'Full stored content\nsecond line'
+    db.add({ id: 'a', title: 'Plain', content })
+    renderList()
+    const button = await activator('Plain')
+    await user.click(button)
+    await user.click(within(await dialog()).getByRole('button', { name: 'Copy "Plain"' }))
+    expect(await navigator.clipboard.readText()).toBe(content)
+    expect(toastMock.success).toHaveBeenCalledWith('Copied')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(button).toHaveFocus()
+  })
+
+  it('a template with no variable opens the detail with Copy only', async () => {
     const user = userEvent.setup()
     db.add({ id: 'a', title: 'Empty tpl', content: 'No variables {{ 1bad }} here', is_template: true })
     renderList()
-    const button = await activator('Empty tpl')
-    expect(button).not.toHaveAttribute('aria-haspopup')
-    await user.click(button)
+    await user.click(await activator('Empty tpl'))
+    const d = await dialog()
+    expect(within(d).queryByRole('button', { name: 'Fill and copy' })).not.toBeInTheDocument()
+    await user.click(within(d).getByRole('button', { name: 'Copy "Empty tpl"' }))
     expect(await navigator.clipboard.readText()).toBe('No variables {{ 1bad }} here')
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('a non-template prompt that contains {{x}} still copies as is', async () => {
@@ -74,8 +89,8 @@ describe('plain prompt: click copies (PQU-AC1)', () => {
     db.add({ id: 'a', title: 'Raw', content: 'Keep {{x}}', is_template: false })
     renderList()
     await user.click(await activator('Raw'))
+    await user.click(within(await dialog()).getByRole('button', { name: 'Copy "Raw"' }))
     expect(await navigator.clipboard.readText()).toBe('Keep {{x}}')
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('the toast names missing Library references and the text is still full', async () => {
@@ -85,51 +100,65 @@ describe('plain prompt: click copies (PQU-AC1)', () => {
     const c = within((await activator('Has gone')).closest('[data-slot="card"]') as HTMLElement)
     await c.findByText('1 missing')
     await user.click(await activator('Has gone'))
+    await user.click(within(await dialog()).getByRole('button', { name: 'Copy "Has gone"' }))
     expect(await navigator.clipboard.readText()).toBe('full text')
     expect(toastMock.success).toHaveBeenCalledWith('Copied. 1 referenced item is missing')
   })
 
-  it('a denied clipboard shows the error toast and nothing else happens (PQU-E1)', async () => {
+  it('a denied clipboard shows the error toast and the dialog stays open (PQU-E1)', async () => {
     const user = userEvent.setup()
     db.add({ id: 'a', title: 'Plain' })
     renderList()
-    const button = await activator('Plain')
+    await user.click(await activator('Plain'))
+    const d = await dialog()
     vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValueOnce(new Error('denied'))
-    await user.click(button)
+    await user.click(within(d).getByRole('button', { name: 'Copy "Plain"' }))
     await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith(DENIED))
     expect(toastMock.success).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
-  it('shows a hover hint that describes the button', async () => {
+  it('the card button announces a dialog and carries no hover hint', async () => {
     db.add({ id: 'a', title: 'Plain' })
     db.add({ id: 'b', title: 'Tpl', content: 'Hi {{name}}', is_template: true, updated_at: '2026-01-01T00:00:00+00:00' })
     renderList()
-    expect(await activator('Plain')).toHaveAccessibleDescription('Click to copy')
-    expect(await activator('Tpl')).toHaveAccessibleDescription('Click to fill and copy')
+    for (const title of ['Plain', 'Tpl']) {
+      const button = await activator(title)
+      expect(button).toHaveAttribute('aria-haspopup', 'dialog')
+      expect(button).not.toHaveAttribute('aria-describedby')
+    }
+    expect(screen.queryByText(/Click to/)).not.toBeInTheDocument()
   })
 })
 
 describe('keyboard and the buttons above the card (PQU-AC5)', () => {
-  it('Enter and Space on the focused card copy it', async () => {
+  it('Enter and Space on the focused card open the detail and copy nothing', async () => {
     const user = userEvent.setup()
+    await navigator.clipboard.writeText('before')
     db.add({ id: 'a', title: 'Plain', content: 'one' })
     renderList()
     const button = await activator('Plain')
     button.focus()
     await user.keyboard('{Enter}')
-    await waitFor(() => expect(toastMock.success).toHaveBeenCalledTimes(1))
+    expect(await dialog()).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(button).toHaveFocus()
     await user.keyboard(' ')
-    await waitFor(() => expect(toastMock.success).toHaveBeenCalledTimes(2))
-    expect(await navigator.clipboard.readText()).toBe('one')
+    expect(await dialog()).toBeInTheDocument()
+    expect(toastMock.success).not.toHaveBeenCalled()
+    expect(await navigator.clipboard.readText()).toBe('before')
   })
 
-  it('Enter on a template card opens the dialog', async () => {
+  it('Enter on a template card opens the detail, not the quick-use form', async () => {
     const user = userEvent.setup()
     db.add({ id: 'a', title: 'Tpl', content: 'Hi {{name}}', is_template: true })
     renderList()
     ;(await activator('Tpl')).focus()
     await user.keyboard('{Enter}')
-    expect(await dialog()).toBeInTheDocument()
+    const d = await dialog()
+    expect(within(d).getByRole('button', { name: 'Fill and copy' })).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'name' })).not.toBeInTheDocument()
   })
 
   it('Copy icon, star and More do not also trigger the card action', async () => {
@@ -169,6 +198,8 @@ describe('template: dialog (PQU-AC2..AC4, E1, E2)', () => {
     const router = renderList()
     const button = await activator('Greeting')
     await user.click(button)
+    await user.click(within(await dialog()).getByRole('button', { name: 'Fill and copy' }))
+    await screen.findByText('Fill in the variables, then copy the result.')
     return { router, button, d: await dialog() }
   }
 
@@ -228,6 +259,8 @@ describe('template: dialog (PQU-AC2..AC4, E1, E2)', () => {
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     await user.click(await activator('Greeting'))
+    await user.click(within(await dialog()).getByRole('button', { name: 'Fill and copy' }))
+    await screen.findByText('Fill in the variables, then copy the result.')
     expect(await dialog()).toBeInTheDocument()
     expect(field('name')).toHaveValue('')
   })
@@ -281,6 +314,8 @@ describe('template: dialog (PQU-AC2..AC4, E1, E2)', () => {
     const c = within((await activator('Greeting')).closest('[data-slot="card"]') as HTMLElement)
     await c.findByText('1 missing')
     await user.click(await activator('Greeting'))
+    await user.click(within(await dialog()).getByRole('button', { name: 'Fill and copy' }))
+    await screen.findByText('Fill in the variables, then copy the result.')
     await user.type(field('name'), 'Ann')
     await user.click(screen.getByRole('button', { name: 'Copy "Greeting"' }))
     expect(toastMock.success).toHaveBeenCalledWith('Copied. 1 referenced item is missing')
@@ -296,6 +331,8 @@ describe('template: hint and e.g. placeholder (PTE-AC19..AC23)', () => {
     db.add({ id: 'a', title: 'Greeting', content, is_template: true, variables } as Parameters<typeof db.add>[0])
     renderList()
     await user.click(await activator('Greeting'))
+    await user.click(within(await dialog()).getByRole('button', { name: 'Fill and copy' }))
+    await screen.findByText('Fill in the variables, then copy the result.')
     return dialog()
   }
 

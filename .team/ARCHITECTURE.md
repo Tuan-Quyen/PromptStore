@@ -2,30 +2,32 @@
 
 > Owner: **team-architect**. The system as it is now; decisions and reasons live in `.team/adr/`, linked by number, never copied.
 > **Budget:** ≤ 200 lines. Change → rewrite the section; cite `file:symbol`, never copy constants.
-> State: MVP built (milestones M1–M5, tickets PROM-T1..T25 done and passed).
+> State: MVP built (milestones M1–M5, tickets PROM-T1..T25 done and passed); DEPLOY and UISET (runtime connections, bridge pairing, admin role) built.
 
 ## Purpose and context
 - Web app for one admin to store, categorise, template and generate prompts, Claude Code skills, plugins and MCP configs (`.team/PRODUCT.md`).
-- Two run modes, one Supabase project: local dev (full app with the bridge) and a hosted Vercel build with bridge features off (planned, DEPLOY, ADR-0009).
-- Browser talks to Supabase cloud (Auth, Postgres + RLS) and, in local dev only, via the Vite proxy to a local Hono bridge running the Claude Code CLI headless.
+- Two run modes, one Supabase project: local dev (full app with the bridge) and a hosted Vercel build with bridge features off (ADR-0009).
+- Browser talks to Supabase cloud (Auth, Postgres + RLS) and, in local dev only, directly to a local Hono bridge running the Claude Code CLI headless (CORS, URL + bearer token paired in Settings; ADR-0010).
+- Connection values are runtime, not env: Supabase URL + publishable key in browser `localStorage` (build `VITE_SUPABASE_*` as default; ADR-0011); bridge port/token/origin in `.data/bridge.json`.
 - Stack: ADR-0001.
 
 ```
-Local dev (vite serve, __BRIDGE_ENABLED__ = true)
-Browser (React SPA, origin from BRIDGE_ALLOWED_ORIGIN)
-  ├─ supabase-js (publishable key + user JWT) ───────► Supabase cloud project prompt-store (Auth, Postgres, RLS)
-  └─ fetch /api/*  ─► Vite dev proxy (adds Authorization, ADR-0002)
-                          └─► Bridge (Hono, server.ts:BIND_HOST:BRIDGE_PORT, ADR-0003)
-                                 └─ spawn claude -p … (no tools, temp cwd, timeout/kill)
+Local dev (vite serve on localhost:DEV_SERVER_PORT, strictPort, __BRIDGE_ENABLED__ = true)
+Browser (React SPA)  localStorage: promptstore.supabase {url, publishableKey}, promptstore.bridge {url, token}
+  ├─ supabase-js (publishable key + user JWT) ───────► Supabase cloud project (Auth, Postgres, RLS)
+  └─ fetch <bridge url>/api/* + Authorization: Bearer (CORS, one allowed origin)
+          └─► Bridge (Hono, 127.0.0.1:<port>; config .data/bridge.json; ADR-0003, ADR-0010)
+                 └─ spawn claude -p … (no tools, temp cwd, timeout/kill)
 Hosted (vite build → Vercel static, Production only, __BRIDGE_ENABLED__ = false; ADR-0009)
-Browser (Vercel origin) ── supabase-js ──────────────► same Supabase project; no /api, no bridge
+Browser (Vercel origin) ── supabase-js ──────────────► pinned Supabase project only (CSP connect-src); no bridge code
 ```
 
 ## Building blocks
 | Component | Responsibility | Tech | Code location |
 |---|---|---|---|
-| App shell | Router, providers (Query, Theme, Auth), layout, 404, error boundary, config-error screen | React Router, TanStack Query | `src/app/` |
-| Lib | `env.ts` (Zod-parsed env, PROM-E19), `supabase.ts`, `bridge.ts` (typed fetch, error mapping), `errors.ts`, `queryKeys.ts` | supabase-js, Zod | `src/lib/` |
+| App shell | Router, providers (Query, Theme, Auth), layout, 404, error boundary; pre-router `ConnectSupabaseScreen` when no Supabase config | React Router, TanStack Query | `src/app/` |
+| Lib | `env.ts` (build defaults `VITE_SUPABASE_*` only), `connection/supabaseConfig.ts` (stored config, hosted host rule, probe), `connection/bridgeConfig.ts` (stored pairing, probe, connect), `supabase.ts` (client from resolved config), `bridge.ts` (URL + bearer, error mapping), `chunkedDelete.ts`, `errors.ts`, `queryKeys.ts` | supabase-js, Zod | `src/lib/` |
+| settings | Sign-in Settings (Supabase edit, signed out only); shell Settings (Supabase view-only, Bridge connect + live settings, dev build only) | TanStack Query, RHF | `src/features/settings/` |
 | UI kit | shadcn/ui components, theme toggle, `MarkdownPreview`, `ExportZipButton` | shadcn/ui, Tailwind v4 (OKLCH tokens), Lucide, react-markdown + remark-gfm | `src/components/ui/`, `src/components/` |
 | auth | Login form, `AuthProvider` (session, admin gate), `RequireAdmin` guard, remembered path | Supabase Auth, RHF + Zod | `src/features/auth/` |
 | prompts | List (search, filters in URL), card, editor (`editorModel.ts`), star (optimistic), copy, delete, kind badge | TanStack Query, RHF + Zod | `src/features/prompts/` |
@@ -34,17 +36,20 @@ Browser (Vercel origin) ── supabase-js ────────────�
 | generator | Idea form, clarify rounds, result view/preview, refine chat, save, export, history page | TanStack Query | `src/features/generator/` |
 | Export | Pure zip layout + file checks (`layout.ts`), fflate `zipSync` + download (`zip.ts`); used by generator result and prompt editor | fflate | `src/lib/export/` |
 | Shared | Kinds + `MAIN_FILE`, Zod schemas, safe-path rule, `checkFiles`, `mainContent`, JSON Schema; `allowedOrigin.ts`, `constants.ts` | Zod 4 | `shared/generator/`, `shared/` |
-| Bridge | Guard chain, `/api/health`, generator turn + cancel, Claude runner, prompt templates | Hono, `@hono/node-server`, `child_process` | `bridge/src/` |
+| Bridge | Config file, guard chain + CORS, `/api/health`, generator, inbox, library scan, settings, Claude runner, prompt templates | Hono, `@hono/node-server`, `child_process` | `bridge/src/` |
 | Database | Tables, RLS, triggers, RPC | Postgres (Supabase) | `supabase/migrations/` |
 
 Bridge files under `bridge/src/`:
-- `index.ts` (`env.ts:loadEnvOrExit`, `app.ts:createApp`, `server.ts:startServer`), `checkEnv.ts` (env check only, run by `npm run dev` first), `guard.ts:guardChain` (Host/Origin/Sec-Fetch-Site/bearer/content-type).
-- `routes/health.ts:healthRoute`, `routes/generator.ts:generatorRoute`, `runs.ts:createRunRegistry` (in-memory run registry).
+- `index.ts` (`config.ts:loadBridgeConfigOrExit`, `app.ts:createApp`, `server.ts:startServer`), `checkEnv.ts` (run by `npm run dev` first: forbidden `VITE_*`, legacy env names warned, load-or-create the config file), `guard.ts:guardChain` (Host/Origin + CORS/Sec-Fetch-Site/bearer/content-type).
+- `config.ts` (`.data/bridge.json` schema, load-or-create, migration, atomic write; `defaultConfigPath` honours `BRIDGE_CONFIG_PATH` for tests and tools), `routes/settings.ts:createSettingsStore` (live timeout and extra dirs).
+- `routes/{health,generator,inbox,library,settings}.ts`, `runs.ts:createRunRegistry` (in-memory run registry).
 - `claude/args.ts:buildClaudeArgs`, `claude/run.ts:runClaude`, `claude/killTree.ts:killTree`, `claude/health.ts:createHealthChecker`, `claude/childEnv.ts:childEnv` (ADR-0003 §7).
 - `prompts/{clarify,generate,refine}.ts` (prompt templates).
 
 ## Key flows
-- **Admin gate**: `AuthProvider` reads the session; if `sha256(lower(trim(email))) ≠ VITE_ADMIN_EMAIL_SHA256` (injected by vite.config.ts from the server-side `ADMIN_EMAIL`) it calls `signOut()` and shows "This account is not allowed".
+- **Supabase connection** (ADR-0011): `resolveSupabaseConfig()` = stored value, else build defaults, else `ConnectSupabaseScreen`; the client is built once at import, a change saves and reloads. Edited only signed out (Settings on the sign-in screen); hosted accepts only the CSP-pinned host.
+- **Bridge pairing** (ADR-0010, dev build, signed in): Settings → URL + token (`npm run bridge:token`) → `GET /api/health` → saved; no pairing → `bridgeFetch` fails `not_configured` without a request. A blank token reuses the saved one only for the same URL origin.
+- **Admin gate**: `AuthProvider` reads the session; if `schema.ts:isAdminUser` is false (`app_metadata.role !== 'admin'`, set only by `npm run admin:create` with the secret key; ADR-0011) it calls `signOut()` and shows "This account is not allowed".
   - Data queries are `enabled` only when `isAdmin`, so no data request is sent first (PROM-AC4).
   - `RequireAdmin` wraps every route except `/login` and 404; unauthenticated → `/login?next=<path>` (PROM-AC1, AC2; `next` must start with `/` and not `//`).
   - Refresh failure (`SIGNED_OUT` event or 401 from PostgREST) → toast "Session expired" + redirect (PROM-AC7).
@@ -71,18 +76,21 @@ Bridge files under `bridge/src/`:
   - Name: generator result `name`; stored row → kebab slug of `title`, cut to 64, empty → the kind. File `<name>.zip`.
   - Before zipping, `checkFiles` runs (safe path, unique, main file present, `.json` parses); any failure → "Cannot export: <reason>", no download.
   - fflate `zipSync` with flat `"dir/file"` keys (fflate README: directory paths may be written out in keys), `strToU8` per file; download via `Blob` + object URL.
+- **Bulk delete** (prompts, Library; both builds): `chunkedDelete.ts:deleteInChunks`, ≤ 100 ids per request; an id is deleted only if returned or confirmed absent by one follow-up `select`; a plugin row goes only after all its children. Detail: `.team/archive/app-ui-settings/system-design/app-ui-settings.md`.
 - **Generator history** (PROM-AC60–AC64): `/generator/history` lists the newest 100 sessions (`updated_at desc`); open → `/generator/:sessionId`; delete = one RLS delete, 0 rows treated as success (E22).
   - Unknown or malformed `:sessionId` (Zod uuid check first) → "Session not found", no bridge call (AC64).
 
 ## Bridge API
-All routes under `/api`, behind `guard.ts:guardChain` (ADR-0003). Error body `guard.ts:errorBody` = `{ "error": { "code", "message" } }`; never the token or raw stderr (PROM-E13).
+All routes under `/api`, behind `guard.ts:guardChain` (ADR-0003, amended by ADR-0010). Error body `guard.ts:errorBody` = `{ "error": { "code", "message" } }`; never the token or raw stderr (PROM-E13). The browser calls the bridge directly; no proxy.
 
 | Check (in order) | Failure |
 |---|---|
-| `Host` ∈ `parseAllowedOrigin(BRIDGE_ALLOWED_ORIGIN).hosts` (`localhost:<vite port>`, `127.0.0.1:<vite port>`; proxy keeps Host via `changeOrigin: false`) | 403 `forbidden_host` |
-| `Origin` absent or ∈ `.origins` (same two names, `http://`); `Sec-Fetch-Site` absent or `same-origin` / `none` | 403 `forbidden_origin` |
-| `Authorization: Bearer <BRIDGE_TOKEN>` (own constant-time check `guard.ts:bearerGuard`; missing, malformed or wrong all → 401) | 401 `unauthorized` |
-| POST: `Content-Type: application/json`, body parses with the route's Zod schema | 415 `unsupported_media_type` / 400 `invalid_request` |
+| `Host` ∈ `127.0.0.1:<port>`, `localhost:<port>` (the bridge's own port, `guard.ts:hostGuard`) | 403 `forbidden_host` |
+| `Origin` absent or = the one `allowedOrigin` of `.data/bridge.json`; allowed Origin gets `Access-Control-Allow-Origin` echoed (never `*`, never `-Allow-Credentials`), `OPTIONS` → 204; `Sec-Fetch-Site` cross/same-site only with the allowed Origin | 403 `forbidden_origin` |
+| `Authorization: Bearer <token from .data/bridge.json>` (own constant-time check `guard.ts:bearerGuard`; missing, malformed or wrong all → 401) | 401 `unauthorized` |
+| POST/PUT: `Content-Type: application/json`, body parses with the route's Zod schema | 415 `unsupported_media_type` / 400 `invalid_request` |
+
+- `GET /api/settings` → `{ claudeTimeoutMs, extraPluginDirs, port, allowedOrigin }` (never the token); `PUT /api/settings` `{ claudeTimeoutMs?, extraPluginDirs? }` → written to the file, applied live; 500 `config_write_failed`. Port, token, origin change only by file edit + restart. Contract: `.team/archive/app-ui-settings/system-design/app-ui-settings.md`.
 
 - `GET /api/health` → 200 `{ bridge: "ok", claude: { available: boolean, version: string | null } }` (PROM-AC46).
   - Runs `claude --version` (`claude/health.ts:VERSION_TIMEOUT_MS`); only `available: true` is cached (`HEALTH_CACHE_MS`), a failure never, so "Check again" after installing sees it. Network/proxy failure on the client = "bridge unreachable".
@@ -127,28 +135,28 @@ Supabase Postgres; schema in `supabase/migrations/` (0001–0003 on the remote);
 
 ## Operations
 - Node pinned to 24 by `.nvmrc` (local and CI); the bridge's floor stays Node ≥ 20.12 (`process.loadEnvFile`).
-- `npm run dev` → `bridge/src/checkEnv.ts` validates the bridge env first (exit 1 naming the variable), then `concurrently --kill-others-on-fail` runs `vite` and `tsx watch bridge/src/index.ts` (PROM-AC51).
-  - Bridge loads `.env` via `process.loadEnvFile` (`env.ts:loadEnvLocalFile`; needs Node ≥ 20.12).
-  - Vite serves on the host and port of `BRIDGE_ALLOWED_ORIGIN` with `strictPort` (exits if taken), so the page origin always matches the bridge allowlist (`shared/allowedOrigin.ts:parseAllowedOrigin`).
+- `npm run dev` → `bridge/src/checkEnv.ts` first (forbidden `VITE_*`, legacy `BRIDGE_*` names warned, load-or-create `.data/bridge.json`, exit 1 naming the field on an invalid file), then `concurrently --kill-others-on-fail` runs `vite` and `tsx watch bridge/src/index.ts` (PROM-AC51). No Supabase or bridge env needed.
+  - `.data/bridge.json` (git-ignored, mode 0600, re-tightened on load): port, token, allowed origin, Claude timeout, extra plugin dirs; bridge port must differ from the allowed origin's port. `npm run bridge:token` prints URL + token for pairing.
+  - Vite serves only on `localhost:shared/constants.ts:DEV_SERVER_PORT` with `strictPort` and no proxy: a fixed, uncommon port keeps this app's `localStorage` off Vite's shared default origin; a file still on the old default origin is migrated on load (ADR-0010).
+  - First use of a new build: `npm run admin:create` once, so the admin account has `app_metadata.role = 'admin'` (ADR-0011).
 - `npm test` → Vitest projects `unit` (jsdom, `src/` + `shared/`) and `bridge` (node); no `.env*` file loaded, fake `VITE_*` pinned (`vitest.config.ts`).
 - `npm run test:live` → Vitest project `live`: RLS live test reading `LIVE_TEST_*` from `.env`; excluded from `npm test`.
 - `npm run lint` (ESLint), `npm run typecheck` (`tsc --noEmit`); `npm run check` = typecheck && lint && `npm test`.
 - CI `.github/workflows/ci.yml`: on push, pull_request, workflow_dispatch; `ubuntu-latest`, `permissions: contents: read`, Node from `.nvmrc`.
   - Steps: `npm ci` → typecheck → lint → `npm test`; no secrets, never `test:live`.
 - Runbook: `.team/docs/runbooks/prompt-store.md`.
-- Env names (in `.env.example`): `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `ADMIN_EMAIL` (the browser gets only `VITE_ADMIN_EMAIL_SHA256`), `ADMIN_PASSWORD` and `SUPABASE_SECRET_KEY` (only for `npm run admin:create`), `BRIDGE_TOKEN`, `BRIDGE_PORT`, `BRIDGE_ALLOWED_ORIGIN`.
-  - Optional `BRIDGE_CLAUDE_TIMEOUT_MS`; live test `LIVE_TEST_USER_A_EMAIL`, `LIVE_TEST_USER_A_PASSWORD`, same for `B`.
-  - Missing required var → bridge exits, Vite config throws, or app shows a config error, each naming the variable (PROM-E19).
-- Hosted build (planned, DEPLOY, ADR-0009): `vite build` → Vercel static, Production only; `vite.config.ts` sets `server` only for `command === 'serve'` and defines `__BRIDGE_ENABLED__`, so the build needs no `BRIDGE_*`.
-  - Bridge off: Generator, Inbox, `HealthBadge`, Library Sync hidden; Library read-only; `/generator*`, `/inbox` redirect to `/prompts`. SPA rewrites and security headers in `vercel.json` (DEPLOY-T1).
-  - Vercel env (build-time): `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `ADMIN_EMAIL`; never `SUPABASE_SECRET_KEY` or `BRIDGE_*`. Creating the project, env and pushes are user actions.
+- Env names (in `.env.example`), all optional for `npm run dev`: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (build default connection; also `admin:create`, `test:live`); `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `SUPABASE_SECRET_KEY` (only `npm run admin:create`); `LIVE_TEST_USER_{A,B}_{EMAIL,PASSWORD}`. `BRIDGE_*` and `LIBRARY_EXTRA_PLUGIN_DIRS` moved to `.data/bridge.json`.
+- Hosted build (ADR-0009): `vite build` → Vercel static, Production only; `vite.config.ts` sets `server` only for `command === 'serve'` and defines `__BRIDGE_ENABLED__`, so the bundle carries no bridge code (checked by `npm run verify:dist`).
+  - Bridge off: Generator, Inbox, `HealthBadge`, Library Sync, Bridge settings hidden; Library Delete stays (Supabase only); `/generator*`, `/inbox` redirect to `/prompts`. SPA rewrites and security headers in `vercel.json`.
+  - CSP `connect-src` pinned to the Supabase project of the build-time `VITE_SUPABASE_URL`; the runtime connection may only use that host (ADR-0011); `verify:dist` checks they match.
+  - Vercel env (build-time): `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`; never `SUPABASE_SECRET_KEY` or `BRIDGE_*`. Creating the project, env and pushes are user actions.
 
 ## Conventions
 - Feature folders own their components, hooks, queries and tests; cross-feature imports go through the feature's `index.ts`.
 - Pure logic (template parser, generator schemas, arg builder, path rule, zip mapping) is framework-free and unit-tested.
 - Supabase access lives in each feature's `api.ts`; tests mock `api.ts`; generator tests mock `src/lib/bridge.ts` (no live bridge in `npm test`).
 - Validation limits are declared once in Zod schemas and mirrored by DB checks.
-- Only `VITE_*` public values reach the browser; `BRIDGE_TOKEN` stays in `vite.config.ts` and `bridge/`; `.gitignore` has `.env`, `.env.*` except `.env.example`, and `.history/`.
+- Only the two public `VITE_SUPABASE_*` values reach the bundle (`vite.config.ts:assertNoForbiddenViteVars`); the bridge token reaches the browser only through pairing (ADR-0010); `.gitignore` has `.env`, `.env.*` except `.env.example`, `.data/`, and `.history/`.
 - Tailwind v4: theme tokens are shadcn CSS variables in OKLCH on `:root` / `.dark` in `src/index.css` (no `tailwind.config`); values from `.team/frontend-design/DESIGN.md`.
 - Markdown preview (`src/components/MarkdownPreview.tsx`): react-markdown + remark-gfm with `skipHtml`, default `urlTransform`; never `rehype-raw` (generated content is untrusted).
 - The bridge never gives Claude tools; any change to `buildClaudeArgs` updates its unit test (PROM-AC44).
@@ -165,7 +173,7 @@ Design: `.team/system-design/library-catalog.md`. Replaces the kind/export parts
 | ADR | Title | Status |
 |---|---|---|
 | 0001 | Stack fixed by the user | accepted |
-| 0002 | Bridge bearer token injected by the Vite dev proxy | accepted |
+| 0002 | Bridge bearer token injected by the Vite dev proxy | superseded by 0010 |
 | 0003 | Bridge guard chain and locked-down Claude CLI invocation | accepted |
 | 0004 | Generator session state written by the frontend; bridge stateless | accepted |
 | 0005 | Category invariants enforced in Postgres | accepted |
@@ -173,6 +181,8 @@ Design: `.team/system-design/library-catalog.md`. Replaces the kind/export parts
 | 0007 | Fresh-start schema, Library table and prompt refs as jsonb | proposed |
 | 0008 | Template variable metadata in prompts.variables jsonb; defaults stay in the text | proposed |
 | 0009 | Hosted Vercel build of the SPA without the bridge | accepted |
+| 0010 | Bridge config in a generated local file; the browser pairs by URL + token | accepted |
+| 0011 | Supabase connection chosen at runtime while signed out; admin gate by app_metadata role | accepted |
 
 ## Decision log
 - 2026-12-02 · Stack recorded from the user request · ADR-0001
@@ -197,3 +207,6 @@ Design: `.team/system-design/library-catalog.md`. Replaces the kind/export parts
 - 2026-12-02 · Request bounds in `TurnRequest`; `.`/`..` path segments rejected · qa pre-check N3, N7
 - 2026-12-02 · Builder feature removed; template pieces move into prompts; Hint/Example in `prompts.variables` · user decision; ADR-0008, `.team/system-design/prompts-template-editor.md`
 - 2026-12-09 · SPA also deployed to Vercel with bridge features off, keyed on Vite command; shared Supabase project; no tunnel, no server-side generator · user decision; ADR-0009
+- 2026-12-09 · Vite proxy dropped; browser pairs with the bridge by URL + token, config in `.data/bridge.json` · user Q1 A; ADR-0010
+- 2026-12-09 · Supabase connection at runtime with build defaults, edited signed out; admin gate by `app_metadata.role` · user decisions; ADR-0011
+- 2026-12-09 · Dev server fixed at 4717 with `strictPort` · UISET F1: 5173 shared with every Vite project's storage; ADR-0010

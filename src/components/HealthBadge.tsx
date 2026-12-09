@@ -18,31 +18,38 @@ const VIEWS: Record<HealthState, StateView> = {
     tone: 'text-warning',
     reason: 'Install the Claude CLI (see README), then check again.',
   },
+  not_configured: {
+    label: 'Bridge not connected',
+    Icon: CircleDashed,
+    tone: 'text-muted-foreground',
+    reason: 'Connect the bridge to use Sync, the Generator and the Inbox.',
+  },
   unreachable: {
     label: 'Bridge unreachable',
     Icon: CircleX,
     tone: 'text-destructive',
-    reason: 'Run `npm run dev`, then check again.',
+    reason: 'Start the bridge, then check again.',
   },
   unauthorized: {
     label: 'Bridge rejected the token',
     Icon: KeyRound,
     tone: 'text-destructive',
-    reason: "BRIDGE_TOKEN doesn't match. Fix .env, restart `npm run dev`.",
+    reason: 'The bridge rejected the token. Reconnect it in Settings.',
   },
   forbidden: {
     label: 'Wrong address',
     Icon: ShieldX,
     tone: 'text-destructive',
-    reason: "The bridge doesn't accept this address. Open the URL Vite printed in the terminal.",
+    reason: "The bridge doesn't accept this page's address.",
   },
 }
 
 /**
  * Bridge and Claude CLI status (PROM-AC46): polls through `healthQueryOptions`, renders the six
- * `HealthState`s. In-flight refetches keep the last state, so there is no "Checking…" flicker.
+ * `HealthState`s. In-flight refetches keep the last state, so there is no "Checking…" flicker. With `onConnect`
+ * (the shell), a missing or rejected pairing offers "Connect…", which opens the Bridge dialog in Settings.
  */
-export function HealthBadge({ className }: { className?: string }) {
+export function HealthBadge({ className, onConnect }: { className?: string; onConnect?: () => void }) {
   const query = useQuery(healthQueryOptions)
   const state = toHealthState(query)
   const view = VIEWS[state]
@@ -74,6 +81,11 @@ export function HealthBadge({ className }: { className?: string }) {
             <p>{view.reason}</p>
           )}
           {state === 'forbidden' && <p className="text-muted-foreground">This page: {window.location.origin}</p>}
+          {onConnect && (state === 'not_configured' || state === 'unauthorized') && (
+            <Button variant="outline" size="sm" onClick={onConnect}>
+              Connect…
+            </Button>
+          )}
           {/* A 403 is about this page's origin; a retry cannot change it. */}
           {state !== 'forbidden' && (
             <Button

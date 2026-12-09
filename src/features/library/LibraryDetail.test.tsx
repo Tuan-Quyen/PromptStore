@@ -1,11 +1,17 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { removeItems } from './api'
 import { LibraryDetail } from './LibraryDetail'
 import type { LibraryRow } from './model'
 
-vi.mock('./api', () => ({ list: vi.fn(), removeItem: vi.fn(), syncLibrary: vi.fn() }))
+vi.mock('./api', () => ({ list: vi.fn(), removeItems: vi.fn(), syncLibrary: vi.fn() }))
+const removeMock = vi.mocked(removeItems)
+const flag = globalThis as { __BRIDGE_ENABLED__?: boolean }
+afterEach(() => {
+  flag.__BRIDGE_ENABLED__ = true
+})
 
 const base = {
   plugin: '',
@@ -127,17 +133,36 @@ describe('LibraryDetail', () => {
     expect(screen.queryByText('Read from')).not.toBeInTheDocument()
   })
 
-  it('offers Remove only for a missing item (LIB-AC28)', () => {
+  it('offers Delete from Library only for a missing item (UISET-AC2)', () => {
     renderDetail('p')
+    expect(screen.queryByRole('button', { name: 'Delete from Library' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Remove from Library' })).not.toBeInTheDocument()
   })
 
-  it('a missing plugin shows the warning and a Remove that counts its children', async () => {
+  it('a missing plugin shows the warning and a Delete that counts its children', async () => {
     const user = userEvent.setup()
     renderDetail('gone')
     expect(screen.getByRole('alert')).toHaveTextContent('Not found on last sync')
-    await user.click(screen.getByRole('button', { name: 'Remove from Library' }))
-    expect(await screen.findByRole('alertdialog')).toHaveTextContent('Its 2 commands, skills and connectors are removed too.')
+    await user.click(screen.getByRole('button', { name: 'Delete from Library' }))
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('The plugin takes 2 commands, skills and connectors with it.')
+  })
+
+  it('the hosted build shows Delete too, with the hosted copy (ADR-0009)', async () => {
+    flag.__BRIDGE_ENABLED__ = false
+    const user = userEvent.setup()
+    renderDetail('gone')
+    await user.click(screen.getByRole('button', { name: 'Delete from Library' }))
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('it comes back only after a Sync from the local app')
+  })
+
+  it('a finished delete clears the open item', async () => {
+    const user = userEvent.setup()
+    removeMock.mockResolvedValue({ deleted: ['gone', 'gone-c', 'gone-s'], failed: [] })
+    const { onClear } = renderDetail('gone')
+    await user.click(screen.getByRole('button', { name: 'Delete from Library' }))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete from Library' }))
+    await waitFor(() => expect(onClear).toHaveBeenCalledTimes(1))
+    expect(removeMock).toHaveBeenCalledWith(['gone', 'gone-c', 'gone-s'], { gone: ['gone-c', 'gone-s'] })
   })
 
   it('an id the Library does not hold is "Item not found" with a way out', async () => {

@@ -1,4 +1,5 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -8,7 +9,6 @@ vi.mock('@/lib/supabase', async () => ({ supabase: (await import('@/features/aut
 const libraryRows = vi.hoisted(() => ({ current: [] as unknown[] }))
 vi.mock('@/features/library/api', () => ({
   list: vi.fn(async () => libraryRows.current),
-  removeItem: vi.fn(),
   syncLibrary: vi.fn(),
 }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() }, Toaster: () => null }))
@@ -66,7 +66,19 @@ describe('hosted build: bridge features are off', () => {
     const app = await load(false)
     app.render('/prompts')
     await screen.findByRole('link', { name: 'Engineer' })
-    expect(fetchMock).not.toHaveBeenCalled()
+    // The Supabase probe of Settings is not a bridge call; only /api requests are banned (UISET-T11).
+    expect((fetchMock.mock.calls as unknown[][]).filter(([url]) => String(url).includes('/api/'))).toEqual([])
+  })
+
+  it('Settings lists Supabase only: no Bridge row, no Bridge dialog, no "Connect…" (UISET-AC9)', async () => {
+    const app = await load(false)
+    app.render('/prompts')
+    await screen.findByRole('link', { name: 'Engineer' })
+    await userEvent.click(screen.getByRole('button', { name: /Settings/ }))
+    expect(await screen.findByRole('button', { name: /Supabase/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Bridge/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Connect…/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: /Bridge/ })).not.toBeInTheDocument()
   })
 
   it.each(['/generator', '/generator/history', '/generator/some-session-id', '/inbox'])(
@@ -102,6 +114,14 @@ describe('hosted build: Library is read-only', () => {
 })
 
 describe('dev build: bridge features stay on', () => {
+  it('Settings lists the Bridge row (UISET-AC9 counterpart)', async () => {
+    const app = await load(true)
+    app.render('/prompts')
+    await screen.findByRole('link', { name: 'Engineer' })
+    await userEvent.click(screen.getByRole('button', { name: /Settings/ }))
+    expect(await screen.findByRole('button', { name: /^Bridge/ })).toBeInTheDocument()
+  })
+
   it('shows Inbox, Generator, Generator history and the health badge', async () => {
     const app = await load(true)
     app.render('/prompts')

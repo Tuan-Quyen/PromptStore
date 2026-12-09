@@ -164,7 +164,9 @@ describe('loading, empty and error states (PROM-AC48)', () => {
     db.add({ id: 'a', title: 'Not starred' })
     renderList('/prompts?view=favorites')
     expect(await screen.findByRole('heading', { name: 'No favorites yet' })).toBeInTheDocument()
-    expect(screen.getByText('Star a prompt to pin it here.')).toBeInTheDocument()
+    expect(screen.getByText('Click the heart on a prompt to keep it here.')).toBeInTheDocument()
+    expect(document.querySelector('.lucide-heart')).not.toBeNull()
+    expect(document.querySelector('.lucide-star')).toBeNull()
     expect(h1()).toHaveTextContent('Favorites')
   })
 
@@ -755,8 +757,150 @@ describe('delete (PROM-AC12, D19)', () => {
   })
 })
 
+describe('multi-select bulk delete (UISET-AC1)', () => {
+  const box = (title: string) => screen.getByRole('checkbox', { name: `Select "${title}"` })
+  const addThree = () => {
+    db.add({ id: 'a', title: 'Alpha', updated_at: '2026-03-01T00:00:00+00:00' })
+    db.add({ id: 'b', title: 'Beta', updated_at: '2026-02-01T00:00:00+00:00' })
+    db.add({ id: 'c', title: 'Gamma', updated_at: '2026-01-01T00:00:00+00:00' })
+  }
+
+  it('select several cards, Delete selected, one confirm: all removed with one request', async () => {
+    const user = userEvent.setup()
+    addThree()
+    renderList()
+    await screen.findByRole('heading', { level: 2, name: 'Alpha' })
+    await user.click(box('Alpha'))
+    await user.click(box('Beta'))
+    expect(screen.getByText('2 selected')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Delete selected' }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(within(dialog).getByText('Delete 2 prompts?')).toBeInTheDocument()
+    expect(within(dialog).getByText(/Alpha/)).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus()
+    await user.click(within(dialog).getByRole('button', { name: 'Delete 2 prompts' }))
+    await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith('Deleted 2 prompts'))
+    expect(db.calls.filter((c) => c.startsWith('delete:'))).toEqual(['delete:a,b'])
+    await waitFor(() => expect(titles()).toEqual(['Gamma']))
+    expect(screen.queryByText(/selected/)).not.toBeInTheDocument()
+    await waitFor(() => expect(h1()).toHaveFocus())
+  })
+
+  it('the bar tri-state box selects all shown, then clears; Clear selection empties it', async () => {
+    const user = userEvent.setup()
+    addThree()
+    renderList()
+    await screen.findByRole('heading', { level: 2, name: 'Alpha' })
+    expect(screen.queryByRole('checkbox', { name: /Select all/ })).not.toBeInTheDocument()
+    await user.click(box('Beta'))
+    const all = screen.getByRole('checkbox', { name: 'Select all 3' })
+    expect(all).toHaveAttribute('aria-checked', 'mixed')
+    await user.click(all)
+    expect(all).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByText('3 selected')).toBeInTheDocument()
+    await user.click(all)
+    expect(screen.queryByText(/selected/)).not.toBeInTheDocument()
+    await user.click(box('Alpha'))
+    await user.click(screen.getByRole('button', { name: 'Clear selection' }))
+    expect(screen.queryByText(/selected/)).not.toBeInTheDocument()
+    expect(box('Alpha')).toHaveAttribute('aria-checked', 'false')
+  })
+
+  it('Shift+click selects the range from the last ticked card', async () => {
+    const user = userEvent.setup()
+    addThree()
+    renderList()
+    await screen.findByRole('heading', { level: 2, name: 'Alpha' })
+    await user.click(box('Alpha'))
+    await user.keyboard('{Shift>}')
+    await user.click(box('Gamma'))
+    await user.keyboard('{/Shift}')
+    expect(screen.getByText('3 selected')).toBeInTheDocument()
+    expect(box('Beta')).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('Esc clears the selection and announces it', async () => {
+    const user = userEvent.setup()
+    addThree()
+    renderList()
+    await screen.findByRole('heading', { level: 2, name: 'Alpha' })
+    await user.click(box('Alpha'))
+    await user.keyboard('{Escape}')
+    expect(screen.queryByText('1 selected')).not.toBeInTheDocument()
+    expect(screen.getByText('Selection cleared')).toBeInTheDocument()
+  })
+
+  it('only the checkbox selects: the card still copies and does not tick', async () => {
+    const user = userEvent.setup()
+    addThree()
+    renderList()
+    await user.click(await screen.findByRole('button', { name: 'Alpha' }))
+    expect(screen.queryByText(/selected/)).not.toBeInTheDocument()
+  })
+
+  it('changing the search clears the selection', async () => {
+    const user = userEvent.setup()
+    addThree()
+    const { where } = renderList()
+    await screen.findByRole('heading', { level: 2, name: 'Alpha' })
+    await user.click(box('Alpha'))
+    await user.type(searchBox(), 'Beta')
+    await waitFor(() => expect(where()).toBe('/prompts?q=Beta'))
+    await waitFor(() => expect(titles()).toEqual(['Beta']))
+    expect(screen.queryByText(/selected/)).not.toBeInTheDocument()
+    expect(box('Beta')).toHaveAttribute('aria-checked', 'false')
+  })
+
+  it('changing the category filter clears the selection', async () => {
+    const user = userEvent.setup()
+    addMarketing()
+    addThree()
+    const { router } = renderList()
+    await screen.findByRole('heading', { level: 2, name: 'Alpha' })
+    await user.click(box('Alpha'))
+    await act(async () => {
+      await router.navigate(`/prompts?category=${MARKETING}`)
+    })
+    await waitFor(() => expect(screen.queryByText(/selected/)).not.toBeInTheDocument())
+  })
+
+  it('Cancel keeps the selection and returns focus to Delete selected', async () => {
+    const user = userEvent.setup()
+    addThree()
+    renderList()
+    await screen.findByRole('heading', { level: 2, name: 'Alpha' })
+    await user.click(box('Alpha'))
+    await user.click(screen.getByRole('button', { name: 'Delete selected' }))
+    const dialog = await screen.findByRole('alertdialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(screen.getByText('1 selected')).toBeInTheDocument()
+    expect(db.calls.some((c) => c.startsWith('delete:'))).toBe(false)
+    expect(screen.getByRole('button', { name: 'Delete selected' })).toHaveFocus()
+  })
+
+  it('a failed delete keeps the dialog open and the selection; Delete again retries', async () => {
+    const user = userEvent.setup()
+    addThree()
+    renderList()
+    await screen.findByRole('heading', { level: 2, name: 'Alpha' })
+    await user.click(box('Alpha'))
+    await user.click(box('Beta'))
+    await user.click(screen.getByRole('button', { name: 'Delete selected' }))
+    const dialog = await screen.findByRole('alertdialog')
+    db.fail('delete')
+    await user.click(within(dialog).getByRole('button', { name: 'Delete 2 prompts' }))
+    await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith("Couldn't delete the prompts. Try again."))
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+    expect(db.rows.map((r) => r.id)).toEqual(['a', 'b', 'c'])
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete 2 prompts' }))
+    await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith('Deleted 2 prompts'))
+    await waitFor(() => expect(titles()).toEqual(['Gamma']))
+  })
+})
+
 describe('accessibility (PROM-AC49)', () => {
-  it('star, copy and menu are reachable by Tab, in that order, with labels from the Copy table', async () => {
+  it('checkbox, title, star, copy and menu are reachable by Tab, in that order, with labels from the Copy table', async () => {
     const user = userEvent.setup()
     db.add({ id: 'a', title: 'SEO brief' })
     renderList()
@@ -770,11 +914,11 @@ describe('accessibility (PROM-AC49)', () => {
     }
     expect(order).toEqual([
       'New prompt',
+      'Select "SEO brief"',
       'SEO brief',
       'Add "SEO brief" to favorites',
       'Copy "SEO brief"',
       'More actions for "SEO brief"',
-      expect.anything(),
     ])
   })
 
@@ -791,5 +935,58 @@ describe('accessibility (PROM-AC49)', () => {
     renderList()
     expect(await screen.findByText("Couldn't load prompts")).toBeInTheDocument()
     expect(h1()).toHaveTextContent('All prompts')
+  })
+})
+
+describe('prompt detail dialog (UISET-AC3)', () => {
+  const open = async (title: string) => {
+    const user = userEvent.setup()
+    const button = (await screen.findByRole('heading', { level: 2, name: title })).querySelector('button')!
+    await user.click(button)
+    return { user, button, d: await screen.findByRole('dialog', { name: title }) }
+  }
+
+  it('card click opens the detail with the category and writes nothing to the clipboard', async () => {
+    await navigator.clipboard.writeText('before')
+    addMarketing()
+    db.add({ id: 'a', title: 'SEO brief', description: 'Weekly brief', content: 'Full text', category_id: MARKETING })
+    renderList()
+    const { d } = await open('SEO brief')
+    expect(within(d).getByText('Weekly brief')).toBeInTheDocument()
+    expect(within(d).getByText('Full text')).toBeInTheDocument()
+    expect(within(d).getByText('Marketing')).toBeInTheDocument()
+    expect(await navigator.clipboard.readText()).toBe('before')
+    expect(toastMock.success).not.toHaveBeenCalled()
+  })
+
+  it('Esc closes it and focus returns to the card title', async () => {
+    db.add({ id: 'a', title: 'SEO brief' })
+    renderList()
+    const { user, button } = await open('SEO brief')
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(button).toHaveFocus()
+  })
+
+  it('the heart in the dialog favourites the prompt and the dialog stays open', async () => {
+    db.add({ id: 'a', title: 'SEO brief' })
+    renderList()
+    const { user, d } = await open('SEO brief')
+    await user.click(within(d).getByRole('button', { name: 'Add "SEO brief" to favorites' }))
+    expect(await within(d).findByRole('button', { name: 'Remove "SEO brief" from favorites' })).toHaveAttribute('aria-pressed', 'true')
+    expect(db.row('a')?.is_favorite).toBe(true)
+  })
+
+  it('Delete closes the detail and opens the delete confirm; Cancel returns focus to the card', async () => {
+    db.add({ id: 'a', title: 'SEO brief' })
+    renderList()
+    const { user, d } = await open('SEO brief')
+    await user.click(within(d).getByRole('button', { name: 'Delete' }))
+    const confirm = await screen.findByRole('alertdialog')
+    expect(within(confirm).getByText('Delete "SEO brief"?')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await user.click(within(confirm).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(db.row('a')).toBeTruthy()
   })
 })

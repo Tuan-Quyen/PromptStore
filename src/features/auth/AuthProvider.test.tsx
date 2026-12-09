@@ -45,10 +45,24 @@ describe('session restore (PROM-AC2)', () => {
   })
 
   it('restores a persisted admin session after reload', async () => {
-    fakeSupabase.initialSession = makeSession('ADMIN@example.test')
+    fakeSupabase.initialSession = makeSession(ADMIN_EMAIL)
     renderProbe()
     await waitFor(() => expect(status()).toBe('admin'))
-    expect(screen.getByTestId('email').textContent).toBe('ADMIN@example.test')
+    expect(screen.getByTestId('email').textContent).toBe(ADMIN_EMAIL)
+  })
+
+  it('the gate is the app_metadata role, not the email (UISET-AC8)', async () => {
+    fakeSupabase.initialSession = makeSession('renamed@example.test', { role: 'admin' })
+    renderProbe()
+    await waitFor(() => expect(status()).toBe('admin'))
+  })
+
+  it('the old admin email without the role is refused (locked out until admin:create is re-run)', async () => {
+    fakeSupabase.initialSession = makeSession(ADMIN_EMAIL, {})
+    renderProbe()
+    await waitFor(() => expect(status()).toBe('signedOut'))
+    expect(authError()).toBe('not_allowed')
+    expect(screen.getByTestId('email').textContent).toBe('none')
   })
 
   it('refuses a persisted non-admin session: signed out, error set', async () => {
@@ -60,7 +74,7 @@ describe('session restore (PROM-AC2)', () => {
   })
 
   it.each([undefined, ''])('fails closed for a session user with email %j', async (email) => {
-    fakeSupabase.initialSession = makeSession(email)
+    fakeSupabase.initialSession = makeSession(email, { role: 'admin' })
     renderProbe()
     await waitFor(() => expect(status()).toBe('signedOut'))
     expect(screen.getByTestId('email').textContent).toBe('none')
@@ -75,9 +89,9 @@ describe('session restore (PROM-AC2)', () => {
 })
 
 describe('signIn', () => {
-  it('admin (case-insensitive, trimmed email): becomes admin', async () => {
+  it('admin role (trimmed email passed to Supabase): becomes admin', async () => {
     fakeSupabase.auth.signInWithPassword.mockResolvedValue({
-      data: { user: { id: 'user-1', email: ADMIN_EMAIL } },
+      data: { user: { id: 'user-1', email: ADMIN_EMAIL, app_metadata: { role: 'admin' } } },
       error: null,
     })
     renderProbe()
@@ -89,7 +103,7 @@ describe('signIn', () => {
 
   it('non-admin (PROM-AC4): signed out at once, not_allowed, no data request', async () => {
     fakeSupabase.auth.signInWithPassword.mockResolvedValue({
-      data: { user: { id: 'user-2', email: 'other@example.test' } },
+      data: { user: { id: 'user-2', email: 'other@example.test', app_metadata: {} } },
       error: null,
     })
     renderProbe()
@@ -105,7 +119,6 @@ describe('signIn', () => {
   it('non-admin SIGNED_IN event never reaches admin, even before signIn resolves', async () => {
     renderProbe()
     await waitFor(() => expect(status()).toBe('signedOut'))
-    // The hash check is async: the status never leaves signedOut while it runs, and the refusal follows it.
     await act(async () => fakeSupabase.emit('SIGNED_IN', makeSession('other@example.test')))
     expect(status()).toBe('signedOut')
     await waitFor(() => expect(authError()).toBe('not_allowed'))
@@ -154,54 +167,12 @@ describe('signOut and expiry', () => {
     expect(toast.error).toHaveBeenCalledWith('Session expired. Sign in again.')
   })
 
-  it('stale-event guard (F4): a slow admin hash cannot overwrite a newer SIGNED_OUT', async () => {
+  it('SIGNED_OUT right after SIGNED_IN ends signedOut', async () => {
     renderProbe()
     await waitFor(() => expect(status()).toBe('signedOut'))
-    const realDigest = crypto.subtle.digest.bind(crypto.subtle)
-    let release!: () => void
-    const gate = new Promise<void>((resolve) => (release = resolve))
-    const spy = vi.spyOn(crypto.subtle, 'digest').mockImplementation(async (...args) => {
-      await gate
-      return realDigest(...args)
-    })
-    try {
-      act(() => fakeSupabase.emit('SIGNED_IN', makeSession(ADMIN_EMAIL))) // hash pending
-      act(() => fakeSupabase.emit('SIGNED_OUT', null)) // newer event, resolves at once
-      expect(status()).toBe('signedOut')
-      await act(async () => {
-        release()
-        await gate
-      })
-      await act(async () => {})
-      expect(status()).toBe('signedOut')
-    } finally {
-      spy.mockRestore()
-    }
-  })
-
-  it('signOut (F5) invalidates a pending admin hash so it cannot restore admin', async () => {
-    renderProbe()
-    await waitFor(() => expect(status()).toBe('signedOut'))
-    const realDigest = crypto.subtle.digest.bind(crypto.subtle)
-    let release!: () => void
-    const gate = new Promise<void>((resolve) => (release = resolve))
-    fakeSupabase.auth.signOut.mockResolvedValue({ error: null }) // no SIGNED_OUT event: only signOut() itself must guard
-    const spy = vi.spyOn(crypto.subtle, 'digest').mockImplementation(async (...args) => {
-      await gate
-      return realDigest(...args)
-    })
-    try {
-      act(() => fakeSupabase.emit('SIGNED_IN', makeSession(ADMIN_EMAIL))) // hash pending
-      await userEvent.click(screen.getByText('out'))
-      await act(async () => {
-        release()
-        await gate
-      })
-      await act(async () => {})
-      expect(status()).toBe('signedOut')
-    } finally {
-      spy.mockRestore()
-    }
+    act(() => fakeSupabase.emit('SIGNED_IN', makeSession(ADMIN_EMAIL)))
+    act(() => fakeSupabase.emit('SIGNED_OUT', null))
+    expect(status()).toBe('signedOut')
   })
 
   it('a null session before any admin session is not an expiry', async () => {

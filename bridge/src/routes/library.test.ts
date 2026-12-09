@@ -7,7 +7,9 @@ import { scanLibrary, type ScanOutcome } from '../library/scan'
 
 const TOKEN = 'unit-test-token-0123456789abcdef0123'
 const allowed = parseAllowedOrigin('http://localhost:5199')
-const headers = { host: 'localhost:5199', authorization: `Bearer ${TOKEN}` }
+/** The bridge's own port: the Host header names it, not the dev server's (ADR-0010). */
+const BRIDGE_PORT = 8799
+const headers = { host: 'localhost:8799', authorization: `Bearer ${TOKEN}` }
 
 const empty: ScanOutcome = { found: true, response: { items: [], skipped: [], truncated: false } }
 
@@ -15,11 +17,11 @@ describe('GET /api/library/scan guard (LIB-AC9)', () => {
   it.each([
     ['wrong Host', { host: 'evil.com', authorization: `Bearer ${TOKEN}` }, 403, 'forbidden_host'],
     ['wrong Origin', { ...headers, origin: 'http://evil.com' }, 403, 'forbidden_origin'],
-    ['no token', { host: 'localhost:5199' }, 401, 'unauthorized'],
-    ['wrong token', { host: 'localhost:5199', authorization: 'Bearer nope' }, 401, 'unauthorized'],
+    ['no token', { host: 'localhost:8799' }, 401, 'unauthorized'],
+    ['wrong token', { host: 'localhost:8799', authorization: 'Bearer nope' }, 401, 'unauthorized'],
   ])('%s -> %i %s, nothing scanned', async (_label, hdrs, status, code) => {
     const libraryScan = vi.fn(async () => empty)
-    const app = createApp({ token: TOKEN, allowed, libraryScan })
+    const app = createApp({ token: TOKEN, allowed, port: BRIDGE_PORT, libraryScan })
     const res = await app.request('/api/library/scan', { headers: hdrs })
     expect(res.status).toBe(status)
     expect((await res.json()).error.code).toBe(code)
@@ -28,7 +30,7 @@ describe('GET /api/library/scan guard (LIB-AC9)', () => {
 
   it('is read-only: POST and DELETE do not reach the scanner', async () => {
     const libraryScan = vi.fn(async () => empty)
-    const app = createApp({ token: TOKEN, allowed, libraryScan })
+    const app = createApp({ token: TOKEN, allowed, port: BRIDGE_PORT, libraryScan })
     for (const method of ['POST', 'PUT', 'DELETE']) {
       const res = await app.request('/api/library/scan', { method, headers })
       expect([404, 405, 415]).toContain(res.status)
@@ -38,7 +40,7 @@ describe('GET /api/library/scan guard (LIB-AC9)', () => {
 
   it('takes no input: a query string is ignored and the scanner gets no argument', async () => {
     const libraryScan = vi.fn(async () => empty)
-    const app = createApp({ token: TOKEN, allowed, libraryScan })
+    const app = createApp({ token: TOKEN, allowed, port: BRIDGE_PORT, libraryScan })
     const res = await app.request('/api/library/scan?path=C:/Windows&dir=/etc', { headers })
     expect(res.status).toBe(200)
     expect(libraryScan).toHaveBeenCalledTimes(1)
@@ -53,14 +55,14 @@ describe('GET /api/library/scan result (LIB-AC8)', () => {
       skipped: [],
       truncated: false,
     }
-    const app = createApp({ token: TOKEN, allowed, libraryScan: async () => ({ found: true, response }) })
+    const app = createApp({ token: TOKEN, allowed, port: BRIDGE_PORT, libraryScan: async () => ({ found: true, response }) })
     const res = await app.request('/api/library/scan', { headers })
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual(response)
   })
 
   it('404 claude_dir_not_found when ~/.claude is absent', async () => {
-    const app = createApp({ token: TOKEN, allowed, libraryScan: async () => ({ found: false }) })
+    const app = createApp({ token: TOKEN, allowed, port: BRIDGE_PORT, libraryScan: async () => ({ found: false }) })
     const res = await app.request('/api/library/scan', { headers })
     expect(res.status).toBe(404)
     expect(await res.json()).toEqual({ error: { code: 'claude_dir_not_found', message: 'Claude Code folder not found' } })
@@ -70,6 +72,7 @@ describe('GET /api/library/scan result (LIB-AC8)', () => {
     const app = createApp({
       token: TOKEN,
       allowed,
+      port: BRIDGE_PORT,
       libraryScan: async () => {
         throw new Error('EACCES /home/secret/.claude')
       },
@@ -97,6 +100,7 @@ describe('GET /api/library/scan end to end on a temp home', () => {
     const app = createApp({
       token: TOKEN,
       allowed,
+      port: BRIDGE_PORT,
       libraryScan: () => scanLibrary({ claudeHome: f.home, extraPluginDirs: [] }),
     })
     const res = await app.request('/api/library/scan', { headers })
@@ -112,6 +116,7 @@ describe('GET /api/library/scan end to end on a temp home', () => {
     const app = createApp({
       token: TOKEN,
       allowed,
+      port: BRIDGE_PORT,
       libraryScan: () => scanLibrary({ claudeHome: f.outside, extraPluginDirs: [] }),
     })
     expect((await app.request('/api/library/scan', { headers })).status).toBe(404)
@@ -123,7 +128,7 @@ describe('GET /api/library/scan end to end on a temp home', () => {
     const homedir = await import('node:os')
     const spy = vi.spyOn(homedir.default, 'homedir').mockReturnValue(f.home)
     try {
-      const app = createApp({ token: TOKEN, allowed, extraPluginDirs: [missing] })
+      const app = createApp({ token: TOKEN, allowed, port: BRIDGE_PORT, extraPluginDirs: [missing] })
       const res = await app.request('/api/library/scan', { headers })
       expect(res.status).toBe(200)
       const body = ScanResponse.parse(await res.json())

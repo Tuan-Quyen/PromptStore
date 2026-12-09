@@ -6,10 +6,18 @@ import { vi } from 'vitest'
 
 type Listener = (event: AuthChangeEvent, session: Session | null) => void
 
-export const ADMIN_EMAIL = 'admin@example.test' // its SHA-256 is pinned by vitest.config.ts
+export const ADMIN_EMAIL = 'admin@example.test'
 
-export function makeSession(email: string | undefined): Session {
-  return { access_token: 't', refresh_token: 'r', user: { id: 'user-1', email } } as unknown as Session
+/** The session of the test admin: `app_metadata.role` is what the gate reads (UISET-AC8). */
+const ADMIN_APP_METADATA = { provider: 'email', role: 'admin' }
+
+/**
+ * `appMetadata` defaults to the admin role for ADMIN_EMAIL and to none for any other email, so tests that only
+ * pass an email keep their meaning; pass it explicitly to test the role itself.
+ */
+export function makeSession(email: string | undefined, appMetadata?: Record<string, unknown>): Session {
+  const app_metadata = appMetadata ?? (email === ADMIN_EMAIL ? ADMIN_APP_METADATA : { provider: 'email' })
+  return { access_token: 't', refresh_token: 'r', user: { id: 'user-1', email, app_metadata } } as unknown as Session
 }
 
 const listeners = new Set<Listener>()

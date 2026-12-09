@@ -8,7 +8,9 @@ import { buildGeneratePrompt } from './index'
 // QA acceptance of AC22, E12: the generator turn carries Library items as untrusted data, one prompt result.
 const TOKEN = 'unit-test-token-0123456789abcdef0123'
 const allowed = parseAllowedOrigin('http://localhost:5199')
-const auth = { host: 'localhost:5199', authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' }
+/** The bridge's own port: the Host header names it, not the dev server's (ADR-0010). */
+const BRIDGE_PORT = 8799
+const auth = { host: 'localhost:8799', authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' }
 const SID = '11111111-1111-4111-8111-111111111111'
 type Runner = (input: ClaudeRunInput) => Promise<ClaudeRunResult>
 const okResult: Runner = async () => ({
@@ -24,7 +26,7 @@ const turn = (libraryItems: unknown[], extra: Record<string, unknown> = {}) => (
   ...extra,
 })
 const post = (runner: Runner, body: unknown) =>
-  createApp({ token: TOKEN, allowed, runner, checkClaude: async () => ({ available: true, version: '1' }) }).request(
+  createApp({ token: TOKEN, allowed, port: BRIDGE_PORT, runner, checkClaude: async () => ({ available: true, version: '1' }) }).request(
     '/api/generator/turn',
     { method: 'POST', headers: auth, body: JSON.stringify(body) },
   )

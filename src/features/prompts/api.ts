@@ -1,4 +1,5 @@
 import type { PromptRef } from '@shared/library'
+import { deleteInChunks, type DeleteManyResult } from '@/lib/chunkedDelete'
 import { supabase } from '@/lib/supabase'
 import type { PromptFilters } from './keys'
 import { toIlike } from './searchPattern'
@@ -104,4 +105,15 @@ export async function update(id: string, patch: Record<string, unknown>): Promis
 export async function remove(id: string): Promise<void> {
   const { error } = await supabase.from('prompts').delete().eq('id', id)
   if (error) throw error
+}
+
+export type RemoveManyResult = DeleteManyResult
+
+/** Deletes prompts in chunks (see `deleteInChunks`); an id the DB did not return is `failed` only if it still exists (RLS kept it). */
+export function removeMany(ids: string[]): Promise<RemoveManyResult> {
+  return deleteInChunks(
+    ids,
+    (chunk) => supabase.from('prompts').delete().in('id', chunk).select('id'),
+    (missing) => supabase.from('prompts').select('id').in('id', missing),
+  )
 }

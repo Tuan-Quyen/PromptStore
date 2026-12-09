@@ -10,6 +10,7 @@
     "dev": "tsx bridge/src/checkEnv.ts && concurrently --kill-others-on-fail -n vite,bridge \"vite\" \"tsx watch bridge/src/index.ts\"",
     "build": "vite build",
     "admin:create": "tsx scripts/createAdmin.ts",
+    "bridge:token": "tsx scripts/bridgeToken.ts",
     "test": "vitest run --project unit --project bridge",
     "test:live": "vitest run --project live",
     "lint": "eslint .",

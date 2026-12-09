@@ -11,7 +11,9 @@ import { createInboxStore } from '../inbox/store'
 
 const TOKEN = 'unit-test-token-0123456789abcdef0123'
 const allowed = parseAllowedOrigin('http://localhost:5199')
-const auth = { host: 'localhost:5199', authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' }
+/** The bridge's own port: the Host header names it, not the dev server's (ADR-0010). */
+const BRIDGE_PORT = 8799
+const auth = { host: 'localhost:8799', authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' }
 type Runner = (input: ClaudeRunInput) => Promise<ClaudeRunResult>
 
 const draft = { title: 'Fix bug', description: 'd', content: '## Goal\nFix {{bug}}', category: 'Engineer', isTemplate: true }
@@ -29,6 +31,7 @@ function appWith(runner: Runner = vi.fn<Runner>()) {
   return createApp({
     token: TOKEN,
     allowed,
+    port: BRIDGE_PORT,
     runner,
     checkClaude: async () => ({ available: true, version: '1' }),
     inbox: createInboxStore(dir),
@@ -103,6 +106,7 @@ describe('/api/inbox', () => {
     const app = createApp({
       token: TOKEN,
       allowed,
+      port: BRIDGE_PORT,
       runner: vi.fn<Runner>(),
       checkClaude: async () => ({ available: true, version: '1' }),
       inbox: createInboxStore(dir, { maxPending: 2 }),

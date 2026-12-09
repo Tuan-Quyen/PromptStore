@@ -1,9 +1,8 @@
 import { isAuthApiError, isAuthRetryableFetchError, type Session } from '@supabase/supabase-js'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
-import { getEnv } from '@/lib/env'
 import * as api from './api'
-import { isAdminEmail } from './schema'
+import { isAdminUser } from './schema'
 import { AuthContext, type AuthContextValue, type AuthError, type AuthUser } from './useAuth'
 
 type State = { status: 'loading' } | { status: 'signedOut' } | { status: 'admin'; user: AuthUser }
@@ -25,8 +24,8 @@ async function signOutQuietly() {
 }
 
 /**
- * Owns the session and the admin gate (PROM-AC2, AC4, AC6, AC7). A session whose email is not
- * ADMIN_EMAIL (compared as a SHA-256 hash) is signed out at once and never reaches `admin`, so nothing protected renders
+ * Owns the session and the admin gate (PROM-AC2, AC4, AC6, AC7). A session whose user lacks
+ * `app_metadata.role === 'admin'` is signed out at once and never reaches `admin`, so nothing protected renders
  * and no data request is made for it. Supabase persists and refreshes the session itself.
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -34,17 +33,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<AuthError | null>(null)
   // Event-handler bookkeeping, never read during render.
   const wasAdmin = useRef(false)
-  // Hashing is async: only the latest session event may apply, so a slow check cannot overwrite newer state.
-  const latestEvent = useRef(0)
   const userInitiatedSignOut = useRef(false)
 
-  const applySession = useCallback(async (session: Session | null) => {
-    const eventId = ++latestEvent.current
-    const isAdmin = session ? await isAdminEmail(session.user.email, getEnv().adminEmailSha256) : false
-    if (eventId !== latestEvent.current) return
-    if (session && isAdmin) {
+  const applySession = useCallback((session: Session | null) => {
+    // Fails closed: no email means no AuthUser, so such a session is refused like a non-admin one.
+    if (session && session.user.email && isAdminUser(session.user)) {
       wasAdmin.current = true
-      setState({ status: 'admin', user: { id: session.user.id, email: session.user.email! } })
+      setState({ status: 'admin', user: { id: session.user.id, email: session.user.email } })
       return
     }
     const expired = wasAdmin.current && !userInitiatedSignOut.current
@@ -61,16 +56,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  useEffect(() => api.onAuthChange((_event, session) => void applySession(session)), [applySession])
+  useEffect(() => api.onAuthChange((_event, session) => applySession(session)), [applySession])
 
   const signIn = useCallback(
     async (email: string, password: string) => {
       setError(null)
       try {
         const user = await api.signIn(email.trim(), password)
-        const isAdmin = await isAdminEmail(user.email, getEnv().adminEmailSha256)
-        latestEvent.current++
-        if (!isAdmin) {
+        if (!user.email || !isAdminUser(user)) {
           wasAdmin.current = false
           setState({ status: 'signedOut' })
           setError('not_allowed')
@@ -89,8 +82,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 
   const signOut = useCallback(async () => {
-    // Invalidate any pending admin hash so it cannot restore `admin` after this sign-out.
-    latestEvent.current++
     userInitiatedSignOut.current = true
     try {
       await signOutQuietly()

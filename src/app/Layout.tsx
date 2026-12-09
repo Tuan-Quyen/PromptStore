@@ -1,8 +1,9 @@
 import { LogOut, SquareTerminal } from 'lucide-react'
-import { Fragment, useEffect, useRef } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { HealthBadge } from '@/components/HealthBadge'
+import { RippleLayer } from '@/components/RippleLayer'
 import { ThemeToggle } from '@/components/ThemeToggle'
 import { Button } from '@/components/ui/button'
 import {
@@ -23,6 +24,9 @@ import {
 } from '@/components/ui/sidebar'
 import { useAuth } from '@/features/auth'
 import { CategorySidebar, categoryFilter } from '@/features/categories'
+import { SettingsMenu } from '@/features/settings'
+import { NAV_ICON_TONE } from '@/lib/iconTone'
+import { cn } from '@/lib/utils'
 import { NAV_GROUPS } from './navigation'
 
 const SIDEBAR_COOKIE = 'sidebar_state'
@@ -52,6 +56,7 @@ export function Layout() {
   const { user, signOut } = useAuth()
   const { pathname, search } = useLocation()
   const navigate = useNavigate()
+  const [bridgeOpen, setBridgeOpen] = useState(false)
   useFocusHeadingOnNavigate()
 
   async function handleSignOut() {
@@ -93,14 +98,15 @@ export function Layout() {
                   <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
                   <SidebarGroupContent>
                     <SidebarMenu>
-                      {group.items.map(({ label, to, Icon, isActive }) => {
+                      {group.items.map(({ label, to, Icon, tone, isActive }) => {
                         // A category filter selects that category's item, not "All prompts" (one aria-current).
                         const active =
                           isActive(pathname, search) && !(to === '/prompts' && categoryFilter(search) !== null)
                         return (
                           <SidebarMenuItem key={to}>
-                            <SidebarMenuButton asChild isActive={active} tooltip={label}>
+                            <SidebarMenuButton asChild isActive={active} tooltip={label} className={cn('relative isolate', NAV_ICON_TONE[tone])}>
                               <Link to={to} aria-current={active ? 'page' : undefined}>
+                                {!active && <RippleLayer fillClassName="text-sidebar-accent" />}
                                 <Icon aria-hidden="true" />
                                 <span>{label}</span>
                               </Link>
@@ -117,8 +123,9 @@ export function Layout() {
           </nav>
         </SidebarContent>
         <SidebarFooter className="border-t border-sidebar-border pt-2">
+          <SettingsMenu bridgeOpen={bridgeOpen} onBridgeOpenChange={setBridgeOpen} />
           <div className="flex items-center justify-between gap-1">
-            {__BRIDGE_ENABLED__ ? <HealthBadge /> : <span />}
+            {__BRIDGE_ENABLED__ ? <HealthBadge onConnect={() => setBridgeOpen(true)} /> : <span />}
             <ThemeToggle />
           </div>
           <div className="flex items-center justify-between gap-2 group-data-[collapsible=icon]:justify-center">

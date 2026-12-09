@@ -2,6 +2,8 @@ import { Check, Copy } from 'lucide-react'
 import { useEffect, useRef, useState, type ComponentProps } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { ICON_TONE } from '@/lib/iconTone'
+import { cn } from '@/lib/utils'
 
 const COPIED_MS = 2000
 
@@ -66,7 +68,7 @@ export function CopyButton({ text, label, message = 'Copied', onCopied, children
       onClick={() => void copy()}
       {...props}
     >
-      <Icon aria-hidden="true" />
+      <Icon aria-hidden="true" className={cn(!copied && variant !== 'default' && ICON_TONE.blue)} />
       {children}
     </Button>
   )

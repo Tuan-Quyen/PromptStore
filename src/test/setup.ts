@@ -1,10 +1,15 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
-import { afterEach, vi } from 'vitest'
+import { afterEach, beforeEach, vi } from 'vitest'
+import { saveBridgeConfig } from '@/lib/connection/bridgeConfig'
 
 // Tests run the dev (bridge) build by default; hosted tests stub it to false (vite.config.ts defines it in real builds).
 // Assigned, not stubbed, so `vi.unstubAllGlobals()` restores it to true.
 ;(globalThis as { __BRIDGE_ENABLED__?: boolean }).__BRIDGE_ENABLED__ = true
+
+// The browser calls the bridge at the stored pairing (ADR-0010): tests start paired, `fetch` is always stubbed.
+// A test of the unpaired state clears it with `clearBridgeConfig()`.
+beforeEach(() => saveBridgeConfig({ url: 'http://127.0.0.1:8787', token: 'a1b2c3d4'.repeat(8) }))
 
 afterEach(() => {
   cleanup()

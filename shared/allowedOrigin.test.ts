@@ -2,13 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { parseAllowedOrigin } from './allowedOrigin'
 
 describe('parseAllowedOrigin', () => {
-  it.each(['localhost', '127.0.0.1'] as const)('accepts http://%s:5173', (hostname) => {
-    expect(parseAllowedOrigin(`http://${hostname}:5173`)).toEqual({
-      origin: `http://${hostname}:5173`,
+  it.each(['localhost', '127.0.0.1'] as const)('accepts http://%s:4717', (hostname) => {
+    expect(parseAllowedOrigin(`http://${hostname}:4717`)).toEqual({
+      origin: `http://${hostname}:4717`,
       hostname,
-      port: 5173,
-      hosts: ['localhost:5173', '127.0.0.1:5173'],
-      origins: ['http://localhost:5173', 'http://127.0.0.1:5173'],
+      port: 4717,
+      origins: ['http://localhost:4717', 'http://127.0.0.1:4717'],
     })
   })
 
@@ -18,35 +17,35 @@ describe('parseAllowedOrigin', () => {
   })
 
   it('normalises one trailing slash away', () => {
-    const withSlash = parseAllowedOrigin('http://localhost:5173/')
-    expect(withSlash).toEqual(parseAllowedOrigin('http://localhost:5173'))
+    const withSlash = parseAllowedOrigin('http://localhost:4717/')
+    expect(withSlash).toEqual(parseAllowedOrigin('http://localhost:4717'))
     expect(withSlash.origin.endsWith('/')).toBe(false)
   })
 
   it.each([
     ['empty', ''],
     ['no port', 'http://localhost'],
-    ['https', 'https://localhost:5173'],
-    ['IPv6 loopback', 'http://[::1]:5173'],
-    ['0.0.0.0', 'http://0.0.0.0:5173'],
-    ['trailing dot host', 'http://localhost.:5173'],
-    ['other host', 'http://example.com:5173'],
-    ['path', 'http://localhost:5173/app'],
-    ['two trailing slashes', 'http://localhost:5173//'],
-    ['query', 'http://localhost:5173/?a=1'],
-    ['hash', 'http://localhost:5173#x'],
-    ['userinfo', 'http://user:pw@localhost:5173'],
+    ['https', 'https://localhost:4717'],
+    ['IPv6 loopback', 'http://[::1]:4717'],
+    ['0.0.0.0', 'http://0.0.0.0:4717'],
+    ['trailing dot host', 'http://localhost.:4717'],
+    ['other host', 'http://example.com:4717'],
+    ['path', 'http://localhost:4717/app'],
+    ['two trailing slashes', 'http://localhost:4717//'],
+    ['query', 'http://localhost:4717/?a=1'],
+    ['hash', 'http://localhost:4717#x'],
+    ['userinfo', 'http://user:pw@localhost:4717'],
     ['port 0', 'http://localhost:0'],
     ['port 65536', 'http://localhost:65536'],
     ['port 100000', 'http://localhost:100000'],
     ['non-numeric port', 'http://localhost:abc'],
-    ['leading-zero port', 'http://localhost:05173'],
-    ['surrounding space', ' http://localhost:5173'],
-  ])('rejects %s and names BRIDGE_ALLOWED_ORIGIN', (_label, value) => {
-    expect(() => parseAllowedOrigin(value)).toThrow(/BRIDGE_ALLOWED_ORIGIN/)
+    ['leading-zero port', 'http://localhost:04717'],
+    ['surrounding space', ' http://localhost:4717'],
+  ])('rejects %s and names allowedOrigin', (_label, value) => {
+    expect(() => parseAllowedOrigin(value)).toThrow(/allowedOrigin/)
   })
 
-  it.each([undefined, null, 5173])('rejects the non-string %s', (value) => {
-    expect(() => parseAllowedOrigin(value)).toThrow(/BRIDGE_ALLOWED_ORIGIN/)
+  it.each([undefined, null, 4717])('rejects the non-string %s', (value) => {
+    expect(() => parseAllowedOrigin(value)).toThrow(/allowedOrigin/)
   })
 })

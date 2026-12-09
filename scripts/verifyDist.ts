@@ -1,7 +1,8 @@
 // `npm run verify:dist [dist-dir]`: post-build gate for the hosted (Vercel) bundle. Run after `npm run build`.
-// Fails on: a Supabase secret key, bridge code leftovers (BRIDGE_TOKEN, bridge-only /api routes), the plain
+// Fails on: a Supabase secret key, bridge code leftovers (BRIDGE_TOKEN, bridge-only /api routes, the bridge storage key), the plain
 // ADMIN_EMAIL, or an inline <script> whose sha256 is missing from the CSP in vercel.json. On a Vercel build
-// (process.env.VERCEL set) it also fails on blank required env and on a bundle without the admin email hash.
+// (process.env.VERCEL set) it also fails on blank VITE_SUPABASE_* and on a Supabase host missing from the CSP connect-src. The admin gate is an account role: no admin value
+// is built in, so there is no admin hash to look for.
 // Prints file names, env var names and check names only, never values.
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
@@ -14,8 +15,12 @@ const SECRET_KEY = /sb_secret_[A-Za-z0-9_-]{16,}/
 const INLINE_SCRIPT = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi
 // Bridge-only strings. Deliberately not listed: /api/library/scan (accepted unreachable Sync code) and
 // /api/broadcast (a supabase-js vendor string).
-const BRIDGE_LEFTOVERS = ['BRIDGE_TOKEN', '/api/generator/turn', '/api/generator/cancel', '/api/inbox', '/api/health']
-const REQUIRED_VERCEL_ENV = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_PUBLISHABLE_KEY', 'ADMIN_EMAIL']
+// The bridge pairing storage key (src/lib/connection/bridgeConfig.ts:BRIDGE_STORAGE_KEY); pairing code is dev only.
+const BRIDGE_STORAGE_KEY = 'promptstore.bridge'
+// The default bridge address (bridgeConfig.ts:DEFAULT_BRIDGE_URL, port BRIDGE_DEFAULT_PORT); the dev port 4717 is not shipped either.
+const BRIDGE_DEFAULT_ORIGIN = '127.0.0.1:8787'
+const BRIDGE_LEFTOVERS = ['BRIDGE_TOKEN', '/api/generator/turn', '/api/generator/cancel', '/api/inbox', '/api/health', '/api/settings', BRIDGE_STORAGE_KEY, BRIDGE_DEFAULT_ORIGIN]
+const REQUIRED_VERCEL_ENV = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_PUBLISHABLE_KEY']
 
 export interface DistFile {
   name: string
@@ -25,6 +30,19 @@ export interface DistOptions {
   csp: string
   env: Record<string, string | undefined>
   vercel: boolean
+}
+
+/** True when the CSP `connect-src` directive lists an https source whose host is exactly `host`. */
+function connectSrcAllows(csp: string, host: string): boolean {
+  const directive = csp.match(/connect-src([^;"]*)/)?.[1] ?? ''
+  return directive.split(/\s+/).some((source) => {
+    try {
+      const url = new URL(source)
+      return url.protocol === 'https:' && url.host === host
+    } catch {
+      return false
+    }
+  })
 }
 
 /** Pure check of the built files. `notes` are non-failing one-liners (names only). */
@@ -38,11 +56,17 @@ export function checkDist(files: DistFile[], { csp, env, vercel }: DistOptions):
     for (const name of REQUIRED_VERCEL_ENV) {
       if (!env[name]?.trim()) problems.push(`Vercel build: ${name} is blank (the bundle would ship the config-error screen)`)
     }
-    // Same rule as vite.config.ts adminEmailSha256 (trimmed, lower-cased).
-    if (adminEmail) {
-      const hash = createHash('sha256').update(adminEmail).digest('hex')
-      if (!files.some((f) => f.text.includes(hash))) {
-        problems.push('Vercel build: the bundle does not contain the SHA-256 of ADMIN_EMAIL (VITE_ADMIN_EMAIL_SHA256 not injected or ADMIN_EMAIL malformed)')
+    // The browser may only reach the build-time Supabase project (ADR-0011): its host must be pinned in the CSP.
+    const supabaseUrl = env.VITE_SUPABASE_URL?.trim()
+    if (supabaseUrl) {
+      let host = ''
+      try {
+        host = new URL(supabaseUrl).host
+      } catch {
+        problems.push('Vercel build: VITE_SUPABASE_URL is not a valid URL')
+      }
+      if (host && !connectSrcAllows(csp, host)) {
+        problems.push('Vercel build: the VITE_SUPABASE_URL host is not in the vercel.json CSP connect-src')
       }
     }
   }

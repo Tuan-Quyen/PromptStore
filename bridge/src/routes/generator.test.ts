@@ -5,7 +5,9 @@ import { ClaudeError, type ClaudeRunInput, type ClaudeRunResult } from '../claud
 
 const TOKEN = 'unit-test-token-0123456789abcdef0123'
 const allowed = parseAllowedOrigin('http://localhost:5199')
-const auth = { host: 'localhost:5199', authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' }
+/** The bridge's own port: the Host header names it, not the dev server's (ADR-0010). */
+const BRIDGE_PORT = 8799
+const auth = { host: 'localhost:8799', authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' }
 const SID = '11111111-1111-4111-8111-111111111111'
 const SID2 = '22222222-2222-4222-8222-222222222222'
 const CSID = '33333333-3333-4333-8333-333333333333'
@@ -32,7 +34,7 @@ const ok =
   async () => ({ claudeSessionId, structuredOutput })
 
 function appWith(runner: Runner, extra: Partial<AppOptions> = {}) {
-  return createApp({ token: TOKEN, allowed, runner, checkClaude: async () => ({ available: true, version: '1' }), ...extra })
+  return createApp({ token: TOKEN, allowed, port: BRIDGE_PORT, runner, checkClaude: async () => ({ available: true, version: '1' }), ...extra })
 }
 const post = (app: ReturnType<typeof appWith>, path: string, body: unknown, headers: Record<string, string> = auth) =>
   app.request(path, { method: 'POST', headers, body: typeof body === 'string' ? body : JSON.stringify(body) })
@@ -310,7 +312,7 @@ describe('concurrency and cancel (E15, D5)', () => {
     const h = hangingRunner()
     const app = appWith(h.runner)
     const ac = new AbortController()
-    const req = new Request('http://localhost:5199/api/generator/turn', {
+    const req = new Request('http://localhost:8799/api/generator/turn', {
       method: 'POST',
       headers: auth,
       body: JSON.stringify(turn()),

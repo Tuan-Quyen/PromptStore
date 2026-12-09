@@ -1,9 +1,13 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   BridgeError,
   cancelTurn,
   getHealth,
+  getSettings,
   healthQueryOptions,
+  putSettings,
+  removeInboxDraft,
+  listInbox,
   runTurn,
   scanLibrary,
   shouldRetryHealth,
@@ -13,6 +17,11 @@ import {
 } from './bridge'
 import type { TurnRequest } from '@shared/generator'
 import { queryKeys } from './queryKeys'
+import { clearBridgeConfig, saveBridgeConfig } from './connection/bridgeConfig'
+
+const TOKEN = 'a1b2c3d4'.repeat(8)
+const BASE = 'http://127.0.0.1:8787'
+const settingsView = { claudeTimeoutMs: 120000, extraPluginDirs: ['/opt/plugins'], port: 8787, allowedOrigin: 'http://localhost:4717' }
 
 const okHealth: Health = { bridge: 'ok', claude: { available: true, version: '2.1.333' } }
 const json = (body: unknown, status = 200) =>
@@ -34,13 +43,18 @@ async function failure(): Promise<BridgeError> {
   return err as BridgeError
 }
 
+// Every call goes to the stored Bridge URL with the stored bearer (ADR-0010); tests start paired.
+beforeEach(() => {
+  localStorage.clear()
+  saveBridgeConfig({ url: BASE, token: TOKEN })
+})
 afterEach(() => vi.unstubAllGlobals())
 
 describe('getHealth', () => {
   it('returns the parsed health and calls /api/health', async () => {
     const fetchMock = stubFetch(async () => json(okHealth))
     await expect(getHealth()).resolves.toEqual(okHealth)
-    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/health')
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(`${BASE}/api/health`)
   })
 
   it('passes the signal through', async () => {
@@ -255,7 +269,7 @@ describe('runTurn / cancelTurn', () => {
       const controller = new AbortController()
       await expect(runTurn(clarifyReq, controller.signal)).resolves.toEqual({ claudeSessionId, data: clarifyData })
       const [url, init] = fetchMock.mock.calls[0] ?? []
-      expect(url).toBe('/api/generator/turn')
+      expect(url).toBe(`${BASE}/api/generator/turn`)
       expect(init).toMatchObject({ method: 'POST', signal: controller.signal })
       expect((init?.headers as Record<string, string>)['Content-Type']).toBe('application/json')
       expect(JSON.parse(init?.body as string)).toEqual(clarifyReq)
@@ -413,7 +427,7 @@ describe('runTurn / cancelTurn', () => {
       const fetchMock = stubFetch(async () => json({ canceled: true }))
       await expect(cancelTurn(sessionId)).resolves.toEqual({ canceled: true })
       const [url, init] = fetchMock.mock.calls[0] ?? []
-      expect(url).toBe('/api/generator/cancel')
+      expect(url).toBe(`${BASE}/api/generator/cancel`)
       expect(init).toMatchObject({ method: 'POST' })
       expect(JSON.parse(init?.body as string)).toEqual({ sessionId })
     })
@@ -482,7 +496,7 @@ describe('scanLibrary (LIB-AC1-AC4, LIB-AC8)', () => {
     const controller = new AbortController()
     await expect(scanLibrary(controller.signal)).resolves.toEqual(scan)
     const [url, init] = fetchMock.mock.calls[0] ?? []
-    expect(url).toBe('/api/library/scan')
+    expect(url).toBe(`${BASE}/api/library/scan`)
     expect(init?.method).toBeUndefined()
     expect(init?.signal).toBe(controller.signal)
   })
@@ -536,5 +550,157 @@ describe('scanLibrary (LIB-AC1-AC4, LIB-AC8)', () => {
       throw new DOMException('aborted', 'AbortError')
     })
     expect(await fail(controller.signal)).toMatchObject({ code: 'aborted' })
+  })
+})
+
+describe('stored pairing (UISET-AC7, ADR-0010)', () => {
+  const bearer = (init?: RequestInit) => (init?.headers as Record<string, string>).Authorization
+
+  it('sends the stored bearer on every call, never in the URL, with credentials omitted', async () => {
+    const fetchMock = stubFetch(async () => json(okHealth))
+    await getHealth()
+    const [url, init] = fetchMock.mock.calls[0] ?? []
+    expect(bearer(init)).toBe(`Bearer ${TOKEN}`)
+    expect(String(url)).not.toContain(TOKEN)
+    expect(init?.credentials).toBe('omit')
+  })
+
+  it('uses the stored URL, not a hard-coded one', async () => {
+    saveBridgeConfig({ url: 'http://localhost:9001', token: TOKEN })
+    const fetchMock = stubFetch(async () => json(okHealth))
+    await getHealth()
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('http://localhost:9001/api/health')
+  })
+
+  it('reads the pairing at call time: a new pairing applies to the next call', async () => {
+    const fetchMock = stubFetch(async () => json(okHealth))
+    await getHealth()
+    saveBridgeConfig({ url: BASE, token: 'f0e1d2c3'.repeat(8) })
+    await getHealth()
+    expect(bearer(fetchMock.mock.calls[1]?.[1])).toBe(`Bearer ${'f0e1d2c3'.repeat(8)}`)
+  })
+
+  it('sends the bearer on inbox list and delete, scan, cancel and turn too', async () => {
+    const fetchMock = stubFetch(async () => json({ drafts: [] }))
+    await listInbox()
+    stubFetch(async () => new Response(null, { status: 204 }))
+    const del = vi.mocked(fetch)
+    await removeInboxDraft('abc')
+    expect(del.mock.calls[0]?.[0]).toBe(`${BASE}/api/inbox/abc`)
+    expect(bearer(del.mock.calls[0]?.[1])).toBe(`Bearer ${TOKEN}`)
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(`${BASE}/api/inbox`)
+    expect(bearer(fetchMock.mock.calls[0]?.[1])).toBe(`Bearer ${TOKEN}`)
+  })
+
+  describe('not paired', () => {
+    beforeEach(() => clearBridgeConfig())
+
+    it('every call throws not_configured without a request', async () => {
+      const fetchMock = stubFetch(async () => json(okHealth))
+      const calls = [
+        () => getHealth(),
+        () => listInbox(),
+        () => removeInboxDraft('abc'),
+        () => scanLibrary(),
+        () => getSettings(),
+        () => putSettings({ claudeTimeoutMs: 5000 }),
+        () => cancelTurn(crypto.randomUUID()),
+      ]
+      for (const call of calls) {
+        const err = await call().then(
+          () => null,
+          (e: unknown) => e,
+        )
+        expect(err).toBeInstanceOf(BridgeError)
+        expect(err).toMatchObject({ code: 'not_configured', status: 0 })
+      }
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('the hosted build never calls a bridge even with a stored pairing', async () => {
+      saveBridgeConfig({ url: BASE, token: TOKEN })
+      vi.stubGlobal('__BRIDGE_ENABLED__', false)
+      const fetchMock = stubFetch(async () => json(okHealth))
+      await expect(getHealth()).rejects.toMatchObject({ code: 'not_configured' })
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('health state', () => {
+    const err = (code: string) => new BridgeError(code, 0, code)
+    it('not_configured is its own state and is never retried', () => {
+      expect(toHealthState({ data: undefined, error: err('not_configured'), dataUpdatedAt: 0, errorUpdatedAt: 1 })).toBe(
+        'not_configured',
+      )
+      expect(shouldRetryHealth(0, err('not_configured'))).toBe(false)
+    })
+  })
+})
+
+describe('getSettings / putSettings', () => {
+  it('GETs /api/settings and returns the validated view', async () => {
+    const fetchMock = stubFetch(async () => json(settingsView))
+    const controller = new AbortController()
+    await expect(getSettings(controller.signal)).resolves.toEqual(settingsView)
+    const [url, init] = fetchMock.mock.calls[0] ?? []
+    expect(url).toBe(`${BASE}/api/settings`)
+    expect(init).toMatchObject({ signal: controller.signal })
+    expect((init?.headers as Record<string, string>).Authorization).toBe(`Bearer ${TOKEN}`)
+  })
+
+  it('maps a view the schema rejects (or the SPA fallback) to unreachable', async () => {
+    stubFetch(async () => json({ ...settingsView, token: TOKEN }))
+    await expect(getSettings()).rejects.toMatchObject({ code: 'unreachable' })
+    stubFetch(async () => new Response('<html></html>', { status: 200 }))
+    await expect(getSettings()).rejects.toMatchObject({ code: 'unreachable' })
+  })
+
+  it('PUTs the JSON patch and returns the view', async () => {
+    const fetchMock = stubFetch(async () => json(settingsView))
+    const patch = { claudeTimeoutMs: 30_000, extraPluginDirs: ['/opt/plugins'] }
+    await expect(putSettings(patch)).resolves.toEqual(settingsView)
+    const [url, init] = fetchMock.mock.calls[0] ?? []
+    expect(url).toBe(`${BASE}/api/settings`)
+    expect(init).toMatchObject({ method: 'PUT' })
+    expect((init?.headers as Record<string, string>)['Content-Type']).toBe('application/json')
+    expect(JSON.parse(init?.body as string)).toEqual(patch)
+  })
+
+  it('rejects a patch that breaks the shared schema without a request, naming the field', async () => {
+    const fetchMock = stubFetch(async () => json(settingsView))
+    const err = await putSettings({ claudeTimeoutMs: 5 }).then(
+      () => null,
+      (e: unknown) => e,
+    )
+    expect(err).toMatchObject({ code: 'invalid_request', status: 0 })
+    expect((err as BridgeError).message).toContain('claudeTimeoutMs')
+    const dirErr = await putSettings({ extraPluginDirs: ['/ok', 'relative'] }).catch((e: unknown) => e)
+    expect((dirErr as BridgeError).message).toContain('extraPluginDirs.1')
+    expect((dirErr as BridgeError).message).not.toContain('relative')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('maps the bridge 400 invalid_request and 500 config_write_failed, keeping code and message', async () => {
+    stubFetch(async () => errorBody('invalid_request', 400))
+    await expect(putSettings({ claudeTimeoutMs: 5000 })).rejects.toMatchObject({
+      code: 'invalid_request',
+      status: 400,
+      message: 'invalid_request message',
+    })
+    stubFetch(async () => errorBody('config_write_failed', 500))
+    await expect(putSettings({ claudeTimeoutMs: 5000 })).rejects.toMatchObject({ code: 'config_write_failed', status: 500 })
+  })
+
+  it('maps 401 and 403 like any other call', async () => {
+    stubFetch(async () => new Response(null, { status: 401 }))
+    await expect(getSettings()).rejects.toMatchObject({ code: 'unauthorized' })
+    stubFetch(async () => new Response(null, { status: 403 }))
+    await expect(putSettings({ claudeTimeoutMs: 5000 })).rejects.toMatchObject({ code: 'forbidden' })
+  })
+})
+
+describe('queryKeys (UISET-T10)', () => {
+  it('has a bridge settings key under the bridge namespace', () => {
+    expect(queryKeys.bridgeSettings).toEqual(['bridge', 'settings'])
   })
 })

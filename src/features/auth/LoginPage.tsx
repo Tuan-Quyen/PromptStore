@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { CircleAlert, Eye, EyeOff, SquareTerminal } from 'lucide-react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Navigate, useSearchParams } from 'react-router'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -8,6 +8,9 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
+import { LoginProbeAlert, LoginSettingsButton } from '@/features/settings/LoginSettingsButton'
+import { useSupabaseProbe } from '@/features/settings/useSupabaseProbe'
+import { resolveSupabaseConfig } from '@/lib/connection/supabaseConfig'
 import { loginSchema, safeNext, type LoginValues } from './schema'
 import { useAuth, type AuthError } from './useAuth'
 
@@ -23,6 +26,9 @@ export function LoginPage() {
   const { status, error, signIn } = useAuth()
   const [params] = useSearchParams()
   const [showPassword, setShowPassword] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const config = useMemo(() => resolveSupabaseConfig(), [])
+  const probe = useSupabaseProbe(config)
   const form = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: { email: '', password: '' },
@@ -58,6 +64,9 @@ export function LoginPage() {
         <CardContent>
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
+              {config && probe.state === 'error' && (
+                <LoginProbeAlert config={config} onOpenSettings={() => setSettingsOpen(true)} />
+              )}
               {error && (
                 <Alert variant="destructive">
                   <CircleAlert aria-hidden="true" />
@@ -120,6 +129,7 @@ export function LoginPage() {
           </Form>
         </CardContent>
       </Card>
+      <LoginSettingsButton config={config} probe={probe} open={settingsOpen} onOpenChange={setSettingsOpen} />
     </main>
   )
 }

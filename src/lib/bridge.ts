@@ -8,18 +8,16 @@ import {
 } from '@shared/generator'
 import { InboxDraft } from '@shared/inbox'
 import { ScanResponse } from '@shared/library'
+import { BridgeSettingsPatch, BridgeSettingsView, describePatchIssue } from '@shared/bridgeSettings'
+import { healthSchema, readBridgeConfig, type Health } from '@/lib/connection/bridgeConfig'
 import { queryKeys } from '@/lib/queryKeys'
 
-const healthSchema = z.object({
-  bridge: z.literal('ok'),
-  claude: z.object({ available: z.boolean(), version: z.string().nullable() }),
-})
-export type Health = z.infer<typeof healthSchema>
+export type { Health }
 
 const errorBodySchema = z.object({ error: z.object({ code: z.string(), message: z.string() }) })
 
 /** `code` is the bridge `error.code`, or one of the client-side codes. */
-export type BridgeErrorCode = 'unreachable' | 'aborted' | 'forbidden' | 'unauthorized' | (string & {})
+export type BridgeErrorCode = 'unreachable' | 'aborted' | 'forbidden' | 'unauthorized' | 'not_configured' | (string & {})
 
 export class BridgeError extends Error {
   readonly code: BridgeErrorCode
@@ -43,7 +41,7 @@ async function readErrorBody(res: Response): Promise<{ code: string; message: st
   }
 }
 
-/** Maps a non-2xx response to a `BridgeError` (R3: a 5xx without our body is the Vite proxy failing). */
+/** Maps a non-2xx response to a `BridgeError` (a 5xx without our body is not our bridge: something else answered). */
 async function toBridgeError(res: Response): Promise<BridgeError> {
   const body = await readErrorBody(res)
   // Any 403 is `forbidden`, with or without our body (bridge forbidden_host / forbidden_origin, or Vite's host check).
@@ -54,17 +52,28 @@ async function toBridgeError(res: Response): Promise<BridgeError> {
   return new BridgeError('http_error', res.status, `Unexpected response ${res.status}`)
 }
 
-/** `fetch` that maps a network failure to `unreachable` and a fired own signal to `aborted`. */
+/**
+ * `fetch` to the stored Bridge URL with the stored bearer (ADR-0010). No pairing (or the hosted build) throws
+ * `not_configured` before any request. A network or CORS failure is `unreachable`, a fired own signal `aborted`.
+ * The token is only ever in the `Authorization` header: never in the URL, a message or a log.
+ */
 async function bridgeFetch(path: string, init: RequestInit, signal?: AbortSignal): Promise<Response> {
+  const config = readBridgeConfig()
+  if (!config) throw new BridgeError('not_configured', 0, 'Bridge is not connected')
   try {
-    return await fetch(path, { ...init, signal })
+    return await fetch(`${config.url}${path}`, {
+      ...init,
+      headers: { ...(init.headers as Record<string, string> | undefined), Authorization: `Bearer ${config.token}` },
+      credentials: 'omit',
+      signal,
+    })
   } catch (err) {
     if (signal?.aborted) throw new BridgeError('aborted', 0, 'Request aborted')
     throw new BridgeError('unreachable', 0, err instanceof Error ? err.message : 'Bridge unreachable')
   }
 }
 
-/** A 200 that is not JSON (e.g. the SPA index.html because no proxy answered) is not a bridge. */
+/** A 200 that is not JSON (e.g. the SPA index.html of another server on that port) is not a bridge. */
 async function readJson(res: Response, signal?: AbortSignal): Promise<unknown> {
   try {
     return await res.json()
@@ -74,7 +83,7 @@ async function readJson(res: Response, signal?: AbortSignal): Promise<unknown> {
   }
 }
 
-/** GET /api/health through the Vite proxy; resolves with the bridge status or throws `BridgeError`. */
+/** GET /api/health on the paired bridge; resolves with the bridge status or throws `BridgeError`. */
 export async function getHealth(signal?: AbortSignal): Promise<Health> {
   const res = await bridgeFetch('/api/health', { headers: { Accept: 'application/json' } }, signal)
   if (!res.ok) throw await toBridgeError(res)
@@ -160,7 +169,45 @@ export async function scanLibrary(signal?: AbortSignal): Promise<ScanResponse> {
   return parsed.data
 }
 
-export type HealthState = 'loading' | 'ok' | 'claude_missing' | 'unreachable' | 'unauthorized' | 'forbidden'
+const settingsRequest = (patch: BridgeSettingsPatch) => ({
+  method: 'PUT',
+  headers: POST_HEADERS,
+  body: JSON.stringify(patch),
+})
+
+/** GET /api/settings: timeout, extra plugin folders, and the read-only port and allowed origin; never the token. */
+export async function getSettings(signal?: AbortSignal): Promise<BridgeSettingsView> {
+  const res = await bridgeFetch('/api/settings', { headers: { Accept: 'application/json' } }, signal)
+  if (!res.ok) throw await toBridgeError(res)
+  const parsed = BridgeSettingsView.safeParse(await readJson(res, signal))
+  if (!parsed.success) throw new BridgeError('unreachable', res.status, 'Bridge unreachable')
+  return parsed.data
+}
+
+/**
+ * PUT /api/settings. The patch is checked with the shared schema first (no call on a bad patch; the message names
+ * the field, never its value). Bridge errors keep their code: `invalid_request` 400, `config_write_failed` 500.
+ */
+export async function putSettings(patch: BridgeSettingsPatch, signal?: AbortSignal): Promise<BridgeSettingsView> {
+  const checked = BridgeSettingsPatch.safeParse(patch)
+  if (!checked.success) {
+    throw new BridgeError('invalid_request', 0, describePatchIssue(checked.error.issues[0]))
+  }
+  const res = await bridgeFetch('/api/settings', settingsRequest(checked.data), signal)
+  if (!res.ok) throw await toBridgeError(res)
+  const parsed = BridgeSettingsView.safeParse(await readJson(res, signal))
+  if (!parsed.success) throw new BridgeError('unreachable', res.status, 'Bridge unreachable')
+  return parsed.data
+}
+
+export type HealthState =
+  | 'loading'
+  | 'ok'
+  | 'claude_missing'
+  | 'not_configured'
+  | 'unreachable'
+  | 'unauthorized'
+  | 'forbidden'
 
 /** The slice of a TanStack query result that decides the badge. */
 export type HealthQueryLike = {
@@ -174,6 +221,7 @@ function stateFromError(error: unknown): HealthState {
   if (error instanceof BridgeError) {
     if (error.code === 'unauthorized') return 'unauthorized'
     if (error.code === 'forbidden') return 'forbidden'
+    if (error.code === 'not_configured') return 'not_configured'
   }
   return 'unreachable'
 }

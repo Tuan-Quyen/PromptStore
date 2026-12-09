@@ -5,25 +5,27 @@ import { createHealthChecker, HEALTH_CACHE_MS } from '../claude/health'
 
 const TOKEN = 'unit-test-token-0123456789abcdef0123'
 const allowed = parseAllowedOrigin('http://localhost:5199')
-const headers = { host: 'localhost:5199', authorization: `Bearer ${TOKEN}` }
+/** The bridge's own port: the Host header names it, not the dev server's (ADR-0010). */
+const BRIDGE_PORT = 8799
+const headers = { host: 'localhost:8799', authorization: `Bearer ${TOKEN}` }
 
 describe('GET /api/health (PROM-AC46)', () => {
   it('returns bridge ok with the Claude version', async () => {
-    const app = createApp({ token: TOKEN, allowed, checkClaude: async () => ({ available: true, version: '2.1.333' }) })
+    const app = createApp({ token: TOKEN, allowed, port: BRIDGE_PORT, checkClaude: async () => ({ available: true, version: '2.1.333' }) })
     const res = await app.request('/api/health', { headers })
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ bridge: 'ok', claude: { available: true, version: '2.1.333' } })
   })
 
   it('stays 200 with claude unavailable', async () => {
-    const app = createApp({ token: TOKEN, allowed, checkClaude: async () => ({ available: false, version: null }) })
+    const app = createApp({ token: TOKEN, allowed, port: BRIDGE_PORT, checkClaude: async () => ({ available: false, version: null }) })
     const res = await app.request('/api/health', { headers })
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ bridge: 'ok', claude: { available: false, version: null } })
   })
 
   it('wires the real checker through the claudeBin seam (stubbed at the spawn boundary via a missing binary)', async () => {
-    const app = createApp({ token: TOKEN, allowed, claudeBin: 'definitely-not-a-real-binary-xyz' })
+    const app = createApp({ token: TOKEN, allowed, port: BRIDGE_PORT, claudeBin: 'definitely-not-a-real-binary-xyz' })
     const res = await app.request('/api/health', { headers })
     expect(res.status).toBe(200)
     expect((await res.json()).claude).toEqual({ available: false, version: null })

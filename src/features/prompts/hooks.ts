@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { create, get, list, remove, update, type PromptInput, type PromptListItem, type PromptRow } from './api'
+import { create, get, list, remove, removeMany, update, type PromptInput, type PromptListItem, type PromptRow } from './api'
 import { promptKeys, type PromptFilters } from './keys'
 
 /** The list for one filter combination. `enabled` is false while a category filter is not yet validated. */
@@ -61,6 +61,20 @@ export function useDeletePrompt() {
         if (data) queryClient.setQueryData(key, data.filter((p) => p.id !== id))
       }
       // No refetch: it could return a prompt whose star request is still in flight in its old state.
+    },
+  })
+}
+
+/** Deletes many prompts; the ones that went (`deleted`) leave every cached list at once, like `useDeletePrompt`. */
+export function useDeletePrompts() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (ids: string[]) => removeMany(ids),
+    onSuccess: ({ deleted }) => {
+      const gone = new Set(deleted)
+      for (const [key, data] of queryClient.getQueriesData<PromptListItem[]>({ queryKey: promptKeys.lists })) {
+        if (data) queryClient.setQueryData(key, data.filter((p) => !gone.has(p.id)))
+      }
     },
   })
 }

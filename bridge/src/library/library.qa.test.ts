@@ -15,7 +15,9 @@ const known = process.env.QA_KNOWN === '1' ? it : it.fails
 
 const TOKEN = 'unit-test-token-0123456789abcdef0123'
 const allowed = parseAllowedOrigin('http://localhost:5199')
-const headers = { host: 'localhost:5199', authorization: `Bearer ${TOKEN}` }
+/** The bridge's own port: the Host header names it, not the dev server's (ADR-0010). */
+const BRIDGE_PORT = 8799
+const headers = { host: 'localhost:8799', authorization: `Bearer ${TOKEN}` }
 const get = setupFixture()
 
 const fm = (d: string) => `---\ndescription: ${d}\n---\nbody`
@@ -31,6 +33,7 @@ function app(f: Fixture, extra: readonly string[] = []) {
   return createApp({
     token: TOKEN,
     allowed,
+    port: BRIDGE_PORT,
     libraryScan: () => scanLibrary({ claudeHome: f.home, extraPluginDirs: extra }),
   })
 }
@@ -48,7 +51,7 @@ describe('QA AC9: guard matrix on the scan route (no scan on a rejected request)
     ['Basic scheme', { host: headers.host, authorization: `Basic ${TOKEN}` }, 401],
   ])('%s -> %i', async (_l, hdrs, status) => {
     const libraryScan = vi.fn(async () => ({ found: true as const, response: { items: [], skipped: [], truncated: false } }))
-    const res = await createApp({ token: TOKEN, allowed, libraryScan }).request('/api/library/scan', { headers: hdrs })
+    const res = await createApp({ token: TOKEN, allowed, port: BRIDGE_PORT, libraryScan }).request('/api/library/scan', { headers: hdrs })
     expect(res.status).toBe(status)
     expect(libraryScan).not.toHaveBeenCalled()
   })
@@ -214,7 +217,7 @@ describe('QA known findings (open, non-blocking; F2, F4, F5)', () => {
       await new Promise((r) => setTimeout(r, 20))
       return { found: true as const, response: { items: [], skipped: [], truncated: false } }
     })
-    const a = createApp({ token: TOKEN, allowed, libraryScan })
+    const a = createApp({ token: TOKEN, allowed, port: BRIDGE_PORT, libraryScan })
     await Promise.all([a.request('/api/library/scan', { headers }), a.request('/api/library/scan', { headers })])
     expect(libraryScan).toHaveBeenCalledTimes(1)
   })

@@ -9,7 +9,7 @@ import { LibraryPicker } from './LibraryPicker'
 import type { LibraryRow } from './model'
 
 // Patched at the Supabase boundary (`./api`); the real hook, model and cmdk run.
-vi.mock('./api', () => ({ list: vi.fn(), removeItem: vi.fn(), syncLibrary: vi.fn() }))
+vi.mock('./api', () => ({ list: vi.fn(), syncLibrary: vi.fn() }))
 const listMock = vi.mocked(list)
 
 let n = 0

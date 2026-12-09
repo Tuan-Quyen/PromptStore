@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider, notifyManager } from '@tanstack/react-query'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { clearBridgeConfig } from '@/lib/connection/bridgeConfig'
 import { HealthBadge } from './HealthBadge'
 
 // Real `healthQueryOptions` and `getHealth`; only `fetch` is patched (the network boundary).
@@ -20,11 +21,11 @@ function setReplies(next: Reply[], last: Reply = next[next.length - 1]) {
   fallback = last
 }
 
-function renderBadge() {
+function renderBadge(onConnect?: () => void) {
   const client = new QueryClient()
   return render(
     <QueryClientProvider client={client}>
-      <HealthBadge />
+      <HealthBadge onConnect={onConnect} />
     </QueryClientProvider>,
   )
 }
@@ -100,7 +101,7 @@ describe('HealthBadge states (PROM-AC46, PROM-D14)', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
     click(label('Bridge unreachable'))
     await settle()
-    expect(screen.getByText('Run `npm run dev`, then check again.')).toBeInTheDocument()
+    expect(screen.getByText('Start the bridge, then check again.')).toBeInTheDocument()
   })
 
   it('a body-less 5xx from the Vite proxy is unreachable too (R3)', async () => {
@@ -119,10 +120,9 @@ describe('HealthBadge states (PROM-AC46, PROM-D14)', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
     click(label('Bridge rejected the token'))
     await settle()
-    expect(
-      screen.getByText("BRIDGE_TOKEN doesn't match. Fix .env, restart `npm run dev`."),
-    ).toBeInTheDocument()
+    expect(screen.getByText('The bridge rejected the token. Reconnect it in Settings.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Check again' })).toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent('.env')
   })
 
   it('forbidden (403, with or without our body): no retry, shows this origin, no Check again', async () => {
@@ -133,9 +133,7 @@ describe('HealthBadge states (PROM-AC46, PROM-D14)', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
     click(label('Wrong address'))
     await settle()
-    expect(
-      screen.getByText("The bridge doesn't accept this address. Open the URL Vite printed in the terminal."),
-    ).toBeInTheDocument()
+    expect(screen.getByText("The bridge doesn't accept this page's address.")).toBeInTheDocument()
     expect(screen.getByText(`This page: ${window.location.origin}`)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Check again' })).not.toBeInTheDocument()
   })
@@ -208,5 +206,36 @@ describe('HealthBadge polling and announcements', () => {
       await vi.advanceTimersByTimeAsync(0)
     })
     expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('not connected (no stored pairing): no request, points to Settings, Connect… opens it (UISET-AC7)', async () => {
+    clearBridgeConfig()
+    const onConnect = vi.fn()
+    renderBadge(onConnect)
+    await settle()
+    expect(fetchMock).not.toHaveBeenCalled()
+    click(label('Bridge not connected'))
+    await settle()
+    expect(screen.getByText('Connect the bridge to use Sync, the Generator and the Inbox.')).toBeInTheDocument()
+    click(screen.getByRole('button', { name: 'Connect…' }))
+    expect(onConnect).toHaveBeenCalledTimes(1)
+  })
+
+  it('unauthorized also offers Connect…; ok does not', async () => {
+    setReplies([async () => errorJson('unauthorized', 401)])
+    renderBadge(vi.fn())
+    await settle()
+    click(label('Bridge rejected the token'))
+    await settle()
+    expect(screen.getByRole('button', { name: 'Connect…' })).toBeInTheDocument()
+  })
+
+  it('without onConnect (not the shell) there is no Connect…', async () => {
+    clearBridgeConfig()
+    renderBadge()
+    await settle()
+    click(label('Bridge not connected'))
+    await settle()
+    expect(screen.queryByRole('button', { name: 'Connect…' })).not.toBeInTheDocument()
   })
 })

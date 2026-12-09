@@ -13,8 +13,8 @@ Status: accepted · Date: 2026-12-09 · Story: DEPLOY
 
 ## Decision
 - Hosted build = same SPA, bridge features off. `vite.config.ts` sets `server` (proxy, token, port checks) only when `command === 'serve'` and defines `__BRIDGE_ENABLED__` = `command === 'serve'`; no new `VITE_*` var.
-- When false: Generator, Inbox, `HealthBadge` and Library Sync are not rendered; Library is read-only; bridge routes (`/generator*`, `/inbox`) redirect to `/prompts`.
-- One Supabase project for local dev and hosted. Vercel env (Production, build-time): `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `ADMIN_EMAIL` (bundle gets only its SHA-256); never `SUPABASE_SECRET_KEY`, never `BRIDGE_*`. Migrations: MCP `apply_migration` or SQL editor after user OK, never `supabase db push`.
+- When false: Generator, Inbox, `HealthBadge`, Library Sync and the Bridge settings row are not rendered; Library allows Delete (row and multi-select, Supabase-only, owner-only RLS) but no Sync; bridge routes (`/generator*`, `/inbox`) redirect to `/prompts`.
+- One Supabase project for local dev and hosted. Vercel env (Production, build-time): `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (the CSP-pinned default, ADR-0011); never `SUPABASE_SECRET_KEY`, never `BRIDGE_*`; `ADMIN_EMAIL` no longer needed (admin = account role, ADR-0011). Migrations: MCP `apply_migration` or SQL editor after user OK, never `supabase db push`.
 
 ## Alternatives
 | Option | Why not |
@@ -32,3 +32,8 @@ Status: accepted · Date: 2026-12-09 · Story: DEPLOY
 - Bad: `vite preview` of a build shows the hosted behaviour, not the dev one; `vite build --mode development` still has the bridge off (keyed on command, not mode).
 - Needs: a global type declaration for `__BRIDGE_ENABLED__`, and a `define` in the standalone `vitest.config.ts` (it never imports `vite.config.ts`) with tests able to cover both values.
 - Supabase Auth Site URL / redirect URLs may need the Vercel origin for email links; `unverified`, a user-side setting.
+- Bad (UISET): an item deleted from the Library on hosted comes back only after a local Sync.
+
+## Decision log
+- 2026-12-09 · Hosted Library allows Delete (row + multi-select), Sync stays dev-only · user decision "Hiện cả trên Vercel" (UISET); delete is Supabase-only under `library_items_delete` RLS, no migration
+- 2026-12-09 · `ADMIN_EMAIL` dropped from Vercel env; Bridge settings row hidden on hosted · ADR-0011, ADR-0010

@@ -1,6 +1,6 @@
 /*
- * Sends prompt drafts to the Prompt Store inbox through the running dev server (`npm run dev`).
- * The Vite proxy adds the bridge token, so this script never reads or prints BRIDGE_TOKEN.
+ * Sends prompt drafts to the Prompt Store inbox on the running bridge (`npm run dev`).
+ * It reads the bridge port and token from .data/bridge.json and calls the bridge directly; the token is never printed.
  *
  *   npm run prompt:send -- "<intent>" [--category <name>]   bridge's Claude writes one prompt
  *   npm run prompt:send -- --file <drafts.json>             import ready drafts ({ drafts: [...] } or [...])
@@ -8,41 +8,41 @@
  *
  * From another folder: npm --prefix <PromptStore path> run prompt:send -- "<intent>"
  */
-import { readFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
-import { parseAllowedOrigin } from '../shared/allowedOrigin'
+import { existsSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { defaultConfigPath, loadBridgeConfig, type BridgeConfig } from '../bridge/src/config'
 import { INBOX_MAX_DRAFTS_PER_REQUEST } from '../shared/inbox'
-
-const root = resolve(import.meta.dirname, '..')
 
 function fail(message: string): never {
   console.error(`prompt:send: ${message}`)
   process.exit(1)
 }
 
-function origin(): string {
+/** Read-only: a missing file means the bridge never started, so do not create one (and its token) from here. */
+function bridgeConfig(): BridgeConfig {
+  const file = defaultConfigPath()
+  if (!existsSync(file)) return fail('the bridge has not started yet. Run `npm run dev` in the Prompt Store folder.')
   try {
-    process.loadEnvFile(join(root, '.env'))
-  } catch {
-    // Fall back to the environment.
-  }
-  try {
-    return parseAllowedOrigin(process.env.BRIDGE_ALLOWED_ORIGIN).origin
+    return loadBridgeConfig(file)
   } catch (err) {
     return fail((err as Error).message)
   }
 }
 
 async function call(method: 'GET' | 'POST', body?: unknown): Promise<{ drafts: Array<{ id: string; title: string; category?: string }> }> {
+  const { port, token } = bridgeConfig()
   let res: Response
   try {
-    res = await fetch(`${origin()}/api/inbox`, {
+    res = await fetch(`http://127.0.0.1:${port}/api/inbox`, {
       method,
-      headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      },
       body: body === undefined ? undefined : JSON.stringify(body),
     })
   } catch {
-    return fail('cannot reach the app. Start it with `npm run dev` in the Prompt Store folder.')
+    return fail('cannot reach the bridge. Start it with `npm run dev` in the Prompt Store folder.')
   }
   const text = await res.text()
   let json: unknown

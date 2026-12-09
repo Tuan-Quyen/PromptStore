@@ -5,16 +5,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ScanResponse } from '@shared/library'
 import { BridgeError, scanLibrary } from '@/lib/bridge'
 import { queryKeys } from '@/lib/queryKeys'
-import { list, removeItem, syncLibrary } from './api'
-import { runSync, useLibrary, useRemoveLibraryItem, useSyncLibrary } from './hooks'
+import { list, removeItems, syncLibrary } from './api'
+import { runSync, useLibrary, useRemoveLibraryItems, useSyncLibrary } from './hooks'
 import { LibrarySaveError, refStatus, type LibraryRow } from './model'
 
 // Patched at the module boundaries (`./api` = Supabase, `@/lib/bridge` = fetch); never the network.
-vi.mock('./api', () => ({ list: vi.fn(), removeItem: vi.fn(), syncLibrary: vi.fn() }))
+vi.mock('./api', () => ({ list: vi.fn(), removeItems: vi.fn(), syncLibrary: vi.fn() }))
 vi.mock('@/lib/bridge', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/bridge')>()), scanLibrary: vi.fn() }))
 
 const listMock = vi.mocked(list)
-const removeMock = vi.mocked(removeItem)
+const removeMock = vi.mocked(removeItems)
 const syncMock = vi.mocked(syncLibrary)
 const scanMock = vi.mocked(scanLibrary)
 
@@ -163,20 +163,19 @@ describe('useSyncLibrary (LIB-AC5, LIB-AC6, LIB-AC8, LIB-E11, LIB-E14)', () => {
   })
 })
 
-describe('useRemoveLibraryItem (LIB-AC28)', () => {
-  it('removes through the api and refreshes the list', async () => {
-    removeMock.mockResolvedValue(1)
+describe('useRemoveLibraryItems (UISET-AC2)', () => {
+  it('deletes through the api with the plugin map and refreshes the list', async () => {
+    removeMock.mockResolvedValue({ deleted: ['b'], failed: [] })
     listMock.mockResolvedValue([row('a'), row('b')])
     const { wrapper } = setup()
     const library = renderHook(() => useLibrary(), { wrapper })
     await waitFor(() => expect(library.result.current.data).toHaveLength(2))
-    const remove = renderHook(() => useRemoveLibraryItem(), { wrapper })
+    const remove = renderHook(() => useRemoveLibraryItems(), { wrapper })
     listMock.mockResolvedValue([row('a')])
-    const target = { id: 'b', type: 'skill' as const, plugin: '', marketplace: '' }
     await act(async () => {
-      await remove.result.current.mutateAsync(target)
+      await remove.result.current.mutateAsync({ ids: ['b'], plugins: { p: ['b'] } })
     })
-    expect(removeMock).toHaveBeenCalledWith(target)
+    expect(removeMock).toHaveBeenCalledWith(['b'], { p: ['b'] })
     await waitFor(() => expect(library.result.current.data).toEqual([row('a')]))
   })
 
@@ -184,9 +183,9 @@ describe('useRemoveLibraryItem (LIB-AC28)', () => {
     const failure = new Error('rls')
     removeMock.mockRejectedValue(failure)
     const { wrapper } = setup()
-    const remove = renderHook(() => useRemoveLibraryItem(), { wrapper })
+    const remove = renderHook(() => useRemoveLibraryItems(), { wrapper })
     await act(async () => {
-      await expect(remove.result.current.mutateAsync({ id: 'b', type: 'skill', plugin: '', marketplace: '' })).rejects.toBe(failure)
+      await expect(remove.result.current.mutateAsync({ ids: ['b'] })).rejects.toBe(failure)
     })
   })
 })

@@ -13,14 +13,22 @@ describe('FavoriteToggle (PROM-AC15)', () => {
     expect(onToggle).toHaveBeenCalledExactlyOnceWith(true)
   })
 
-  it('starred: "Remove" name, aria-pressed=true, filled star, requests false', async () => {
+  it('starred: "Remove" name, aria-pressed=true, filled pink heart, requests false', async () => {
     const onToggle = vi.fn()
     const { container } = render(<FavoriteToggle pressed title="SEO brief" onToggle={onToggle} />)
     const button = screen.getByRole('button', { name: 'Remove "SEO brief" from favorites' })
     expect(button).toHaveAttribute('aria-pressed', 'true')
-    expect(container.querySelector('svg')).toHaveClass('fill-current')
+    expect(container.querySelector('svg')).toHaveClass('lucide-heart', 'fill-current', 'text-icon-pink')
     await userEvent.click(button)
     expect(onToggle).toHaveBeenCalledExactlyOnceWith(false)
+  })
+
+  it('unpressed: outline heart in muted colour, pink on hover (never a star)', () => {
+    const { container } = render(<FavoriteToggle pressed={false} title="t" onToggle={() => {}} />)
+    const icon = container.querySelector('svg')!
+    expect(icon).toHaveClass('lucide-heart', 'text-muted-foreground', 'hover:text-icon-pink')
+    expect(icon).not.toHaveClass('fill-current')
+    expect(container.querySelector('.lucide-star')).toBeNull()
   })
 
   it('is controlled: it follows `pressed` (the caller reverts a failed star)', () => {

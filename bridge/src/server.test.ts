@@ -5,6 +5,8 @@ import { createApp } from './app'
 import { BIND_HOST, startServer } from './server'
 
 const TOKEN = 'unit-test-token-0123456789abcdef0123'
+/** Not the port the test server gets (it binds port 0), so the Host check answers 403. */
+const BRIDGE_PORT = 8799
 let server: ReturnType<typeof startServer> | undefined
 afterEach(() => new Promise<void>((done) => (server ? server.close(() => done()) : done())))
 
@@ -13,6 +15,7 @@ describe('startServer (PROM-AC41)', () => {
     const app = createApp({
       token: TOKEN,
       allowed: parseAllowedOrigin('http://localhost:5199'),
+      port: BRIDGE_PORT,
       checkClaude: async () => ({ available: true, version: '2.1.333' }),
     })
     const port = await new Promise<number>((resolve) => {

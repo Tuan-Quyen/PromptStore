@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { StrictMode } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { clearBridgeConfig } from '@/lib/connection/bridgeConfig'
 import { ADMIN_EMAIL, fakeSupabase, makeSession } from '@/features/auth/fakeSupabase'
 import { createFakeCategoriesDb, type FakeCategoriesDb } from '@/features/categories/fakeCategoriesDb'
 import { Providers } from './providers'
@@ -112,5 +113,75 @@ describe('Categories group in the shell (PROM-T8)', () => {
     const id = db.categories.find((c) => c.name === 'Video')!.id
     await waitFor(() => expect(where()).toBe(`/prompts?category=${id}`))
     expect(current()).toEqual(['Video'])
+  })
+
+  it('the sidebar footer has Settings with Supabase and Bridge rows (UISET-AC7)', async () => {
+    const user = userEvent.setup()
+    renderApp('/prompts')
+    await user.click(await screen.findByRole('button', { name: /^Settings/ }))
+    const menu = await screen.findByRole('dialog', { name: 'Settings' })
+    expect(within(menu).getByRole('button', { name: /Supabase/ })).toBeInTheDocument()
+    await waitFor(() => expect(within(menu).getByRole('button', { name: /Bridge/ })).toHaveTextContent('Connected'))
+  })
+
+  it('HealthBadge Connect… opens the Bridge dialog when the bridge is not connected (UISET-AC7)', async () => {
+    clearBridgeConfig()
+    const user = userEvent.setup()
+    renderApp('/prompts')
+    await user.click(await screen.findByRole('button', { name: 'Bridge not connected' }))
+    await user.click(await screen.findByRole('button', { name: 'Connect…' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Local bridge' })
+    expect(within(dialog).getByLabelText('Address')).toHaveValue('http://127.0.0.1:8787')
+  })
+})
+
+describe('Shell icons and hover ripple (UISET-AC4, AC5, AC6)', () => {
+  const linkIcon = (name: string) => within(nav()).getByRole('link', { name }).querySelector('svg')!
+
+  it('Favorites shows a heart, not a star, and keeps its accessible name', async () => {
+    renderApp('/prompts')
+    await screen.findByRole('link', { name: 'Engineer' })
+    expect(linkIcon('Favorites')).toHaveClass('lucide-heart')
+    expect(nav().querySelector('.lucide-star')).toBeNull()
+  })
+
+  it('nav icons follow the colour map, and the active icon keeps its colour', async () => {
+    renderApp('/prompts?view=favorites')
+    await screen.findByRole('link', { name: 'Engineer' })
+    const tone = (name: string) => within(nav()).getByRole('link', { name }).className
+    expect(tone('All prompts')).toContain('[&>svg]:text-icon-blue')
+    expect(tone('Favorites')).toContain('[&>svg]:text-icon-pink')
+    expect(tone('Engineer')).toContain('[&>svg]:text-icon-amber')
+    expect(tone('Library')).toContain('[&>svg]:text-icon-violet')
+    expect(tone('Inbox')).toContain('[&>svg]:text-icon-teal')
+    expect(tone('Generator')).toContain('[&>svg]:text-icon-green')
+    expect(tone('Generator history')).toContain('[&>svg]:text-icon-green')
+    // The kit paints an active icon primary; the colour class must replace it, not sit beside it.
+    expect(tone('Favorites')).toContain('data-[active=true]:[&>svg]:text-icon-pink')
+    expect(tone('Favorites')).not.toContain('[&>svg]:text-primary')
+  })
+
+  it('inactive nav items (and the Settings item) get a ripple layer; the active item does not', async () => {
+    renderApp('/prompts?view=favorites')
+    await screen.findByRole('link', { name: 'Engineer' })
+    expect(within(nav()).getByRole('link', { name: 'Favorites' }).querySelector('[data-ripple-layer]')).toBeNull()
+    expect(within(nav()).getByRole('link', { name: 'Library' }).querySelector('[data-ripple-layer]')).not.toBeNull()
+    expect(within(nav()).getByRole('link', { name: 'Engineer' }).querySelector('[data-ripple-layer]')).not.toBeNull()
+    expect(screen.getByRole('button', { name: 'Settings' }).querySelector('[data-ripple-layer]')).not.toBeNull()
+  })
+
+  it('hovering a nav item with a mouse spreads a circle; reduced motion draws none', async () => {
+    renderApp('/prompts')
+    await screen.findByRole('link', { name: 'Engineer' })
+    const library = within(nav()).getByRole('link', { name: 'Library' })
+    await userEvent.hover(library)
+    expect(library.querySelectorAll('[data-ripple-circle]')).toHaveLength(1)
+    await userEvent.unhover(library)
+
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce'), media: query, addEventListener() {}, removeEventListener() {} }))
+    const inbox = within(nav()).getByRole('link', { name: 'Inbox' })
+    await userEvent.hover(inbox)
+    expect(inbox.querySelectorAll('[data-ripple-circle]')).toHaveLength(0)
+    vi.unstubAllGlobals()
   })
 })

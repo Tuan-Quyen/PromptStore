@@ -11,7 +11,9 @@ import { setupFixture, type Fixture } from './testFixture'
 // like the admin's machine (installed context7 + frontend-design, a synced root with capcut-editor and technical-team).
 const TOKEN = 'unit-test-token-0123456789abcdef0123'
 const allowed = parseAllowedOrigin('http://localhost:5199')
-const headers = { host: 'localhost:5199', authorization: `Bearer ${TOKEN}` }
+/** The bridge's own port: the Host header names it, not the dev server's (ADR-0010). */
+const BRIDGE_PORT = 8799
+const headers = { host: 'localhost:8799', authorization: `Bearer ${TOKEN}` }
 const get = setupFixture()
 
 const ROOT = 'acct1_org1'
@@ -55,6 +57,7 @@ async function viaRoute(f: Fixture, extra: readonly string[] = []) {
   const app = createApp({
     token: TOKEN,
     allowed,
+    port: BRIDGE_PORT,
     libraryScan: () => scanLibrary({ claudeHome: f.home, extraPluginDirs: extra }),
   })
   const res = await app.request('/api/library/scan', { headers })

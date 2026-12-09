@@ -11,7 +11,9 @@ import { setupFixture, type Fixture } from './testFixture'
 // project, 11 project-scoped with no key, some skills off, MCP servers disabled per project).
 const TOKEN = 'unit-test-token-0123456789abcdef0123'
 const allowed = parseAllowedOrigin('http://localhost:5199')
-const headers = { host: 'localhost:5199', authorization: `Bearer ${TOKEN}` }
+/** The bridge's own port: the Host header names it, not the dev server's (ADR-0010). */
+const BRIDGE_PORT = 8799
+const headers = { host: 'localhost:8799', authorization: `Bearer ${TOKEN}` }
 const get = setupFixture()
 
 type Entry = { scope: 'user' | 'project' | 'local'; projectPath?: string }
@@ -33,6 +35,7 @@ async function viaRoute(f: Fixture, extra: readonly string[] = []) {
   const app = createApp({
     token: TOKEN,
     allowed,
+    port: BRIDGE_PORT,
     libraryScan: () => scanLibrary({ claudeHome: f.home, extraPluginDirs: extra }),
   })
   const res = await app.request('/api/library/scan', { headers })

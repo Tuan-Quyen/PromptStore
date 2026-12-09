@@ -1,12 +1,16 @@
 import { createApp } from './app'
-import { loadEnvOrExit } from './env'
+import { loadBridgeConfigOrExit } from './config'
 import { startServer } from './server'
 
-const env = loadEnvOrExit()
+const config = loadBridgeConfigOrExit()
 const app = createApp({
-  token: env.token,
-  allowed: env.allowed,
-  claudeTimeoutMs: env.claudeTimeoutMs,
-  extraPluginDirs: env.extraPluginDirs,
+  token: config.token,
+  allowed: config.allowed,
+  port: config.port,
+  claudeTimeoutMs: config.claudeTimeoutMs,
+  extraPluginDirs: config.extraPluginDirs,
 })
-startServer(app, env.port, (port) => console.log(`Bridge listening on 127.0.0.1:${port}`))
+startServer(app, config.port, (port) => {
+  console.log(`Bridge listening on 127.0.0.1:${port}`)
+  console.log('Pair the browser with the token from: npm run bridge:token')
+})

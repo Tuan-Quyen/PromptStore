@@ -25,7 +25,9 @@ type SpawnFn = typeof import('node:child_process').spawn
 
 const TOKEN = 'qa-generator-token-0123456789abcdef0123'
 const allowed = parseAllowedOrigin('http://localhost:5199')
-const auth = { host: 'localhost:5199', authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' }
+/** The bridge's own port: the Host header names it, not the dev server's (ADR-0010). */
+const BRIDGE_PORT = 8799
+const auth = { host: 'localhost:8799', authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' }
 const SID = '11111111-1111-4111-8111-111111111111'
 const SID2 = '22222222-2222-4222-8222-222222222222'
 const CSID = '6a9448bf-0000-4000-8000-000000000001'
@@ -91,6 +93,7 @@ function makeApp(extra: Partial<Parameters<typeof createApp>[0]> = {}) {
   return createApp({
     token: TOKEN,
     allowed,
+    port: BRIDGE_PORT,
     claudeBin: 'fake-claude',
     runner: runnerFor(),
     checkClaude: async () => ({ available: true, version: '1' }),

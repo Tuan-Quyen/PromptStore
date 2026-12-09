@@ -35,8 +35,8 @@ You are moving a database that already has `0001_init.sql` to the Library build.
    select has_table_privilege('authenticated', 'public.library_items', 'select');                  -- expect true
    ```
    Expect prompts 0, sessions 0, categories unchanged from step 1, library_items 0.
-5. **Run the new build.** Update `.env` if you want extra plugin folders (`LIBRARY_EXTRA_PLUGIN_DIRS`, see `.env.example`), then `npm install` and `npm run dev`.
-6. **Verify the app.** Open `/library`, press **Sync**: items appear and the summary lists any skipped folder. Create a prompt, use **Insert from Library**, save, reload: the ref chip persists.
+5. **Run the new build.** Run `npm install` and `npm run dev`. Extra plugin folders are set in Settings > Bridge (stored in `.data/bridge.json`), not in `.env`. If this checkout is being upgraded from the env-based setup, also see "Upgrading" in `.team/docs/runbooks/prompt-store.md` (one-time `npm run admin:create` so the admin account has the role, and pairing the bridge).
+6. **Verify the app.** Sign in, then pair the bridge (`npm run bridge:token`, Settings > Bridge > Connect). Open `/library`, press **Sync**: items appear and the summary lists any skipped folder. Create a prompt, use **Insert from Library**, save, reload: the ref chip persists.
 7. Optional, with two throwaway users in `.env`: `npm run test:live` (RLS and RPC checks). Never run it with the admin account as a test user.
 
 ## Rollback

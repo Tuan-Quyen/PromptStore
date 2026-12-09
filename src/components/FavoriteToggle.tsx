@@ -1,4 +1,4 @@
-import { Star } from 'lucide-react'
+import { Heart } from 'lucide-react'
 import type { ComponentProps } from 'react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -12,7 +12,7 @@ type Props = Omit<ComponentProps<typeof Button>, 'onClick' | 'children' | 'aria-
   onToggle: (next: boolean) => void
 }
 
-/** Star button with `aria-pressed`; name "Add "<title>" to favorites" / "Remove "<title>" from favorites". */
+/** Heart button with `aria-pressed`; name "Add "<title>" to favorites" / "Remove "<title>" from favorites". */
 export function FavoriteToggle({ pressed, title, onToggle, className, ...props }: Props) {
   return (
     <Button
@@ -25,7 +25,10 @@ export function FavoriteToggle({ pressed, title, onToggle, className, ...props }
       className={className}
       {...props}
     >
-      <Star aria-hidden="true" className={cn(pressed && 'fill-current')} />
+      <Heart
+        aria-hidden="true"
+        className={cn(pressed ? 'fill-current text-icon-pink' : 'text-muted-foreground hover:text-icon-pink')}
+      />
     </Button>
   )
 }

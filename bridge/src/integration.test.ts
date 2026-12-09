@@ -1,5 +1,5 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, writeFileSync } from 'node:fs'
 import { request } from 'node:http'
 import { createServer, connect, type AddressInfo } from 'node:net'
 import os from 'node:os'
@@ -20,14 +20,26 @@ const VITE_PORT = 5921
 const ORIGIN = `http://localhost:${VITE_PORT}`
 const EMPTY_PATH = mkdtempSync(path.join(os.tmpdir(), 'qa-empty-path-'))
 
-function childEnv(extra: Record<string, string>): NodeJS.ProcessEnv {
+/** Writes a temp .data/bridge.json (never the real one) and points the child at it (UISET-T2). */
+function childEnv(fileFields: Record<string, unknown>): NodeJS.ProcessEnv {
+  const file = path.join(mkdtempSync(path.join(os.tmpdir(), 'qa-bridge-config-')), 'bridge.json')
+  writeFileSync(
+    file,
+    JSON.stringify({
+      version: 1,
+      port: 8921,
+      token: TOKEN,
+      allowedOrigin: ORIGIN,
+      claudeTimeoutMs: 120_000,
+      extraPluginDirs: [],
+      ...fileFields,
+    }),
+  )
   return {
     PATH: EMPTY_PATH,
     SystemRoot: process.env.SystemRoot,
     TSX_TSCONFIG_PATH: path.join(ROOT, 'tsconfig.json'),
-    BRIDGE_TOKEN: TOKEN,
-    BRIDGE_ALLOWED_ORIGIN: ORIGIN,
-    ...extra,
+    BRIDGE_CONFIG_PATH: file,
   }
 }
 
@@ -44,13 +56,13 @@ async function freePort(): Promise<number> {
   })
 }
 
-type Reply = { status: number; body: string }
-function send(port: number, headers: Record<string, string>, p = '/api/health'): Promise<Reply> {
+type Reply = { status: number; body: string; headers: Record<string, string | string[] | undefined> }
+function send(port: number, headers: Record<string, string>, p = '/api/health', method = 'GET'): Promise<Reply> {
   return new Promise((resolve, reject) => {
-    const req = request({ host: '127.0.0.1', port, path: p, method: 'GET', headers }, (res) => {
+    const req = request({ host: '127.0.0.1', port, path: p, method, headers }, (res) => {
       let body = ''
       res.on('data', (d) => (body += d))
-      res.on('end', () => resolve({ status: res.statusCode!, body }))
+      res.on('end', () => resolve({ status: res.statusCode!, body, headers: res.headers }))
     })
     req.on('error', reject)
     req.end()
@@ -61,7 +73,7 @@ describe('tsx entry points and alias (R4, PROM-E19)', () => {
   it('checkEnv exits 0 with a valid env and resolves @shared/* under tsx', () => {
     const r = spawnSync(process.execPath, nodeArgs('bridge/src/checkEnv.ts'), {
       cwd: TMP,
-      env: childEnv({ BRIDGE_PORT: '8921' }),
+      env: childEnv({}),
       encoding: 'utf8',
     })
     expect(r.stderr).toBe('')
@@ -69,10 +81,10 @@ describe('tsx entry points and alias (R4, PROM-E19)', () => {
   })
 
   it.each([
-    ['short BRIDGE_TOKEN', { BRIDGE_PORT: '8921', BRIDGE_TOKEN: 'short' }, 'BRIDGE_TOKEN'],
-    ['missing BRIDGE_PORT', {}, 'BRIDGE_PORT'],
-    ['non-numeric BRIDGE_PORT', { BRIDGE_PORT: 'abc' }, 'BRIDGE_PORT'],
-    ['foreign BRIDGE_ALLOWED_ORIGIN', { BRIDGE_PORT: '8921', BRIDGE_ALLOWED_ORIGIN: 'https://evil.com' }, 'BRIDGE_ALLOWED_ORIGIN'],
+    ['short token', { token: 'short' }, 'token'],
+    ['missing port', { port: undefined }, 'port'],
+    ['non-numeric port', { port: 'abc' }, 'port'],
+    ['foreign allowedOrigin', { allowedOrigin: 'https://evil.com' }, 'allowedOrigin'],
   ])('checkEnv exits 1 naming the variable: %s', (_label, extra, name) => {
     const r = spawnSync(process.execPath, nodeArgs('bridge/src/checkEnv.ts'), {
       cwd: TMP,
@@ -94,7 +106,7 @@ describe('real bridge process over a real socket (PROM-AC41, AC42, AC43, AC46)',
     port = await freePort()
     child = spawn(process.execPath, nodeArgs('bridge/src/index.ts'), {
       cwd: TMP,
-      env: childEnv({ BRIDGE_PORT: String(port) }),
+      env: childEnv({ port }),
       stdio: ['ignore', 'pipe', 'pipe'],
     })
     child.stderr!.on('data', (d) => (stdout += d))
@@ -117,7 +129,8 @@ describe('real bridge process over a real socket (PROM-AC41, AC42, AC43, AC46)',
     await new Promise((r) => setTimeout(r, 200))
   })
 
-  const good = { host: `localhost:${VITE_PORT}`, authorization: `Bearer ${TOKEN}` }
+  const hostOf = (name: string) => `${name}:${port}`
+  const goodHeaders = () => ({ host: hostOf('127.0.0.1'), authorization: `Bearer ${TOKEN}` })
 
   it('prints its loopback address and never the token', () => {
     expect(stdout).toContain(`127.0.0.1:${port}`)
@@ -133,9 +146,9 @@ describe('real bridge process over a real socket (PROM-AC41, AC42, AC43, AC46)',
     expect(refused).toBe(true)
   })
 
-  it('200 with a good Host (both loopback names) and token; health has no token', async () => {
-    for (const host of [`localhost:${VITE_PORT}`, `127.0.0.1:${VITE_PORT}`]) {
-      const r = await send(port, { ...good, host })
+  it('200 with a good Host (both loopback names, its own port) and token; health has no token', async () => {
+    for (const name of ['localhost', '127.0.0.1']) {
+      const r = await send(port, { ...goodHeaders(), host: hostOf(name) })
       expect(r.status).toBe(200)
       expect(JSON.parse(r.body)).toEqual({ bridge: 'ok', claude: { available: false, version: null } })
       expect(r.body).not.toContain(TOKEN)
@@ -143,13 +156,12 @@ describe('real bridge process over a real socket (PROM-AC41, AC42, AC43, AC46)',
   })
 
   it.each([
-    ['evil.com', 'evil.com'],
-    ['localhost.evil.com', `localhost.evil.com:${VITE_PORT}`],
-    ['wrong port', `localhost:${VITE_PORT + 1}`],
-    ['bridge own port', `127.0.0.1:${0}`],
+    ['evil.com', () => 'evil.com'],
+    ['localhost.evil.com', () => `localhost.evil.com:${port}`],
+    ['wrong port', () => `localhost:${port + 1}`],
+    ['dev server port', () => `localhost:${VITE_PORT}`],
   ])('403 forbidden_host for Host %s, even with a valid token', async (_l, host) => {
-    const h = host.endsWith(':0') ? `127.0.0.1:${port}` : host
-    const r = await send(port, { ...good, host: h })
+    const r = await send(port, { ...goodHeaders(), host: host() })
     expect(r.status).toBe(403)
     expect(JSON.parse(r.body).error.code).toBe('forbidden_host')
   })
@@ -163,17 +175,54 @@ describe('real bridge process over a real socket (PROM-AC41, AC42, AC43, AC46)',
     ['foreign Origin', { origin: 'http://evil.com' }],
     ['null Origin', { origin: 'null' }],
     ['other port Origin', { origin: `http://localhost:${VITE_PORT + 1}` }],
-    ['Sec-Fetch-Site cross-site', { 'sec-fetch-site': 'cross-site' }],
-    ['Sec-Fetch-Site same-site', { 'sec-fetch-site': 'same-site' }],
-  ])('403 forbidden_origin for %s', async (_l, extra) => {
-    const r = await send(port, { ...good, ...extra })
+    ['Sec-Fetch-Site cross-site, no Origin', { 'sec-fetch-site': 'cross-site' }],
+    ['Sec-Fetch-Site same-site, no Origin', { 'sec-fetch-site': 'same-site' }],
+  ])('403 forbidden_origin for %s, with no CORS headers', async (_l, extra) => {
+    const r = await send(port, { ...goodHeaders(), ...extra })
     expect(r.status).toBe(403)
     expect(JSON.parse(r.body).error.code).toBe('forbidden_origin')
+    expect(Object.keys(r.headers).filter((k) => k.startsWith('access-control-'))).toEqual([])
   })
 
   it('allows the exact Vite Origin and Sec-Fetch-Site same-origin', async () => {
-    const r = await send(port, { ...good, origin: ORIGIN, 'sec-fetch-site': 'same-origin' })
+    const r = await send(port, { ...goodHeaders(), origin: ORIGIN, 'sec-fetch-site': 'same-origin' })
     expect(r.status).toBe(200)
+  })
+
+  it('the browser pairing: allowed Origin + cross-site gets the exact ACAO, no credentials header', async () => {
+    const r = await send(port, { ...goodHeaders(), origin: ORIGIN, 'sec-fetch-site': 'same-site' })
+    expect(r.status).toBe(200)
+    expect(r.headers['access-control-allow-origin']).toBe(ORIGIN)
+    expect(r.headers['access-control-allow-credentials']).toBeUndefined()
+  })
+
+  it('preflight from the allowed Origin: 204 with the CORS answer, before any token', async () => {
+    const r = await send(
+      port,
+      {
+        host: hostOf('127.0.0.1'),
+        origin: ORIGIN,
+        'access-control-request-method': 'GET',
+        'access-control-request-headers': 'authorization',
+      },
+      '/api/health',
+      'OPTIONS',
+    )
+    expect(r.status).toBe(204)
+    expect(r.headers['access-control-allow-origin']).toBe(ORIGIN)
+    expect(r.headers['access-control-allow-headers']).toBe('Authorization, Content-Type')
+    expect(r.headers['access-control-allow-credentials']).toBeUndefined()
+  })
+
+  it('preflight from a foreign Origin: 403, no CORS headers', async () => {
+    const r = await send(
+      port,
+      { host: hostOf('127.0.0.1'), origin: 'http://evil.com', 'access-control-request-method': 'GET' },
+      '/api/health',
+      'OPTIONS',
+    )
+    expect(r.status).toBe(403)
+    expect(Object.keys(r.headers).filter((k) => k.startsWith('access-control-'))).toEqual([])
   })
 
   it.each([
@@ -184,28 +233,16 @@ describe('real bridge process over a real socket (PROM-AC41, AC42, AC43, AC46)',
     ['lower-case scheme', { authorization: `bearer ${TOKEN}` }],
     ['token with a leading space', { authorization: `Bearer  ${TOKEN}` }],
   ])('401 unauthorized for %s', async (_l, extra) => {
-    const r = await send(port, { host: good.host, ...extra })
+    const r = await send(port, { host: hostOf('127.0.0.1'), ...extra })
     expect(r.status).toBe(401)
     expect(JSON.parse(r.body).error.code).toBe('unauthorized')
     expect(r.body).not.toContain(TOKEN)
   })
 
   it('answers unknown and differently-cased paths with JSON 404, no handler without the guard', async () => {
-    expect((await send(port, good, '/api/nope')).status).toBe(404)
-    expect((await send(port, good, '/api/health/')).status).toBe(404)
+    expect((await send(port, goodHeaders(), '/api/nope')).status).toBe(404)
+    expect((await send(port, goodHeaders(), '/api/health/')).status).toBe(404)
     // Outside /api there is no handler: still JSON 404, never an HTML page or a crash.
-    expect((await send(port, good, '/')).status).toBe(404)
-  })
-
-  it('sends no CORS headers', async () => {
-    const r = await new Promise<Record<string, unknown>>((resolve, reject) => {
-      const req = request(
-        { host: '127.0.0.1', port, path: '/api/health', headers: good },
-        (res) => resolve(res.headers),
-      )
-      req.on('error', reject)
-      req.end()
-    })
-    expect(Object.keys(r).filter((k) => k.startsWith('access-control-'))).toEqual([])
+    expect((await send(port, goodHeaders(), '/')).status).toBe(404)
   })
 })

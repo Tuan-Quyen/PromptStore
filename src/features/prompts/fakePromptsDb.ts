@@ -94,6 +94,8 @@ export function createFakePromptsDb() {
       db.library.push(row)
       return row
     },
+    /** Ids RLS keeps from delete: the row stays (a select still sees it) and a delete reports 0 rows affected, with no error. */
+    protectedIds: new Set<string>(),
     row: (id: string) => db.rows.find((r) => r.id === id),
     fail(key: PromptFailKey, error: FakeError = networkError, times = 1) {
       failures.set(key, Array.from({ length: times }, () => error))
@@ -145,10 +147,13 @@ export function createFakePromptsDb() {
     private columns = ''
     private one = false
     private eqs: Array<[string, unknown]> = []
+    private ins: Array<[string, unknown[]]> = []
+    private selected = false
     private like: RegExp | null = null
 
     select(columns = '') {
       this.columns = columns
+      this.selected = true
       return this
     }
     insert(payload: Partial<PromptRow>) {
@@ -177,6 +182,10 @@ export function createFakePromptsDb() {
       this.eqs.push([column, value])
       return this
     }
+    in(column: string, values: unknown[]) {
+      this.ins.push([column, values])
+      return this
+    }
     ilike(column: string, pattern: string) {
       if (column !== 'search_text') throw new Error(`fake: ilike on ${column}`)
       db.patterns.push(pattern)
@@ -188,11 +197,15 @@ export function createFakePromptsDb() {
     }
 
     private matches() {
-      return db.rows.filter((r) => this.eqs.every(([column, value]) => (r as Record<string, unknown>)[column] === value))
+      return db.rows.filter(
+        (r) =>
+          this.eqs.every(([column, value]) => (r as Record<string, unknown>)[column] === value) &&
+          this.ins.every(([column, values]) => values.includes((r as Record<string, unknown>)[column])),
+      )
     }
 
     private exec() {
-      const id = this.eqs.find(([c]) => c === 'id')?.[1]
+      const id = this.eqs.find(([c]) => c === 'id')?.[1] ?? this.ins.find(([c]) => c === 'id')?.[1]?.join(',')
       if (this.op === 'insert') {
         db.sent.push({ op: 'create', payload: { ...this.payload } })
         return run('create', 'create', () => {
@@ -222,9 +235,10 @@ export function createFakePromptsDb() {
       }
       if (this.op === 'delete') {
         return run('delete', `delete:${id}`, () => {
-          const gone = new Set(this.matches().map((r) => r.id))
+          const gone = new Set(this.matches().filter((r) => !db.protectedIds.has(r.id)).map((r) => r.id))
           db.rows = db.rows.filter((r) => !gone.has(r.id))
-          return {}
+          // `delete().in(...).select('id')` returns the rows it removed.
+          return this.selected ? { data: [...gone].map((rid) => ({ id: rid })) } : {}
         })
       }
       if (this.one) {

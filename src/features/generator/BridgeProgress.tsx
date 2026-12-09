@@ -9,14 +9,15 @@ import { recoveryFor, type TurnErrorCode } from './machine'
 const HEALTH_COPY: Record<Exclude<HealthState, 'ok'>, { label: string; reason: string }> = {
   loading: { label: 'Checking…', reason: 'Checking the bridge…' },
   claude_missing: { label: 'Claude CLI missing', reason: 'Install the Claude CLI (see README), then check again.' },
-  unreachable: { label: 'Bridge unreachable', reason: 'Run `npm run dev`, then check again.' },
+  not_configured: { label: 'Bridge not connected', reason: 'Connect the bridge to use Sync, the Generator and the Inbox.' },
+  unreachable: { label: 'Bridge unreachable', reason: 'Start the bridge, then check again.' },
   unauthorized: {
     label: 'Bridge rejected the token',
-    reason: "BRIDGE_TOKEN doesn't match. Fix .env, restart `npm run dev`.",
+    reason: 'The bridge rejected the token. Reconnect it in Settings.',
   },
   forbidden: {
     label: 'Wrong address',
-    reason: "The bridge doesn't accept this address. Open the URL Vite printed in the terminal.",
+    reason: "The bridge doesn't accept this page's address.",
   },
 }
 
@@ -35,6 +36,8 @@ export function turnErrorMessage(code: TurnErrorCode): string {
       return 'A request is already running for this session.'
     case 'session_expired':
       return 'This Claude session has expired.'
+    case 'not_configured':
+      return HEALTH_COPY.not_configured.reason
     case 'unreachable':
       return HEALTH_COPY.unreachable.reason
     case 'unauthorized':

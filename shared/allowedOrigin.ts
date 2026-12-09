@@ -3,8 +3,6 @@ export type AllowedOrigin = {
   origin: string
   hostname: 'localhost' | '127.0.0.1'
   port: number
-  /** Accepted `Host` header values (both loopback names). */
-  hosts: [string, string]
   /** Accepted `Origin` header values (both loopback names). */
   origins: [string, string]
 }
@@ -13,15 +11,15 @@ export type AllowedOrigin = {
 const PATTERN = /^http:\/\/(localhost|127\.0\.0\.1):([1-9]\d{0,4})\/?$/
 
 /**
- * Single source for the Vite dev server host/port and the bridge Host/Origin allowlists.
- * Throws an error naming BRIDGE_ALLOWED_ORIGIN for anything else.
+ * Parses the `allowedOrigin` field of .data/bridge.json: the one browser origin the bridge answers with CORS.
+ * Throws an error naming `allowedOrigin` for anything else.
  */
 export function parseAllowedOrigin(value: unknown): AllowedOrigin {
   const match = typeof value === 'string' ? PATTERN.exec(value) : null
   const port = match ? Number(match[2]) : 0
   if (!match || port > 65535) {
     throw new Error(
-      'BRIDGE_ALLOWED_ORIGIN must be http://localhost:<port> or http://127.0.0.1:<port> with a port from 1 to 65535',
+      'allowedOrigin must be http://localhost:<port> or http://127.0.0.1:<port> with a port from 1 to 65535',
     )
   }
   const hostname = match[1] as AllowedOrigin['hostname']
@@ -29,7 +27,6 @@ export function parseAllowedOrigin(value: unknown): AllowedOrigin {
     origin: `http://${hostname}:${port}`,
     hostname,
     port,
-    hosts: [`localhost:${port}`, `127.0.0.1:${port}`],
     origins: [`http://localhost:${port}`, `http://127.0.0.1:${port}`],
   }
 }

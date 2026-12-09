@@ -1,94 +1,33 @@
 import { describe, expect, it } from 'vitest'
 import {
-  adminEmailSha256,
   assertNoForbiddenViteVars,
   buildServerConfig,
   buildViteConfig,
   findForbiddenViteVars,
 } from '../../vite.config'
+import { DEV_SERVER_PORT } from '../../shared/constants'
 
-// vite.config.ts reads nothing at import; `buildServerConfig` takes a plain object, so the real .env is never touched.
-const TOKEN = 'fake-token-fake-token-fake-token-0123' // 37 chars, test only
-const env = { BRIDGE_TOKEN: TOKEN, BRIDGE_PORT: '8787', BRIDGE_ALLOWED_ORIGIN: 'http://localhost:5173' }
-
-describe('buildServerConfig (ADR-0002)', () => {
-  it('derives host and port from BRIDGE_ALLOWED_ORIGIN with strictPort', () => {
-    expect(buildServerConfig(env)).toMatchObject({ host: 'localhost', port: 5173, strictPort: true })
-    expect(buildServerConfig({ ...env, BRIDGE_ALLOWED_ORIGIN: 'http://127.0.0.1:5200/' })).toMatchObject({
-      host: '127.0.0.1',
-      port: 5200,
-    })
+// vite.config.ts reads nothing at import; its builders take a plain object, so the real .env is never touched.
+describe('buildServerConfig (ADR-0010: no proxy, no BRIDGE_*)', () => {
+  it('takes host and port from the shared constants with strictPort', () => {
+    expect(buildServerConfig()).toEqual({ host: 'localhost', port: DEV_SERVER_PORT, strictPort: true })
   })
 
-  it('proxies /api to the bridge, keeps Host and injects the bearer token', () => {
-    const proxy = buildServerConfig(env).proxy
-    expect(proxy).toEqual({
-      '/api': {
-        target: 'http://127.0.0.1:8787',
-        changeOrigin: false,
-        headers: { Authorization: `Bearer ${TOKEN}` },
-      },
-    })
+  it('has no /api proxy and no token anywhere', () => {
+    const server = buildServerConfig()
+    expect(server.proxy).toBeUndefined()
+    expect(JSON.stringify(server)).not.toMatch(/Bearer|token|Authorization/i)
   })
 
-  it('trims surrounding whitespace from the token', () => {
-    const proxy = buildServerConfig({ ...env, BRIDGE_TOKEN: `  ${TOKEN}  ` }).proxy as Record<string, { headers: object }>
-    expect(proxy['/api'].headers).toEqual({ Authorization: `Bearer ${TOKEN}` })
-  })
-
-  it.each(['BRIDGE_TOKEN', 'BRIDGE_PORT', 'BRIDGE_ALLOWED_ORIGIN'])('throws naming %s when missing or blank', (name) => {
-    expect(() => buildServerConfig({ ...env, [name]: undefined })).toThrow(`${name} is not set in .env`)
-    expect(() => buildServerConfig({ ...env, [name]: '' })).toThrow(`${name} is not set in .env`)
-    expect(() => buildServerConfig({ ...env, [name]: '   ' })).toThrow(`${name} is not set in .env`)
-  })
-
-  it('throws when the token is shorter than the minimum', () => {
-    expect(() => buildServerConfig({ ...env, BRIDGE_TOKEN: 'a'.repeat(31) })).toThrow(
-      'BRIDGE_TOKEN must be at least 32 characters',
-    )
-    expect(() => buildServerConfig({ ...env, BRIDGE_TOKEN: 'a'.repeat(32) })).not.toThrow()
-  })
-
-  it.each(['0', '65536', 'abc', '80.5'])('throws for BRIDGE_PORT %s', (port) => {
-    expect(() => buildServerConfig({ ...env, BRIDGE_PORT: port })).toThrow('BRIDGE_PORT')
-  })
-
-  it.each(['http://localhost:8787', 'http://127.0.0.1:8787/'])(
-    'throws naming BRIDGE_PORT when it equals the BRIDGE_ALLOWED_ORIGIN port (%s)',
-    (origin) => {
-      expect(() => buildServerConfig({ ...env, BRIDGE_ALLOWED_ORIGIN: origin })).toThrow('BRIDGE_PORT')
-    },
-  )
-
-  it('throws naming BRIDGE_ALLOWED_ORIGIN for a bad origin', () => {
-    expect(() => buildServerConfig({ ...env, BRIDGE_ALLOWED_ORIGIN: 'http://example.com:5173' })).toThrow(
-      'BRIDGE_ALLOWED_ORIGIN',
-    )
-  })
-})
-
-describe('adminEmailSha256 (injected as VITE_ADMIN_EMAIL_SHA256)', () => {
-  const SHA = 'a5f52d14c3fc8186621560096e5d59e6244a40efd78c497223a37d64a98103e3' // sha256('admin@example.test')
-
-  it('hashes the trimmed, lower-cased email and never contains it', () => {
-    const out = adminEmailSha256({ ADMIN_EMAIL: '  Admin@Example.TEST ' })
-    expect(out).toBe(SHA)
-    expect(out).not.toContain('admin')
-  })
-
-  it('maps a blank or missing email to "" and a malformed one to "invalid" (config-error screen, fail closed)', () => {
-    expect(adminEmailSha256({})).toBe('')
-    expect(adminEmailSha256({ ADMIN_EMAIL: '   ' })).toBe('')
-    expect(adminEmailSha256({ ADMIN_EMAIL: 'admin' })).toBe('invalid')
-  })
-
-  it('ignores the old VITE_ADMIN_EMAIL name', () => {
-    expect(adminEmailSha256({ VITE_ADMIN_EMAIL: 'admin@example.test' })).toBe('')
+  it('ignores BRIDGE_* variables: the config is the same with or without them', () => {
+    const dev = { command: 'serve', mode: 'development' } as const
+    const bridgeEnv = { BRIDGE_TOKEN: 'x'.repeat(40), BRIDGE_PORT: '9', BRIDGE_ALLOWED_ORIGIN: 'http://127.0.0.1:5200' }
+    expect(buildViteConfig(dev, bridgeEnv).server).toEqual(buildViteConfig(dev, {}).server)
   })
 })
 
 describe('assertNoForbiddenViteVars (F1: Vite serves every VITE_* var to the browser)', () => {
-  const allowed = { VITE_SUPABASE_URL: 'u', VITE_SUPABASE_PUBLISHABLE_KEY: 'k', VITE_ADMIN_EMAIL_SHA256: 'h', ADMIN_PASSWORD: 'p' }
+  const allowed = { VITE_SUPABASE_URL: 'u', VITE_SUPABASE_PUBLISHABLE_KEY: 'k', ADMIN_PASSWORD: 'p' }
 
   it('accepts the allowlist and any non-VITE_ variable', () => {
     expect(() => assertNoForbiddenViteVars(allowed)).not.toThrow()
@@ -159,7 +98,7 @@ describe('buildViteConfig: bridge only for the dev server (ADR-0009)', () => {
   })
 
   it('build stays hosted even with BRIDGE_* set and in mode development', () => {
-    const config = buildViteConfig({ command: 'build', mode: 'development' }, { ...publicEnv, ...env })
+    const config = buildViteConfig({ command: 'build', mode: 'development' }, { ...publicEnv, BRIDGE_TOKEN: 'x', BRIDGE_PORT: '1' })
     expect(config.define).toMatchObject({ __BRIDGE_ENABLED__: 'false' })
     expect(config.server).toBeUndefined()
   })
@@ -170,22 +109,31 @@ describe('buildViteConfig: bridge only for the dev server (ADR-0009)', () => {
     expect(config.server).toBeUndefined()
   })
 
-  it('dev server enables the bridge and builds the proxy config', () => {
-    const config = buildViteConfig({ command: 'serve', mode: 'development' }, { ...publicEnv, ...env })
+  it('dev server enables the bridge flag and sets host and port, no proxy', () => {
+    const config = buildViteConfig({ command: 'serve', mode: 'development' }, { ...publicEnv, BRIDGE_TOKEN: 'x', BRIDGE_PORT: '1' })
     expect(config.define).toMatchObject({ __BRIDGE_ENABLED__: 'true' })
-    expect(config.server).toMatchObject({ host: 'localhost', port: 5173, strictPort: true })
+    expect(config.server).toEqual({ host: 'localhost', port: DEV_SERVER_PORT, strictPort: true })
   })
 
-  it('dev server still throws naming a missing BRIDGE_* variable', () => {
-    expect(() => buildViteConfig({ command: 'serve', mode: 'development' }, publicEnv)).toThrow('BRIDGE_TOKEN is not set in .env')
+  it('dev server starts with no BRIDGE_* variables at all (they live in .data/bridge.json)', () => {
+    expect(() => buildViteConfig({ command: 'serve', mode: 'development' }, publicEnv)).not.toThrow()
   })
 
-  it('keeps the admin hash define and the VITE_ guard in every mode', () => {
-    expect(buildViteConfig({ command: 'build', mode: 'production' }, publicEnv).define).toMatchObject({
-      'import.meta.env.VITE_ADMIN_EMAIL_SHA256': JSON.stringify(adminEmailSha256(publicEnv)),
-    })
+  it('defines no admin value and keeps the VITE_ guard in every mode (UISET-AC8)', () => {
+    const { define } = buildViteConfig({ command: 'build', mode: 'production' }, publicEnv)
+    expect(Object.keys(define ?? {})).toEqual(['__BRIDGE_ENABLED__'])
+    expect(JSON.stringify(define)).not.toContain('ADMIN')
     expect(() => buildViteConfig({ command: 'build', mode: 'production' }, { ...publicEnv, VITE_ADMIN_PASSWORD: 'x' })).toThrow(
       'VITE_ADMIN_PASSWORD',
+    )
+  })
+
+  it('builds with no ADMIN_EMAIL at all and refuses a leftover VITE_ADMIN_EMAIL_SHA256', () => {
+    const { ADMIN_EMAIL: _unused, ...noAdmin } = publicEnv
+    void _unused
+    expect(() => buildViteConfig({ command: 'build', mode: 'production' }, noAdmin)).not.toThrow()
+    expect(() => buildViteConfig({ command: 'build', mode: 'production' }, { ...noAdmin, VITE_ADMIN_EMAIL_SHA256: 'h' })).toThrow(
+      'VITE_ADMIN_EMAIL_SHA256',
     )
   })
 })

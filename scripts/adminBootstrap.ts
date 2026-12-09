@@ -49,10 +49,24 @@ export type CreateUserError = { code?: string; status?: number; name?: string }
 
 export type CreateUserResponse = { error: CreateUserError | null }
 
+/** The slice of an Auth user the script reads. */
+export type AdminUser = { id: string; email?: string; app_metadata?: Record<string, unknown> }
+
 export type AdminClient = {
   auth: {
     admin: {
-      createUser(attributes: { email: string; password: string; email_confirm: boolean }): Promise<CreateUserResponse>
+      createUser(attributes: {
+        email: string
+        password: string
+        email_confirm: boolean
+        app_metadata: Record<string, unknown>
+      }): Promise<CreateUserResponse>
+      listUsers(params: { page: number; perPage: number }): Promise<{
+        data: { users: AdminUser[] } | null
+        error: CreateUserError | null
+      }>
+      /** Never given a password: an existing admin keeps it. */
+      updateUserById(id: string, attributes: { app_metadata: Record<string, unknown> }): Promise<CreateUserResponse>
     }
   }
 }
@@ -74,14 +88,39 @@ export function mapCreateResult(response: CreateUserResponse): Outcome {
   if (error.code && EXISTS_CODES.has(error.code)) return { kind: 'exists' }
   // Bare 422: older servers, but also anything else answering 422 without a code, so the caller adds a hint.
   if (error.status === 422 && !error.code) return { kind: 'exists', bare: true }
-  return { kind: 'failed', code: error.code ?? (error.status ? `http_${error.status}` : (error.name ?? 'unknown')) }
+  return { kind: 'failed', code: errorCode(error) }
+}
+
+function errorCode(error: CreateUserError): string {
+  return error.code ?? (error.status ? `http_${error.status}` : (error.name ?? 'unknown'))
+}
+
+const ADMIN_ROLE = 'admin'
+const PAGE_SIZE = 1000
+const MAX_PAGES = 50
+
+type FindResult = { kind: 'found'; user: AdminUser } | { kind: 'missing' } | { kind: 'failed'; code: string }
+
+/** The Admin API has no lookup by email: walk the user list (case-insensitive match). */
+async function findUserByEmail(client: AdminClient, email: string): Promise<FindResult> {
+  const wanted = email.toLowerCase()
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const { data, error } = await client.auth.admin.listUsers({ page, perPage: PAGE_SIZE })
+    if (error || !data) return { kind: 'failed', code: error ? errorCode(error) : 'unknown' }
+    const user = data.users.find((u) => u.email?.toLowerCase() === wanted)
+    if (user) return { kind: 'found', user }
+    if (data.users.length < PAGE_SIZE) break
+  }
+  return { kind: 'missing' }
 }
 
 export type Logger = { log(message: string): void; error(message: string): void }
 
 /**
- * Creates the admin if absent. Returns the process exit code: 0 for created or already existing (the existing
- * user's password is never touched), 1 for a bad env or a failed request. Messages carry no secrets.
+ * Creates the admin with `app_metadata.role = 'admin'` (the browser's admin gate), or, when the user already
+ * exists, sets that role on it. Returns the process exit code: 0 for created or promoted, 1 for a bad env or a
+ * failed request. The existing user's password is never touched; its other `app_metadata` keys are kept by
+ * sending the merged object (whether `updateUserById` merges or replaces is not documented). Messages carry no secrets.
  */
 export async function createAdmin(
   source: Record<string, string | undefined>,
@@ -98,28 +137,56 @@ export async function createAdmin(
     return 1
   }
   const { env } = parsed
-  let outcome: Outcome
   try {
     const client = makeClient(env)
-    outcome = mapCreateResult(
-      await client.auth.admin.createUser({ email: env.email, password: env.password, email_confirm: true }),
+    const outcome = mapCreateResult(
+      await client.auth.admin.createUser({
+        email: env.email,
+        password: env.password,
+        email_confirm: true,
+        app_metadata: { role: ADMIN_ROLE },
+      }),
     )
+    if (outcome.kind === 'created') {
+      logger.log(`admin created (${maskEmail(env.email)})`)
+      return 0
+    }
+    if (outcome.kind === 'failed') {
+      logger.error(`admin:create: Supabase rejected the request (${outcome.code})`)
+      return 1
+    }
+    logger.log('admin already exists (password unchanged)')
+    if (outcome.bare) {
+      logger.log('Supabase answered 422 without an error code; if sign-in fails, check Dashboard > Authentication > Users.')
+    }
+    return await promote(client, env.email, logger)
   } catch (err) {
     // Only the error type: the message can carry the URL or the request body.
     logger.error(`admin:create: request failed (${err instanceof Error ? err.name : 'unknown'})`)
     return 1
   }
-  if (outcome.kind === 'created') {
-    logger.log(`admin created (${maskEmail(env.email)})`)
+}
+
+async function promote(client: AdminClient, email: string, logger: Logger): Promise<number> {
+  const found = await findUserByEmail(client, email)
+  if (found.kind === 'failed') {
+    logger.error(`admin:create: Supabase rejected the request (${found.code})`)
+    return 1
+  }
+  if (found.kind === 'missing') {
+    logger.error('admin:create: user exists but was not found in the user list; set app_metadata.role in the Dashboard')
+    return 1
+  }
+  const current = found.user.app_metadata ?? {}
+  if (current.role === ADMIN_ROLE) {
+    logger.log('admin role already set')
     return 0
   }
-  if (outcome.kind === 'exists') {
-    logger.log('admin already exists (password unchanged)')
-    if (outcome.bare) {
-      logger.log('Supabase answered 422 without an error code; if sign-in fails, check Dashboard > Authentication > Users.')
-    }
-    return 0
+  const { error } = await client.auth.admin.updateUserById(found.user.id, { app_metadata: { ...current, role: ADMIN_ROLE } })
+  if (error) {
+    logger.error(`admin:create: Supabase rejected the request (${errorCode(error)})`)
+    return 1
   }
-  logger.error(`admin:create: Supabase rejected the request (${outcome.code})`)
-  return 1
+  logger.log('admin role set')
+  return 0
 }

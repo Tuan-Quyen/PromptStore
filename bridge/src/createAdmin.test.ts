@@ -6,6 +6,7 @@ import {
   maskEmail,
   parseAdminEnv,
   type AdminClient,
+  type AdminUser,
   type CreateUserResponse,
 } from '../../scripts/adminBootstrap'
 
@@ -91,50 +92,122 @@ describe('mapCreateResult', () => {
 })
 
 describe('createAdmin', () => {
-  function setup(response: CreateUserResponse | Error) {
+  const ID = '11111111-2222-4333-8444-555555555555'
+  type Setup = {
+    create?: CreateUserResponse | Error
+    users?: AdminUser[]
+    listError?: { code?: string; status?: number } | Error
+    update?: { error: { code?: string; status?: number } | null } | Error
+  }
+  function setup({ create = { error: null }, users = [], listError, update = { error: null } }: Setup = {}) {
     const createUser = vi.fn(async () => {
-      if (response instanceof Error) throw response
-      return response
+      if (create instanceof Error) throw create
+      return create
     })
-    const client: AdminClient = { auth: { admin: { createUser } } }
+    const listUsers = vi.fn(async ({ page }: { page: number; perPage: number }) => {
+      if (listError instanceof Error) throw listError
+      if (listError) return { data: { users: [] as AdminUser[] }, error: listError }
+      return { data: { users: page === 1 ? users : [] }, error: null }
+    })
+    const updateUserById = vi.fn<AdminClient['auth']['admin']['updateUserById']>(async () => {
+      if (update instanceof Error) throw update
+      return update
+    })
+    const client: AdminClient = { auth: { admin: { createUser, listUsers, updateUserById } } }
     const makeClient = vi.fn(() => client)
     const logger = { log: vi.fn(), error: vi.fn() }
-    return { createUser, makeClient, logger }
+    return { createUser, listUsers, updateUserById, makeClient, logger }
   }
   const printed = (logger: { log: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> }) =>
     JSON.stringify([logger.log.mock.calls, logger.error.mock.calls])
-
-  it('creates a confirmed user with the env credentials and exits 0', async () => {
-    const { createUser, makeClient, logger } = setup({ error: null })
-    expect(await createAdmin(valid, makeClient, logger)).toBe(0)
-    expect(createUser).toHaveBeenCalledExactlyOnceWith({ email: 'admin@example.test', password: PASSWORD, email_confirm: true })
-    expect(makeClient).toHaveBeenCalledWith(expect.objectContaining({ url: 'https://abc.supabase.co', secretKey: SECRET_KEY }))
-    expect(logger.log).toHaveBeenCalledWith('admin created (a***@example.test)')
+  const exists = { error: { code: 'email_exists', status: 422 } }
+  const me = (app_metadata: Record<string, unknown> = { provider: 'email', providers: ['email'] }): AdminUser => ({
+    id: ID,
+    email: 'Admin@Example.test',
+    app_metadata,
   })
 
-  it('is idempotent: an existing admin prints "already exists", exits 0 and attempts nothing else', async () => {
-    const { createUser, makeClient, logger } = setup({ error: { code: 'email_exists', status: 422 } })
+  it('creates a confirmed user carrying app_metadata.role admin and exits 0 (UISET-AC8)', async () => {
+    const { createUser, listUsers, updateUserById, makeClient, logger } = setup()
+    expect(await createAdmin(valid, makeClient, logger)).toBe(0)
+    expect(createUser).toHaveBeenCalledExactlyOnceWith({
+      email: 'admin@example.test',
+      password: PASSWORD,
+      email_confirm: true,
+      app_metadata: { role: 'admin' },
+    })
+    expect(makeClient).toHaveBeenCalledWith(expect.objectContaining({ url: 'https://abc.supabase.co', secretKey: SECRET_KEY }))
+    expect(logger.log).toHaveBeenCalledWith('admin created (a***@example.test)')
+    expect(listUsers).not.toHaveBeenCalled()
+    expect(updateUserById).not.toHaveBeenCalled()
+  })
+
+  it('existing user: sets the role on it, keeps its other app_metadata keys, never sends a password (UISET-AC8)', async () => {
+    const { createUser, updateUserById, makeClient, logger } = setup({ create: exists, users: [me()] })
     expect(await createAdmin(valid, makeClient, logger)).toBe(0)
     expect(createUser).toHaveBeenCalledTimes(1)
-    expect(logger.log).toHaveBeenCalledWith(expect.stringContaining('admin already exists'))
+    // Merge-vs-replace of updateUserById is not documented in the SDK types: the script sends the merged object itself.
+    expect(updateUserById).toHaveBeenCalledExactlyOnceWith(ID, {
+      app_metadata: { provider: 'email', providers: ['email'], role: 'admin' },
+    })
+    expect(JSON.stringify(updateUserById.mock.calls)).not.toContain(PASSWORD)
+    expect(Object.keys(updateUserById.mock.calls[0]?.[1] ?? {})).toEqual(['app_metadata'])
+    expect(logger.log).toHaveBeenCalledWith(expect.stringContaining('admin already exists (password unchanged)'))
+    expect(logger.log).toHaveBeenCalledWith(expect.stringContaining('role'))
     expect(logger.error).not.toHaveBeenCalled()
   })
 
-  it('a bare 422 is reported as exists with a Dashboard hint (F8)', async () => {
-    expect(mapCreateResult({ error: { status: 422 } })).toEqual({ kind: 'exists', bare: true })
-    const { makeClient, logger } = setup({ error: { status: 422 } })
+  it('existing user that is already admin: no update, exits 0', async () => {
+    const { updateUserById, makeClient, logger } = setup({ create: exists, users: [me({ role: 'admin' })] })
     expect(await createAdmin(valid, makeClient, logger)).toBe(0)
+    expect(updateUserById).not.toHaveBeenCalled()
+    expect(logger.log).toHaveBeenCalledWith(expect.stringContaining('already'))
+  })
+
+  it('finds the user by email case-insensitively among others, across pages', async () => {
+    const other: AdminUser = { id: 'other-id', email: 'other@example.test', app_metadata: {} }
+    const { listUsers, updateUserById, makeClient, logger } = setup({ create: exists, users: [other] })
+    // Page 1 full of others, the admin on page 2.
+    const full = Array.from({ length: 1000 }, (_, i): AdminUser => ({ id: `u${i}`, email: `u${i}@example.test`, app_metadata: {} }))
+    listUsers.mockImplementation(async ({ page }) => ({ data: { users: page === 1 ? full : [me({})] }, error: null }))
+    expect(await createAdmin(valid, makeClient, logger)).toBe(0)
+    expect(listUsers).toHaveBeenCalledTimes(2)
+    expect(updateUserById).toHaveBeenCalledExactlyOnceWith(ID, { app_metadata: { role: 'admin' } })
+  })
+
+  it('exits 1 when the existing user cannot be found, naming no value', async () => {
+    const { updateUserById, makeClient, logger } = setup({ create: exists, users: [{ id: 'x', email: 'other@example.test', app_metadata: {} }] })
+    expect(await createAdmin(valid, makeClient, logger)).toBe(1)
+    expect(updateUserById).not.toHaveBeenCalled()
+    expect(logger.error).toHaveBeenCalledWith('admin:create: user exists but was not found in the user list; set app_metadata.role in the Dashboard')
+  })
+
+  it('exits 1 with only the code when the role update or the user list is rejected', async () => {
+    const a = setup({ create: exists, users: [me()], update: { error: { code: 'not_admin', status: 403 } } })
+    expect(await createAdmin(valid, a.makeClient, a.logger)).toBe(1)
+    expect(a.logger.error).toHaveBeenCalledWith('admin:create: Supabase rejected the request (not_admin)')
+    const b = setup({ create: exists, listError: { status: 500 } })
+    expect(await createAdmin(valid, b.makeClient, b.logger)).toBe(1)
+    expect(b.logger.error).toHaveBeenCalledWith('admin:create: Supabase rejected the request (http_500)')
+    expect(b.updateUserById).not.toHaveBeenCalled()
+  })
+
+  it('a bare 422 promotes the existing user and adds the Dashboard hint (F8)', async () => {
+    expect(mapCreateResult({ error: { status: 422 } })).toEqual({ kind: 'exists', bare: true })
+    const { updateUserById, makeClient, logger } = setup({ create: { error: { status: 422 } }, users: [me()] })
+    expect(await createAdmin(valid, makeClient, logger)).toBe(0)
+    expect(updateUserById).toHaveBeenCalledTimes(1)
     expect(logger.log).toHaveBeenCalledWith(expect.stringContaining('Dashboard > Authentication > Users'))
   })
 
   it('an explicit email_exists carries no hint', async () => {
-    const { makeClient, logger } = setup({ error: { code: 'email_exists', status: 422 } })
+    const { makeClient, logger } = setup({ create: exists, users: [me()] })
     await createAdmin(valid, makeClient, logger)
     expect(printed(logger)).not.toContain('Dashboard')
   })
 
   it('exits 1 without a client or a request when the env is bad, naming only the variables', async () => {
-    const { createUser, makeClient, logger } = setup({ error: null })
+    const { createUser, makeClient, logger } = setup()
     expect(await createAdmin({ ...valid, ADMIN_PASSWORD: 'short', SUPABASE_SECRET_KEY: '' }, makeClient, logger)).toBe(1)
     expect(makeClient).not.toHaveBeenCalled()
     expect(createUser).not.toHaveBeenCalled()
@@ -143,7 +216,7 @@ describe('createAdmin', () => {
 
   it('tells to rename SUPABASE_SERVICE_ROLE_KEY when only the old name is set (name only, never the value)', async () => {
     const rest: Record<string, string | undefined> = { ...valid, SUPABASE_SECRET_KEY: undefined }
-    const { makeClient, logger } = setup({ error: null })
+    const { makeClient, logger } = setup()
     expect(await createAdmin({ ...rest, SUPABASE_SERVICE_ROLE_KEY: SECRET_KEY }, makeClient, logger)).toBe(1)
     expect(makeClient).not.toHaveBeenCalled()
     expect(logger.error).toHaveBeenCalledWith('admin:create: SUPABASE_SECRET_KEY missing (rename SUPABASE_SERVICE_ROLE_KEY)')
@@ -151,38 +224,48 @@ describe('createAdmin', () => {
   })
 
   it('gives no rename hint when neither name is set', async () => {
-    const { makeClient, logger } = setup({ error: null })
+    const { makeClient, logger } = setup()
     await createAdmin({ ...valid, SUPABASE_SECRET_KEY: undefined }, makeClient, logger)
     expect(printed(logger)).not.toContain('rename')
   })
 
-  it('exits 1 on a rejected request and reports only the code', async () => {
-    const { makeClient, logger } = setup({ error: { code: 'weak_password', status: 422 } })
+  it('exits 1 on a rejected create and reports only the code', async () => {
+    const { makeClient, logger } = setup({ create: { error: { code: 'weak_password', status: 422 } } })
     expect(await createAdmin(valid, makeClient, logger)).toBe(1)
     expect(logger.error).toHaveBeenCalledWith('admin:create: Supabase rejected the request (weak_password)')
   })
 
   it('exits 1 on a thrown network error without echoing its message', async () => {
     const boom = new TypeError(`fetch failed: https://abc.supabase.co ${PASSWORD}`)
-    const { makeClient, logger } = setup(boom)
+    const { makeClient, logger } = setup({ create: boom })
     expect(await createAdmin(valid, makeClient, logger)).toBe(1)
     expect(logger.error).toHaveBeenCalledWith('admin:create: request failed (TypeError)')
   })
 
-  it.each<[string, CreateUserResponse | Error]>([
-    ['created', { error: null }],
-    ['exists', { error: { code: 'email_exists' } }],
-    ['rejected', { error: { code: 'weak_password' } }],
-    ['thrown', new Error(`${PASSWORD} ${SECRET_KEY}`)],
-  ])('never prints the password, the service key or the full email (%s)', async (_name, response) => {
-    const { makeClient, logger } = setup(response)
+  it('exits 1 on a thrown error from the list or the update, name only', async () => {
+    const a = setup({ create: exists, listError: new TypeError(`${PASSWORD} ${SECRET_KEY}`) })
+    expect(await createAdmin(valid, a.makeClient, a.logger)).toBe(1)
+    expect(a.logger.error).toHaveBeenCalledWith('admin:create: request failed (TypeError)')
+    const b = setup({ create: exists, users: [me()], update: new TypeError(`${PASSWORD}`) })
+    expect(await createAdmin(valid, b.makeClient, b.logger)).toBe(1)
+    expect(b.logger.error).toHaveBeenCalledWith('admin:create: request failed (TypeError)')
+  })
+
+  it.each<[string, Setup]>([
+    ['created', {}],
+    ['exists', { create: exists, users: [{ id: ID, email: 'admin@example.test', app_metadata: {} }] }],
+    ['rejected', { create: { error: { code: 'weak_password' } } }],
+    ['thrown', { create: new Error(`${PASSWORD} ${SECRET_KEY}`) }],
+    ['update rejected', { create: exists, users: [{ id: ID, email: 'admin@example.test', app_metadata: {} }], update: { error: { code: 'x' } } }],
+  ])('never prints the password, the service key or the full email (%s)', async (_name, config) => {
+    const { makeClient, logger } = setup(config)
     await createAdmin(valid, makeClient, logger)
     const out = printed(logger)
     for (const secret of [PASSWORD, SECRET_KEY, 'admin@example.test']) expect(out).not.toContain(secret)
   })
 
   it('does not print env values for an invalid env either', async () => {
-    const { makeClient, logger } = setup({ error: null })
+    const { makeClient, logger } = setup()
     await createAdmin({ ...valid, ADMIN_EMAIL: 'not-an-email', ADMIN_PASSWORD: 'short' }, makeClient, logger)
     const out = printed(logger)
     for (const secret of ['not-an-email', 'short', SECRET_KEY]) expect(out).not.toContain(secret)
