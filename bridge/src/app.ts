@@ -35,8 +35,6 @@ export type AppOptions = {
   runner?: ClaudeRunner
   /** Test seam; defaults to a file store under `.data/inbox`. */
   inbox?: InboxStore
-  /** Initial absolute dirs (extraPluginDirs in bridge.json); PUT /api/settings changes them live. */
-  extraPluginDirs?: readonly string[] | undefined
   /** Test seam; defaults to a read-only scan of the real home folder. */
   libraryScan?: () => Promise<ScanOutcome>
 }
@@ -49,10 +47,7 @@ export function createApp(opts: AppOptions) {
   // Live settings: routes read them per run / per scan; a valid PUT writes the config file first.
   const configPath = defaultConfigPath()
   const settings = createSettingsStore(
-    {
-      claudeTimeoutMs: opts.claudeTimeoutMs ?? DEFAULT_CLAUDE_TIMEOUT_MS,
-      extraPluginDirs: opts.extraPluginDirs ?? [],
-    },
+    { claudeTimeoutMs: opts.claudeTimeoutMs ?? DEFAULT_CLAUDE_TIMEOUT_MS },
     (patch) => saveBridgeSettings(patch, configPath),
   )
 
@@ -76,8 +71,7 @@ export function createApp(opts: AppOptions) {
     '/api',
     libraryRoute({
       scan:
-        opts.libraryScan ??
-        (() => scanLibrary({ claudeHome: os.homedir(), extraPluginDirs: settings.get().extraPluginDirs })),
+        opts.libraryScan ?? (() => scanLibrary({ claudeHome: os.homedir() })),
     }),
   )
   app.route('/api', settingsRoute({ store: settings, port: opts.port, allowedOrigin: opts.allowed.origin }))

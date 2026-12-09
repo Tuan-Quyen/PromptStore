@@ -391,7 +391,7 @@ describe('missing Library references (LIB-AC17, AC32, E13)', () => {
   const feature = { type: 'command', plugin: 'technical-team', name: 'feature' } as const
   const gone = { type: 'skill', plugin: '', name: 'removed' } as const
   const gone2 = { type: 'mcp', plugin: '', name: 'old-server' } as const
-  const seed = () => db.addLibrary({ type: 'command', name: 'feature', plugin: 'technical-team', marketplace: 'mk' })
+  const seed = () => db.addLibrary({ type: 'command', name: 'feature', plugin: 'technical-team' })
 
   it('a card with one missing ref shows the badge; one with all refs present does not (AC17)', async () => {
     seed()
@@ -404,8 +404,7 @@ describe('missing Library references (LIB-AC17, AC32, E13)', () => {
     expect((await card('No refs')).queryByText(/missing/)).not.toBeInTheDocument()
   })
 
-  it('counts several missing refs, and an item marked "Not found on last sync" counts too (AC17)', async () => {
-    db.addLibrary({ type: 'skill', name: 'removed', missing: true })
+  it('counts several missing refs (AC17)', async () => {
     db.add({ id: 'a', title: 'Two', content: 'x', refs: [gone, gone2] })
     renderList()
     expect(await (await card('Two')).findByText('2 missing')).toBeInTheDocument()

@@ -1,89 +1,71 @@
-import { z } from 'zod'
-import type { ScanResponse, SkipScope } from '@shared/library'
+import type { LibraryItemDraft } from '@shared/library'
 import { deleteInChunks, type DeleteManyResult } from '@/lib/chunkedDelete'
 import { supabase } from '@/lib/supabase'
 import type { LibraryRow } from './model'
 
-const COLUMNS = 'id, type, plugin, marketplace, name, description, transport, details, missing, last_seen_at'
+const COLUMNS = 'id, type, plugin, name, description, transport'
+
+/** The identity of a row as the schema defines it (`library_items_identity_key`, supabase/migrations/0002). */
+const IDENTITY = 'user_id,marketplace,plugin,type,name'
+
+/** The columns of a draft, field by field: nothing else reaches the table, and `user_id` is the DB default (`auth.uid()`). */
+const fields = (d: LibraryItemDraft) => ({
+  type: d.type,
+  plugin: d.plugin,
+  name: d.name,
+  description: d.description,
+  transport: d.transport,
+})
+
+/** A new row: `marketplace = ''`, so its identity is the `refKey` (type + plugin + name). */
+const newRow = (d: LibraryItemDraft) => ({ ...fields(d), marketplace: '' })
 
 /**
- * Every Library row of the signed-in admin. No user filter on purpose: RLS scopes the table (LIB-AC27), and a
- * client-side `user_id` could only ever narrow it. Unsorted; ordering is `buildLibraryView`.
+ * Every Library row of the signed-in admin. No user filter on purpose: RLS scopes the table, and a client-side
+ * `user_id` could only ever narrow it. Rows of type `plugin` (legacy rows) are skipped. Unsorted;
+ * ordering is `buildLibraryView`.
  */
 export async function list(): Promise<LibraryRow[]> {
-  const { data, error } = await supabase.from('library_items').select(COLUMNS)
+  const { data, error } = await supabase.from('library_items').select(COLUMNS).neq('type', 'plugin')
   if (error) throw error
   return (data ?? []) as LibraryRow[]
 }
 
-const syncResultSchema = z.object({ upserted: z.number().int(), marked_missing: z.number().int() })
-export type SyncResult = { upserted: number; markedMissing: number }
-
 /**
- * Scopes a skipped source leaves unread (LIB-E22), once each; `none` protects nothing, so it is not sent.
- * `synced_plugins` is not a DB keep kind (sync_library rejects it); every synced plugin has a marketplace, so its
- * rows are protected by `installed_plugins` (marketplace <> '') and that is what is sent (LSYN-AC4).
+ * Imports items in ONE statement (`insert ... on conflict do nothing` on the identity columns): atomic, an item
+ * that is already there is skipped, never updated. Resolves with the rows actually inserted, so the caller can
+ * report "Imported n items" from `.length`.
  */
-export function keepScopes(skipped: ScanResponse['skipped']): SkipScope[] {
-  const seen = new Map<string, SkipScope>()
-  for (const { scope: raw } of skipped) {
-    const scope: SkipScope = raw.kind === 'synced_plugins' ? { kind: 'installed_plugins' } : raw
-    if (scope.kind !== 'none') seen.set(JSON.stringify(scope), scope)
-  }
-  return [...seen.values()]
+export async function importItems(drafts: readonly LibraryItemDraft[]): Promise<LibraryRow[]> {
+  if (drafts.length === 0) return []
+  const { data, error } = await supabase
+    .from('library_items')
+    .upsert(drafts.map(newRow), { onConflict: IDENTITY, ignoreDuplicates: true })
+    .select(COLUMNS)
+  if (error) throw error
+  return (data ?? []) as LibraryRow[]
 }
 
 /**
- * Saves one scan through RPC `sync_library` (one transaction): upserts every item (LIB-AC5, no duplicates) and,
- * only when the scan was complete (`truncated` is false), marks rows absent from it as missing (LIB-AC6) except
- * those a skipped source protects (`keep`, LIB-E22). Items are projected field by field, so nothing but the
- * scanned metadata is sent; `user_id` is never sent (the DB uses `auth.uid()`). Throws the PostgREST error as is.
+ * Saves items as a merge in ONE statement (`insert ... on conflict do update` on the identity columns, no
+ * ignoreDuplicates): a new item is inserted, an existing one gets the sent columns, its `id` kept so prompt refs
+ * keep working. The caller never sends a null description for an item that has one (`classify`). Atomic;
+ * resolves with every row written. `user_id` is the DB default.
  */
-export async function syncLibrary(scan: ScanResponse): Promise<SyncResult> {
-  const items = scan.items.map((item) => ({
-    type: item.type,
-    marketplace: item.marketplace,
-    plugin: item.plugin,
-    name: item.name,
-    description: item.description,
-    transport: item.transport,
-    details: item.details,
-  }))
-  const { data, error } = await supabase.rpc('sync_library', {
-    items,
-    mark_missing: !scan.truncated,
-    keep: keepScopes(scan.skipped),
-  })
+export async function saveItems(drafts: readonly LibraryItemDraft[]): Promise<LibraryRow[]> {
+  if (drafts.length === 0) return []
+  const { data, error } = await supabase.from('library_items').upsert(drafts.map(newRow), { onConflict: IDENTITY }).select(COLUMNS)
   if (error) throw error
-  const parsed = syncResultSchema.safeParse(data)
-  if (!parsed.success) throw new Error('Unexpected sync response')
-  return { upserted: parsed.data.upserted, markedMissing: parsed.data.marked_missing }
+  return (data ?? []) as LibraryRow[]
 }
 
 export type RemoveItemsResult = DeleteManyResult
 
-/** The ids of a picked plugin's children, by plugin id. A plugin is only deleted once all of them are. */
-export type PluginChildren = Readonly<Record<string, readonly string[]>>
-
-const deleteRows = (ids: string[]) =>
-  deleteInChunks(
+/** Deletes Library rows by id in chunks (see `deleteInChunks`). RLS scopes the table to the owner; no transaction. */
+export function removeItems(ids: string[]): Promise<RemoveItemsResult> {
+  return deleteInChunks(
     ids,
     (chunk) => supabase.from('library_items').delete().in('id', chunk).select('id'),
     (missing) => supabase.from('library_items').select('id').in('id', missing),
   )
-
-/**
- * Deletes Library rows by id in chunks (UISET-AC2, see `deleteInChunks`). RLS scopes the table to the owner. There
- * is no transaction, so a plugin row (a key of `plugins`) goes last and only when every one of its children was
- * deleted, never leaving children without their plugin; otherwise it stays and is `failed` (UISET F12).
- */
-export async function removeItems(ids: string[], plugins: PluginChildren = {}): Promise<RemoveItemsResult> {
-  const asked = new Set(ids)
-  const parents = ids.filter((id) => id in plugins)
-  const first = await deleteRows(ids.filter((id) => !(id in plugins)))
-  const done = new Set(first.deleted)
-  const ready = parents.filter((id) => plugins[id]!.every((child) => asked.has(child) && done.has(child)))
-  const second = await deleteRows(ready)
-  const blocked = parents.filter((id) => !ready.includes(id))
-  return { deleted: [...first.deleted, ...second.deleted], failed: [...first.failed, ...second.failed, ...blocked] }
 }

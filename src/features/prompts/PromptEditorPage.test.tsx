@@ -608,13 +608,12 @@ describe('copy (PROM-AC14, D18)', () => {
 })
 
 describe('Library references (LIB-AC13-AC18, AC32, E9, E10, E13)', () => {
-  const TT = { plugin: 'technical-team', marketplace: 'mk' }
+  const TT = { plugin: 'technical-team' }
   const feature = { type: 'command', plugin: 'technical-team', name: 'feature' } as const
   const review = { type: 'skill', plugin: 'technical-team', name: 'review' } as const
   const github = { type: 'mcp', plugin: '', name: 'github' } as const
 
   function seedLibrary() {
-    db.addLibrary({ type: 'plugin', name: 'technical-team', ...TT })
     db.addLibrary({ type: 'command', name: 'feature', description: 'Run a feature', ...TT })
     db.addLibrary({ type: 'skill', name: 'review', description: 'Review code', ...TT })
     db.addLibrary({ type: 'skill', name: 'sql-review', description: 'Review SQL' })
@@ -777,9 +776,9 @@ describe('Library references (LIB-AC13-AC18, AC32, E9, E10, E13)', () => {
     expect(await navigator.clipboard.readText()).toBe('Run /technical-team:feature and /gone:thing')
   })
 
-  it('an item marked "Not found on last sync" counts as missing; two are counted in the toast (AC17)', async () => {
+  it('a ref with no matching item is missing; two are counted in the toast (AC17)', async () => {
     const user = userEvent.setup()
-    db.library.find((r) => r.name === 'github')!.missing = true
+    db.library.splice(db.library.findIndex((r) => r.name === 'github'), 1)
     addPrompt({ content: 'x', refs: [github, { type: 'skill', plugin: '', name: 'removed' }, review] })
     renderEditor([`/prompts/${ID}`])
     await editHeading()
@@ -858,15 +857,15 @@ describe('Library references (LIB-AC13-AC18, AC32, E9, E10, E13)', () => {
     expect(chips()).toHaveLength(0)
   })
 
-  it('an item that is missing in the Library cannot be inserted (E10)', async () => {
+  it('an item the Library does not hold is not offered for insert (LMAN-AC23)', async () => {
     const user = userEvent.setup()
-    db.addLibrary({ type: 'skill', name: 'old-skill', description: 'Gone', missing: true })
     addPrompt({ content: 'x' })
     renderEditor([`/prompts/${ID}`])
     await editHeading()
     await user.click(screen.getByRole('button', { name: 'Insert from Library' }))
     await user.type(await screen.findByLabelText('Search Library items'), 'old-skill')
-    expect(await screen.findByRole('option', { name: /old-skill/ })).toHaveAttribute('aria-disabled', 'true')
+    expect(await screen.findByText('No items match "old-skill"')).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: /old-skill/ })).not.toBeInTheDocument()
     await user.keyboard('{Enter}')
     expect(area()).toHaveValue('x')
   })

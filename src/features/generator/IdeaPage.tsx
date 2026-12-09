@@ -121,11 +121,11 @@ export function IdeaPage() {
               {library.isPending && <span className="text-sm text-muted-foreground">Loading Library…</span>}
               {library.isSuccess && library.data.length === 0 && (
                 <span className="text-sm text-muted-foreground">
-                  Nothing synced yet.{' '}
+                  The Library is empty.{' '}
                   <Link to="/library" className="underline">
                     Open Library
                   </Link>{' '}
-                  to sync.
+                  to add items.
                 </span>
               )}
             </div>

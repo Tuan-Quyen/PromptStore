@@ -1,40 +1,31 @@
-import { refKey, referenceText, type LibraryType, type PromptRef, type Transport } from '@shared/library'
-import { BridgeError } from '@/lib/bridge'
+import type { Built } from '@shared/libraryFiles'
+import { LIBRARY_MAX_ITEMS, refKey, referenceText, type LibraryItemDraft, type PromptRef, type Transport } from '@shared/library'
 
-/** A `library_items` row as the browser reads it (RLS scopes it to the signed-in admin, LIB-AC27). */
+/** A `library_items` row as the browser reads it (RLS scopes it to the signed-in admin). */
 export type LibraryRow = {
   id: string
-  type: LibraryType
-  /** '' = none. A plugin row has `plugin = name`; its children carry the same `plugin` and `marketplace`. */
+  type: LibraryItemDraft['type']
+  /** '' = none. A command always has one. */
   plugin: string
-  /** '' = none. */
-  marketplace: string
   name: string
   description: string | null
   transport: Transport | null
-  details: Record<string, unknown>
-  /** True after a Sync that read the item's source successfully and did not find the item (LIB-AC6). */
-  missing: boolean
-  last_seen_at: string
 }
 
-// --- Reference status (LIB-AC17, LIB-AC32) ---------------------------------------------------------
+// --- Reference status (LMAN-AC22) -----------------------------------------------------------------
 
-/** `unknown` until the Library list has loaded: no missing badge, no chip warning, plain "Copied" toast (LIB-E13). */
+/** `unknown` until the Library list has loaded: no missing badge, no chip warning, plain "Copied" toast. */
 export type RefStatus = 'unknown' | 'present' | 'missing'
 
 /**
  * `library` is the loaded list, or `undefined` while it loads or after a load that failed (then nothing is known).
- * `missing` only when the list is loaded and holds no row of that identity (type + plugin + name; marketplace is
- * not part of a ref, LIB-E6) with `missing = false`. A removed or "Not found on last sync" item is missing (AC17).
+ * `present` iff some row has the ref's `refKey` (type + plugin + name); any other state of a loaded list is `missing`.
+ * Columns an old row may still carry (`missing`, `marketplace`) are not read.
  */
 export function refStatus(ref: PromptRef, library: readonly LibraryRow[] | undefined): RefStatus {
   if (!library) return 'unknown'
   const key = refKey(ref)
-  const present = library.some(
-    (row) => !row.missing && row.type !== 'plugin' && refKey({ type: row.type, plugin: row.plugin, name: row.name }) === key,
-  )
-  return present ? 'present' : 'missing'
+  return library.some((row) => refKey(row) === key) ? 'present' : 'missing'
 }
 
 /** How many refs are missing; 0 while the status is unknown. */
@@ -48,25 +39,19 @@ export function copiedMessage(missing: number): string {
   return missing === 1 ? 'Copied. 1 referenced item is missing' : `Copied. ${missing} referenced items are missing`
 }
 
-// --- List view: sections, search (LIB-AC10) --------------------------------------------------------
-
-export type PluginGroup = { plugin: LibraryRow; children: LibraryRow[] }
+// --- List view: three flat sections, search -------------------------------------------------------
 
 export type LibraryView = {
-  /** Standalone skills. */
+  commands: LibraryRow[]
   skills: LibraryRow[]
-  plugins: PluginGroup[]
-  /** Standalone MCP servers (from `~/.claude.json`). */
+  /** MCP servers. */
   connectors: LibraryRow[]
-  /** Rows whose own name or description matched (all rows for an empty query). */
+  /** Rows whose name or description matched (all rows for an empty query). */
   matches: number
 }
 
-const TYPE_ORDER: Record<LibraryType, number> = { plugin: 0, command: 1, skill: 2, mcp: 3 }
-
 const byName = (a: LibraryRow, b: LibraryRow) =>
-  a.name.localeCompare(b.name) || a.marketplace.localeCompare(b.marketplace) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
-const byTypeThenName = (a: LibraryRow, b: LibraryRow) => TYPE_ORDER[a.type] - TYPE_ORDER[b.type] || byName(a, b)
+  a.name.localeCompare(b.name) || a.plugin.localeCompare(b.plugin) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
 
 function matcher(query: string): (row: LibraryRow) => boolean {
   const q = query.trim().toLowerCase()
@@ -74,64 +59,104 @@ function matcher(query: string): (row: LibraryRow) => boolean {
   return (row) => row.name.toLowerCase().includes(q) || (row.description ?? '').toLowerCase().includes(q)
 }
 
-const groupKey = (row: Pick<LibraryRow, 'marketplace' | 'plugin'>) => `${row.marketplace}|${row.plugin}`
+export type TypeFilter = 'all' | 'command' | 'skill' | 'mcp'
+
+export type LibraryFilters = {
+  /** One type's section only; default 'all'. */
+  type?: TypeFilter
+  /** Keep rows of any of these plugins (OR); none = no plugin filter. */
+  plugins?: readonly string[]
+}
 
 /**
- * Skills (n), Plugins (n), Connectors (n) for the list pane. Search is case-insensitive on name + description;
- * a plugin stays if it or any child matches, and only matching children are kept under it. A child whose plugin
- * row is absent (a scan never produces one) is shown with the standalone skills or connectors; an orphan command
- * has no section and is not shown.
+ * Commands, Skills, Connectors for the list pane, each sorted by name. Search is case-insensitive on name +
+ * description; `filters` narrow it further (type AND plugin, LMAN-AC47/48). The plugin is a field of a row, not a
+ * section; a row of any other type (a legacy `plugin` row) is in none.
  */
-export function buildLibraryView(rows: readonly LibraryRow[], query = ''): LibraryView {
+export function buildLibraryView(rows: readonly LibraryRow[], query = '', filters: LibraryFilters = {}): LibraryView {
   const matches = matcher(query)
-  const groups = new Map<string, PluginGroup>()
-  for (const row of rows) if (row.type === 'plugin') groups.set(groupKey(row), { plugin: row, children: [] })
-
-  const skills: LibraryRow[] = []
-  const connectors: LibraryRow[] = []
-  for (const row of rows) {
-    if (row.type === 'plugin') continue
-    const parent = row.plugin ? groups.get(groupKey(row)) : undefined
-    if (parent) parent.children.push(row)
-    else if (row.type === 'skill') skills.push(row)
-    else if (row.type === 'mcp') connectors.push(row)
-  }
-
-  const plugins: PluginGroup[] = []
-  let count = 0
-  for (const group of groups.values()) {
-    const children = group.children.filter(matches)
-    const selfMatch = matches(group.plugin)
-    if (!selfMatch && children.length === 0) continue
-    count += children.length + (selfMatch ? 1 : 0)
-    plugins.push({ plugin: group.plugin, children: children.sort(byTypeThenName) })
-  }
-  plugins.sort((a, b) => byName(a.plugin, b.plugin))
-
-  const keptSkills = skills.filter(matches).sort(byName)
-  const keptConnectors = connectors.filter(matches).sort(byName)
-  count += keptSkills.length + keptConnectors.length
-  return { skills: keptSkills, plugins, connectors: keptConnectors, matches: count }
+  const { type = 'all', plugins = [] } = filters
+  const kept = rows.filter((row) => matches(row) && (plugins.length === 0 || plugins.includes(row.plugin)))
+  const of = (t: LibraryRow['type']) => (type === 'all' || type === t ? kept.filter((row) => row.type === t).sort(byName) : [])
+  const view = { commands: of('command'), skills: of('skill'), connectors: of('mcp') }
+  return { ...view, matches: view.commands.length + view.skills.length + view.connectors.length }
 }
 
-/** The commands, skills and servers that belong to a plugin row (removed with it, LIB-AC28). */
-export function childrenOf(plugin: Pick<LibraryRow, 'marketplace' | 'plugin'>, rows: readonly LibraryRow[]): LibraryRow[] {
-  const key = groupKey(plugin)
-  return rows.filter((row) => row.type !== 'plugin' && row.plugin !== '' && groupKey(row) === key)
+/** Every distinct non-empty plugin with its row count, sorted. Counts cover the whole Library, not the search or filters, so chips do not jump while filtering. */
+export function pluginCounts(rows: readonly LibraryRow[]): { plugin: string; count: number }[] {
+  const counts = new Map<string, number>()
+  for (const row of rows) if (row.plugin) counts.set(row.plugin, (counts.get(row.plugin) ?? 0) + 1)
+  return [...counts].map(([plugin, count]) => ({ plugin, count })).sort((a, b) => a.plugin.localeCompare(b.plugin))
 }
 
-/** Newest `last_seen_at` of any row, or null for an empty Library ("Never synced"). */
-export function lastSyncedAt(rows: readonly LibraryRow[]): string | null {
-  let best: string | null = null
-  let bestTime = -Infinity
-  for (const row of rows) {
-    const time = Date.parse(row.last_seen_at)
-    if (Number.isFinite(time) && time > bestTime) {
-      best = row.last_seen_at
-      bestTime = time
+// --- The 500 cap (LMAN-AC7, LMAN-AC17) ---------------------------------------------------------------
+
+/** The Library has no room for what was asked; `slots` = how many more items fit. */
+export class LibraryFullError extends Error {
+  readonly slots: number
+  constructor(slots: number) {
+    super(slots <= 0 ? `The Library holds up to ${LIBRARY_MAX_ITEMS} items` : `Only ${slots} more ${slots === 1 ? 'item fits' : 'items fit'}`)
+    this.name = 'LibraryFullError'
+    this.slots = Math.max(0, slots)
+  }
+}
+
+/** Throws `LibraryFullError` unless `adding` more items fit beside the `have` that exist. The table has no cap of its own. */
+export function checkRoom(have: number, adding: number): void {
+  const slots = LIBRARY_MAX_ITEMS - have
+  if (adding > slots) throw new LibraryFullError(slots)
+}
+
+// --- Preview: New / Update / Unchanged / Invalid (LMAN-AC30, AC34, E1) -----------------------------------
+
+/** One preview row. `update` carries the id of the row it refreshes; `item` is what gets saved. */
+export type Classified =
+  | { status: 'new' | 'unchanged'; item: LibraryItemDraft; note: string | null }
+  | { status: 'update'; id: string; item: LibraryItemDraft; note: string | null }
+  | { status: 'invalid'; name: string; reason: string }
+
+/**
+ * Each candidate against the loaded rows; identity = `refKey` (type + plugin + name). Update = a non-empty new
+ * description that differs, or another transport. A null or empty incoming description or transport never overwrites a
+ * stored one. A repeated `refKey` keeps the first and shows the rest as Invalid. Order kept.
+ */
+export function classify(candidates: readonly Built[], rows: readonly LibraryRow[]): Classified[] {
+  const byKey = new Map(rows.map((row) => [refKey(row), row]))
+  const seen = new Set<string>()
+  const out: Classified[] = []
+  for (const c of candidates) {
+    if (!c.ok) {
+      out.push({ status: 'invalid', name: c.name, reason: c.reason })
+      continue
     }
+    const key = refKey(c.item)
+    if (seen.has(key)) {
+      out.push({ status: 'invalid', name: c.item.name, reason: 'Duplicate in this drop' })
+      continue
+    }
+    seen.add(key)
+    const existing = byKey.get(key)
+    if (!existing) {
+      out.push({ status: 'new', item: c.item, note: c.note })
+      continue
+    }
+    const incoming = c.item.description || null
+    const descriptionChanged = incoming !== null && incoming !== existing.description
+    const transport = c.item.transport ?? existing.transport
+    if (!descriptionChanged && transport === existing.transport) {
+      out.push({ status: 'unchanged', item: c.item, note: c.note })
+      continue
+    }
+    const item = { ...c.item, description: incoming ?? existing.description, transport }
+    out.push({ status: 'update', id: existing.id, item, note: c.note })
   }
-  return best
+  return out
+}
+
+/** How many of the drafts are not in the list yet: only those take a slot under the 500 cap. */
+export function countNew(drafts: readonly LibraryItemDraft[], rows: readonly LibraryRow[]): number {
+  const have = new Set(rows.map(refKey))
+  return drafts.filter((d) => !have.has(refKey(d))).length
 }
 
 // --- Used references (rule for the Generator save, LIB-AC23 / AC24) --------------------------------------
@@ -162,36 +187,4 @@ export function usedRefs<T extends PromptRef>(content: string, items: readonly T
     }
     return false
   })
-}
-
-// --- Sync errors (LIB-AC8, LIB-E14) ----------------------------------------------------------------
-
-/** The scan worked but saving it to Supabase failed; the RPC is one transaction, so the Library is unchanged. */
-export class LibrarySaveError extends Error {
-  constructor(cause: unknown) {
-    super("Couldn't save the sync", { cause })
-    this.name = 'LibrarySaveError'
-  }
-}
-
-export type SyncErrorCopy = { title: string; description: string | null }
-
-/** Alert / toast text for a failed Sync. */
-export function syncErrorCopy(error: unknown): SyncErrorCopy {
-  if (error instanceof LibrarySaveError) {
-    return { title: "Couldn't save the sync. Sync again to finish.", description: null }
-  }
-  if (error instanceof BridgeError) {
-    if (error.code === 'unreachable') {
-      return { title: 'Bridge unreachable', description: 'Start it with npm run dev, then sync again.' }
-    }
-    if (error.code === 'claude_dir_not_found') {
-      return {
-        title: 'Claude Code folder not found',
-        description: 'Prompt Store reads ~/.claude. Check that Claude Code is installed, then sync again.',
-      }
-    }
-    return { title: "Couldn't read ~/.claude", description: error.message }
-  }
-  return { title: 'Sync failed', description: error instanceof Error ? error.message : null }
 }

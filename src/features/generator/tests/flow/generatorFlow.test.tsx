@@ -104,8 +104,7 @@ beforeEach(() => {
   sessions = createFakeSessionsDb()
   sessions.install()
   library = createFakeLibraryDb([
-    libraryRow({ type: 'plugin', name: 'technical-team', plugin: 'technical-team', marketplace: 'mk' }),
-    libraryRow({ type: 'command', name: 'feature', plugin: 'technical-team', marketplace: 'mk', description: 'Run the feature pipeline' }),
+    libraryRow({ type: 'command', name: 'feature', plugin: 'technical-team', description: 'Run the feature pipeline' }),
     libraryRow({ type: 'mcp', name: 'github' }),
   ])
   library.install()

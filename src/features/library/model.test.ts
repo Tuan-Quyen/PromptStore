@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import type { PromptRef } from '@shared/library'
+import type { LibraryItemDraft, PromptRef } from '@shared/library'
 import { referenceText } from '@shared/library'
-import { BridgeError } from '@/lib/bridge'
+import type { Built } from '@shared/libraryFiles'
 import {
-  LibrarySaveError,
+  LibraryFullError,
   buildLibraryView,
-  childrenOf,
+  checkRoom,
+  classify,
   copiedMessage,
+  pluginCounts,
+  countNew,
   countMissing,
-  lastSyncedAt,
   refStatus,
-  syncErrorCopy,
   usedRefs,
   type LibraryRow,
 } from './model'
@@ -18,27 +19,17 @@ import {
 let seq = 0
 function row(over: Partial<LibraryRow> & Pick<LibraryRow, 'type' | 'name'>): LibraryRow {
   seq += 1
-  return {
-    id: `id-${seq}`,
-    plugin: '',
-    marketplace: '',
-    description: null,
-    transport: null,
-    details: {},
-    missing: false,
-    last_seen_at: '2026-12-01T10:00:00Z',
-    ...over,
-  }
+  return { id: `id-${seq}`, plugin: '', description: null, transport: null, ...over }
 }
 
 const ref = (type: PromptRef['type'], name: string, plugin = ''): PromptRef => ({ type, plugin, name })
 
-describe('refStatus (LIB-AC17, LIB-AC32)', () => {
+describe('refStatus (LMAN-AC22)', () => {
   const library = [
-    row({ type: 'command', plugin: 'tt', marketplace: 'mk', name: 'feature' }),
-    row({ type: 'skill', name: 'gone', missing: true }),
+    row({ type: 'command', plugin: 'tt', name: 'feature' }),
     row({ type: 'mcp', name: 'github' }),
-    row({ type: 'plugin', plugin: 'tt', marketplace: 'mk', name: 'tt' }),
+    // An old row (before the manual list) may still carry these; they are not part of the type and never read.
+    { ...row({ type: 'skill', name: 'old' }), missing: true, marketplace: 'mk' } as LibraryRow,
   ]
 
   it('is unknown while the list is loading or failed to load (undefined): no false "missing"', () => {
@@ -46,15 +37,18 @@ describe('refStatus (LIB-AC17, LIB-AC32)', () => {
     expect(countMissing([ref('mcp', 'github'), ref('skill', 'zzz')], undefined)).toBe(0)
   })
 
-  it('is present for a present row of the same type + plugin + name; marketplace is not part of a ref (E6)', () => {
+  it('is present when a row has the ref\'s type + plugin + name (its refKey)', () => {
     expect(refStatus(ref('command', 'feature', 'tt'), library)).toBe('present')
     expect(refStatus(ref('mcp', 'github'), library)).toBe('present')
   })
 
-  it('is missing for a row marked "Not found on last sync", for a removed item, and when the Library is empty', () => {
-    expect(refStatus(ref('skill', 'gone'), library)).toBe('missing')
-    expect(refStatus(ref('skill', 'never-synced'), library)).toBe('missing')
+  it('is missing when no row has that refKey, and when the Library is empty', () => {
+    expect(refStatus(ref('skill', 'never-added'), library)).toBe('missing')
     expect(refStatus(ref('skill', 'x'), [])).toBe('missing')
+  })
+
+  it('ignores the `missing` and `marketplace` of an old row: it still counts as present', () => {
+    expect(refStatus(ref('skill', 'old'), library)).toBe('present')
   })
 
   it('matches on type and plugin too: same name, other type or plugin is another item', () => {
@@ -63,20 +57,14 @@ describe('refStatus (LIB-AC17, LIB-AC32)', () => {
     expect(refStatus(ref('command', 'feature', ''), library)).toBe('missing')
   })
 
-  it('a plugin row is never a reference target', () => {
-    expect(refStatus(ref('skill', 'tt', 'tt'), library)).toBe('missing')
-  })
-
-  it('a present row wins over a missing duplicate of the same identity (two marketplaces)', () => {
-    const two = [
-      row({ type: 'command', plugin: 'tt', marketplace: 'a', name: 'feature', missing: true }),
-      row({ type: 'command', plugin: 'tt', marketplace: 'b', name: 'feature' }),
-    ]
-    expect(refStatus(ref('command', 'feature', 'tt'), two)).toBe('present')
+  it('a ref resolves again once the item is added, with no edit to the prompt', () => {
+    const chip = ref('command', 'feature', 'technical-team')
+    expect(refStatus(chip, [])).toBe('missing')
+    expect(refStatus(chip, [row({ type: 'command', plugin: 'technical-team', name: 'feature' })])).toBe('present')
   })
 
   it('countMissing counts only the missing refs of a loaded list', () => {
-    const refs = [ref('mcp', 'github'), ref('skill', 'gone'), ref('skill', 'removed')]
+    const refs = [ref('mcp', 'github'), ref('skill', 'removed'), ref('skill', 'removed-too')]
     expect(countMissing(refs, library)).toBe(2)
     expect(countMissing([], library)).toBe(0)
   })
@@ -90,89 +78,58 @@ describe('copiedMessage (LIB-AC17, LIB-AC32)', () => {
   })
 })
 
-describe('buildLibraryView (LIB-AC10)', () => {
+describe('buildLibraryView (LMAN-AC1, three flat sections)', () => {
   const rows = [
     row({ type: 'skill', name: 'sql-review', description: 'Review SQL' }),
     row({ type: 'skill', name: 'pdf', description: 'Read PDFs' }),
-    row({ type: 'plugin', plugin: 'tt', marketplace: 'mk', name: 'tt', description: 'Team tools' }),
-    row({ type: 'skill', plugin: 'tt', marketplace: 'mk', name: 'review', description: 'Review code' }),
-    row({ type: 'command', plugin: 'tt', marketplace: 'mk', name: 'feature', description: 'Run a feature' }),
-    row({ type: 'mcp', plugin: 'tt', marketplace: 'mk', name: 'db', transport: 'stdio' }),
+    row({ type: 'command', plugin: 'tt', name: 'feature', description: 'Run a feature' }),
+    row({ type: 'command', plugin: 'tt', name: 'review', description: 'Review code' }),
     row({ type: 'mcp', name: 'github', transport: 'http' }),
   ]
 
-  it('2 skills, 1 plugin, 1 connector: three sections in order, children under their plugin', () => {
+  it('Commands, Skills and Connectors, each sorted by name; the plugin stays a field of the row', () => {
     const view = buildLibraryView(rows)
+    expect(view.commands.map((r) => r.name)).toEqual(['feature', 'review'])
+    expect(view.commands.every((r) => r.plugin === 'tt')).toBe(true)
     expect(view.skills.map((r) => r.name)).toEqual(['pdf', 'sql-review'])
-    expect(view.plugins).toHaveLength(1)
-    expect(view.plugins[0].plugin.name).toBe('tt')
-    expect(view.plugins[0].children.map((r) => `${r.type}:${r.name}`)).toEqual(['command:feature', 'skill:review', 'mcp:db'])
     expect(view.connectors.map((r) => r.name)).toEqual(['github'])
     expect(view.matches).toBe(rows.length)
+    expect(Object.keys(view).sort()).toEqual(['commands', 'connectors', 'matches', 'skills'])
   })
 
-  it('search "rev" is case-insensitive on name and description and keeps matching items and children', () => {
+  it('same name, different plugin: both stay, ordered by plugin then id', () => {
+    const view = buildLibraryView([
+      row({ type: 'command', plugin: 'b', name: 'go' }),
+      row({ type: 'command', plugin: 'a', name: 'go' }),
+    ])
+    expect(view.commands.map((r) => r.plugin)).toEqual(['a', 'b'])
+  })
+
+  it('search "rev" is case-insensitive on name and description', () => {
     for (const q of ['rev', 'REV', ' Rev ']) {
       const view = buildLibraryView(rows, q)
+      expect(view.commands.map((r) => r.name)).toEqual(['review'])
       expect(view.skills.map((r) => r.name)).toEqual(['sql-review'])
-      expect(view.plugins.map((g) => g.plugin.name)).toEqual(['tt'])
-      expect(view.plugins[0].children.map((r) => r.name)).toEqual(['review'])
       expect(view.connectors).toEqual([])
       expect(view.matches).toBe(2)
     }
   })
 
-  it('matches the description too', () => {
+  it('matches the description too, and no match leaves empty sections', () => {
     const view = buildLibraryView(rows, 'pdfs')
     expect(view.skills.map((r) => r.name)).toEqual(['pdf'])
     expect(view.matches).toBe(1)
+    expect(buildLibraryView(rows, 'zzz')).toEqual({ commands: [], skills: [], connectors: [], matches: 0 })
   })
 
-  it('a plugin that matches by itself stays, its non-matching children are hidden; no match drops it', () => {
-    const own = buildLibraryView(rows, 'team tools')
-    expect(own.plugins).toHaveLength(1)
-    expect(own.plugins[0].children).toEqual([])
-    expect(own.matches).toBe(1)
-    expect(buildLibraryView(rows, 'zzz')).toEqual({ skills: [], plugins: [], connectors: [], matches: 0 })
-  })
-
-  it('an empty or blank query shows everything', () => {
+  it('an empty or blank query shows everything; an empty Library has empty sections', () => {
     expect(buildLibraryView(rows, '   ').matches).toBe(rows.length)
+    expect(buildLibraryView([])).toEqual({ commands: [], skills: [], connectors: [], matches: 0 })
   })
 
-  it('an empty Library has empty sections', () => {
-    expect(buildLibraryView([])).toEqual({ skills: [], plugins: [], connectors: [], matches: 0 })
-  })
-
-  it('two plugins with one name in different marketplaces keep their own children (E6)', () => {
-    const two = [
-      row({ type: 'plugin', plugin: 'tt', marketplace: 'a', name: 'tt' }),
-      row({ type: 'command', plugin: 'tt', marketplace: 'a', name: 'one' }),
-      row({ type: 'plugin', plugin: 'tt', marketplace: 'b', name: 'tt' }),
-      row({ type: 'command', plugin: 'tt', marketplace: 'b', name: 'two' }),
-    ]
-    const view = buildLibraryView(two)
-    expect(view.plugins.map((g) => [g.plugin.marketplace, g.children.map((c) => c.name)])).toEqual([
-      ['a', ['one']],
-      ['b', ['two']],
-    ])
-  })
-
-  it('missing rows stay in the list (AC6: counts unchanged except the badge)', () => {
-    const view = buildLibraryView([row({ type: 'skill', name: 'old', missing: true })])
-    expect(view.skills).toHaveLength(1)
-  })
-
-  it('an orphan child falls back to its type section; an orphan command is not shown', () => {
-    const orphans = [
-      row({ type: 'skill', plugin: 'gone', marketplace: 'mk', name: 's' }),
-      row({ type: 'mcp', plugin: 'gone', marketplace: 'mk', name: 'm' }),
-      row({ type: 'command', plugin: 'gone', marketplace: 'mk', name: 'c' }),
-    ]
-    const view = buildLibraryView(orphans)
-    expect(view.skills.map((r) => r.name)).toEqual(['s'])
-    expect(view.connectors.map((r) => r.name)).toEqual(['m'])
-    expect(view.matches).toBe(2)
+  it('a legacy plugin row is in no section', () => {
+    const legacy = { ...row({ type: 'skill', name: 'tt' }), type: 'plugin' } as unknown as LibraryRow
+    expect(buildLibraryView([legacy]).matches).toBe(0)
   })
 
   it('does not change its input', () => {
@@ -182,27 +139,28 @@ describe('buildLibraryView (LIB-AC10)', () => {
   })
 })
 
-describe('childrenOf / lastSyncedAt', () => {
-  const tt = row({ type: 'plugin', plugin: 'tt', marketplace: 'mk', name: 'tt' })
-  const rows = [
-    tt,
-    row({ type: 'command', plugin: 'tt', marketplace: 'mk', name: 'feature' }),
-    row({ type: 'skill', plugin: 'tt', marketplace: 'other', name: 'elsewhere' }),
-    row({ type: 'skill', name: 'standalone' }),
-  ]
-
-  it('children are the non-plugin rows of the same marketplace + plugin', () => {
-    expect(childrenOf(tt, rows).map((r) => r.name)).toEqual(['feature'])
+describe('checkRoom (LMAN-AC7, LMAN-AC17: the 500 cap)', () => {
+  it('lets an add or an import through while it fits, up to exactly 500', () => {
+    expect(() => checkRoom(0, 1)).not.toThrow()
+    expect(() => checkRoom(499, 1)).not.toThrow()
+    expect(() => checkRoom(480, 20)).not.toThrow()
   })
 
-  it('lastSyncedAt is the newest last_seen_at, null for an empty Library', () => {
-    expect(lastSyncedAt([])).toBeNull()
-    const dated = [
-      row({ type: 'skill', name: 'a', last_seen_at: '2026-12-01T10:00:00Z' }),
-      row({ type: 'skill', name: 'b', last_seen_at: '2026-12-02T09:00:00Z' }),
-      row({ type: 'skill', name: 'c', last_seen_at: 'not a date' }),
-    ]
-    expect(lastSyncedAt(dated)).toBe('2026-12-02T09:00:00Z')
+  it('refuses a 501st item with the cap message', () => {
+    expect.assertions(4)
+    try {
+      checkRoom(500, 1)
+    } catch (error) {
+      expect(error).toBeInstanceOf(LibraryFullError)
+      expect((error as LibraryFullError).message).toBe('The Library holds up to 500 items')
+      expect((error as LibraryFullError).slots).toBe(0)
+    }
+    expect(() => checkRoom(612, 1)).toThrow('The Library holds up to 500 items')
+  })
+
+  it('refuses an import that does not fit as a whole and says how many slots remain', () => {
+    expect(() => checkRoom(480, 30)).toThrow('Only 20 more items fit')
+    expect(() => checkRoom(499, 2)).toThrow('Only 1 more item fits')
   })
 })
 
@@ -267,36 +225,108 @@ describe('usedRefs (design S9, S14)', () => {
   })
 })
 
-describe('syncErrorCopy (LIB-AC8, LIB-E14)', () => {
-  it('bridge down', () => {
-    expect(syncErrorCopy(new BridgeError('unreachable', 0, 'x'))).toEqual({
-      title: 'Bridge unreachable',
-      description: 'Start it with npm run dev, then sync again.',
-    })
+describe('classify (LMAN-AC30, AC34, E1: merge by type + plugin + name)', () => {
+  const ok = (over: Partial<LibraryItemDraft> = {}, note: string | null = null): Built => ({
+    ok: true,
+    note,
+    item: { type: 'skill', plugin: '', name: 'pdf', description: 'Read PDFs', transport: null, ...over },
   })
 
-  it('~/.claude absent', () => {
-    expect(syncErrorCopy(new BridgeError('claude_dir_not_found', 404, 'x'))).toEqual({
-      title: 'Claude Code folder not found',
-      description: 'Prompt Store reads ~/.claude. Check that Claude Code is installed, then sync again.',
-    })
+  it('no row with the refKey is New', () => {
+    const [c] = classify([ok()], [row({ type: 'skill', name: 'other' })])
+    expect(c).toMatchObject({ status: 'new', item: { name: 'pdf' } })
   })
 
-  it('other bridge errors show the bridge message', () => {
-    expect(syncErrorCopy(new BridgeError('forbidden', 403, 'Forbidden'))).toEqual({
-      title: "Couldn't read ~/.claude",
-      description: 'Forbidden',
-    })
+  it('the same name under another plugin or type is a different item: New', () => {
+    const rows = [row({ type: 'skill', name: 'pdf', plugin: 'p' }), row({ type: 'command', name: 'pdf', plugin: 'q' })]
+    expect(classify([ok()], rows)[0].status).toBe('new')
   })
 
-  it('a failed save asks for another Sync (E14)', () => {
-    const copy = syncErrorCopy(new LibrarySaveError(new Error('boom')))
-    expect(copy.title).toBe("Couldn't save the sync. Sync again to finish.")
-    expect(new LibrarySaveError('c').cause).toBe('c')
+  it('a changed non-null description is an Update and carries the row id', () => {
+    const existing = row({ type: 'skill', name: 'pdf', description: 'Old' })
+    expect(classify([ok()], [existing])[0]).toMatchObject({ status: 'update', id: existing.id, item: { description: 'Read PDFs' } })
   })
 
-  it('anything else is a generic failure', () => {
-    expect(syncErrorCopy(new Error('weird'))).toEqual({ title: 'Sync failed', description: 'weird' })
-    expect(syncErrorCopy('nope')).toEqual({ title: 'Sync failed', description: null })
+  it('the same description is Unchanged', () => {
+    expect(classify([ok()], [row({ type: 'skill', name: 'pdf', description: 'Read PDFs' })])[0].status).toBe('unchanged')
+  })
+
+  it('a null or empty incoming description never overwrites a stored one: Unchanged', () => {
+    const rows = [row({ type: 'skill', name: 'pdf', description: 'Kept' })]
+    expect(classify([ok({ description: null })], rows)[0].status).toBe('unchanged')
+    expect(classify([ok({ description: '' })], rows)[0].status).toBe('unchanged')
+  })
+
+  it('a null incoming description on an existing null one is Unchanged', () => {
+    expect(classify([ok({ description: null })], [row({ type: 'skill', name: 'pdf' })])[0].status).toBe('unchanged')
+  })
+
+  it('a changed transport is an Update that still sends the stored description, never null', () => {
+    const existing = row({ type: 'mcp', name: 'gh', description: 'Kept', transport: 'stdio' })
+    const [c] = classify([ok({ type: 'mcp', name: 'gh', description: null, transport: 'http' })], [existing])
+    expect(c).toMatchObject({ status: 'update', item: { description: 'Kept', transport: 'http' } })
+  })
+
+  it('an invalid candidate is Invalid with its name and reason, whatever the Library holds', () => {
+    const [c] = classify([{ ok: false, name: 'Bad Name', reason: "Name isn't valid" }], [])
+    expect(c).toEqual({ status: 'invalid', name: 'Bad Name', reason: "Name isn't valid" })
+  })
+
+  it('keeps the first of two candidates with the same refKey and shows the other as Invalid', () => {
+    const out = classify([ok({ description: 'first' }, 'cut'), ok({ description: 'second' })], [])
+    expect(out).toHaveLength(2)
+    expect(out[0]).toMatchObject({ status: 'new', note: 'cut', item: { description: 'first' } })
+    expect(out[1]).toEqual({ status: 'invalid', name: 'pdf', reason: 'Duplicate in this drop' })
+  })
+
+  it('an Update whose incoming transport is null keeps the stored transport', () => {
+    const existing = row({ type: 'mcp', name: 'gh', description: 'Old', transport: 'sse' })
+    const [c] = classify([ok({ type: 'mcp', name: 'gh', description: 'New', transport: null })], [existing])
+    expect(c).toMatchObject({ status: 'update', item: { description: 'New', transport: 'sse' } })
+  })
+
+  it('a null incoming transport with nothing else changed is Unchanged', () => {
+    const existing = row({ type: 'mcp', name: 'gh', description: 'Same', transport: 'sse' })
+    expect(classify([ok({ type: 'mcp', name: 'gh', description: 'Same', transport: null })], [existing])[0].status).toBe('unchanged')
+  })
+
+  it('keeps the candidates order', () => {
+    const out = classify([ok({ name: 'b' }), { ok: false, name: 'x', reason: 'r' }, ok({ name: 'a' })], [])
+    expect(out.map((c) => c.status)).toEqual(['new', 'invalid', 'new'])
+  })
+})
+
+describe('countNew (updates take no slot)', () => {
+  it('counts only drafts whose refKey is not in the list', () => {
+    const rows = [row({ type: 'skill', name: 'a' })]
+    const d = (name: string): LibraryItemDraft => ({ type: 'skill', plugin: '', name, description: null, transport: null })
+    expect(countNew([d('a'), d('b'), d('c')], rows)).toBe(2)
+    expect(countNew([d('a')], rows)).toBe(0)
+  })
+})
+
+describe('buildLibraryView filters and pluginCounts (LMAN-AC47, AC48)', () => {
+  const rows = [
+    row({ type: 'command', name: 'run', plugin: 'alpha' }),
+    row({ type: 'skill', name: 'lint', plugin: 'alpha' }),
+    row({ type: 'skill', name: 'fmt', plugin: 'beta' }),
+    row({ type: 'skill', name: 'pdf' }),
+    row({ type: 'mcp', name: 'gh', plugin: 'beta' }),
+  ]
+  it('type keeps one section; "all" keeps three', () => {
+    const v = buildLibraryView(rows, '', { type: 'skill' })
+    expect([v.commands.length, v.skills.length, v.connectors.length, v.matches]).toEqual([0, 3, 0, 3])
+    expect(buildLibraryView(rows, '', { type: 'all' }).matches).toBe(5)
+  })
+  it('plugins is an OR filter; empty = none; combines with type and search', () => {
+    expect(buildLibraryView(rows, '', { plugins: ['alpha'] }).matches).toBe(2)
+    expect(buildLibraryView(rows, '', { plugins: ['alpha', 'beta'] }).matches).toBe(4)
+    expect(buildLibraryView(rows, '', { plugins: [] }).matches).toBe(5)
+    expect(buildLibraryView(rows, 'fmt', { type: 'skill', plugins: ['beta'] }).matches).toBe(1)
+    expect(buildLibraryView(rows, 'fmt', { plugins: ['alpha'] }).matches).toBe(0)
+  })
+  it('pluginCounts lists distinct non-empty plugins sorted, counted over the whole Library', () => {
+    expect(pluginCounts(rows)).toEqual([{ plugin: 'alpha', count: 2 }, { plugin: 'beta', count: 2 }])
+    expect(pluginCounts([row({ type: 'skill', name: 'x' })])).toEqual([])
   })
 })

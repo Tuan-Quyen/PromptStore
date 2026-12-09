@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -9,30 +9,24 @@ import { LibraryPicker } from './LibraryPicker'
 import type { LibraryRow } from './model'
 
 // Patched at the Supabase boundary (`./api`); the real hook, model and cmdk run.
-vi.mock('./api', () => ({ list: vi.fn(), syncLibrary: vi.fn() }))
+vi.mock('./api', () => ({ list: vi.fn() }))
 const listMock = vi.mocked(list)
 
 let n = 0
 const row = (over: Partial<LibraryRow> & Pick<LibraryRow, 'type' | 'name'>): LibraryRow => ({
   id: `id-${n++}`,
   plugin: '',
-  marketplace: '',
   description: null,
   transport: null,
-  details: {},
-  missing: false,
-  last_seen_at: '2026-12-02T10:00:00Z',
   ...over,
 })
-const tt = { plugin: 'technical-team', marketplace: 'mk' }
+const tt = { plugin: 'technical-team' }
 
 const library = (): LibraryRow[] => [
-  row({ type: 'plugin', name: 'technical-team', ...tt, description: 'Team plugin' }),
   row({ type: 'command', name: 'feature', ...tt, description: 'Run the feature pipeline' }),
   row({ type: 'skill', name: 'review', ...tt, description: 'Review code' }),
   row({ type: 'skill', name: 'sql-review', description: 'Review SQL' }),
   row({ type: 'mcp', name: 'github', description: 'GitHub server' }),
-  row({ type: 'skill', name: 'old-skill', description: 'Gone', missing: true }),
 ]
 
 function wrap(children: React.ReactNode, client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
@@ -67,10 +61,8 @@ describe('LibraryPicker single (LIB-AC13-AC15)', () => {
     renderSingle()
     expect(await screen.findByRole('dialog', { name: 'Insert from Library' })).toBeInTheDocument()
     expect(await screen.findByLabelText('Search Library items')).toHaveFocus()
-    expect(screen.getByText('technical-team plugin')).toBeInTheDocument()
-    expect(screen.getByText('Skills')).toBeInTheDocument()
-    expect(screen.getByText('MCP connectors')).toBeInTheDocument()
-    expect(screen.queryByRole('option', { name: /Team plugin/ })).not.toBeInTheDocument()
+    for (const heading of ['Commands', 'Skills', 'Connectors']) expect(screen.getByText(heading)).toBeInTheDocument()
+    expect(screen.queryByText(/plugin$/)).not.toBeInTheDocument()
   })
 
   it.each([
@@ -136,13 +128,13 @@ describe('LibraryPicker single (LIB-AC13-AC15)', () => {
     expect(await screen.findByText('No items match "zzzq"')).toBeInTheDocument()
   })
 
-  it('a missing item is listed, disabled, and cannot be picked (E10)', async () => {
+  it('lists only existing items: no "Not found" text, every option can be picked (LMAN-AC23)', async () => {
     const { onPick } = renderSingle()
-    const option = await screen.findByRole('option', { name: /old-skill/ })
-    expect(option).toHaveAttribute('aria-disabled', 'true')
-    expect(within(option).getByText('Not found on last sync')).toBeInTheDocument()
-    await userEvent.click(option)
-    expect(onPick).not.toHaveBeenCalled()
+    await screen.findByRole('option', { name: /github/ })
+    expect(screen.queryByText(/not found/i)).not.toBeInTheDocument()
+    for (const option of screen.getAllByRole('option')) expect(option).not.toHaveAttribute('aria-disabled', 'true')
+    await userEvent.click(screen.getByRole('option', { name: /feature/ }))
+    expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ type: 'command', plugin: 'technical-team', name: 'feature' }))
   })
 
   it('too long (E9): nothing inserted, picker stays open, message shown', async () => {
@@ -161,18 +153,6 @@ describe('LibraryPicker single (LIB-AC13-AC15)', () => {
     await screen.findByLabelText('Search Library items')
     await userEvent.keyboard('{Escape}')
     expect(onOpenChange).toHaveBeenCalledWith(false)
-  })
-
-  it('names the marketplace in the heading when two plugins share a name (E6)', async () => {
-    listMock.mockResolvedValue([
-      row({ type: 'plugin', name: 'p', plugin: 'p', marketplace: 'a' }),
-      row({ type: 'command', name: 'c1', plugin: 'p', marketplace: 'a' }),
-      row({ type: 'plugin', name: 'p', plugin: 'p', marketplace: 'b' }),
-      row({ type: 'command', name: 'c2', plugin: 'p', marketplace: 'b' }),
-    ])
-    renderSingle()
-    expect(await screen.findByText('p plugin @a')).toBeInTheDocument()
-    expect(screen.getByText('p plugin @b')).toBeInTheDocument()
   })
 })
 
@@ -195,10 +175,11 @@ describe('LibraryPicker states (LIB-E13)', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
-  it('empty Library: "Nothing synced yet" with a link to /library', async () => {
+  it('empty Library: "Nothing in the Library yet" with a link to /library', async () => {
     listMock.mockResolvedValue([])
     renderSingle()
-    expect(await screen.findByText('Nothing synced yet')).toBeInTheDocument()
+    expect(await screen.findByText('Nothing in the Library yet')).toBeInTheDocument()
+    expect(screen.queryByText(/sync/i)).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open Library' })).toHaveAttribute('href', '/library')
   })
 })
@@ -250,14 +231,6 @@ describe('LibraryPicker multi (LIB-AC21)', () => {
     expect(screen.getByText('Limit reached: 10 items')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('option', { name: /s00/ }))
     expect(screen.getByText('9 of 10 selected')).toBeInTheDocument()
-  })
-
-  it('missing items are disabled and cannot be chosen (E10)', async () => {
-    renderMulti()
-    const option = await screen.findByRole('option', { name: /old-skill/ })
-    expect(option).toHaveAttribute('aria-disabled', 'true')
-    await userEvent.click(option)
-    expect(screen.getByText('0 of 10 selected')).toBeInTheDocument()
   })
 
   it('reopening resets the choices', async () => {

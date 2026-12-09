@@ -11,7 +11,7 @@ import { IdeaPage } from '../../IdeaPage'
 vi.mock('../../api', () => ({ createSession: vi.fn() }))
 const createMock = vi.mocked(createSession)
 // Patched at the Supabase boundary of the Library feature; the real hook, picker and cmdk run.
-vi.mock('@/features/library/api', () => ({ list: vi.fn(), syncLibrary: vi.fn() }))
+vi.mock('@/features/library/api', () => ({ list: vi.fn() }))
 const listMock = vi.mocked(list)
 
 const json = (body: unknown) =>
@@ -25,20 +25,14 @@ let n = 0
 const row = (over: Partial<LibraryRow> & Pick<LibraryRow, 'type' | 'name'>): LibraryRow => ({
   id: `id-${n++}`,
   plugin: '',
-  marketplace: '',
   description: null,
   transport: null,
-  details: {},
-  missing: false,
-  last_seen_at: '2026-12-02T10:00:00Z',
   ...over,
 })
-const tt = { plugin: 'technical-team', marketplace: 'mk' }
+const tt = { plugin: 'technical-team' }
 const library = (): LibraryRow[] => [
-  row({ type: 'plugin', name: 'technical-team', ...tt }),
   row({ type: 'command', name: 'feature', ...tt, description: 'Run the feature pipeline' }),
   row({ type: 'mcp', name: 'github', description: 'GitHub server' }),
-  row({ type: 'skill', name: 'old-skill', description: 'Gone', missing: true }),
 ]
 const FEATURE = { type: 'command', plugin: 'technical-team', name: 'feature', description: 'Run the feature pipeline' }
 const GITHUB = { type: 'mcp', plugin: '', name: 'github', description: 'GitHub server' }
@@ -145,15 +139,15 @@ describe('IdeaPage Library items (LIB-AC21)', () => {
     expect(screen.getByText('No items selected.')).toBeInTheDocument()
   })
 
-  it('a missing item is listed but cannot be chosen (E10)', async () => {
+  it('the picker lists only items the Library holds (LMAN-AC23)', async () => {
     const user = userEvent.setup()
     renderIdea()
     await waitFor(() => expect(addButton()).toBeEnabled())
     await user.click(addButton())
     const dialog = await screen.findByRole('dialog', { name: 'Choose Library items' })
-    const gone = await within(dialog).findByRole('option', { name: /old-skill/ })
-    expect(gone).toHaveAttribute('aria-disabled', 'true')
-    expect(within(dialog).getByText('Not found on last sync')).toBeInTheDocument()
+    expect(await within(dialog).findByRole('option', { name: /github/ })).not.toHaveAttribute('aria-disabled', 'true')
+    expect(within(dialog).queryByRole('option', { name: /old-skill/ })).not.toBeInTheDocument()
+    expect(within(dialog).queryByText(/not found/i)).not.toBeInTheDocument()
   })
 
   it('Cancel in the picker keeps the earlier selection', async () => {
@@ -200,7 +194,7 @@ describe('IdeaPage Library items (LIB-AC21)', () => {
   it('empty Library: hint with a link to Library', async () => {
     listMock.mockResolvedValue([])
     renderIdea()
-    expect(await screen.findByText(/Nothing synced yet\./)).toBeInTheDocument()
+    expect(await screen.findByText(/The Library is empty\./)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open Library' })).toHaveAttribute('href', '/library')
   })
 })

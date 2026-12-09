@@ -1,67 +1,43 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ScanResponse } from '@shared/library'
-import { BridgeError, scanLibrary } from '@/lib/bridge'
-import { list, removeItems, syncLibrary } from './api'
+import { refKey, type ScanResponse } from '@shared/library'
+import { scanLibrary } from '@/lib/bridge'
+import { importItems, list, removeItems, saveItems } from './api'
 import { LibraryPage } from './LibraryPage'
 import type { LibraryRow } from './model'
 
 // Patched at the module boundaries: `./api` (Supabase) and `scanLibrary` (bridge fetch). Hooks, model and UI are real.
-vi.mock('./api', () => ({ list: vi.fn(), removeItems: vi.fn(), syncLibrary: vi.fn() }))
+vi.mock('./api', () => ({ list: vi.fn(), saveItems: vi.fn(), importItems: vi.fn(), removeItems: vi.fn() }))
 vi.mock('@/lib/bridge', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/bridge')>()), scanLibrary: vi.fn() }))
 const toastMock = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }))
 vi.mock('sonner', () => ({ toast: toastMock, Toaster: () => null }))
 
 const listMock = vi.mocked(list)
+const saveMock = vi.mocked(saveItems)
+const importMock = vi.mocked(importItems)
 const removeMock = vi.mocked(removeItems)
-const syncMock = vi.mocked(syncLibrary)
 const scanMock = vi.mocked(scanLibrary)
 
-let n = 0
-const row = (over: Partial<LibraryRow> & Pick<LibraryRow, 'type' | 'name'>): LibraryRow => ({
-  id: `id-${n++}`,
+const row = (over: Partial<LibraryRow> & Pick<LibraryRow, 'id' | 'type' | 'name'>): LibraryRow => ({
   plugin: '',
-  marketplace: '',
   description: null,
   transport: null,
-  details: {},
-  missing: false,
-  last_seen_at: new Date().toISOString(),
   ...over,
 })
-const tt = { plugin: 'technical-team', marketplace: 'mk' }
+const tt = { plugin: 'technical-team' }
 
 const library = (): LibraryRow[] => [
-  row({
-    id: 'p1',
-    type: 'plugin',
-    name: 'technical-team',
-    ...tt,
-    description: 'Team plugin',
-    details: {
-      origin: 'C:\\Users\\a\\.claude\\plugins\\cache\\technical-team',
-      source: 'installed',
-      version: '1.3.0',
-      lastUpdated: '2026-12-01T08:00:00Z',
-      scopes: [
-        { scope: 'user', projectPath: null },
-        { scope: 'project', projectPath: 'D:\\code\\AI\\VideoAIMaker' },
-      ],
-    },
-  }),
-  row({ id: 'c1', type: 'command', name: 'feature', ...tt, description: 'Run a feature', details: { origin: 'C:\\origin' } }),
-  row({ id: 's1', type: 'skill', name: 'review', ...tt, description: 'Review code', details: { origin: 'C:\\origin' } }),
-  row({ id: 's2', type: 'skill', name: 'sql-review', description: 'Review SQL', details: { origin: 'C:\\skills\\sql-review', source: 'user' } }),
-  row({ id: 's3', type: 'skill', name: 'pdf', description: 'Read PDFs', details: { origin: 'C:\\skills\\synced\\pdf', source: 'synced' } }),
-  row({ id: 'm1', type: 'mcp', name: 'github', transport: 'http', description: null, details: { origin: 'C:\\.claude.json', source: 'user', projects: [] } }),
-  row({ id: 'm2', type: 'mcp', name: 'db', transport: 'stdio', ...tt, description: 'Database', details: { origin: 'C:\\origin', source: 'plugin', projects: [] } }),
-  row({ id: 'old', type: 'skill', name: 'old-skill', description: 'Gone', missing: true, details: { origin: 'C:\\skills\\old-skill' } }),
+  row({ id: 'c1', type: 'command', name: 'feature', ...tt, description: 'Run a feature' }),
+  row({ id: 's1', type: 'skill', name: 'review', ...tt, description: 'Review code' }),
+  row({ id: 's2', type: 'skill', name: 'sql-review', description: 'Review SQL' }),
+  row({ id: 's3', type: 'skill', name: 'pdf', description: 'Read PDFs' }),
+  row({ id: 'm1', type: 'mcp', name: 'github', transport: 'http' }),
 ]
 
-const scan = (over: Partial<ScanResponse> = {}): ScanResponse => ({ items: [], skipped: [], truncated: false, ...over })
+const scan = (items: ScanResponse['items'] = []): ScanResponse => ({ items, skipped: [], truncated: false })
 
 function Where() {
   const { pathname, search } = useLocation()
@@ -82,40 +58,169 @@ function renderPage(url = '/library') {
   )
 }
 
+
+/** A dropped loose file, as the browser hands it to `webkitGetAsEntry`. */
+const dropFile = (name: string, text: string) => ({
+  dataTransfer: {
+    types: ['Files'],
+    files: [],
+    items: [
+      {
+        kind: 'file',
+        webkitGetAsEntry: () => ({ isFile: true, isDirectory: false, name, fullPath: `/${name}`, file: (ok: (f: File) => void) => ok(new File([text], name)) }),
+      },
+    ],
+  },
+})
+const skillMd = (name: string, description: string) => `---\nname: ${name}\ndescription: ${description}\n---\nBody`
+
 const where = () => screen.getByTestId('where').textContent
 
+const flag = globalThis as { __BRIDGE_ENABLED__?: boolean }
+let db: LibraryRow[] = []
+
 beforeEach(() => {
-  for (const mock of [listMock, removeMock, syncMock, scanMock]) mock.mockReset()
+  for (const mock of [listMock, saveMock, importMock, removeMock, scanMock]) mock.mockReset()
   toastMock.error.mockReset()
   toastMock.success.mockReset()
-  listMock.mockResolvedValue(library())
+  db = library()
+  listMock.mockImplementation(async () => [...db])
   scanMock.mockResolvedValue(scan())
-  syncMock.mockResolvedValue({ upserted: 8, markedMissing: 0 })
+  // The merge upsert: a draft with a known refKey updates that row (id kept), the others are inserted.
+  saveMock.mockImplementation(async (drafts) => {
+    const written = drafts.map((d, i) => {
+      const existing = db.find((r) => refKey(r) === refKey(d))
+      return existing ? { ...existing, ...d } : row({ id: `new-${db.length + i}`, ...d })
+    })
+    db = [...db.filter((r) => !written.some((w) => w.id === r.id)), ...written]
+    return written
+  })
+  importMock.mockImplementation(async (drafts) => {
+    const added = drafts.map((d, i) => row({ id: `imp-${i}`, ...d }))
+    db = [...db, ...added]
+    return added
+  })
+  removeMock.mockImplementation(async (ids: string[]) => {
+    db = db.filter((r) => !ids.includes(r.id))
+    return { deleted: ids, failed: [] }
+  })
 })
 
-describe('list and search (LIB-AC10)', () => {
-  it('shows Skills, Plugins and Connectors with counts and the last sync time', async () => {
+afterEach(() => {
+  flag.__BRIDGE_ENABLED__ = true
+})
+
+const confirmDelete = async (user: ReturnType<typeof userEvent.setup>, name = 'Delete from Library') =>
+  user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name }))
+
+describe('acceptance (LMAN-AC1, AC3, AC6, AC9, AC12, AC16, AC18)', () => {
+  it('user adds a skill by dropping its file, re-drops it to update the description, and deletes it', async () => {
+    const user = userEvent.setup()
+    db = []
     renderPage()
-    expect(await screen.findByRole('heading', { level: 1, name: 'Library' })).toBeInTheDocument()
-    expect(await screen.findByRole('heading', { level: 2, name: 'Skills (3)' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'Plugins (1)' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'Connectors (1)' })).toBeInTheDocument()
-    expect(screen.getByText('just now').tagName).toBe('TIME')
-    // The plugin's own connector `db` lives under the plugin, not in Connectors.
-    expect(screen.queryByRole('button', { name: /^db/ })).not.toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Add your first item' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Add item' }))
+    let dialog = await screen.findByRole('dialog', { name: 'Add item' })
+    await user.click(within(dialog).getByRole('radio', { name: 'Skill' }))
+    fireEvent.drop(within(dialog).getByRole('group', { name: 'Drop zone' }), dropFile('sql-review.md', skillMd('sql-review', 'Review SQL')))
+    expect(await within(dialog).findByRole('checkbox', { name: 'Skill sql-review' })).toBeChecked()
+    expect(within(dialog).getByText('New')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Add 1 item' }))
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1))
+    expect(saveMock).toHaveBeenLastCalledWith([{ type: 'skill', plugin: '', name: 'sql-review', description: 'Review SQL', transport: null }])
+    expect(toastMock.success).toHaveBeenLastCalledWith('Added 1, updated 0')
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add item' })).not.toBeInTheDocument())
+    expect(await screen.findByRole('heading', { level: 2, name: 'Skills (1)' })).toBeInTheDocument()
+
+    // Re-drop the same skill with a new description: an Update that keeps the row (and its id).
+    await user.click(screen.getByRole('button', { name: 'Add item' }))
+    dialog = await screen.findByRole('dialog', { name: 'Add item' })
+    await user.click(within(dialog).getByRole('radio', { name: 'Skill' }))
+    fireEvent.drop(within(dialog).getByRole('group', { name: 'Drop zone' }), dropFile('sql-review.md', skillMd('sql-review', 'Review SQL, v2')))
+    await within(dialog).findByRole('checkbox', { name: 'Skill sql-review' })
+    expect(within(dialog).getByText('Update')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Add 1 item' }))
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(2))
+    expect(toastMock.success).toHaveBeenLastCalledWith('Added 0, updated 1')
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add item' })).not.toBeInTheDocument())
+    expect(db).toHaveLength(1)
+    await user.click(await screen.findByRole('button', { name: /^sql-review/ }))
+    expect(await within(screen.getByTestId('library-detail-pane')).findByText('Review SQL, v2')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Delete "sql-review" from the Library' }))
+    await confirmDelete(user)
+    await waitFor(() => expect(removeMock).toHaveBeenCalledWith(['new-0']))
+    expect(toastMock.success).toHaveBeenCalledWith('Deleted from Library')
+    expect(await screen.findByRole('heading', { name: 'Add your first item' })).toBeInTheDocument()
   })
 
-  it('search "REV" is case-insensitive, keeps the plugin with matching children expanded, hides the rest', async () => {
+  it('Import from Claude copies only the ticked user-scope items, once', async () => {
+    const user = userEvent.setup()
+    scanMock.mockResolvedValue(
+      scan([
+        { type: 'command', plugin: 'acme', name: 'ship', description: 'Ship it', transport: null },
+        { type: 'skill', plugin: '', name: 'fresh', description: 'A new skill', transport: null },
+        { type: 'skill', plugin: '', name: 'pdf', description: 'Read PDFs', transport: null },
+        { type: 'mcp', plugin: '', name: 'gh2', description: null, transport: 'http' },
+      ]),
+    )
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Import from Claude' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Import from Claude' })
+    await within(dialog).findByRole('checkbox', { name: 'Skill fresh' })
+    // An item already in the Library is shown but cannot be ticked.
+    expect(within(dialog).getByRole('checkbox', { name: 'Skill pdf' })).toBeDisabled()
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Skill fresh' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Import' }))
+    await waitFor(() => expect(importMock).toHaveBeenCalledTimes(1))
+    expect(importMock).toHaveBeenCalledWith([{ type: 'skill', plugin: '', name: 'fresh', description: 'A new skill', transport: null }])
+    expect(scanMock).toHaveBeenCalledTimes(1)
+    expect(toastMock.success).toHaveBeenCalledWith('Imported 1 item')
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Import from Claude' })).not.toBeInTheDocument())
+    expect(await screen.findByRole('heading', { level: 2, name: 'Skills (4)' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^gh2/ })).not.toBeInTheDocument()
+    expect(importMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('without a bridge the Library works and the import button is hidden', async () => {
+    flag.__BRIDGE_ENABLED__ = false
+    const user = userEvent.setup()
+    renderPage()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Skills (3)' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add item' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Import from Claude' })).not.toBeInTheDocument()
+    expect(scanMock).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Add item' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Add item' })
+    await user.click(within(dialog).getByRole('radio', { name: 'Skill' }))
+    fireEvent.drop(within(dialog).getByRole('group', { name: 'Drop zone' }), dropFile('fresh.md', skillMd('fresh', 'A new skill')))
+    await user.click(await within(dialog).findByRole('button', { name: 'Add 1 item' }))
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1))
+    expect(await screen.findByRole('button', { name: /^fresh/ })).toBeInTheDocument()
+    expect(scanMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('list and search (LMAN-AC19)', () => {
+  it('shows Commands, Skills and Connectors with counts, and no sync line or Sync button', async () => {
+    renderPage()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Library' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Commands (1)' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Skills (3)' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Connectors (1)' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /sync/i })).not.toBeInTheDocument()
+    expect(screen.queryByText(/synced|Not found/i)).not.toBeInTheDocument()
+  })
+
+  it('search "REV" is case-insensitive and hides the rest', async () => {
     const user = userEvent.setup()
     renderPage()
     await user.type(await screen.findByLabelText('Search Library'), 'REV')
-    expect(screen.getByRole('heading', { level: 2, name: 'Skills (1)' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'Plugins (1)' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'Connectors (0)' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Skills (2)' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Commands (0)' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^sql-review/ })).toBeInTheDocument()
-    const nested = screen.getByRole('list', { name: 'Items of technical-team' })
-    expect(within(nested).getAllByRole('button', { name: /^(command|skill|MCP)/ })).toHaveLength(1)
-    expect(within(nested).getByRole('button', { name: /^skill.*review/ })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^pdf/ })).not.toBeInTheDocument()
     expect(screen.getByText('2 items match')).toHaveAttribute('aria-live', 'polite')
   })
@@ -139,43 +244,119 @@ describe('list and search (LIB-AC10)', () => {
     await user.keyboard('a/b')
     expect(input).toHaveValue('a/b')
   })
+})
 
-  it('the chevron expands a plugin to its commands, skills and connectors', async () => {
+const pluginLibrary = (): LibraryRow[] => [
+  row({ id: 'c1', type: 'command', name: 'run', plugin: 'alpha' }),
+  row({ id: 's1', type: 'skill', name: 'lint', plugin: 'alpha' }),
+  row({ id: 's2', type: 'skill', name: 'fmt', plugin: 'beta' }),
+  row({ id: 's3', type: 'skill', name: 'pdf' }),
+  row({ id: 'm1', type: 'mcp', name: 'github', plugin: 'beta', transport: 'http' }),
+  row({ id: 'm2', type: 'mcp', name: 'local' }),
+]
+
+describe('type filter, plugin chips and plugin tag (LMAN-AC47, AC48, AC49)', () => {
+  it('type filter shows only that type\'s section; All shows the three; counts follow; search still applies (LMAN-AC47)', async () => {
+    db = pluginLibrary()
     const user = userEvent.setup()
     renderPage()
-    const toggle = await screen.findByRole('button', { name: 'Show commands and skills of technical-team' })
-    expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    await user.click(toggle)
-    expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    const nested = screen.getByRole('list', { name: 'Items of technical-team' })
-    expect(within(nested).getAllByRole('button', { name: /^(command|skill|MCP)/ }).map((b) => b.textContent)).toEqual([
-      expect.stringContaining('/technical-team:feature'),
-      expect.stringContaining('review'),
-      expect.stringContaining('db'),
-    ])
+    const group = await screen.findByRole('radiogroup', { name: 'Type' })
+    await user.click(within(group).getByRole('radio', { name: 'Skills' }))
+    expect(screen.getByRole('heading', { level: 2, name: 'Skills (3)' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 2, name: /^Commands/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 2, name: /^Connectors/ })).not.toBeInTheDocument()
+    await user.type(screen.getByLabelText('Search Library'), 'pdf')
+    expect(screen.getByRole('heading', { level: 2, name: 'Skills (1)' })).toBeInTheDocument()
+    await user.clear(screen.getByLabelText('Search Library'))
+    await user.click(within(group).getByRole('radio', { name: 'MCP' }))
+    expect(screen.getByRole('heading', { level: 2, name: 'Connectors (2)' })).toBeInTheDocument()
+    await user.click(within(group).getByRole('radio', { name: 'All' }))
+    expect(screen.getByRole('heading', { level: 2, name: 'Commands (1)' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Skills (3)' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Connectors (2)' })).toBeInTheDocument()
   })
 
-  it('rows show the transport, "from plugin", the missing badge and "No description"', async () => {
+  it('plugin chips list every plugin sorted with counts, filter as multi-select toggles, and clear the selection (LMAN-AC48)', async () => {
+    db = pluginLibrary()
     const user = userEvent.setup()
     renderPage()
-    const github = await screen.findByRole('button', { name: /^github/ })
-    expect(within(github).getByText('http')).toBeInTheDocument()
-    expect(within(github).getByText('No description')).toBeInTheDocument()
-    expect(within(screen.getByRole('button', { name: /^old-skill/ })).getByText('Not found on last sync')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Show commands and skills of technical-team' }))
-    expect(within(screen.getByRole('button', { name: /^MCP server.*db/ })).getByText('from plugin technical-team')).toBeInTheDocument()
-    expect(within(screen.getByRole('button', { name: /^technical-team/ })).getByText('Project')).toBeInTheDocument()
+    const chips = await screen.findByRole('group', { name: 'Plugins' })
+    expect(within(chips).getAllByRole('button').map((b) => b.textContent)).toEqual(['alpha2', 'beta2'])
+    const alpha = within(chips).getByRole('button', { name: /^alpha/ })
+    const beta = within(chips).getByRole('button', { name: /^beta/ })
+    expect(alpha).toHaveAttribute('aria-pressed', 'false')
+    await user.click(alpha)
+    expect(alpha).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('heading', { level: 2, name: 'Commands (1)' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Skills (1)' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Connectors (0)' })).toBeInTheDocument()
+    await user.click(beta)
+    expect(screen.getByRole('heading', { level: 2, name: 'Skills (2)' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Connectors (1)' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^pdf/ })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('checkbox', { name: 'Select "lint"' }))
+    expect(screen.getByText('1 selected')).toBeInTheDocument()
+    await user.click(alpha)
+    expect(screen.queryByText('1 selected')).not.toBeInTheDocument()
+    await user.click(beta)
+    expect(screen.getByRole('heading', { level: 2, name: 'Skills (3)' })).toBeInTheDocument()
+  })
+
+  it('a filter that matches nothing offers Clear filters (LMAN-AC48)', async () => {
+    db = pluginLibrary()
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('radio', { name: 'Commands' }))
+    await user.click(screen.getByRole('button', { name: /^beta/ }))
+    expect(screen.getByText('No items match the filters')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }))
+    expect(await screen.findByRole('heading', { level: 2, name: 'Skills (3)' })).toBeInTheDocument()
+  })
+
+  it('deleting the last rows of a selected plugin drops that chip filter instead of leaving a stale one (LMAN-AC48)', async () => {
+    db = pluginLibrary()
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: /^alpha/ }))
+    await user.click(screen.getByRole('checkbox', { name: 'Select "run"' }))
+    await user.click(screen.getByRole('button', { name: 'Select all' }))
+    await user.click(screen.getByRole('button', { name: /Delete selected/ }))
+    await confirmDelete(user, 'Delete 2 items')
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^alpha/ })).not.toBeInTheDocument())
+    expect(await screen.findByRole('heading', { level: 2, name: 'Skills (2)' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Connectors (2)' })).toBeInTheDocument()
+    expect(screen.queryByText('No items match the filters')).not.toBeInTheDocument()
+  })
+
+  it('a row with a plugin shows the plugin tag in the list, a row without shows none (LMAN-AC49)', async () => {
+    db = pluginLibrary()
+    renderPage()
+    const lint = await screen.findByRole('button', { name: /^lint/ })
+    expect(within(lint).getByText('alpha')).toBeInTheDocument()
+    expect(within(screen.getByRole('button', { name: /^github/ })).getByText('beta')).toBeInTheDocument()
+    const pdf = screen.getByRole('button', { name: /^pdf/ })
+    expect(pdf.querySelector('[data-slot="badge"]')).toBeNull()
   })
 })
 
 describe('states', () => {
-  it('empty: "Nothing synced yet" with one Sync button, the header one hidden (LIB-AC11)', async () => {
-    listMock.mockResolvedValue([])
+  it('empty (bridge build): "Add your first item" with Add item, Import from Claude and the import hint', async () => {
+    db = []
     renderPage()
-    expect(await screen.findByRole('heading', { name: 'Nothing synced yet' })).toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: 'Sync' })).toHaveLength(1)
-    expect(screen.getByText('Never synced')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Add your first item' })).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Add item' })).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: 'Import from Claude' })).toHaveLength(1)
+    expect(screen.getByText(/import/i, { selector: 'p' })).toBeInTheDocument()
     expect(screen.queryByLabelText('Search Library')).not.toBeInTheDocument()
+  })
+
+  it('empty (hosted build): Add item only, no import button or hint', async () => {
+    flag.__BRIDGE_ENABLED__ = false
+    db = []
+    renderPage()
+    expect(await screen.findByRole('heading', { name: 'Add your first item' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add item' })).toBeInTheDocument()
+    expect(screen.queryByText(/import/i)).not.toBeInTheDocument()
   })
 
   it('loading shows 3 sections of skeleton rows', async () => {
@@ -185,7 +366,7 @@ describe('states', () => {
     expect(document.querySelectorAll('[data-slot="skeleton"]').length).toBe(3 + 3 * 3)
   })
 
-  it('a failed load is an error with Retry, then the list (LIB-E13)', async () => {
+  it('a failed load is an error with Retry, then the list', async () => {
     const user = userEvent.setup()
     listMock.mockRejectedValueOnce(new Error('boom'))
     renderPage()
@@ -195,110 +376,14 @@ describe('states', () => {
   })
 })
 
-describe('Sync (LIB-AC1, AC7, AC8, AC31, E11)', () => {
-  it('runs the scan, saves it, toasts the count and refreshes the list', async () => {
-    const user = userEvent.setup()
-    listMock.mockResolvedValueOnce([]).mockResolvedValue(library())
-    renderPage()
-    await screen.findByRole('heading', { name: 'Nothing synced yet' })
-    await user.click(screen.getByRole('button', { name: 'Sync' }))
-    expect(await screen.findByRole('heading', { level: 2, name: 'Skills (3)' })).toBeInTheDocument()
-    expect(scanMock).toHaveBeenCalledTimes(1)
-    expect(syncMock).toHaveBeenCalledTimes(1)
-    expect(toastMock.success).toHaveBeenCalledWith('Library synced: 8 items')
-    expect(screen.getByText(/Last synced/)).toBeInTheDocument()
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-  })
-
-  it('shows "Syncing…" disabled while it runs and starts one run only (LIB-E11)', async () => {
-    const user = userEvent.setup()
-    let finish: (value: ScanResponse) => void = () => {}
-    scanMock.mockReturnValue(new Promise<ScanResponse>((resolve) => (finish = resolve)))
-    renderPage()
-    await user.click(await screen.findByRole('button', { name: 'Sync' }))
-    const busy = await screen.findByRole('button', { name: 'Syncing…' })
-    expect(busy).toBeDisabled()
-    expect(busy).toHaveAttribute('aria-busy', 'true')
-    expect(screen.getByText(/Reading ~\/\.claude…/)).toBeInTheDocument()
-    await user.click(busy)
-    expect(scanMock).toHaveBeenCalledTimes(1)
-    // The list stays usable while syncing.
-    expect(screen.getByRole('button', { name: /^sql-review/ })).toBeEnabled()
-    finish(scan())
-    expect(await screen.findByRole('button', { name: 'Sync' })).toBeEnabled()
-  })
-
-  it('names skipped sources in a warning that stays (LIB-AC7)', async () => {
-    const user = userEvent.setup()
-    scanMock.mockResolvedValue(
-      scan({ skipped: [{ name: 'broken', reason: 'unreadable', scope: { kind: 'plugin', marketplace: 'mk', plugin: 'broken' } }] }),
-    )
-    syncMock.mockResolvedValue({ upserted: 12, markedMissing: 0 })
-    renderPage()
-    await user.click(await screen.findByRole('button', { name: 'Sync' }))
-    const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent('Synced 12, skipped 1: broken (unreadable)')
-    expect(toastMock.success).toHaveBeenCalledWith('Library synced: 12 items')
-  })
-
-  it('names a missing extra folder (LIB-AC31) and the item cap (LIB-E7)', async () => {
-    const user = userEvent.setup()
-    scanMock.mockResolvedValue(
-      scan({ truncated: true, skipped: [{ name: 'D:\\nope', reason: 'not_found', scope: { kind: 'extra_dirs' } }] }),
-    )
-    renderPage()
-    await user.click(await screen.findByRole('button', { name: 'Sync' }))
-    const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent('Skipped 1 extra folder: D:\\nope (not found)')
-    expect(alert).toHaveTextContent('Stopped at 500 items. Too many items.')
-    expect(alert).not.toHaveTextContent(/Synced \d+, skipped/)
-  })
-
-  it('a bridge failure is an error Alert with "Sync again", the list unchanged (LIB-AC8)', async () => {
-    const user = userEvent.setup()
-    scanMock.mockRejectedValueOnce(new BridgeError('unreachable', 502, 'Bridge unreachable'))
-    renderPage()
-    await user.click(await screen.findByRole('button', { name: 'Sync' }))
-    const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent('Bridge unreachable')
-    expect(alert).toHaveTextContent('Start it with npm run dev, then sync again.')
-    expect(syncMock).not.toHaveBeenCalled()
-    expect(screen.getByRole('heading', { level: 2, name: 'Skills (3)' })).toBeInTheDocument()
-    await user.click(within(alert).getByRole('button', { name: 'Sync again' }))
-    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
-    expect(toastMock.success).toHaveBeenCalledTimes(1)
-  })
-
-  it('a failed save is an error toast, not an Alert (LIB-E14)', async () => {
-    const user = userEvent.setup()
-    syncMock.mockRejectedValueOnce(new Error('rpc failed'))
-    renderPage()
-    await user.click(await screen.findByRole('button', { name: 'Sync' }))
-    await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith("Couldn't save the sync. Sync again to finish."))
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-  })
-})
-
-describe('detail pane and URL (LIB-AC12, AC30)', () => {
+describe('detail pane and URL', () => {
   it('selecting a row puts ?item= in the URL and shows its detail', async () => {
     const user = userEvent.setup()
     renderPage()
     await user.click(await screen.findByRole('button', { name: /^sql-review/ }))
     expect(where()).toBe('/library?item=s2')
-    const detail = screen.getByRole('article')
-    expect(within(detail).getByRole('heading', { level: 2, name: 'sql-review' })).toBeInTheDocument()
-    expect(within(detail).getByText('Use the "sql-review" skill.')).toBeInTheDocument()
+    expect(within(screen.getByRole('article')).getByRole('heading', { level: 2, name: 'sql-review' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^sql-review/ })).toHaveAttribute('aria-current', 'true')
-  })
-
-  it('opens a linked item and expands its plugin; a plugin shows version, scopes and origin', async () => {
-    renderPage('/library?item=p1')
-    const detail = await screen.findByRole('article')
-    expect(within(detail).getByText('1.3.0')).toBeInTheDocument()
-    expect(within(detail).getByText('User')).toBeInTheDocument()
-    expect(within(detail).getByText('Project: D:\\code\\AI\\VideoAIMaker')).toBeInTheDocument()
-    expect(within(detail).getByText('C:\\Users\\a\\.claude\\plugins\\cache\\technical-team')).toBeInTheDocument()
-    expect(within(detail).getByRole('button', { name: /\/technical-team:feature/ })).toBeInTheDocument()
   })
 
   it('a stale ?item shows "Item not found" and Clear selection removes it', async () => {
@@ -309,56 +394,35 @@ describe('detail pane and URL (LIB-AC12, AC30)', () => {
     expect(where()).toBe('/library')
     expect(screen.getByText('Select an item to see its details.')).toBeInTheDocument()
   })
-})
 
-const flag = globalThis as { __BRIDGE_ENABLED__?: boolean }
-afterEach(() => {
-  flag.__BRIDGE_ENABLED__ = true
-})
-
-describe('delete a missing item from the detail (UISET-AC2)', () => {
-  it('confirm deletes it, toasts, refreshes the list and clears the selection', async () => {
-    const user = userEvent.setup()
-    removeMock.mockResolvedValue({ deleted: ['old'], failed: [] })
-    renderPage('/library?item=old')
-    await user.click(await screen.findByRole('button', { name: 'Delete from Library' }))
-    listMock.mockResolvedValue(library().filter((r) => r.id !== 'old'))
-    const dialog = await screen.findByRole('alertdialog', { name: 'Delete "old-skill" from the Library?' })
-    await user.click(within(dialog).getByRole('button', { name: 'Delete from Library' }))
-    await waitFor(() => expect(removeMock).toHaveBeenCalledWith(['old'], {}))
-    await waitFor(() => expect(screen.queryByRole('button', { name: /^old-skill/ })).not.toBeInTheDocument())
-    expect(toastMock.success).toHaveBeenCalledWith('Deleted from Library')
-    expect(where()).toBe('/library')
-    expect(screen.getByRole('heading', { level: 2, name: 'Skills (2)' })).toBeInTheDocument()
+  it('the detail has no Edit button: items change by dropping them again', async () => {
+    renderPage('/library?item=s3')
+    expect(await screen.findByRole('heading', { level: 2, name: 'pdf' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
   })
 })
 
-describe('row delete and multi-select (UISET-AC2)', () => {
+describe('row delete and multi-select', () => {
   it('the trash on a row opens one confirm, deletes that row and refreshes the list', async () => {
     const user = userEvent.setup()
-    removeMock.mockResolvedValue({ deleted: ['s3'], failed: [] })
     renderPage()
     await user.click(await screen.findByRole('button', { name: 'Delete "pdf" from the Library' }))
-    listMock.mockResolvedValue(library().filter((r) => r.id !== 's3'))
-    const dialog = await screen.findByRole('alertdialog', { name: 'Delete "pdf" from the Library?' })
-    await user.click(within(dialog).getByRole('button', { name: 'Delete from Library' }))
-    await waitFor(() => expect(removeMock).toHaveBeenCalledWith(['s3'], {}))
+    await confirmDelete(user)
+    await waitFor(() => expect(removeMock).toHaveBeenCalledWith(['s3']))
     await waitFor(() => expect(screen.queryByRole('button', { name: /^pdf/ })).not.toBeInTheDocument())
     expect(toastMock.success).toHaveBeenCalledWith('Deleted from Library')
   })
 
   it('deleting the open row clears the open detail', async () => {
     const user = userEvent.setup()
-    removeMock.mockResolvedValue({ deleted: ['s3'], failed: [] })
     renderPage('/library?item=s3')
     await user.click(await screen.findByRole('button', { name: 'Delete "pdf" from the Library' }))
-    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete from Library' }))
+    await confirmDelete(user)
     await waitFor(() => expect(where()).toBe('/library'))
   })
 
   it('ticking rows shows the bar; Delete selected opens ONE confirm for all and deletes them in one call', async () => {
     const user = userEvent.setup()
-    removeMock.mockResolvedValue({ deleted: ['s2', 'm1'], failed: [] })
     renderPage()
     expect(screen.queryByRole('button', { name: 'Delete selected' })).not.toBeInTheDocument()
     await user.click(await screen.findByRole('checkbox', { name: 'Select "sql-review"' }))
@@ -368,55 +432,23 @@ describe('row delete and multi-select (UISET-AC2)', () => {
     const dialog = await screen.findByRole('alertdialog', { name: 'Delete 2 items from the Library?' })
     await user.click(within(dialog).getByRole('button', { name: 'Delete 2 items' }))
     await waitFor(() => expect(removeMock).toHaveBeenCalledTimes(1))
-    expect(removeMock).toHaveBeenCalledWith(['s2', 'm1'], {})
+    expect(removeMock).toHaveBeenCalledWith(['s2', 'm1'])
     expect(toastMock.success).toHaveBeenCalledWith('Deleted 2 items from the Library')
     await waitFor(() => expect(screen.queryByText('2 selected')).not.toBeInTheDocument())
   })
 
-  it('a ticked plugin ticks and locks its children, and the delete gathers their ids', async () => {
-    const user = userEvent.setup()
-    removeMock.mockResolvedValue({ deleted: ['p1', 'c1', 's1', 'm2'], failed: [] })
-    renderPage()
-    await user.click(await screen.findByRole('checkbox', { name: 'Select "technical-team"' }))
-    const nested = screen.getByRole('list', { name: 'Items of technical-team' })
-    for (const box of within(nested).getAllByRole('checkbox')) {
-      expect(box).toBeChecked()
-      expect(box).toBeDisabled()
-    }
-    expect(screen.getByText('1 selected')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Delete selected' }))
-    const dialog = await screen.findByRole('alertdialog')
-    expect(dialog).toHaveTextContent('The plugin takes 3 commands, skills and connectors with it.')
-    await user.click(within(dialog).getByRole('button', { name: 'Delete from Library' }))
-    await waitFor(() => expect(removeMock).toHaveBeenCalledWith(['p1', 'c1', 's1', 'm2'], { p1: ['c1', 's1', 'm2'] }))
-  })
-
-  it('select-all in the bar ticks every top-level row; Clear selection empties it', async () => {
+  it('the "Select all" button ticks every row; Clear selection empties it', async () => {
     const user = userEvent.setup()
     renderPage()
     await user.click(await screen.findByRole('checkbox', { name: 'Select "pdf"' }))
-    await user.click(screen.getByRole('checkbox', { name: 'Select all 5' }))
+    await user.click(screen.getByRole('button', { name: 'Select all' }))
     expect(screen.getByText('5 selected')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Select all' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Clear selection' }))
     expect(screen.queryByText('5 selected')).not.toBeInTheDocument()
   })
 
-  it('select-all with some rows already ticked, a child among them, ticks every top-level row (F10)', async () => {
-    const user = userEvent.setup()
-    renderPage()
-    await user.click(await screen.findByRole('button', { name: /Show commands and skills of technical-team/ }))
-    await user.click(screen.getByRole('checkbox', { name: 'Select "feature"' }))
-    for (const name of ['pdf', 'sql-review', 'old-skill', 'github']) await user.click(screen.getByRole('checkbox', { name: `Select "${name}"` }))
-    expect(screen.getByText('5 selected')).toBeInTheDocument()
-    expect(screen.getByRole('checkbox', { name: 'Select all 5' })).not.toBeChecked()
-    await user.click(screen.getByRole('checkbox', { name: 'Select all 5' }))
-    for (const name of ['pdf', 'sql-review', 'old-skill', 'github', 'technical-team']) {
-      expect(screen.getByRole('checkbox', { name: `Select "${name}"` })).toBeChecked()
-    }
-    expect(screen.getByRole('checkbox', { name: 'Select all 5' })).toBeChecked()
-  })
-
-  it('select-all with every top-level row ticked clears the selection (F10)', async () => {
+  it('the bar checkbox with every row ticked clears the selection', async () => {
     const user = userEvent.setup()
     renderPage()
     await user.click(await screen.findByRole('checkbox', { name: 'Select "pdf"' }))
@@ -426,59 +458,36 @@ describe('row delete and multi-select (UISET-AC2)', () => {
     expect(screen.queryByText(/selected$/)).not.toBeInTheDocument()
   })
 
-  it('Shift+click ticks the range of rows between the last click and this one (F6)', async () => {
+  it('Shift+click ticks the range of rows between the last click and this one', async () => {
     const user = userEvent.setup()
     renderPage()
-    await user.click(await screen.findByRole('checkbox', { name: 'Select "old-skill"' }))
+    await user.click(await screen.findByRole('checkbox', { name: 'Select "pdf"' }))
     await user.keyboard('{Shift>}')
     await user.click(screen.getByRole('checkbox', { name: 'Select "sql-review"' }))
     await user.keyboard('{/Shift}')
     expect(screen.getByText('3 selected')).toBeInTheDocument()
-    expect(screen.getByRole('checkbox', { name: 'Select "pdf"' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Select "review"' })).toBeChecked()
     // Shift+click on a ticked end unticks the range.
     await user.keyboard('{Shift>}')
-    await user.click(screen.getByRole('checkbox', { name: 'Select "old-skill"' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Select "pdf"' }))
     await user.keyboard('{/Shift}')
     expect(screen.queryByText(/selected$/)).not.toBeInTheDocument()
   })
 
-  it('bridge build: while a Sync runs, the row trash and the boxes are locked (F6)', async () => {
+  it("after deleting a row, focus goes to the next row's trash, else its section heading", async () => {
     const user = userEvent.setup()
-    scanMock.mockReturnValue(new Promise(() => {}))
     renderPage()
-    await user.click(await screen.findByRole('button', { name: 'Sync' }))
-    expect(await screen.findByText(/Reading ~\/\.claude/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Delete "pdf" from the Library' })).toBeDisabled()
-    expect(screen.getByRole('checkbox', { name: 'Select "pdf"' })).toBeDisabled()
-  })
+    await user.click(await screen.findByRole('button', { name: 'Delete "pdf" from the Library' }))
+    await confirmDelete(user)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Delete "review" from the Library' })).toHaveFocus())
 
-  it('after deleting a row, focus goes to the next row\'s trash, else its section heading (F6, FL5)', async () => {
-    const user = userEvent.setup()
-    removeMock.mockResolvedValue({ deleted: ['old'], failed: [] })
-    renderPage()
-    const skills = await screen.findByRole('region', { name: /^Skills/ })
-    const trashes = within(skills).getAllByRole('button', { name: /^Delete ".*" from the Library$/ })
-    expect(trashes).toHaveLength(3)
-    // Row order in the section: old-skill, pdf, sql-review.
-    await user.click(trashes[0]!)
-    listMock.mockResolvedValue(library().filter((r) => r.id !== 'old'))
-    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete from Library' }))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Delete "pdf" from the Library' })).toHaveFocus())
-  })
-
-  it('after deleting the last row of a section, focus goes to that section heading (F6, FL5)', async () => {
-    const user = userEvent.setup()
-    removeMock.mockResolvedValue({ deleted: ['m1'], failed: [] })
-    renderPage()
-    await user.click(await screen.findByRole('button', { name: 'Delete "github" from the Library' }))
-    listMock.mockResolvedValue(library().filter((r) => r.id !== 'm1'))
-    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete from Library' }))
+    await user.click(screen.getByRole('button', { name: 'Delete "github" from the Library' }))
+    await confirmDelete(user)
     await waitFor(() => expect(screen.getByRole('heading', { name: /^Connectors/ })).toHaveFocus())
   })
 
-  it('cancelling the confirm returns focus to the trash; a bulk delete ends on the page heading (F6)', async () => {
+  it('cancelling the confirm returns focus to the trash; a bulk delete ends on the page heading', async () => {
     const user = userEvent.setup()
-    removeMock.mockResolvedValue({ deleted: ['s3'], failed: [] })
     renderPage()
     const trash = await screen.findByRole('button', { name: 'Delete "pdf" from the Library' })
     await user.click(trash)
@@ -486,8 +495,7 @@ describe('row delete and multi-select (UISET-AC2)', () => {
     await waitFor(() => expect(trash).toHaveFocus())
     await user.click(screen.getByRole('checkbox', { name: 'Select "pdf"' }))
     await user.click(screen.getByRole('button', { name: 'Delete selected' }))
-    listMock.mockResolvedValue(library().filter((r) => r.id !== 's3'))
-    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete from Library' }))
+    await confirmDelete(user)
     await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Library' })).toHaveFocus())
   })
 
@@ -502,12 +510,14 @@ describe('row delete and multi-select (UISET-AC2)', () => {
 
   it('a partial failure removes the deleted rows from the selection; the failed one stays ticked', async () => {
     const user = userEvent.setup()
-    removeMock.mockResolvedValue({ deleted: ['s2'], failed: ['m1'] })
+    removeMock.mockImplementation(async () => {
+      db = db.filter((r) => r.id !== 's2')
+      return { deleted: ['s2'], failed: ['m1'] }
+    })
     renderPage()
     await user.click(await screen.findByRole('checkbox', { name: 'Select "sql-review"' }))
     await user.click(screen.getByRole('checkbox', { name: 'Select "github"' }))
     await user.click(screen.getByRole('button', { name: 'Delete selected' }))
-    listMock.mockResolvedValue(library().filter((r) => r.id !== 's2'))
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete 2 items' }))
     await waitFor(() => expect(toastMock.error).toHaveBeenCalled())
     // The dialog is modal: the page behind it is hidden from the role queries.
@@ -516,25 +526,5 @@ describe('row delete and multi-select (UISET-AC2)', () => {
     expect(screen.getByRole('checkbox', { name: 'Select "github"', ...hidden })).toBeChecked()
     expect(screen.getByText('1 selected')).toBeInTheDocument()
     expect(screen.getByRole('alertdialog', { name: 'Delete "github" from the Library?' })).toBeInTheDocument()
-  })
-
-  it('bridge build: Delete selected waits while a Sync runs', async () => {
-    const user = userEvent.setup()
-    scanMock.mockReturnValue(new Promise(() => {}))
-    renderPage()
-    await user.click(await screen.findByRole('checkbox', { name: 'Select "pdf"' }))
-    await user.click(screen.getByRole('button', { name: 'Sync' }))
-    expect(await screen.findByText('Wait for Sync to finish.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Delete selected' })).toBeDisabled()
-  })
-
-  it('hosted build: no Sync, but rows still delete, with the hosted copy', async () => {
-    flag.__BRIDGE_ENABLED__ = false
-    const user = userEvent.setup()
-    renderPage()
-    expect(await screen.findByRole('checkbox', { name: 'Select "pdf"' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Sync' })).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Delete "pdf" from the Library' }))
-    expect(await screen.findByRole('alertdialog')).toHaveTextContent('it comes back only after a Sync from the local app')
   })
 })

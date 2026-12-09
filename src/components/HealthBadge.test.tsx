@@ -216,7 +216,7 @@ describe('HealthBadge polling and announcements', () => {
     expect(fetchMock).not.toHaveBeenCalled()
     click(label('Bridge not connected'))
     await settle()
-    expect(screen.getByText('Connect the bridge to use Sync, the Generator and the Inbox.')).toBeInTheDocument()
+    expect(screen.getByText('Connect the bridge to use Import, the Generator and the Inbox.')).toBeInTheDocument()
     click(screen.getByRole('button', { name: 'Connect…' }))
     expect(onConnect).toHaveBeenCalledTimes(1)
   })

@@ -9,7 +9,6 @@ vi.mock('@/lib/supabase', async () => ({ supabase: (await import('@/features/aut
 const libraryRows = vi.hoisted(() => ({ current: [] as unknown[] }))
 vi.mock('@/features/library/api', () => ({
   list: vi.fn(async () => libraryRows.current),
-  syncLibrary: vi.fn(),
 }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() }, Toaster: () => null }))
 
@@ -91,25 +90,29 @@ describe('hosted build: bridge features are off', () => {
     },
   )
 
-  it('Library has no Sync button, in the header or the empty state, and no Sync hint', async () => {
+  it('Library offers Add item but no Sync or Import from Claude, and no import hint', async () => {
     const app = await load(false)
     app.render('/library')
-    expect(await screen.findByRole('heading', { name: 'Nothing synced yet' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Add your first item' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add item' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^sync/i })).not.toBeInTheDocument()
-    expect(screen.queryByText(/Sync reads/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /import/i })).not.toBeInTheDocument()
+    expect(screen.queryByText(/import/i)).not.toBeInTheDocument()
   })
 })
 
-describe('hosted build: Library is read-only', () => {
-  it('a missing item offers no Remove', async () => {
-    libraryRows.current = [
-      { id: 'i1', type: 'skill', name: 'old-skill', plugin: '', marketplace: '', description: null, transport: null, details: {}, missing: true, last_seen_at: new Date().toISOString() },
-    ]
+describe('hosted build: Library rows', () => {
+  it('an item shows no Not found warning, no Sync or Import, no Edit, and Add item works', async () => {
+    libraryRows.current = [{ id: 'i1', type: 'skill', plugin: '', name: 'old-skill', description: null, transport: null }]
     const app = await load(false)
     app.render('/library?item=i1')
-    expect((await screen.findAllByText('Not found on last sync')).length).toBeGreaterThan(0)
+    expect((await screen.findAllByText('old-skill')).length).toBeGreaterThan(0)
+    expect(screen.queryByText('Not found on last sync')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^remove/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^sync/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /import/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add item' })).toBeInTheDocument()
   })
 })
 

@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BridgeSettingsView } from '@shared/bridgeSettings'
-import { ScanResponse } from '@shared/library'
 import { createApp } from '../app'
 import { loadBridgeConfig, type BridgeConfig } from '../config'
 import type { ClaudeRunner } from './generator'
@@ -38,7 +37,6 @@ function makeApp(extra: Partial<Parameters<typeof createApp>[0]> = {}) {
     allowed: config.allowed,
     port: config.port,
     claudeTimeoutMs: config.claudeTimeoutMs,
-    extraPluginDirs: config.extraPluginDirs,
     checkClaude: async () => ({ available: true, version: '1' }),
     ...extra,
   })
@@ -52,13 +50,12 @@ const onDisk = () => JSON.parse(readFileSync(file, 'utf8')) as Record<string, un
 const errorOf = async (res: Response) => ((await res.json()) as { error: { code: string; message: string } }).error
 
 describe('GET /api/settings (UISET-AC7)', () => {
-  it('returns the four view fields and never the token', async () => {
+  it('returns the three view fields and never the token', async () => {
     const res = await get(makeApp())
     expect(res.status).toBe(200)
     const text = await res.text()
     expect(BridgeSettingsView.parse(JSON.parse(text))).toEqual({
       claudeTimeoutMs: config.claudeTimeoutMs,
-      extraPluginDirs: [],
       port: config.port,
       allowedOrigin: config.allowed.origin,
     })
@@ -134,34 +131,6 @@ describe('PUT /api/settings writes the file and applies live (UISET-AC7)', () =>
     expect(runner.mock.calls.map(([input]) => input.timeoutMs)).toEqual([7000, 7000])
   })
 
-  it('extra folders: stored, returned, and the next library scan reads them', async () => {
-    const home = path.join(dir, 'home')
-    mkdirSync(path.join(home, '.claude'), { recursive: true })
-    const missing = path.join(dir, 'no-such-plugins')
-    const os = await import('node:os')
-    vi.spyOn(os.default, 'homedir').mockReturnValue(home)
-    const app = makeApp()
-
-    const res = await put(app, { extraPluginDirs: [missing] })
-    expect(res.status).toBe(200)
-    expect((await res.json()).extraPluginDirs).toEqual([missing])
-    expect(onDisk().extraPluginDirs).toEqual([missing])
-
-    const scan = ScanResponse.parse(await (await app.request('/api/library/scan', { headers: headers() })).json())
-    expect(scan.skipped).toMatchObject([{ name: missing, reason: 'not_found', scope: { kind: 'extra_dirs' } }])
-
-    await put(app, { extraPluginDirs: [] })
-    const after = ScanResponse.parse(await (await app.request('/api/library/scan', { headers: headers() })).json())
-    expect(after.skipped).toEqual([])
-  })
-
-  it('a patch with one field leaves the other as it was', async () => {
-    const app = makeApp()
-    await put(app, { extraPluginDirs: [path.join(dir, 'a')] })
-    await put(app, { claudeTimeoutMs: 9000 })
-    expect(onDisk()).toMatchObject({ claudeTimeoutMs: 9000, extraPluginDirs: [path.join(dir, 'a')] })
-  })
-
   it('an empty patch is a no-op that returns the view', async () => {
     const before = readFileSync(file, 'utf8')
     const res = await put(makeApp(), {})
@@ -178,15 +147,8 @@ describe('PUT /api/settings writes the file and applies live (UISET-AC7)', () =>
     expect((await (await get(app)).json()).port).toBe(config.port)
   })
 
-  it('two parallel patches both land', async () => {
-    const app = makeApp()
-    const dirA = path.join(dir, 'a')
-    await Promise.all([put(app, { claudeTimeoutMs: 6000 }), put(app, { extraPluginDirs: [dirA] })])
-    expect(onDisk()).toMatchObject({ claudeTimeoutMs: 6000, extraPluginDirs: [dirA] })
-  })
-
   it('the written file still loads through the config loader', async () => {
-    await put(makeApp(), { claudeTimeoutMs: 4000, extraPluginDirs: [path.join(dir, 'x')] })
+    await put(makeApp(), { claudeTimeoutMs: 4000 })
     expect(loadBridgeConfig(file)).toMatchObject({ claudeTimeoutMs: 4000, token: config.token, port: config.port })
   })
 })
@@ -197,13 +159,7 @@ describe('PUT /api/settings rejects bad input (UISET-AC7)', () => {
     ['timeout too small', { claudeTimeoutMs: 999 }, /^claudeTimeoutMs:/],
     ['timeout too large', { claudeTimeoutMs: 3_600_001 }, /^claudeTimeoutMs:/],
     ['timeout not an integer', { claudeTimeoutMs: 1000.5 }, /^claudeTimeoutMs:/],
-    ['relative folder on line 1', { extraPluginDirs: [absolute, 'rel/dir'] }, /^extraPluginDirs\.1:/],
-    ['dot-relative folder', { extraPluginDirs: ['./plugins'] }, /^extraPluginDirs\.0:/],
-    ['empty folder', { extraPluginDirs: [''] }, /^extraPluginDirs\.0:/],
-    ['NUL in a folder', { extraPluginDirs: [`${absolute}\0x`] }, /^extraPluginDirs\.0:/],
-    ['folder over 1024 chars', { extraPluginDirs: [path.resolve('/') + 'a'.repeat(1030)] }, /^extraPluginDirs\.0:/],
-    ['21 folders', { extraPluginDirs: Array.from({ length: 21 }, (_, i) => path.join(absolute, String(i))) }, /^extraPluginDirs:/],
-    ['not an array', { extraPluginDirs: absolute }, /^extraPluginDirs:/],
+    ['retired extraPluginDirs key (LMAN-AC20)', { extraPluginDirs: [absolute] }, /extraPluginDirs/],
     ['port', { port: 9999 }, /port/],
     ['token', { token: 'y'.repeat(40) }, /token/],
     ['allowedOrigin', { allowedOrigin: 'http://localhost:1234' }, /allowedOrigin/],
@@ -226,7 +182,7 @@ describe('PUT /api/settings rejects bad input (UISET-AC7)', () => {
   })
 
   it('does not echo the rejected value, a token or a path', async () => {
-    const res = await put(makeApp(), { token: 'secret-token-value-0123456789abcdef0123', extraPluginDirs: ['relative-secret'] })
+    const res = await put(makeApp(), { token: 'secret-token-value-0123456789abcdef0123', claudeTimeoutMs: 'relative-secret' })
     const text = await res.text()
     expect(text).not.toContain('secret-token-value')
     expect(text).not.toContain('relative-secret')
@@ -234,7 +190,7 @@ describe('PUT /api/settings rejects bad input (UISET-AC7)', () => {
 
   it('a valid field next to an invalid one writes nothing', async () => {
     const before = readFileSync(file, 'utf8')
-    const res = await put(makeApp(), { claudeTimeoutMs: 8000, extraPluginDirs: ['rel'] })
+    const res = await put(makeApp(), { claudeTimeoutMs: 8000, extraPluginDirs: [] })
     expect(res.status).toBe(400)
     expect(readFileSync(file, 'utf8')).toBe(before)
   })

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { BRIDGE_DEFAULT_PORT, BRIDGE_TOKEN_MIN_LENGTH, DEV_SERVER_PORT, LEGACY_DEV_SERVER_PORT } from '@shared/constants'
-import { ConfigError, findLegacyEnvNames, loadBridgeConfig } from './config'
+import { ConfigError, findLegacyEnvNames, loadBridgeConfig, saveBridgeSettings } from './config'
 
 let dir: string
 let file: string
@@ -20,7 +20,6 @@ const good = {
   token: 'x'.repeat(40),
   allowedOrigin: 'http://localhost:5199',
   claudeTimeoutMs: 5000,
-  extraPluginDirs: [] as string[],
 }
 
 function write(value: unknown) {
@@ -35,7 +34,8 @@ describe('loadBridgeConfig: first start (UISET-AC8)', () => {
     expect(config.port).toBe(BRIDGE_DEFAULT_PORT)
     expect(config.allowedOrigin).toBe(`http://localhost:${DEV_SERVER_PORT}`)
     expect(config.claudeTimeoutMs).toBe(120_000)
-    expect(config.extraPluginDirs).toEqual([])
+    expect(config).not.toHaveProperty('extraPluginDirs')
+    expect(JSON.parse(readFileSync(file, 'utf8'))).not.toHaveProperty('extraPluginDirs')
     expect(config.token).toMatch(/^[0-9a-f]{64}$/)
     expect(config.token.length).toBeGreaterThanOrEqual(BRIDGE_TOKEN_MIN_LENGTH)
     expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ version: 1, token: config.token })
@@ -106,12 +106,6 @@ describe('loadBridgeConfig: a bad file stops naming the field (UISET-AC8)', () =
     ['claudeTimeoutMs', { claudeTimeoutMs: 999 }],
     ['claudeTimeoutMs', { claudeTimeoutMs: 3_600_001 }],
     ['claudeTimeoutMs', { claudeTimeoutMs: 1.5 }],
-    ['extraPluginDirs', { extraPluginDirs: 'nope' }],
-    ['extraPluginDirs.0', { extraPluginDirs: ['relative/dir'] }],
-    ['extraPluginDirs.1', { extraPluginDirs: [path.resolve('ok'), 'bad'] }],
-    ['extraPluginDirs.0', { extraPluginDirs: [`${path.resolve('a')}\0x`] }],
-    ['extraPluginDirs.0', { extraPluginDirs: [path.resolve('a').padEnd(1025, 'a')] }],
-    ['extraPluginDirs', { extraPluginDirs: Array.from({ length: 21 }, (_, i) => path.resolve(`d${i}`)) }],
     ['version', { version: 2 }],
   ]
 
@@ -150,11 +144,25 @@ describe('loadBridgeConfig: a bad file stops naming the field (UISET-AC8)', () =
   })
 })
 
-describe('loadBridgeConfig: valid optional values', () => {
-  it('accepts absolute extra plugin dirs, keeping order, even when missing on disk', () => {
-    const dirs = [path.resolve('extra-a'), path.resolve('definitely-not-here-xyz')]
-    write({ ...good, extraPluginDirs: dirs })
-    expect(loadBridgeConfig(file).extraPluginDirs).toEqual(dirs)
+describe('loadBridgeConfig: the retired extraPluginDirs key (LMAN-AC20)', () => {
+  it.each([
+    ['a valid list', ['/some/dir']],
+    ['a relative entry', ['relative/dir']],
+    ['a wrong type', 'nope'],
+  ])('ignores %s in an existing file: loads, no failure, file left as is', (_label, legacy) => {
+    write({ ...good, extraPluginDirs: legacy })
+    const before = readFileSync(file, 'utf8')
+    const config = loadBridgeConfig(file)
+    expect(config).toMatchObject({ port: 8799, token: good.token, claudeTimeoutMs: 5000 })
+    expect(config).not.toHaveProperty('extraPluginDirs')
+    expect(readFileSync(file, 'utf8')).toBe(before)
+  })
+
+  it('saveBridgeSettings keeps working on such a file and does not write the key back', () => {
+    write({ ...good, extraPluginDirs: ['/some/dir'] })
+    saveBridgeSettings({ claudeTimeoutMs: 7000 }, file)
+    const after = JSON.parse(readFileSync(file, 'utf8'))
+    expect(after).toEqual({ ...good, claudeTimeoutMs: 7000 })
   })
 })
 

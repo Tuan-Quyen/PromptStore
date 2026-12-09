@@ -8,7 +8,8 @@ Sprint: none open
 
 | Story | Title | Status | Step | Round | Open blockers | Next |
 |---|---|---|---|---|---|---|
-| – | | | | | | nothing open |
+| [LIBRARY] LMAN | Library as a user-managed list with import | blocked | 6 — fix round 2 (non-blocking findings) | 2 of 3 | – | User changed Add item: type + dropped file, no form; MCP tools via bridge. ba updates requirements, architect designs, plan to the user, then build. Database steps still pending. |
+| [LIBRARY] LPROJ | Library reads chosen projects and marketplace roots | todo | 2 — design, paused | 0 of 3 | – | PAUSED, waiting for the user: they are rethinking the Library (no sync from the machine, or user scope only). Start no new step. |
 
 ## [DEPLOY] DEPLOY — Deploy SPA to Vercel · done
 
@@ -16,6 +17,52 @@ Sprint: none open
 |---|---|---|---|---|---|---|
 | DEPLOY-T1 | Vercel config and CI build | devops | done | – | – | vercel.json .github/workflows/ci.yml package.json scripts/verifyDist.ts |
 | DEPLOY-T2 | Bridge off in hosted build | developer | done | – | – | vite.config.ts src/ vitest.config.ts |
+
+## [LIBRARY] LFOLD — Extra plugin folder picker and dedupe · done
+
+| Ticket | Title | Owner | Status | Sprint | Depends on | Files |
+|---|---|---|---|---|---|---|
+| LFOLD-T1 | Shared pick schemas and no_plugins reason | developer | dropped | – | – | shared/bridgeSettings.ts shared/bridgeSettings.test.ts shared/library.ts shared/library.test.ts |
+| LFOLD-T2 | Native folder picker module | developer | dropped | – | LFOLD-T1 | bridge/src/settings/pickFolder.ts bridge/src/settings/pickFolder.test.ts |
+| LFOLD-T3 | Pick-folder route, folder normalisation | developer | dropped | – | LFOLD-T2 | bridge/src/routes/settings.ts bridge/src/routes/settings.test.ts bridge/src/app.ts bridge/src/config.ts bridge/src/confi |
+| LFOLD-T4 | Scan: in-use filter, identity by name | developer | dropped | – | LFOLD-T1 | bridge/src/library/scan.ts bridge/src/library/scan.test.ts |
+| LFOLD-T5 | Settings folder picker UI, Sync note | developer | dropped | – | LFOLD-T1 | src/lib/bridge.ts src/lib/bridge.test.ts src/features/settings/BridgeConnectDialog.tsx src/features/settings/BridgeConne |
+| LFOLD-T6 | Migration 0004: sync_library prune | dba | dropped | – | – | supabase/migrations/0004_library_sync_prune.sql supabase/migrations/0004_library_sync_prune.down.sql supabase/tests/libr |
+| LFOLD-T7 | Picker hardening: bin, one line, bytes | developer | dropped | – | LFOLD-T2 | bridge/src/settings/pickFolder.ts bridge/src/settings/pickFolder.test.ts |
+| LFOLD-T8 | Shape-based folder normalisation | developer | dropped | – | LFOLD-T3 | bridge/src/config.ts bridge/src/config.test.ts |
+| LFOLD-T9 | Scan: extra-folder hiding rule, test gaps | developer | dropped | – | LFOLD-T4 | bridge/src/library/scan.ts bridge/src/library/scan.test.ts bridge/src/library/lsyn.qa.test.ts |
+| LFOLD-T10 | Dialog: re-check list after pick | developer | dropped | – | LFOLD-T5 | src/features/settings/BridgeConnectDialog.tsx src/features/settings/BridgeConnectDialog.test.tsx |
+| LFOLD-T11 | Migration 0004 header, prune guard tests | dba | dropped | – | LFOLD-T6 | supabase/migrations/0004_library_sync_prune.sql supabase/tests/library_sync_prune.sql |
+| LFOLD-T12 | Move 0004 down script, header as applied | dba | dropped | – | LFOLD-T11 | supabase/rollback/0004_library_sync_prune.down.sql supabase/migrations/0004_library_sync_prune.down.sql supabase/migrati |
+
+## [LIBRARY] LMAN — Library as a user-managed list with import · blocked
+
+| Ticket | Title | Owner | Status | Sprint | Depends on | Files |
+|---|---|---|---|---|---|---|
+| LMAN-T1 | Live RLS tests for plain insert and import | dba | doing | – | – | supabase/tests/rls.live.test.ts |
+| LMAN-T2 | Shared contracts: item draft, slim scan shape | developer | doing | – | – | shared/library.ts shared/library.test.ts shared/bridgeSettings.ts shared/bridgeSettings.test.ts |
+| LMAN-T3 | Bridge: user-scope scan reader | developer | doing | – | LMAN-T2 | bridge/src/library/scan.ts bridge/src/library/scan.test.ts bridge/src/library/testFixture.ts bridge/src/library/enabled. |
+| LMAN-T4 | Bridge: drop extraPluginDirs from config and settings | developer | doing | – | LMAN-T3 | bridge/src/config.ts bridge/src/config.test.ts bridge/src/routes/settings.ts bridge/src/routes/settings.test.ts |
+| LMAN-T5 | Client data layer: api, model, hooks | developer | doing | – | LMAN-T2 | src/features/library/api.ts src/features/library/api.test.ts src/features/library/model.ts src/features/library/model.te |
+| LMAN-T6 | Add/edit item form dialog | developer | doing | – | LMAN-T5 | src/features/library/ItemFormDialog.tsx src/features/library/ItemFormDialog.test.tsx |
+| LMAN-T7 | Import dialog and bridge scan client | developer | doing | – | LMAN-T5 | src/features/library/ImportDialog.tsx src/features/library/ImportDialog.test.tsx src/lib/bridge.ts src/lib/bridge.test.t |
+| LMAN-T8 | Remove Not found and plugin tree from views | developer | doing | – | LMAN-T5 | src/features/library/LibraryList.tsx src/features/library/LibraryList.test.tsx src/features/library/LibraryDetail.tsx sr |
+| LMAN-T9 | Library page: remove Sync, add Add and Import | developer | blocked | – | LMAN-T6 LMAN-T7 LMAN-T8 | src/features/library/LibraryPage.tsx src/features/library/LibraryPage.test.tsx |
+| LMAN-T10 | Settings: no extra folders field | developer | doing | – | LMAN-T2 | src/features/settings/BridgeConnectDialog.tsx src/features/settings/BridgeConnectDialog.test.tsx |
+| LMAN-T11 | Shared file parsers; scan reuses them | developer | doing | – | – | shared/libraryFiles.ts shared/libraryFiles.test.ts shared/library.ts shared/library.test.ts bridge/src/library/frontmatt |
+| LMAN-T12 | Save as merge upsert; classify | developer | doing | – | – | src/features/library/api.ts src/features/library/api.test.ts src/features/library/hooks.ts src/features/library/hooks.te |
+| LMAN-T13 | CSP allows GitHub hosts | devops | doing | – | – | vercel.json |
+| LMAN-T14 | Live test: merge upsert | dba | doing | – | – | supabase/tests/rls.live.test.ts |
+| LMAN-T15 | Drop reader and item builders | developer | doing | – | LMAN-T11 | src/features/library/dropFiles.ts src/features/library/dropFiles.test.ts src/features/library/addSources.ts src/features |
+| LMAN-T16 | GitHub reader: every plugin in repo | developer | doing | – | LMAN-T11 | src/features/library/github.ts src/features/library/github.test.ts |
+| LMAN-T17 | Add dialog; remove form and Edit | developer | doing | – | LMAN-T12 LMAN-T15 LMAN-T16 | src/features/library/ItemTickList.tsx src/features/library/ItemTickList.test.tsx src/features/library/AddItemDialog.tsx  |
+| LMAN-T18 | List filters, plugin chips, plugin tag | developer | todo | – | LMAN-T17 | src/features/library/model.ts src/features/library/model.test.ts src/features/library/LibraryList.tsx src/features/libra |
+
+## [LIBRARY] LPROJ — Library reads chosen projects and marketplace roots · todo
+
+| Ticket | Title | Owner | Status | Sprint | Depends on | Files |
+|---|---|---|---|---|---|---|
+| – | no tickets | | | | | |
 
 ## [APP] UISET — Bulk delete, prompt detail, connection settings · done
 

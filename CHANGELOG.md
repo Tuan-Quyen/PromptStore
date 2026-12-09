@@ -13,6 +13,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Builder page removed**: `/prompts/:id/build` now shows the 404 page (no redirect), and the "Save as new prompt" dialog, the card menu item "Use template" and the editor's "Open in Builder" are gone. Use a template from its card instead (see Added). Prompts previously saved from the Builder stay ordinary prompts; the `prompts.source_template_id` column stays but nothing writes it.
 - **Migration `0003_prompt_variables.sql`** (additive, no data change): adds `prompts.variables jsonb not null default '{}'`. Apply it by hand (Supabase SQL editor or `supabase db push`) BEFORE starting the new build: the new build selects the column, so without it every prompt list and read fails. The old build ignores the column, so applying early is safe. Rollback (drops every stored Hint and Example) is in the file header.
 
+### Changed (Library redefinition)
+
+- **The Library is your own list, not a mirror of `~/.claude`.** Rows live in Supabase `library_items`; there is no Sync, no "Not found on last sync", no automatic delete and no "Last synced" text. **Add item** is one dialog (no form, no Edit): choose Plugin | Skill | MCP, then drop or pick files or a folder; name and description are read from frontmatter. Skill = `.md`; MCP = `.mcp.json` (names and transport only, never env/args/url/headers, nothing is run); Plugin = a folder or a public GitHub repo URL (every plugin in the repo is listed, 2+ start unticked; only the child commands, skills and connectors are stored). A preview marks each row New / Update / Unchanged / Not added; dropping again updates the description on the same row (same id, so prompt refs keep working). Limits: 100 KB per file, 500 entries, depth 3; GitHub: unauthenticated, public repos only, 60 API requests/hour (2 per fetch, raw files not counted), 50 plugins / 300 files. Works on the hosted and the local build. Delete stays by row or multi-select. At most 500 items, checked in the browser. A plugin is only a field of an item: there are no plugin rows.
+- **Import from Claude** (local build only; the hosted build has no such button): reads USER scope through the bridge (`GET /api/library/scan`: commands, skills and connectors of user-scope plugins, `~/.claude/skills`, and the top-level `mcpServers` of `~/.claude.json`), you tick items and the app copies them once. Items already in the list are skipped, never updated; an import that does not fit under 500 is refused whole. Only names, descriptions and transport come through, never env, args, url or headers.
+- Prompt references resolve by type + plugin + name and show as missing when no item matches; a prompt is never rewritten.
+- Hosted build: everything works except Import. Its CSP `connect-src` now also allows `https://api.github.com` and `https://raw.githubusercontent.com` (for Add item from GitHub); it takes effect on the next Vercel deploy.
+
+### Added (Library list)
+
+- Library list: type filter All / Commands / Skills / MCP, multi-select plugin chips with counts, and a plugin tag on each row.
+- Import and Add item dialogs: green marks your own ticks; an icon marks items already in your list.
+
+### Removed (Library redefinition)
+
+- Settings > Bridge no longer has extra plugin folders (no **Choose folder**, no **Add path**, no `POST /api/settings/pick-folder`); `GET`/`PUT /api/settings` carry only the Claude timeout (plus port and allowed origin on GET). An old `extraPluginDirs` key in `.data/bridge.json` is ignored and not written back. A bridge started before this change still has the old settings route: restart `npm run dev`.
+- Plugin identity by name, `enabledPlugins`, blocklist and `skillOverrides` filtering, claude.ai synced plugins, project and local scope scanning. Never released (stories LFOLD and LPROJ were dropped, their code removed).
+
+### Database (Library redefinition)
+
+- No new migration. The new build works on the existing `library_items` table; the browser inserts rows with `marketplace = ''`.
+- Migration `0004_library_sync_prune.sql` (function only) is applied on the hosted project (2026-12-09, Supabase connector `apply_migration`, remote version `20261209083527`) and is now unused. No operator steps remain (user decision 2026-12-09: items are dropped from the UI, no sync script): the 0004 rollback and the SQL delete of old rows are dropped; `supabase/rollback/0004_library_sync_prune.down.sql` is optional reference. Delete old rows on the Library page (Select all / Delete). Old Sync rows have `marketplace <> ''`, so delete an old item before re-adding it with Add item, else a duplicate row appears. Legacy `plugin` rows are hidden and cannot be deleted in the UI (they count toward the 500 cap); see `.team/docs/runbooks/prompt-store.md` section 1c.
+- Never `supabase db push` with this repo as it stands: the remote history uses timestamp versions that do not match local 0001..0004, so a push refuses or, after a wrong repair, re-runs 0002, which truncates prompts.
+- Dead but harmless: function `sync_library`, columns `missing`, `last_seen_at`, `details` (a later cleanup).
+- Not run yet: `npm run test:live` against the real PostgREST (the import, and the Add item merge upsert: same id on re-save, a forged `user_id` fails with 42501).
+
 ### Breaking (UI settings)
 
 - **Admin gate is an account role.** Signing in is allowed only for a user with `app_metadata.role = "admin"`, set by `npm run admin:create` (also on an existing user, password untouched). There is no admin email or hash in the bundle, and `ADMIN_EMAIL` is no longer a build input (not needed on Vercel). An existing admin is refused at sign-in until the script has run once.
@@ -23,12 +48,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Prompts: select several cards and **Delete selected**, one confirmation.
 - Prompt card click opens a detail dialog with **Copy** (templates with variables also get **Fill and copy**). Clicking a card no longer writes to the clipboard.
-- Library: a delete button on each row and multi-select **Delete selected**, one confirmation, also on the hosted build. A plugin expands to its commands, skills and MCP servers; an item deleted on hosted returns only after a Sync from the local app.
+- Library: a delete button on each row and multi-select **Delete selected**, one confirmation, also on the hosted build.
 - Sidebar-footer **Settings** with two items and a status each:
   - **Supabase**: view-only after sign-in; editable from the sign-in screen (**Settings** under the card). **Connect** validates the key (secret and `service_role` keys are rejected), probes the project, saves it in the browser and reloads. With nothing saved and no build defaults, a connect screen appears before sign-in. On Vercel the host must be the pinned project.
-  - **Bridge** (local build only): **Connect** takes the address and token from `npm run bridge:token`, probes `/api/health` and saves the pairing in the browser. Claude timeout and extra plugin folders are editable here and apply live.
+  - **Bridge** (local build only): **Connect** takes the address and token from `npm run bridge:token`, probes `/api/health` and saves the pairing in the browser. The Claude timeout is editable here and applies live.
 - `npm run bridge:token`: prints the bridge address and token (creates `.data/bridge.json` on first use, mode 0600 where supported).
-- `.data/bridge.json` (git-ignored): the bridge's port, token, allowed origin, Claude timeout and extra plugin folders. Port, token and allowed origin change only by editing the file and restarting.
+- `.data/bridge.json` (git-ignored): the bridge's port, token, allowed origin and Claude timeout. Port, token and allowed origin change only by editing the file and restarting.
 - Optional `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` build defaults (both or neither); required on Vercel. A connection saved in the browser wins.
 
 ### Changed (UI settings)
@@ -47,9 +72,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- Library page (`/library`, under Tools): **Sync** scans `~/.claude` through the bridge (read-only `GET /api/library/scan`: installed plugins with their commands, skills and MCP servers, `~/.claude/skills` including `synced`, and user/project MCP servers from `~/.claude.json`) and saves the metadata to the new `library_items` table through the `sync_library` RPC (one transaction). Items no longer found are marked missing and can be removed. No url, command, args, env or headers are ever returned or stored. Duplicates across sources collapse to the newest copy.
-- `LIBRARY_EXTRA_PLUGIN_DIRS` (optional; now set in Settings > Bridge, see below): extra folders of Claude plugins to scan, such as the Claude desktop plugin folder. Absolute paths only; a missing folder is skipped and reported in the Sync summary, a relative path stops `npm run dev`.
-- Library Sync also lists plugins synced from your claude.ai account (the ones the Claude desktop app uses), read automatically from `~/.claude/plugins/synced/*/manifest.json`; extra plugin folders are not needed for them. Only the active generation folder is read, the marketplace comes from the manifest (spaces become `-`), and the detail view shows "Synced from claude.ai". An explicit `enabledPlugins` false hides a plugin; the blocklist and `skillOverrides` off still apply. A broken manifest never marks stored rows missing; entries beyond 500 per manifest are dropped (truncated).
+- Library page (`/library`, under Tools): your own list of Commands, Skills and MCP servers, kept in the new `library_items` table; see "Changed (Library redefinition)" above.
 - Prompt references: **Insert from Library** puts the reference text at the caret and adds a ref chip (stored in `prompts.refs`); prompt cards and Copy show how many referenced items are missing.
 - Generator composes prompts from Library items: pick up to 10 items on the idea form, the result shows which were used or not used, and saving stores the used refs. Output is prompt-only.
 - Quick use from the prompt list: a template with variables offers **Fill and copy** (from the card's detail dialog), which opens a dialog with one field per variable and a live preview, then copies the filled text. Clicking a card no longer copies (see UI settings below).
@@ -65,7 +88,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - Visual refresh of every screen (spacing, type scale, one primary button; behaviour unchanged) with the Inter variable font (`@fontsource-variable/inter`), then a liquid-glass theme in light and dark: tinted background, translucent surfaces with an edge highlight, blur only on the main panel, login card and overlays, opaque fallback without `backdrop-filter` or with reduced transparency. Text contrast stays at WCAG AA.
-- Library Sync lists only what Claude has in use: installed plugins enabled at user scope or in their own project's `.claude/settings.json` (blocklisted ones excluded), skills set `off` in `skillOverrides` excluded, MCP servers excluded only when disabled in every project that runs them, a plugin's MCP follows the plugin, extra-dir plugins kept. Disabled items show "Not found on last sync" and return when re-enabled; unreadable settings never hide anything.
 - `VITE_ADMIN_EMAIL` was renamed to `ADMIN_EMAIL` and no longer reaches the browser. Its SHA-256 build-time gate was then replaced by the account role (see UI settings below): `ADMIN_EMAIL` is now only an input of `npm run admin:create`.
 - **Breaking (.env)**: `vite.config.ts` (and `npm run dev` before it) now refuses to start while any `VITE_*` variable other than `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` is set (the allowed pair stays valid as optional build defaults), because Vite serves every `VITE_*` variable to the browser in dev. The error names only the variables. Remove old `VITE_ADMIN_EMAIL` / `VITE_ADMIN_PASSWORD` lines from `.env`.
 - **Breaking (.env)**: Supabase keys are renamed to the dashboard's current names: `VITE_SUPABASE_ANON_KEY` to `VITE_SUPABASE_PUBLISHABLE_KEY` (browser; value is the `sb_publishable_...` key, legacy `anon` still works) and `SUPABASE_SERVICE_ROLE_KEY` to `SUPABASE_SECRET_KEY` (server-only; `sb_secret_...`, legacy `service_role` still works). Rename both lines in your `.env`. The dev guard names the old `VITE_SUPABASE_ANON_KEY` and its replacement; `admin:create` says to rename `SUPABASE_SERVICE_ROLE_KEY` when only the old name is set.
@@ -77,7 +99,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - I62 Scan route lacks single-flight
 - I63 Truncated alert always says Too many items
 - I64 Quadratic comment regex stalls frontmatter parse
-- I65 NUL in scanned description fails whole Sync
+- I65 NUL in scanned description fails whole Sync (found on the old Sync; `TODO(verify)`: not re-checked on the Import reader)
 
 ### Not verified
 

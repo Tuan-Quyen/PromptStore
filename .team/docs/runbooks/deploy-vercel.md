@@ -27,7 +27,7 @@ Verify: the sign-up toggle reads off; the redirect list shows both origins.
 
 1. Review `git status`, commit, then `git push origin master`.
 2. Wait for the `CI` run (`.github/workflows/ci.yml`, job `check`) to go green: `typecheck`, `lint`, `test`, `build`, `verify:dist`. CI runs with no env and no secrets, so `verify:dist` runs in its non-Vercel mode there.
-3. Known flake: `bridge/src/library/synced.test.ts` has a pre-existing timeout. If it is the only red step, re-run the job (Actions > run > Re-run jobs, or `gh workflow run CI --ref master`). Any other red step is a real failure: fix it first.
+3. Any red step is a real failure: fix it first (the old known flake in `bridge/src/library/synced.test.ts` went with that file). Re-run: Actions > run > Re-run jobs, or `gh workflow run CI --ref master`.
 
 ### Step 3. Vercel project [user]
 
@@ -63,7 +63,7 @@ On failure:
 - **Env blank:** fix the variable in Vercel (Settings > Environment Variables, Production), then redeploy.
 - **Secret or bridge leftover:** a bridge-only module is statically imported in a hosted path, or a secret was put in a `VITE_*` or source file. Do not deploy; find the file named in the message and fix the import (`__BRIDGE_ENABLED__` branches must be what drops it).
 - **CSP hash:** the inline theme script in `index.html` changed. Copy the `'sha256-...'` value from the error into the `script-src` of the Content-Security-Policy value in `vercel.json` (replace the old hash), commit, push. Without it the browser blocks the script on the live site.
-- `/api/library/scan` and `/api/broadcast` are deliberately not checked (accepted unreachable Sync code; supabase-js vendor string).
+- `/api/broadcast` is deliberately not checked (a supabase-js vendor string); `/api/library/scan` is checked, so the Import code must stay behind `__BRIDGE_ENABLED__`.
 
 ## 4. Smoke test on the deployed URL
 
@@ -82,7 +82,7 @@ Browser:
 2. Reload on a deep link (for example `/prompts` or a prompt's page): it renders, not a 404.
 3. The sidebar has no Generator, no Generator history, no Inbox, and the header has no bridge health badge.
 4. Open `/generator` and `/inbox`: both redirect to `/prompts`.
-5. Library opens without a Sync button; Delete (row and multi-select) is available.
+5. Library opens with Add item, Edit and Delete (row and multi-select) and without an Import from Claude button.
 6. DevTools > Network: requests go only to the site origin and `rsetnjrezaelktsptxqt.supabase.co`; no CSP violations in the console.
 7. Sign out; the login screen shows.
 
@@ -112,8 +112,8 @@ First deploy that must be undone: Vercel > Settings > Domains > remove the domai
 
 ## 7. Hosted limits
 
-Generator (and its history), Inbox, the bridge health badge, the Bridge settings row and Library Sync are local-only: they need the bridge and the Claude CLI and exist only under `npm run dev`. The hosted site covers prompts, categories, templates and the Library (browse and Delete).
+Generator (and its history), Inbox, the bridge health badge, the Bridge settings row and Library Import from Claude are local-only: they need the bridge and the Claude CLI and exist only under `npm run dev`. The hosted site covers prompts, categories, templates and the Library (browse, add, edit, delete).
 
-A Library item deleted on the hosted app returns only after a Sync from the local app (Sync re-reads `~/.claude` and re-adds what is still there). See `.team/adr/ADR-0009-hosted-build-without-bridge.md`.
+A Library item deleted on the hosted app stays deleted until you add it again (by hand, or by Import from Claude in the local app). See `.team/adr/ADR-0009-hosted-build-without-bridge.md`.
 
 TODO(verify): Vercel dashboard wording and the Instant Rollback / auto-assign behaviour were not checked against a live project; no Vercel project exists yet.

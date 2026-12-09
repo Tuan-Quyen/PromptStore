@@ -2,35 +2,23 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { createElement, type ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ScanResponse } from '@shared/library'
-import { BridgeError, scanLibrary } from '@/lib/bridge'
+import type { LibraryItemDraft } from '@shared/library'
 import { queryKeys } from '@/lib/queryKeys'
-import { list, removeItems, syncLibrary } from './api'
-import { runSync, useLibrary, useRemoveLibraryItems, useSyncLibrary } from './hooks'
-import { LibrarySaveError, refStatus, type LibraryRow } from './model'
+import { importItems, list, removeItems, saveItems } from './api'
+import { useImportItems, useLibrary, useRemoveLibraryItems, useSaveItems } from './hooks'
+import { LibraryFullError, refStatus, type LibraryRow } from './model'
 
-// Patched at the module boundaries (`./api` = Supabase, `@/lib/bridge` = fetch); never the network.
-vi.mock('./api', () => ({ list: vi.fn(), removeItems: vi.fn(), syncLibrary: vi.fn() }))
-vi.mock('@/lib/bridge', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/bridge')>()), scanLibrary: vi.fn() }))
+// Patched at the module boundary (`./api` = Supabase); never the network.
+vi.mock('./api', () => ({ list: vi.fn(), removeItems: vi.fn(), importItems: vi.fn(), saveItems: vi.fn() }))
 
 const listMock = vi.mocked(list)
 const removeMock = vi.mocked(removeItems)
-const syncMock = vi.mocked(syncLibrary)
-const scanMock = vi.mocked(scanLibrary)
+const importMock = vi.mocked(importItems)
+const saveMock = vi.mocked(saveItems)
 
-const scan: ScanResponse = { items: [], skipped: [{ name: 'x', reason: 'unreadable', scope: { kind: 'user_skills' } }], truncated: false }
-const row = (id: string): LibraryRow => ({
-  id,
-  type: 'skill',
-  plugin: '',
-  marketplace: '',
-  name: id,
-  description: null,
-  transport: null,
-  details: {},
-  missing: false,
-  last_seen_at: '2026-12-02T10:00:00Z',
-})
+const row = (id: string): LibraryRow => ({ id, type: 'skill', plugin: '', name: id, description: null, transport: null })
+const draft = (name: string): LibraryItemDraft => ({ type: 'skill', plugin: '', name, description: null, transport: null })
+const rows = (n: number) => Array.from({ length: n }, (_, i) => row(`r${i}`))
 
 function setup() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
@@ -75,96 +63,99 @@ describe('useLibrary (LIB-AC27, LIB-AC32)', () => {
   })
 })
 
-describe('useSyncLibrary (LIB-AC5, LIB-AC6, LIB-AC8, LIB-E11, LIB-E14)', () => {
-  it('scans, saves that scan, returns the outcome and refreshes the list', async () => {
-    scanMock.mockResolvedValue(scan)
-    syncMock.mockResolvedValue({ upserted: 3, markedMissing: 1 })
-    listMock.mockResolvedValue([row('a')])
-    const { wrapper } = setup()
-    const library = renderHook(() => useLibrary(), { wrapper })
-    await waitFor(() => expect(library.result.current.data).toBeDefined())
-    const sync = renderHook(() => useSyncLibrary(), { wrapper })
-    listMock.mockResolvedValue([row('a'), row('b')])
-    let outcome: unknown
+describe('useImportItems (LMAN-AC9, LMAN-AC17)', () => {
+  it('imports the drafts in one call, returns the rows actually inserted and refreshes the list', async () => {
+    importMock.mockResolvedValue([row('pdf')])
+    const { client, wrapper } = setup()
+    const invalidate = vi.spyOn(client, 'invalidateQueries')
+    const imported = renderHook(() => useImportItems(), { wrapper })
+    let result: unknown
     await act(async () => {
-      outcome = await sync.result.current.mutateAsync()
+      result = await imported.result.current.mutateAsync([draft('pdf'), draft('github')])
     })
-    expect(scanMock).toHaveBeenCalledTimes(1)
-    expect(syncMock).toHaveBeenCalledWith(scan)
-    expect(outcome).toEqual({ upserted: 3, markedMissing: 1, skipped: scan.skipped, truncated: false })
-    await waitFor(() => expect(library.result.current.data).toHaveLength(2))
+    expect(importMock).toHaveBeenCalledTimes(1)
+    expect(importMock).toHaveBeenCalledWith([draft('pdf'), draft('github')])
+    expect(result).toEqual([row('pdf')])
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.library })
   })
 
-  it('a bridge failure surfaces as the BridgeError, saves nothing and leaves the cached list as it was (AC8)', async () => {
-    const down = new BridgeError('unreachable', 0, 'Bridge unreachable')
-    scanMock.mockRejectedValue(down)
-    listMock.mockResolvedValue([row('a')])
+  it('refuses the whole import when it does not fit: "Only 20 more items fit", nothing sent', async () => {
+    listMock.mockResolvedValue(rows(480))
     const { wrapper } = setup()
     const library = renderHook(() => useLibrary(), { wrapper })
-    await waitFor(() => expect(library.result.current.data).toEqual([row('a')]))
-    const sync = renderHook(() => useSyncLibrary(), { wrapper })
+    await waitFor(() => expect(library.result.current.data).toHaveLength(480))
+    const imported = renderHook(() => useImportItems(), { wrapper })
     await act(async () => {
-      await expect(sync.result.current.mutateAsync()).rejects.toBe(down)
-    })
-    expect(syncMock).not.toHaveBeenCalled()
-    expect(library.result.current.data).toEqual([row('a')])
-  })
-
-  it('a failed save is a LibrarySaveError that keeps the cause (E14)', async () => {
-    const dbError = { code: '23514', message: 'check violation' }
-    scanMock.mockResolvedValue(scan)
-    syncMock.mockRejectedValue(dbError)
-    const { wrapper } = setup()
-    const sync = renderHook(() => useSyncLibrary(), { wrapper })
-    await act(async () => {
-      const error = await sync.result.current.mutateAsync().then(
+      const error = await imported.result.current.mutateAsync(Array.from({ length: 30 }, (_, i) => draft(`n${i}`))).then(
         () => null,
         (e: unknown) => e,
       )
-      expect(error).toBeInstanceOf(LibrarySaveError)
-      expect((error as LibrarySaveError).cause).toBe(dbError)
+      expect(error).toBeInstanceOf(LibraryFullError)
+      expect((error as Error).message).toBe('Only 20 more items fit')
     })
+    expect(importMock).not.toHaveBeenCalled()
   })
-
-  it('runs once at a time: a second call while one runs shares it, and a later call runs again (E11)', async () => {
-    let finish!: () => void
-    scanMock.mockImplementation(() => new Promise((resolve) => (finish = () => resolve(scan))))
-    syncMock.mockResolvedValue({ upserted: 0, markedMissing: 0 })
-    const first = runSync()
-    const second = runSync()
-    expect(second).toBe(first)
-    expect(scanMock).toHaveBeenCalledTimes(1)
-    finish()
-    await first
-    scanMock.mockResolvedValue(scan)
-    await runSync()
-    expect(scanMock).toHaveBeenCalledTimes(2)
-  })
-
-  it('after a failed run the next call starts fresh', async () => {
-    scanMock.mockRejectedValueOnce(new BridgeError('unreachable', 0, 'x'))
-    await expect(runSync()).rejects.toBeInstanceOf(BridgeError)
-    scanMock.mockResolvedValue(scan)
-    syncMock.mockResolvedValue({ upserted: 0, markedMissing: 0 })
-    await expect(runSync()).resolves.toMatchObject({ upserted: 0 })
-  })
-
-  it('refreshes the list after a failure too (the failed save may have changed nothing, but the view must be true)', async () => {
-    scanMock.mockResolvedValue(scan)
-    syncMock.mockRejectedValue(new Error('db'))
-    listMock.mockResolvedValue([])
+})
+describe('useSaveItems (LMAN-AC7, AC17, AC30: merge upsert)', () => {
+  it('saves the drafts in one call, returns the rows and refreshes the list', async () => {
+    saveMock.mockResolvedValue([row('pdf')])
     const { client, wrapper } = setup()
     const invalidate = vi.spyOn(client, 'invalidateQueries')
-    const sync = renderHook(() => useSyncLibrary(), { wrapper })
+    const saved = renderHook(() => useSaveItems(), { wrapper })
+    let result: unknown
     await act(async () => {
-      await sync.result.current.mutateAsync().catch(() => undefined)
+      result = await saved.result.current.mutateAsync([draft('pdf')])
+    })
+    expect(saveMock).toHaveBeenCalledTimes(1)
+    expect(saveMock).toHaveBeenCalledWith([draft('pdf')])
+    expect(result).toEqual([row('pdf')])
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.library })
+  })
+
+  it('counts New only: 500 items, 3 updates and 0 new still saves (updates take no slot)', async () => {
+    listMock.mockResolvedValue(rows(500))
+    saveMock.mockResolvedValue([])
+    const { wrapper } = setup()
+    const library = renderHook(() => useLibrary(), { wrapper })
+    await waitFor(() => expect(library.result.current.data).toHaveLength(500))
+    const saved = renderHook(() => useSaveItems(), { wrapper })
+    await act(async () => {
+      await saved.result.current.mutateAsync([draft('r0'), draft('r1'), draft('r2')])
+    })
+    expect(saveMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('refuses when the New ones do not fit: 480 items, 30 new and 5 updates says "Only 20 more items fit", nothing sent', async () => {
+    listMock.mockResolvedValue(rows(480))
+    const { wrapper } = setup()
+    const library = renderHook(() => useLibrary(), { wrapper })
+    await waitFor(() => expect(library.result.current.data).toHaveLength(480))
+    const saved = renderHook(() => useSaveItems(), { wrapper })
+    const drafts = [...Array.from({ length: 30 }, (_, i) => draft(`n${i}`)), ...Array.from({ length: 5 }, (_, i) => draft(`r${i}`))]
+    await act(async () => {
+      const error = await saved.result.current.mutateAsync(drafts).then(
+        () => null,
+        (e: unknown) => e,
+      )
+      expect(error).toBeInstanceOf(LibraryFullError)
+      expect((error as Error).message).toBe('Only 20 more items fit')
+    })
+    expect(saveMock).not.toHaveBeenCalled()
+  })
+
+  it('a database error is thrown as is and the list still refreshes', async () => {
+    saveMock.mockRejectedValue({ code: '23514' })
+    const { client, wrapper } = setup()
+    const invalidate = vi.spyOn(client, 'invalidateQueries')
+    const saved = renderHook(() => useSaveItems(), { wrapper })
+    await act(async () => {
+      await expect(saved.result.current.mutateAsync([draft('a')])).rejects.toMatchObject({ code: '23514' })
     })
     expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.library })
   })
 })
-
-describe('useRemoveLibraryItems (UISET-AC2)', () => {
-  it('deletes through the api with the plugin map and refreshes the list', async () => {
+describe('useRemoveLibraryItems (LMAN-AC6)', () => {
+  it('deletes through the api by id and refreshes the list', async () => {
     removeMock.mockResolvedValue({ deleted: ['b'], failed: [] })
     listMock.mockResolvedValue([row('a'), row('b')])
     const { wrapper } = setup()
@@ -173,9 +164,9 @@ describe('useRemoveLibraryItems (UISET-AC2)', () => {
     const remove = renderHook(() => useRemoveLibraryItems(), { wrapper })
     listMock.mockResolvedValue([row('a')])
     await act(async () => {
-      await remove.result.current.mutateAsync({ ids: ['b'], plugins: { p: ['b'] } })
+      await remove.result.current.mutateAsync({ ids: ['b'] })
     })
-    expect(removeMock).toHaveBeenCalledWith(['b'], { p: ['b'] })
+    expect(removeMock).toHaveBeenCalledWith(['b'])
     await waitFor(() => expect(library.result.current.data).toEqual([row('a')]))
   })
 

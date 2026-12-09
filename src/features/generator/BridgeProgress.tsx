@@ -9,7 +9,7 @@ import { recoveryFor, type TurnErrorCode } from './machine'
 const HEALTH_COPY: Record<Exclude<HealthState, 'ok'>, { label: string; reason: string }> = {
   loading: { label: 'Checking…', reason: 'Checking the bridge…' },
   claude_missing: { label: 'Claude CLI missing', reason: 'Install the Claude CLI (see README), then check again.' },
-  not_configured: { label: 'Bridge not connected', reason: 'Connect the bridge to use Sync, the Generator and the Inbox.' },
+  not_configured: { label: 'Bridge not connected', reason: 'Connect the bridge to use Import, the Generator and the Inbox.' },
   unreachable: { label: 'Bridge unreachable', reason: 'Start the bridge, then check again.' },
   unauthorized: {
     label: 'Bridge rejected the token',

@@ -51,7 +51,7 @@ describe('GET /api/library/scan guard (LIB-AC9)', () => {
 describe('GET /api/library/scan result (LIB-AC8)', () => {
   it('200 with the scan response', async () => {
     const response: ScanResponse = {
-      items: [{ type: 'skill', plugin: '', marketplace: '', name: 'review', description: 'Review', transport: null, details: { origin: '~/.claude/skills', source: 'user' } }],
+      items: [{ type: 'skill', plugin: '', name: 'review', description: 'Review', transport: null }],
       skipped: [],
       truncated: false,
     }
@@ -101,7 +101,7 @@ describe('GET /api/library/scan end to end on a temp home', () => {
       token: TOKEN,
       allowed,
       port: BRIDGE_PORT,
-      libraryScan: () => scanLibrary({ claudeHome: f.home, extraPluginDirs: [] }),
+      libraryScan: () => scanLibrary({ claudeHome: f.home }),
     })
     const res = await app.request('/api/library/scan', { headers })
     expect(res.status).toBe(200)
@@ -117,24 +117,8 @@ describe('GET /api/library/scan end to end on a temp home', () => {
       token: TOKEN,
       allowed,
       port: BRIDGE_PORT,
-      libraryScan: () => scanLibrary({ claudeHome: f.outside, extraPluginDirs: [] }),
+      libraryScan: () => scanLibrary({ claudeHome: f.outside }),
     })
     expect((await app.request('/api/library/scan', { headers })).status).toBe(404)
-  })
-
-  it('passes the server-configured extraPluginDirs to the real scanner (a missing dir is a skip, AC31)', async () => {
-    const f = get()
-    const missing = f.outside + '/nope'
-    const homedir = await import('node:os')
-    const spy = vi.spyOn(homedir.default, 'homedir').mockReturnValue(f.home)
-    try {
-      const app = createApp({ token: TOKEN, allowed, port: BRIDGE_PORT, extraPluginDirs: [missing] })
-      const res = await app.request('/api/library/scan', { headers })
-      expect(res.status).toBe(200)
-      const body = ScanResponse.parse(await res.json())
-      expect(body.skipped).toMatchObject([{ name: missing, reason: 'not_found', scope: { kind: 'extra_dirs' } }])
-    } finally {
-      spy.mockRestore()
-    }
   })
 })

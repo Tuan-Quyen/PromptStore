@@ -1,20 +1,13 @@
-export type { SyncResult } from './api'
-export { useLibrary, useSyncLibrary, type SyncOutcome } from './hooks'
+export { useLibrary } from './hooks'
 export {
-  LibrarySaveError,
   buildLibraryView,
-  childrenOf,
   copiedMessage,
   countMissing,
-  lastSyncedAt,
   refStatus,
-  syncErrorCopy,
   usedRefs,
   type LibraryRow,
   type LibraryView,
-  type PluginGroup,
   type RefStatus,
-  type SyncErrorCopy,
 } from './model'
 export { LibraryPicker, type LibraryPickerProps } from './LibraryPicker'
 export { RefChip, RefLabel } from './RefChip'

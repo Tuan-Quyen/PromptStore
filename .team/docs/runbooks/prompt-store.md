@@ -13,13 +13,13 @@ When: first checkout, new machine, or after changing `.env` or `.data/bridge.jso
 3. Supabase project: create it, disable public sign-up, apply the migrations, then create the admin with `npm run admin:create` (steps in `README.md` section 1).
 4. Apply the migration `supabase/migrations/0001_init.sql` by one of:
    - Dashboard > SQL Editor: paste the whole file and run it.
-   - Supabase CLI: `supabase link --project-ref <project-ref>`, then `supabase db push`.
+   - Supabase CLI: `supabase link --project-ref <project-ref>`, then `supabase db push`. Not for the existing hosted project: its remote history uses timestamp versions that do not match local 0001..0004, so a push refuses, or after a wrong `migration repair` re-runs 0001/0002 and 0002 truncates prompts.
 5. Claude CLI (Generator only): install and log in once (`npm install -g @anthropic-ai/claude-code`, then `claude`). The bridge runs `claude` from `PATH` (the default install); check with `claude --version`.
 6. Copy `.env.example` to `.env` (git-ignored; never commit it or paste its values anywhere). Variables, by name:
    - Optional defaults: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (used when nothing is saved in the browser; both must be set; also read by `admin:create` and `test:live`; required on Vercel).
    - Only for `npm run admin:create`: `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `SUPABASE_SECRET_KEY` (server-only, `sb_secret_...`).
    - Only for `npm run test:live`: `LIVE_TEST_USER_A_EMAIL`, `LIVE_TEST_USER_A_PASSWORD`, `LIVE_TEST_USER_B_EMAIL`, `LIVE_TEST_USER_B_PASSWORD`.
-   - Gone: `BRIDGE_TOKEN`, `BRIDGE_PORT`, `BRIDGE_ALLOWED_ORIGIN`, `BRIDGE_CLAUDE_TIMEOUT_MS`, `LIBRARY_EXTRA_PLUGIN_DIRS` now live in `.data/bridge.json` (section 1a). A leftover in `.env` is ignored; `npm run dev` warns naming it. `.env` may be empty.
+   - Gone: `BRIDGE_TOKEN`, `BRIDGE_PORT`, `BRIDGE_ALLOWED_ORIGIN`, `BRIDGE_CLAUDE_TIMEOUT_MS` now live in `.data/bridge.json` (section 1a); `LIBRARY_EXTRA_PLUGIN_DIRS` is gone for good (no extra plugin folders). A leftover in `.env` is ignored; `npm run dev` warns naming it. `.env` may be empty.
 7. `npm run dev`. `bridge/src/checkEnv.ts` runs first: it refuses a forbidden `VITE_*` variable, warns about leftover bridge names, and creates `.data/bridge.json` on the first run (exit 1 naming the field if the file is invalid). Then Vite and the bridge start together. No Supabase variable is required.
 
 ### First run: connect to Supabase
@@ -31,13 +31,37 @@ When: first checkout, new machine, or after changing `.env` or `.data/bridge.jso
 
 ### 1a. Pair the bridge
 
-The bridge listens on `127.0.0.1:<port>` and accepts only the allowed origin plus a bearer token, all stored in `.data/bridge.json` (git-ignored, mode 0600 where the OS supports it). The first `npm run dev` creates it with defaults (port 8787, allowed origin `http://localhost:4717`, timeout 120 s, no extra folders) and a random token. Port 4717 is fixed (`strictPort`), not Vite's shared 5173; an existing file holding exactly `http://localhost:5173` is rewritten to 4717 on bridge start, any other origin is left as is.
+The bridge listens on `127.0.0.1:<port>` and accepts only the allowed origin plus a bearer token, all stored in `.data/bridge.json` (git-ignored, mode 0600 where the OS supports it). The first `npm run dev` creates it with defaults (port 8787, allowed origin `http://localhost:4717`, timeout 120 s) and a random token. Port 4717 is fixed (`strictPort`), not Vite's shared 5173; an existing file holding exactly `http://localhost:5173` is rewritten to 4717 on bridge start, any other origin is left as is.
 
 1. `npm run bridge:token` prints `Address:` and `Token:` (creates the file if missing). Treat the token as a secret.
 2. In the app: Settings > Bridge > **Connect**; paste the address and token. It probes `/api/health`; on success the pairing is saved in the browser. Errors: `Token rejected`, `Address not allowed`, `Unreachable`.
-3. Settings that apply **live** (edit in Settings > Bridge, saved to `.data/bridge.json`): Claude timeout (seconds, 1 to 3600; next Claude run) and Extra plugin folders (absolute paths, one per line, at most 20; next Library scan).
+3. Settings that apply **live** (edit in Settings > Bridge, saved to `.data/bridge.json`): Claude timeout (seconds, 1 to 3600; next Claude run). Nothing is stored until **Save**. There is no extra-plugin-folder setting any more: an old `extraPluginDirs` key in the file is ignored (no error, never written back). A bridge process started from an older build still serves the old settings route: restart `npm run dev` after updating.
 4. Settings that need a **restart**: `port`, `token`, `allowedOrigin`. They are never editable over HTTP: edit `.data/bridge.json` by hand, then restart `npm run dev` (the port must differ from the one in `allowedOrigin`). After changing the token or port, run `npm run bridge:token` and Connect again.
 5. Hosted build: there is no bridge and no Bridge row (ADR-0009).
+
+### 1b. How the Library works (rules)
+
+- The Library is the user's own list in Supabase `library_items`: add and delete (no manual form, no Edit; types Command, Skill, MCP server; fields name, plugin, description up to 500; a command needs a plugin). No Sync, no "Not found", nothing changes by itself. Cap 500 items, checked in the browser only.
+- Identity is type + plugin + name (the same key a prompt ref uses). The browser inserts rows with `marketplace = ''`; dropping an item that already exists updates its description (merge upsert, same row). In the Import dialog, items already in your list carry an icon; green means your ticks.
+- **Add item** (both builds; no bridge needed): one dialog, type Plugin | Skill | MCP, drop or pick files or a folder. Name and description come from frontmatter (Skill `.md`; Plugin folder: its commands, skills and `.mcp.json`; MCP `.mcp.json`). MCP stores server name + transport only, never env, args, url or headers; nothing is run (there is no bridge route that runs MCP servers, ADR-0016 was rejected). Plugin also takes a public GitHub repo URL: every plugin in the repo is listed, 2+ start unticked; only child items are stored. A preview marks New / Update / Unchanged / Not added; dropping again updates the description on the same row, so prompt refs keep working. Caps: 100 KB per file, 500 entries, depth 3; GitHub: no token, public repos only, 60 API requests/hour (2 per fetch, raw files not counted), 50 plugins / 300 files. The hosted CSP `connect-src` includes `https://api.github.com` and `https://raw.githubusercontent.com` (effective on the next Vercel deploy).
+- **Import from Claude** (local build only, needs the paired bridge): `GET /api/library/scan` reads USER scope only: plugins in `installed_plugins.json` with `scope` `user` (commands, skills, connectors), `~/.claude/skills`, top-level `mcpServers` of `~/.claude.json`. Names, descriptions and transport only, never env, args, url or headers. The dialog has one group per plugin with ONE tick that selects all its commands, skills and connectors not yet in the list (items without a plugin sit under Skills and Connectors); the user ticks, items are copied once, existing ones are skipped (never updated), a batch that would pass 500 is refused whole. Bridge down: "Bridge unreachable" with Retry, the rest of the Library still works.
+- Hosted build: no Import button; everything else works.
+- A prompt ref resolves by type + plugin + name and shows "missing" when no item matches; the prompt is not rewritten. Renaming or deleting an item therefore marks refs missing; adding the same type + plugin + name back fixes them.
+
+### 1c. Migration 0004 and the old Library rows (no operator steps)
+
+Decision 2026-12-09 (user): items can now be dropped from the UI, so no sync script and no operator SQL. The rollback of 0004 and the SQL delete of the old rows are dropped.
+
+State: `supabase/migrations/0004_library_sync_prune.sql` (function only, replaces `public.sync_library(jsonb, boolean, jsonb)`, no table change) is APPLIED on the hosted project (2026-12-09, Supabase connector `apply_migration`, name `library_sync_prune`, remote version `20261209083527`). It stays there, unused and harmless; no build calls `sync_library`. This story adds no migration. Dead but harmless until a later cleanup: `sync_library`, columns `missing`, `last_seen_at`, `details`.
+
+Never `supabase db push` with this repo: the remote history uses timestamp versions that do not match local 0001..0004, so a push refuses, or after a wrong repair re-runs 0001/0002, and 0002 truncates prompts. Use the SQL editor or the connector's `apply_migration`, only on the user's OK.
+
+Removing the old rows: on the Library page, Select all then Delete (irreversible; prompt refs show "missing" until the item is added again, then resolve with no prompt edit).
+- Legacy rows have `marketplace <> ''`: delete an old item in the UI before re-adding it with Add item, else a duplicate row appears.
+- Legacy `type = 'plugin'` rows are hidden in the UI, so they cannot be deleted there, and they still count toward the 500 cap. If any exist, the user may run, by hand and scoped to their own id: `delete from public.library_items where type = 'plugin' and user_id = '<id>';` (the SQL editor bypasses RLS, so the `user_id` filter is mandatory).
+- Optional reference only: `supabase/rollback/0004_library_sync_prune.down.sql` restores the 0002 function body (re-apply `0004_library_sync_prune.sql` to undo). Not needed.
+
+Not run: `npm run test:live` (test accounts A/B), which now also covers the Add item merge upsert (same id on re-save; a forged `user_id` fails with 42501) and the import, through real PostgREST. `TODO(verify)`: the import's `upsert ... ignoreDuplicates` with the defaulted `user_id` on the live project.
 
 ### Upgrading: give the existing admin the role (once)
 

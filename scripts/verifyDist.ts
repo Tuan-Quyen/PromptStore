@@ -13,13 +13,12 @@ const TEXT_FILE = /\.(html|js|css|map|json|txt)$/i
 // supabase-js ships the bare "sb_secret_" prefix as a string; only a full key shape counts.
 const SECRET_KEY = /sb_secret_[A-Za-z0-9_-]{16,}/
 const INLINE_SCRIPT = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi
-// Bridge-only strings. Deliberately not listed: /api/library/scan (accepted unreachable Sync code) and
-// /api/broadcast (a supabase-js vendor string).
+// Bridge-only strings. Deliberately not listed: /api/broadcast (a supabase-js vendor string).
 // The bridge pairing storage key (src/lib/connection/bridgeConfig.ts:BRIDGE_STORAGE_KEY); pairing code is dev only.
 const BRIDGE_STORAGE_KEY = 'promptstore.bridge'
 // The default bridge address (bridgeConfig.ts:DEFAULT_BRIDGE_URL, port BRIDGE_DEFAULT_PORT); the dev port 4717 is not shipped either.
 const BRIDGE_DEFAULT_ORIGIN = '127.0.0.1:8787'
-const BRIDGE_LEFTOVERS = ['BRIDGE_TOKEN', '/api/generator/turn', '/api/generator/cancel', '/api/inbox', '/api/health', '/api/settings', BRIDGE_STORAGE_KEY, BRIDGE_DEFAULT_ORIGIN]
+const BRIDGE_LEFTOVERS = ['BRIDGE_TOKEN', '/api/generator/turn', '/api/generator/cancel', '/api/inbox', '/api/library/scan', '/api/health', '/api/settings', BRIDGE_STORAGE_KEY, BRIDGE_DEFAULT_ORIGIN]
 const REQUIRED_VERCEL_ENV = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_PUBLISHABLE_KEY']
 
 export interface DistFile {

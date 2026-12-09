@@ -44,24 +44,14 @@ const toItem = (row: LibraryRow): LibraryItemInput => ({
 
 type Section = { key: string; heading: string; rows: LibraryRow[] }
 
-/** Groups for the picker (design S-Picker): one per plugin (commands, then skills and servers), Skills, MCP connectors. */
+/** Groups for the picker (design S-Picker): Commands, Skills, Connectors; an empty one is left out. */
 function sectionsOf(rows: readonly LibraryRow[]): Section[] {
   const view = buildLibraryView(rows)
-  const nameCount = new Map<string, number>()
-  for (const { plugin } of view.plugins) nameCount.set(plugin.name, (nameCount.get(plugin.name) ?? 0) + 1)
-  const sections: Section[] = []
-  for (const { plugin, children } of view.plugins) {
-    if (children.length === 0) continue
-    const clash = (nameCount.get(plugin.name) ?? 0) > 1 && plugin.marketplace
-    sections.push({
-      key: `plugin:${plugin.marketplace}|${plugin.name}`,
-      heading: `${plugin.name} plugin${clash ? ` @${plugin.marketplace}` : ''}`,
-      rows: children,
-    })
-  }
-  if (view.skills.length) sections.push({ key: 'skills', heading: 'Skills', rows: view.skills })
-  if (view.connectors.length) sections.push({ key: 'mcp', heading: 'MCP connectors', rows: view.connectors })
-  return sections
+  return [
+    { key: 'commands', heading: 'Commands', rows: view.commands },
+    { key: 'skills', heading: 'Skills', rows: view.skills },
+    { key: 'mcp', heading: 'Connectors', rows: view.connectors },
+  ].filter((section) => section.rows.length > 0)
 }
 
 /** The Library list in a dialog: single (insert one reference) or multi (choose up to 10 for the Generator). */
@@ -124,8 +114,8 @@ function PickerBody(props: LibraryPickerProps) {
       ) : sections.length === 0 ? (
         <EmptyState
           icon={Library}
-          title="Nothing synced yet"
-          hint="Sync reads the plugins, skills and MCP servers in ~/.claude."
+          title="Nothing in the Library yet"
+          hint="Add commands, skills and connectors on the Library page."
           action={
             <Button asChild variant="outline" size="sm">
               <Link to="/library">Open Library</Link>
@@ -151,8 +141,8 @@ function PickerBody(props: LibraryPickerProps) {
                 {section.rows.map((row) => {
                   const item = toItem(row)
                   const isChosen = chosenKeys.has(refKey(item))
-                  // Missing items are listed but cannot be chosen (E10); a missing one already chosen can still be unchosen.
-                  const disabled = (row.missing || (mode === 'multi' && full)) && !isChosen
+                  // At the limit only the chosen ones stay clickable, so they can be unchosen.
+                  const disabled = mode === 'multi' && full && !isChosen
                   return (
                     <CommandItem
                       key={row.id}
@@ -170,11 +160,7 @@ function PickerBody(props: LibraryPickerProps) {
                           <span className="sr-only">selected</span>
                         </>
                       )}
-                      {row.missing ? (
-                        <span className="text-xs text-muted-foreground">Not found on last sync</span>
-                      ) : (
-                        row.description && <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{row.description}</span>
-                      )}
+                      {row.description && <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{row.description}</span>}
                     </CommandItem>
                   )
                 })}
@@ -192,7 +178,7 @@ function PickerBody(props: LibraryPickerProps) {
 
       {props.mode === 'single' ? (
         <p aria-live="polite" className="min-h-5 truncate font-mono text-xs text-muted-foreground">
-          {highlighted && !highlighted.missing ? `Inserts: ${referenceText(toItem(highlighted))}` : ''}
+          {highlighted ? `Inserts: ${referenceText(toItem(highlighted))}` : ''}
         </p>
       ) : (
         <DialogFooter className="items-center sm:justify-between">

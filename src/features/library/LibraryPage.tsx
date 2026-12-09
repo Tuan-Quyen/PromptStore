@@ -1,96 +1,30 @@
-import { AlertTriangle, Library as LibraryIcon, Loader2, RefreshCw, Search, SearchX } from 'lucide-react'
-import { useIsMutating } from '@tanstack/react-query'
+import { Library as LibraryIcon, Plus, Search, SearchX, Upload } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { toast } from 'sonner'
-import { LIBRARY_MAX_ITEMS, type SkipReason, type SkippedEntry } from '@shared/library'
 import { PageHeader } from '@/app/PageHeader'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorState } from '@/components/ErrorState'
 import { SelectionBar } from '@/components/SelectionBar'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Kbd } from '@/components/ui/kbd'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useLibrary, useSyncLibrary, type SyncOutcome } from './hooks'
+import { useLibrary } from './hooks'
+import { AddItemDialog } from './AddItemDialog'
 import { DeleteLibraryItemsDialog } from './DeleteLibraryItemsDialog'
+import { ImportDialog } from './ImportDialog'
 import { LibraryDetail } from './LibraryDetail'
 import { LibraryList } from './LibraryList'
-import { LibrarySaveError, buildLibraryView, childrenOf, lastSyncedAt, syncErrorCopy, type LibraryRow } from './model'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { buildLibraryView, pluginCounts, type LibraryRow, type TypeFilter } from './model'
 
 const SKELETON_SECTIONS = 3
 const SKELETON_ROWS = 3
-/** A skip summary names this many sources, then "and N more". */
-const SKIP_NAMES_SHOWN = 5
-
-const REASON_LABELS: Record<SkipReason, string> = {
-  unreadable: 'unreadable',
-  not_found: 'not found',
-  too_large: 'too large',
-  invalid: 'invalid',
-  outside_root: 'outside ~/.claude',
-  symlink: 'symlink',
-}
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
-function skipList(entries: SkippedEntry[]): string {
-  const shown = entries.slice(0, SKIP_NAMES_SHOWN).map((entry) => `${entry.name} (${REASON_LABELS[entry.reason]})`)
-  const more = entries.length - shown.length
-  return more > 0 ? `${shown.join(', ')} and ${more} more` : shown.join(', ')
-}
-
-type Notice = { variant: 'warning' | 'error'; title: string; lines: string[] }
-
-/** The Alert that stays until the next sync: skipped sources (LIB-AC7, LIB-AC31), the item cap (LIB-E7). */
-function warningFor(outcome: SyncOutcome): Notice | null {
-  const extras = outcome.skipped.filter((entry) => entry.scope.kind === 'extra_dirs')
-  const others = outcome.skipped.filter((entry) => entry.scope.kind !== 'extra_dirs')
-  const lines: string[] = []
-  if (outcome.truncated) lines.push(`Stopped at ${LIBRARY_MAX_ITEMS} items. Too many items.`)
-  if (others.length > 0) lines.push(`Synced ${outcome.upserted}, skipped ${others.length}: ${skipList(others)}`)
-  if (extras.length > 0) lines.push(`Skipped ${plural(extras.length, 'extra folder')}: ${skipList(extras)}`)
-  return lines.length > 0 ? { variant: 'warning', title: 'Sync finished with warnings', lines } : null
-}
-
-/** "Last synced 5 min ago" (full date in the `title`). */
-function relativeTime(iso: string, now = Date.now()): string {
-  const seconds = Math.max(0, Math.round((now - Date.parse(iso)) / 1000))
-  if (seconds < 60) return 'just now'
-  const minutes = Math.round(seconds / 60)
-  if (minutes < 60) return `${minutes} min ago`
-  const hours = Math.round(minutes / 60)
-  if (hours < 24) return `${hours} h ago`
-  return `${Math.round(hours / 24)} d ago`
-}
-
-/** Whole seconds since `active` became true, for "Reading ~/.claude… 4 s". */
-function useElapsedSeconds(active: boolean): number {
-  const [seconds, setSeconds] = useState(0)
-  useEffect(() => {
-    if (!active) return
-    const start = Date.now()
-    const timer = setInterval(() => setSeconds(Math.floor((Date.now() - start) / 1000)), 1000)
-    return () => {
-      clearInterval(timer)
-      setSeconds(0)
-    }
-  }, [active])
-  return seconds
-}
-
 function isTypingTarget(target: EventTarget | null) {
   return target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
-}
-
-function SyncButton({ pending, blocked = false, onClick }: { pending: boolean; blocked?: boolean; onClick: () => void }) {
-  return (
-    <Button type="button" disabled={pending || blocked} aria-busy={pending} onClick={onClick}>
-      {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : <RefreshCw aria-hidden="true" />}
-      {pending ? 'Syncing…' : 'Sync'}
-    </Button>
-  )
 }
 
 function ListSkeleton() {
@@ -125,51 +59,54 @@ function focusAfterRowDelete(trash: HTMLElement): FocusAfter {
 const focusHeading = () => document.querySelector<HTMLElement>('#main-content h1')?.focus()
 
 /**
- * Library (S-Library, `/library?item=<id>`): the plugins, skills and MCP connectors synced from `~/.claude`
- * (LIB-AC10). Sync reads them through the bridge and saves them (LIB-AC1-AC8, LIB-E11); a missing item can be
- * deleted (LIB-AC28). Rows can be deleted one by one or ticked and deleted together behind one confirm, on both
- * builds (UISET-AC2); the selection is cleared when the search changes. The list is the admin's own rows (LIB-AC27, RLS).
+ * Library (S-Library, `/library?item=<id>`): the admin's own list of commands, skills and MCP servers (LMAN-AC1).
+ * Items are added by dropping files or a GitHub plugin (AddItemDialog, same on every build); "Import from Claude" copies user-scope items in once and exists
+ * only in the bridge build (LMAN-AC9). Rows can be deleted one by one or ticked and deleted together behind one confirm;
+ * the selection is cleared when the search changes. The list is the admin's own rows (RLS).
  */
 export function LibraryPage() {
   const library = useLibrary()
-  const sync = useSyncLibrary()
   const [params, setParams] = useSearchParams()
   const selectedId = params.get('item')
   const [query, setQuery] = useState('')
-  const [notice, setNotice] = useState<Notice | null>(null)
+  const [type, setType] = useState<TypeFilter>('all')
+  const [chosenPlugins, setPlugins] = useState<readonly string[]>([])
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set())
   const [deleting, setDeleting] = useState<Deleting | null>(null)
+  const [adding, setAdding] = useState(false)
+  const [importing, setImporting] = useState(false)
   const [anchorId, setAnchorId] = useState<string | null>(null)
   // What the open delete dialog needs when it closes (read after it has unmounted): did anything go, and where focus lands.
   const closing = useRef({ deleted: false, after: null as FocusAfter | null, opener: null as HTMLElement | null })
   // The selection is ids of the rows in view: a new search drops it.
-  const [seenQuery, setSeenQuery] = useState(query)
-  if (seenQuery !== query) {
-    setSeenQuery(query)
+  // A chip that left the Library (its last row was deleted) no longer filters: only plugins still present count.
+  const plugins = useMemo(() => {
+    const present = new Set(pluginCounts(library.data ?? []).map((c) => c.plugin))
+    const kept = chosenPlugins.filter((p) => present.has(p))
+    return kept.length === chosenPlugins.length ? chosenPlugins : kept
+  }, [library.data, chosenPlugins])
+  const [seenFilters, setSeenFilters] = useState({ query, type, plugins })
+  if (seenFilters.query !== query || seenFilters.type !== type || seenFilters.plugins !== plugins) {
+    setSeenFilters({ query, type, plugins })
     if (ticked.size) setTicked(new Set())
     setAnchorId(null)
   }
   const searchInput = useRef<HTMLInputElement>(null)
-  const deletingNow = useIsMutating({ mutationKey: ['library', 'delete'] }) > 0
-  const elapsed = useElapsedSeconds(sync.isPending)
 
   const rows = library.data
-  const view = useMemo(() => buildLibraryView(rows ?? [], query), [rows, query])
-  const filtered = query.trim() !== ''
+  const view = useMemo(() => buildLibraryView(rows ?? [], query, { type, plugins }), [rows, query, type, plugins])
+  const chips = useMemo(() => pluginCounts(rows ?? []), [rows])
+  const hasFilter = type !== 'all' || plugins.length > 0
+  const filtered = query.trim() !== '' || hasFilter
   const empty = rows !== undefined && rows.length === 0
   const loadFailed = rows === undefined && library.isError
   const loading = rows === undefined && !loadFailed
-  const synced = rows ? lastSyncedAt(rows) : null
 
-  // What the bar counts: ticked rows still in the Library, minus children already covered by a ticked plugin.
-  const chosen = useMemo(() => {
-    const all = rows ?? []
-    const coveredBy = new Set(all.filter((r) => r.type === 'plugin' && ticked.has(r.id)).flatMap((r) => childrenOf(r, all).map((c) => c.id)))
-    return all.filter((r) => ticked.has(r.id) && !coveredBy.has(r.id))
-  }, [rows, ticked])
-  const topLevel = [...view.skills, ...view.plugins.map((group) => group.plugin), ...view.connectors]
+  const topLevel = [...view.commands, ...view.skills, ...view.connectors]
+  // What the bar counts: ticked rows still in the Library.
+  const chosen = useMemo(() => (rows ?? []).filter((r) => ticked.has(r.id)), [rows, ticked])
 
-  /** A click on a box: toggles it; with Shift, ticks (or unticks) the top-level rows from the last click to this one. */
+  /** A click on a box: toggles it; with Shift, ticks (or unticks) the rows from the last click to this one. */
   function toggleRow(id: string, shiftKey: boolean) {
     const adding = !ticked.has(id)
     const from = anchorId ? topLevel.findIndex((r) => r.id === anchorId) : -1
@@ -240,73 +177,36 @@ export function LibraryPage() {
     )
   }
 
-  async function runSync() {
-    setNotice(null)
-    try {
-      const outcome = await sync.mutateAsync()
-      toast.success(`Library synced: ${plural(outcome.upserted, 'item')}`)
-      setNotice(warningFor(outcome))
-    } catch (error) {
-      const copy = syncErrorCopy(error)
-      // A failed save is an error toast (LIB-E14); a failed scan is an Alert with "Sync again" (LIB-AC8).
-      if (error instanceof LibrarySaveError) toast.error(copy.title)
-      else setNotice({ variant: 'error', title: copy.title, lines: copy.description ? [copy.description] : [] })
-    }
-  }
-
   const matchText = filtered ? `${plural(view.matches, 'item')} ${view.matches === 1 ? 'matches' : 'match'}` : ''
+
+  const addButton = (
+    <Button type="button" onClick={() => setAdding(true)}>
+      <Plus aria-hidden="true" />
+      Add item
+    </Button>
+  )
+  const importButton = __BRIDGE_ENABLED__ ? (
+    <Button type="button" variant="outline" onClick={() => setImporting(true)}>
+      <Upload aria-hidden="true" />
+      Import from Claude
+    </Button>
+  ) : null
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="Library"
-        description="Plugins, skills and MCP servers from your Claude Code install."
+        description="Commands, skills and MCP servers you can reference from prompts."
         actions={
-          <>
-            {rows !== undefined && (
-              <span className="text-sm text-muted-foreground tabular-nums">
-                {synced ? (
-                  <>
-                    Last synced <time dateTime={synced} title={new Date(synced).toLocaleString('en-US')}>{relativeTime(synced)}</time>
-                  </>
-                ) : (
-                  'Never synced'
-                )}
-              </span>
-            )}
-            {__BRIDGE_ENABLED__ && !empty && <SyncButton pending={sync.isPending} blocked={deletingNow} onClick={() => void runSync()} />}
-          </>
+          rows !== undefined && !empty ? (
+            <>
+              {importButton}
+              {addButton}
+            </>
+          ) : undefined
         }
       />
       <div className="flex min-h-0 flex-1 flex-col gap-4 px-6 pt-4">
-        {sync.isPending && !empty && (
-          <p role="status" className="text-sm text-muted-foreground tabular-nums">
-            Reading ~/.claude… {elapsed} s
-          </p>
-        )}
-        {notice?.variant === 'error' && (
-          <ErrorState
-            title={notice.title}
-            description={notice.lines.join(' ') || undefined}
-            retryLabel="Sync again"
-            retrying={sync.isPending}
-            onRetry={() => void runSync()}
-          />
-        )}
-        {notice?.variant === 'warning' && (
-          <Alert variant="warning">
-            <AlertTriangle aria-hidden="true" />
-            <AlertTitle>{notice.title}</AlertTitle>
-            <AlertDescription>
-              {notice.lines.map((line) => (
-                <p key={line} className="[overflow-wrap:anywhere]">
-                  {line}
-                </p>
-              ))}
-            </AlertDescription>
-          </Alert>
-        )}
-
         {loadFailed && (
           <ErrorState
             title="Couldn't load the Library"
@@ -319,19 +219,13 @@ export function LibraryPage() {
         {empty && (
           <EmptyState
             icon={LibraryIcon}
-            title="Nothing synced yet"
-            hint={__BRIDGE_ENABLED__ ? 'Sync reads the plugins, skills and MCP servers in ~/.claude.' : undefined}
+            title="Add your first item"
+            hint={__BRIDGE_ENABLED__ ? 'Drop a file to add one, or import them from your Claude user scope.' : undefined}
             action={
-              __BRIDGE_ENABLED__ ? (
-                <div className="flex flex-col items-center gap-2">
-                  <SyncButton pending={sync.isPending} onClick={() => void runSync()} />
-                  {sync.isPending && (
-                    <p role="status" className="text-sm text-muted-foreground tabular-nums">
-                      Reading ~/.claude… {elapsed} s
-                    </p>
-                  )}
-                </div>
-              ) : undefined
+              <div className="flex items-center gap-2">
+                {addButton}
+                {importButton}
+              </div>
             }
           />
         )}
@@ -365,6 +259,41 @@ export function LibraryPage() {
                 {matchText}
               </p>
             </div>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <ToggleGroup
+                type="single"
+                variant="outline"
+                size="sm"
+                aria-label="Type"
+                value={type}
+                onValueChange={(value) => value && setType(value as TypeFilter)}
+              >
+                <ToggleGroupItem value="all">All</ToggleGroupItem>
+                <ToggleGroupItem value="command">Commands</ToggleGroupItem>
+                <ToggleGroupItem value="skill">Skills</ToggleGroupItem>
+                <ToggleGroupItem value="mcp">MCP</ToggleGroupItem>
+              </ToggleGroup>
+              {chips.length > 0 && (
+                <div role="group" aria-label="Plugins" className="flex flex-wrap gap-1.5">
+                  {chips.map(({ plugin, count }) => {
+                    const on = plugins.includes(plugin)
+                    return (
+                      <Button
+                        key={plugin}
+                        type="button"
+                        size="sm"
+                        variant={on ? 'default' : 'outline'}
+                        aria-pressed={on}
+                        onClick={() => setPlugins(on ? plugins.filter((p) => p !== plugin) : [...plugins, plugin])}
+                      >
+                        {plugin}
+                        <span className="tabular-nums opacity-70">{count}</span>
+                      </Button>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
             <div className="grid min-h-0 flex-1 grid-cols-2 gap-6 pb-4">
               <div className="min-h-0 overflow-y-auto pr-1" data-testid="library-list-pane">
                 {loading ? (
@@ -372,18 +301,32 @@ export function LibraryPage() {
                 ) : view.matches === 0 ? (
                   <EmptyState
                     icon={SearchX}
-                    title={`No items match "${query.trim()}"`}
+                    title={hasFilter ? 'No items match the filters' : `No items match "${query.trim()}"`}
                     action={
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => {
-                          setQuery('')
-                          searchInput.current?.focus()
-                        }}
-                      >
-                        Clear search
-                      </Button>
+                      hasFilter ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => {
+                            setQuery('')
+                            setType('all')
+                            setPlugins([])
+                          }}
+                        >
+                          Clear filters
+                        </Button>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => {
+                            setQuery('')
+                            searchInput.current?.focus()
+                          }}
+                        >
+                          Clear search
+                        </Button>
+                      )
                     }
                   />
                 ) : (
@@ -399,16 +342,14 @@ export function LibraryPage() {
                           setAnchorId(null)
                         }}
                         onDelete={(opener) => openDelete(chosen, opener)}
-                        disabledReason={__BRIDGE_ENABLED__ && sync.isPending ? 'Wait for Sync to finish.' : undefined}
                       />
                     )}
                     <LibraryList
                       view={view}
-                      filtered={filtered}
+                      type={type}
                       selectedId={selectedId}
                       onSelect={select}
                       ticked={ticked}
-                      busy={__BRIDGE_ENABLED__ && sync.isPending}
                       onToggle={toggleRow}
                       onDelete={(row, opener) => openDelete([row], opener, true)}
                     />
@@ -416,16 +357,17 @@ export function LibraryPage() {
                 )}
               </div>
               <div className="min-h-0 overflow-y-auto rounded-lg border bg-card shadow-xs inset-shadow-glass" data-testid="library-detail-pane">
-                <LibraryDetail selectedId={selectedId} rows={rows} onSelect={select} onClear={() => select(null)} />
+                <LibraryDetail selectedId={selectedId} rows={rows} onClear={() => select(null)} />
               </div>
             </div>
           </>
         )}
       </div>
+      <AddItemDialog open={adding} rows={rows ?? []} onClose={() => setAdding(false)} />
+      {__BRIDGE_ENABLED__ && <ImportDialog open={importing} rows={rows ?? []} onClose={() => setImporting(false)} />}
       {deleting && rows && deletingItems.length > 0 && (
         <DeleteLibraryItemsDialog
           items={deletingItems}
-          rows={rows}
           onDeleted={(ids) => {
             const gone = new Set(ids)
             closing.current.deleted = true

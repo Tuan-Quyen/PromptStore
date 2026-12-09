@@ -5,6 +5,6 @@ export const queryKeys = {
   health: ['bridge', 'health'] as const,
   /** `GET /api/settings` of the paired bridge (Settings dialog, UISET-T11). */
   bridgeSettings: ['bridge', 'settings'] as const,
-  /** The Library list; Sync and remove invalidate it. */
+  /** The Library list; Add, edit, import and remove invalidate it. */
   library: ['library', 'list'] as const,
 }

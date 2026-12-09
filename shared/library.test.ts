@@ -1,55 +1,28 @@
 import { describe, expect, it } from 'vitest'
 import {
+  LIBRARY_MAX_DROP_ENTRIES,
   LIBRARY_MAX_ITEMS,
   LIBRARY_MAX_ITEMS_PER_TURN,
   LIBRARY_MAX_REFS,
+  LIBRARY_MAX_REPO_FILES,
+  LIBRARY_MAX_REPO_PLUGINS,
   LIBRARY_MAX_SKIPPED,
   LIBRARY_NAME,
+  LibraryItemDraft,
   LibraryItemInput,
   LibraryItemInputs,
   PromptRef,
   PromptRefs,
   ScanResponse,
   ScannedItem,
-  SkipScope,
   referenceText,
   refKey,
   type PromptRef as PromptRefT,
 } from './library'
 
-const pluginItem = {
-  type: 'plugin',
-  plugin: 'technical-team',
-  marketplace: 'tt',
-  name: 'technical-team',
-  description: 'Team plugin',
-  transport: null,
-  details: {
-    origin: '~/.claude/plugins',
-    source: 'installed',
-    version: '1.2.3',
-    lastUpdated: '2026-12-01T00:00:00Z',
-    scopes: [{ scope: 'user', projectPath: null }],
-  },
-}
-const commandItem = {
-  type: 'command',
-  plugin: 'technical-team',
-  marketplace: 'tt',
-  name: 'feature',
-  description: null,
-  transport: null,
-  details: { origin: '~/.claude/plugins' },
-}
-const mcpItem = {
-  type: 'mcp',
-  plugin: '',
-  marketplace: '',
-  name: 'github',
-  description: null,
-  transport: 'http',
-  details: { origin: '~/.claude.json', source: 'user', projects: [] },
-}
+const commandItem = { type: 'command', plugin: 'technical-team', name: 'feature', description: null, transport: null }
+const skillItem = { type: 'skill', plugin: '', name: 'sql-review', description: 'Review SQL', transport: null }
+const mcpItem = { type: 'mcp', plugin: '', name: 'github', description: null, transport: 'http' }
 
 describe('referenceText (AC13-AC15)', () => {
   it('command -> /<plugin>:<name> (AC13)', () => {
@@ -121,49 +94,72 @@ describe('LIBRARY_NAME', () => {
   )
 })
 
-describe('ScannedItem', () => {
-  it.each([pluginItem, commandItem, mcpItem])('accepts a valid $type', (item) => {
+describe('LibraryItemDraft (AC2, AC4)', () => {
+  it('LibraryItemDraft refuses a command without plugin and a description over 500', () => {
+    expect(LibraryItemDraft.safeParse({ ...commandItem, plugin: '' }).success).toBe(false)
+    expect(LibraryItemDraft.safeParse({ ...mcpItem, description: 'x'.repeat(501) }).success).toBe(false)
+    expect(LibraryItemDraft.safeParse({ ...mcpItem, description: 'x'.repeat(500) }).success).toBe(true)
+    expect(LibraryItemDraft.safeParse(commandItem).success).toBe(true)
+  })
+
+  it('names the plugin field when a command has none', () => {
+    const r = LibraryItemDraft.safeParse({ ...commandItem, plugin: '' })
+    expect(r.success).toBe(false)
+    if (!r.success) expect(r.error.issues[0]?.path).toEqual(['plugin'])
+  })
+
+  it('accepts a skill or mcp with an empty plugin, a null description and a null transport', () => {
+    expect(LibraryItemDraft.safeParse(skillItem).success).toBe(true)
+    expect(LibraryItemDraft.safeParse({ ...mcpItem, transport: null }).success).toBe(true)
+  })
+
+  it('refuses a bad or empty name, a bad plugin, an unknown type and a bad transport', () => {
+    expect(LibraryItemDraft.safeParse({ ...mcpItem, name: 'bad name!' }).success).toBe(false)
+    expect(LibraryItemDraft.safeParse({ ...mcpItem, name: '' }).success).toBe(false)
+    expect(LibraryItemDraft.safeParse({ ...skillItem, plugin: 'a/b' }).success).toBe(false)
+    expect(LibraryItemDraft.safeParse({ ...mcpItem, type: 'plugin' }).success).toBe(false)
+    expect(LibraryItemDraft.safeParse({ ...mcpItem, transport: 'ws' }).success).toBe(false)
+  })
+
+  it('requires description and transport to be present (null = none)', () => {
+    const noDescription = { type: mcpItem.type, plugin: mcpItem.plugin, name: mcpItem.name, transport: mcpItem.transport }
+    const noTransport = { type: mcpItem.type, plugin: mcpItem.plugin, name: mcpItem.name, description: mcpItem.description }
+    expect(LibraryItemDraft.safeParse(noDescription).success).toBe(false)
+    expect(LibraryItemDraft.safeParse(noTransport).success).toBe(false)
+  })
+
+  it('never carries marketplace, details or user_id out of a parse', () => {
+    const out = LibraryItemDraft.parse({ ...mcpItem, marketplace: 'm', details: { origin: 'x' }, user_id: 'u' })
+    expect(Object.keys(out).sort()).toEqual(['description', 'name', 'plugin', 'transport', 'type'])
+  })
+})
+
+describe('LibraryItemDraft transport rule', () => {
+  it('only an mcp item may carry a transport', () => {
+    expect(LibraryItemDraft.safeParse({ ...skillItem, transport: 'http' }).success).toBe(false)
+    expect(LibraryItemDraft.safeParse({ ...commandItem, transport: 'stdio' }).success).toBe(false)
+    expect(LibraryItemDraft.safeParse({ ...mcpItem, transport: 'sse' }).success).toBe(true)
+    expect(LibraryItemDraft.safeParse({ ...skillItem, transport: null }).success).toBe(true)
+  })
+})
+
+describe('ScannedItem (AC14)', () => {
+  it.each([commandItem, skillItem, mcpItem])('accepts a valid $type', (item) => {
     expect(ScannedItem.safeParse(item).success).toBe(true)
   })
 
-  it('accepts plugin and standalone skills', () => {
-    const skill = { ...commandItem, type: 'skill', details: { origin: '~/.claude/plugins' } }
-    expect(ScannedItem.safeParse(skill).success).toBe(true)
-    const standalone = {
-      ...skill,
-      plugin: '',
-      marketplace: '',
-      details: { origin: '~/.claude/skills/synced', source: 'synced' },
-    }
-    expect(ScannedItem.safeParse(standalone).success).toBe(true)
-  })
+  it.each(['url', 'command', 'args', 'env', 'headers', 'marketplace', 'details'])(
+    'rejects an item carrying %s',
+    (key) => {
+      expect(ScannedItem.safeParse({ ...mcpItem, [key]: 'https://x?key=abc' }).success).toBe(false)
+    },
+  )
 
-  it('strips secret-bearing keys from an item and its details (AC3)', () => {
-    const dirty = {
-      ...mcpItem,
-      url: 'https://x?key=abc',
-      command: 'npx',
-      args: ['--token', 't9'],
-      env: { K: 'v7' },
-      headers: { A: 'h' },
-      details: { ...mcpItem.details, url: 'https://x?key=abc', env: { K: 'v7' } },
-    }
-    const out = ScannedItem.parse(dirty)
-    const text = JSON.stringify(out)
-    for (const leak of ['abc', 't9', 'v7', 'npx', 'url', 'command', 'args', 'env', 'headers']) {
-      expect(text).not.toContain(leak)
-    }
-  })
-
-  it('rejects an unknown type, a bad name, and a bad plugin or marketplace', () => {
+  it('rejects an unknown type (plugin rows are gone), a bad name and a bad plugin', () => {
     expect(ScannedItem.safeParse({ ...mcpItem, type: 'hook' }).success).toBe(false)
+    expect(ScannedItem.safeParse({ ...mcpItem, type: 'plugin' }).success).toBe(false)
     expect(ScannedItem.safeParse({ ...mcpItem, name: 'bad name' }).success).toBe(false)
     expect(ScannedItem.safeParse({ ...mcpItem, plugin: 'a/b' }).success).toBe(false)
-    expect(ScannedItem.safeParse({ ...mcpItem, marketplace: '-x' }).success).toBe(false)
-  })
-
-  it('rejects a plugin row whose plugin differs from its name', () => {
-    expect(ScannedItem.safeParse({ ...pluginItem, plugin: 'other' }).success).toBe(false)
   })
 
   it('rejects a command without a plugin', () => {
@@ -173,6 +169,7 @@ describe('ScannedItem', () => {
   it('rejects a transport outside the enum and a transport on a non-mcp item', () => {
     expect(ScannedItem.safeParse({ ...mcpItem, transport: 'ws' }).success).toBe(false)
     expect(ScannedItem.safeParse({ ...commandItem, transport: 'http' }).success).toBe(false)
+    expect(ScannedItem.safeParse({ ...skillItem, transport: 'stdio' }).success).toBe(false)
     expect(ScannedItem.safeParse({ ...mcpItem, transport: null }).success).toBe(true)
   })
 
@@ -181,53 +178,24 @@ describe('ScannedItem', () => {
     expect(ScannedItem.safeParse({ ...mcpItem, description: 'x'.repeat(501) }).success).toBe(false)
     expect(ScannedItem.safeParse({ ...mcpItem, description: null }).success).toBe(true)
   })
-
-  it('bounds scopes and projects at 20', () => {
-    const scopes = (n: number) => Array.from({ length: n }, () => ({ scope: 'user', projectPath: null }))
-    const projects = (n: number) => Array.from({ length: n }, (_, i) => `D:/p${i}`)
-    expect(ScannedItem.safeParse({ ...pluginItem, details: { ...pluginItem.details, scopes: scopes(20) } }).success).toBe(true)
-    expect(ScannedItem.safeParse({ ...pluginItem, details: { ...pluginItem.details, scopes: scopes(21) } }).success).toBe(false)
-    expect(ScannedItem.safeParse({ ...mcpItem, details: { ...mcpItem.details, projects: projects(20) } }).success).toBe(true)
-    expect(ScannedItem.safeParse({ ...mcpItem, details: { ...mcpItem.details, projects: projects(21) } }).success).toBe(false)
-  })
-
-  it('requires details.origin', () => {
-    expect(ScannedItem.safeParse({ ...commandItem, details: {} }).success).toBe(false)
-  })
-})
-
-describe('SkipScope', () => {
-  it.each([
-    { kind: 'plugin', marketplace: 'm', plugin: 'p' },
-    { kind: 'plugin', marketplace: '', plugin: 'p' },
-    { kind: 'installed_plugins' },
-    { kind: 'extra_dirs' },
-    { kind: 'synced_plugins' },
-    { kind: 'user_skills' },
-    { kind: 'claude_json' },
-    { kind: 'none' },
-  ])('accepts %j', (scope) => {
-    expect(SkipScope.safeParse(scope).success).toBe(true)
-  })
-
-  it('rejects an unknown kind and a plugin scope without a plugin', () => {
-    expect(SkipScope.safeParse({ kind: 'everything' }).success).toBe(false)
-    expect(SkipScope.safeParse({ kind: 'plugin', marketplace: 'm' }).success).toBe(false)
-  })
 })
 
 describe('ScanResponse', () => {
-  const ok = { items: [pluginItem, commandItem, mcpItem], skipped: [], truncated: false }
+  const ok = { items: [commandItem, skillItem, mcpItem], skipped: [], truncated: false }
 
   it('accepts a valid response', () => {
     expect(ScanResponse.safeParse(ok).success).toBe(true)
   })
 
-  it('accepts a skipped entry with a reason and scope, rejects an unknown reason', () => {
-    const entry = { name: 'D:\\x', reason: 'not_found', scope: { kind: 'extra_dirs' } }
+  it('accepts a skipped entry with a source and reason, rejects an unknown source or reason', () => {
+    const entry = { source: 'installed_plugins', reason: 'not_found' }
     expect(ScanResponse.safeParse({ ...ok, skipped: [entry] }).success).toBe(true)
+    for (const source of ['installed_plugins', 'user_skills', 'claude_json']) {
+      expect(ScanResponse.safeParse({ ...ok, skipped: [{ ...entry, source }] }).success).toBe(true)
+    }
+    expect(ScanResponse.safeParse({ ...ok, skipped: [{ ...entry, source: 'extra_dirs' }] }).success).toBe(false)
     expect(ScanResponse.safeParse({ ...ok, skipped: [{ ...entry, reason: 'boom' }] }).success).toBe(false)
-    expect(ScanResponse.safeParse({ ...ok, skipped: [{ name: 'x', reason: 'invalid' }] }).success).toBe(false)
+    expect(ScanResponse.safeParse({ ...ok, skipped: [{ source: 'claude_json' }] }).success).toBe(false)
   })
 
   it('caps items at 500 and skipped at 100', () => {
@@ -235,11 +203,16 @@ describe('ScanResponse', () => {
     expect(LIBRARY_MAX_ITEMS).toBe(500)
     expect(ScanResponse.safeParse({ ...ok, items: items(500) }).success).toBe(true)
     expect(ScanResponse.safeParse({ ...ok, items: items(501) }).success).toBe(false)
-    const skip = { name: 'n', reason: 'invalid', scope: { kind: 'none' } }
+    const skip = { source: 'claude_json', reason: 'invalid' }
     const skipped = (n: number) => Array.from({ length: n }, () => skip)
     expect(LIBRARY_MAX_SKIPPED).toBe(100)
     expect(ScanResponse.safeParse({ ...ok, skipped: skipped(100) }).success).toBe(true)
     expect(ScanResponse.safeParse({ ...ok, skipped: skipped(101) }).success).toBe(false)
+  })
+
+  it('rejects an unknown top-level key', () => {
+    expect(ScanResponse.safeParse({ ...ok, found: true }).success).toBe(false)
+    expect(ScanResponse.safeParse({ ...ok, plugins: [] }).success).toBe(false)
   })
 
   it('requires truncated to be a boolean', () => {
@@ -310,5 +283,11 @@ describe('PromptRefs and LibraryItemInputs', () => {
         { type: 'skill', plugin: 'p', name: 'x' },
       ]).success,
     ).toBe(true)
+  })
+})
+
+describe('Add-by-drop caps', () => {
+  it('names the drop and repo limits of the design', () => {
+    expect([LIBRARY_MAX_DROP_ENTRIES, LIBRARY_MAX_REPO_PLUGINS, LIBRARY_MAX_REPO_FILES]).toEqual([500, 50, 300])
   })
 })

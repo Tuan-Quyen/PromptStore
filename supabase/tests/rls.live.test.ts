@@ -1,8 +1,8 @@
 // Live RLS and trigger test against the real Supabase project (PROM-AC8, AC13, AC16, AC19, AC22, AC22a, I5;
-// LIB-AC5, AC6, AC26, AC27, AC28, E22; PTE-AC18, AC24, E12, E14).
+// LIB-AC26, AC27; LMAN-AC2, AC5, AC9, AC30, E1, E2, E3; PTE-AC18, AC24, E12, E14).
 // Collected only by the Vitest project `live` (`npm run test:live`); `npm test` never includes it.
-// sync_library with mark_missing = true marks every other Library row of the caller missing, so it is
-// called ONLY as LIVE_TEST_USER_B (never the admin); B's Library rows of this run are deleted in afterAll.
+// Library rows are written as LIVE_TEST_USER_B; only the merge-upsert isolation case writes ONE row as A. Every
+// Library row of this run ends in `-${RUN}` (no real item can match) and both owners delete theirs in afterAll. The Library is a plain CRUD list under RLS (LMAN): no sync_library call.
 // Needs migrations 0001 and 0002 applied. Without 0002 (probed read-only in beforeAll) every LIB-* test is
 // skipped before it writes anything and the test 'schema: migration 0002 applied' fails, so the run is not green.
 // Same for 0003 (prompts.variables): without it the PTE test is skipped and 'schema: migration 0003 applied' fails.
@@ -84,22 +84,31 @@ function present(res: { error: { code?: string; message: string } | null }): boo
 // Every Library identity this run creates ends in `-${RUN}` (names match shared/library.ts:LIBRARY_NAME).
 const LIB_SUFFIX = `-${RUN}`
 type Item = Record<string, unknown>
-type SyncResult = { upserted: number; marked_missing: number }
 
-function skillItem(name: string, description: string | null = 'live skill'): Item {
-  return { type: 'skill', marketplace: '', plugin: '', name: `${name}${LIB_SUFFIX}`, description, transport: null, details: {} }
+// Same values as src/features/library/api.ts (COLUMNS, IDENTITY, newRow); not imported, it pulls in the app client.
+const LIB_COLUMNS = 'id, type, plugin, name, description, transport'
+const LIB_IDENTITY = 'user_id,marketplace,plugin,type,name'
+
+/** A row exactly as the client sends it: no user_id (DB default auth.uid()), marketplace ''. */
+function draft(type: string, name: string, plugin = '', description: string | null = null, transport: string | null = null): Item {
+  return { type, plugin, name: `${name}${LIB_SUFFIX}`, description, transport, marketplace: '' }
 }
 
-/** sync_library as user B only (see header). */
-async function syncB(items: Item[], markMissing: boolean, keep: Item[] = []): Promise<SyncResult> {
-  return ok<SyncResult>(await b.rpc('sync_library', { items, mark_missing: markMissing, keep }))
+/** saveItems (Add item) as `client`: one `insert ... on conflict (identity) do update returning`, like the client (T12). */
+function saveAs(client: SupabaseClient, rows: Item[]) {
+  return client.from('library_items').upsert(rows, { onConflict: LIB_IDENTITY }).select(LIB_COLUMNS)
+}
+
+/** importItems as user B: one `insert ... on conflict (identity) do nothing returning`, like the client. */
+function importB(rows: Item[]) {
+  return b.from('library_items').upsert(rows, { onConflict: LIB_IDENTITY, ignoreDuplicates: true }).select(LIB_COLUMNS)
 }
 
 async function libraryB(): Promise<Row[]> {
   return ok(
     await b
       .from('library_items')
-      .select('id, type, marketplace, plugin, name, description, missing, created_at')
+      .select('id, user_id, type, marketplace, plugin, name, description, transport')
       .like('name', `%${LIB_SUFFIX}`)
       .order('name'),
   ) as Row[]
@@ -161,9 +170,12 @@ afterAll(async () => {
     if (created.sessions.length) await client.from('generator_sessions').delete().in('id', created.sessions)
     if (created.categories.length) await client.from('categories').delete().in('id', created.categories)
   }
-  if (b && schema0002) {
-    if (created.library.length) await b.from('library_items').delete().in('id', created.library)
-    await b.from('library_items').delete().like('name', `%${LIB_SUFFIX}`)
+  if (schema0002) {
+    // B owns almost every Library row; A owns the one of the merge-upsert isolation case. RLS scopes each delete.
+    for (const client of owners) {
+      if (created.library.length) await client.from('library_items').delete().in('id', created.library)
+      await client.from('library_items').delete().like('name', `%${LIB_SUFFIX}`)
+    }
   }
   await Promise.all(owners.map((client) => client.auth.signOut()))
 })
@@ -456,17 +468,35 @@ describe('rls.live', () => {
     expect(noDescription.error?.code).toBe('23514')
   })
 
+  it('library_items own rows: B inserts without user_id, updates and deletes its own row (LMAN-AC2)', async (ctx) => {
+    ctx.skip(!schema0002, NO_0002)
+    const added = track(
+      created.library,
+      await b.from('library_items').insert(draft('command', 'own', 'technical-team', 'live command')).select(LIB_COLUMNS),
+    )
+    const [row] = ok(added) as Row[]
+    expect(row).toMatchObject({ type: 'command', plugin: 'technical-team', name: `own${LIB_SUFFIX}`, description: 'live command' })
+    expect((await libraryB()).find((r) => r.id === row.id)?.user_id).toBe(userB)
+
+    const edited = ok(
+      await b.from('library_items').update({ description: 'edited' }).eq('id', row.id).select(LIB_COLUMNS).single<Row>(),
+    )
+    expect(edited.description).toBe('edited')
+
+    expect(ok(await b.from('library_items').delete().in('id', [row.id]).select('id'))).toEqual([{ id: row.id }])
+    expect(ok(await b.from('library_items').select('id').eq('id', row.id))).toEqual([])
+  })
+
   it('library_items isolation: A and anon see and change none of B rows; A cannot insert as B (LIB-AC27)', async (ctx) => {
     ctx.skip(!schema0002, NO_0002)
-    expect(await syncB([skillItem('iso')], false)).toEqual({ upserted: 1, marked_missing: 0 })
-    const [row] = (await libraryB()).filter((r) => r.name === `iso${LIB_SUFFIX}`)
-    expect(row).toBeDefined()
+    const added = track(created.library, await b.from('library_items').insert(draft('skill', 'iso', '', 'mine')).select('id'))
+    const [row] = ok(added)
 
     for (const [who, client] of [['A', a], ['anon', anon]] as const) {
       const read = await client.from('library_items').select('id').eq('id', row.id)
       expect(read.data ?? [], `${who} select`).toEqual([])
 
-      const upd = await client.from('library_items').update({ missing: true }).eq('id', row.id).select('id')
+      const upd = await client.from('library_items').update({ description: 'hacked' }).eq('id', row.id).select('id')
       expect(upd.data ?? [], `${who} update`).toEqual([])
 
       const del = await client.from('library_items').delete().eq('id', row.id).select('id')
@@ -474,25 +504,31 @@ describe('rls.live', () => {
 
       const ins = track(
         created.library,
-        await client.from('library_items').insert({ type: 'skill', name: `forged${LIB_SUFFIX}`, user_id: userB }).select('id'),
+        await client.from('library_items').insert({ ...draft('skill', 'forged'), user_id: userB }).select('id'),
       )
       expect(ins.error, `${who} insert as B`).not.toBeNull()
       if (who === 'A') expect(ins.error?.code).toBe('42501')
     }
 
-    const own = ok(await b.from('library_items').select('missing').eq('id', row.id).single<Row>())
-    expect(own.missing).toBe(false)
+    const own = ok(await b.from('library_items').select('description').eq('id', row.id).single<Row>())
+    expect(own.description).toBe('mine')
   })
 
-  it('library_items checks: secret keys in details and bad shapes rejected (LIB-AC3 backstop)', async (ctx) => {
+  it('library_items checks: duplicate identity 23505 on insert and edit; command without plugin 23514 (LMAN-AC2, AC5, E2)', async (ctx) => {
     ctx.skip(!schema0002, NO_0002)
+    track(created.library, await b.from('library_items').insert(draft('skill', 'dup')).select('id'))
+    const again = track(created.library, await b.from('library_items').insert(draft('skill', 'dup', '', 'again')).select('id'))
+    expect(again.error?.code, 'same type + plugin + name').toBe('23505')
+
+    const [other] = ok(track(created.library, await b.from('library_items').insert(draft('skill', 'dup2')).select('id')))
+    const rename = await b.from('library_items').update({ name: `dup${LIB_SUFFIX}` }).eq('id', other.id).select('id')
+    expect(rename.error?.code, 'edit onto an existing identity').toBe('23505')
+
     const bad: [string, Item][] = [
-      ['details url', { type: 'mcp', name: `m${LIB_SUFFIX}`, details: { url: 'https://x' } }],
-      ['details env', { type: 'mcp', name: `m${LIB_SUFFIX}`, details: { env: {} } }],
-      ['plugin row named differently', { type: 'plugin', plugin: `p${LIB_SUFFIX}`, name: `q${LIB_SUFFIX}` }],
-      ['command without plugin', { type: 'command', name: `c${LIB_SUFFIX}` }],
-      ['bad transport', { type: 'mcp', name: `m${LIB_SUFFIX}`, transport: 'ws' }],
-      ['bad name', { type: 'skill', name: `bad name${LIB_SUFFIX}` }],
+      ['command without plugin', draft('command', 'cmd')],
+      ['bad transport', draft('mcp', 'm', '', null, 'ws')],
+      ['bad name', draft('skill', 'bad name')],
+      ['description over 500', draft('skill', 'long', '', 'x'.repeat(501))],
     ]
     for (const [label, item] of bad) {
       const res = track(created.library, await b.from('library_items').insert(item).select('id'))
@@ -500,84 +536,93 @@ describe('rls.live', () => {
     }
   })
 
-  it('sync_library: re-sync keeps one row per identity and refreshes descriptions (LIB-AC5)', async (ctx) => {
+  it('library_items import: the client upsert returns only new rows, skips existing ones, owner from auth.uid() (LMAN-AC9, E3)', async (ctx) => {
     ctx.skip(!schema0002, NO_0002)
-    const first = [skillItem('resync-a', 'old a'), skillItem('resync-b', 'old b')]
-    expect(await syncB(first, false)).toEqual({ upserted: 2, marked_missing: 0 })
-    const before = (await libraryB()).filter((r) => String(r.name).startsWith('resync-'))
+    const [kept] = ok(
+      track(created.library, await b.from('library_items').insert(draft('skill', 'imp-old', '', 'keep me')).select('id')),
+    )
 
-    const second = [skillItem('resync-a', 'new a'), skillItem('resync-b', 'new b')]
-    expect(await syncB(second, false)).toEqual({ upserted: 2, marked_missing: 0 })
-    const after = (await libraryB()).filter((r) => String(r.name).startsWith('resync-'))
+    const first = track(
+      created.library,
+      await importB([
+        draft('skill', 'imp-old', '', 'overwrite?'),
+        draft('mcp', 'imp-github', '', null, 'http'),
+        draft('command', 'imp-feature', 'technical-team'),
+      ]),
+    )
+    expect(first.error).toBeNull()
+    expect((first.data ?? []).map((r) => r.name).sort()).toEqual([`imp-feature${LIB_SUFFIX}`, `imp-github${LIB_SUFFIX}`])
 
-    expect(after).toHaveLength(2)
-    expect(after.map((r) => r.id)).toEqual(before.map((r) => r.id))
-    expect(after.map((r) => r.created_at)).toEqual(before.map((r) => r.created_at))
-    expect(after.map((r) => r.description)).toEqual(['new a', 'new b'])
+    const rows = (await libraryB()).filter((r) => String(r.name).startsWith('imp-'))
+    expect(rows).toHaveLength(3)
+    expect(rows.every((r) => r.user_id === userB)).toBe(true)
+    expect(rows.find((r) => r.id === kept.id)?.description).toBe('keep me')
+
+    // Imported twice (two tabs, double click): no error, nothing new.
+    const second = track(created.library, await importB([draft('mcp', 'imp-github', '', null, 'http')]))
+    expect(second.error).toBeNull()
+    expect(second.data).toEqual([])
+
+    // One bad item fails the whole statement: nothing of it is stored.
+    const bad = track(created.library, await importB([draft('skill', 'imp-atomic'), draft('command', 'imp-noplugin')]))
+    expect(bad.error?.code).toBe('23514')
+    expect((await libraryB()).some((r) => r.name === `imp-atomic${LIB_SUFFIX}`)).toBe(false)
   })
 
-  it('sync_library: marks missing outside keep scopes, mark_missing=false marks nothing; plugin-family delete (LIB-AC6, E22, AC28)', async (ctx) => {
+  it('library_items merge upsert: re-save updates the description in place, same id, no second row (LMAN-AC30, E1)', async (ctx) => {
     ctx.skip(!schema0002, NO_0002)
-    const plugin = `p1${LIB_SUFFIX}`
-    const pluginRow: Item = { type: 'plugin', marketplace: 'mkt', plugin, name: plugin, description: null, transport: null, details: {} }
-    const commandRow: Item = { type: 'command', marketplace: 'mkt', plugin, name: `cmd${LIB_SUFFIX}`, description: null, transport: null, details: {} }
-    const skill = skillItem('standalone')
+    const [stored] = ok(
+      track(created.library, await b.from('library_items').insert(draft('skill', 'mrg', '', 'Review SQL')).select('id')),
+    )
 
-    // Start from a known state: every earlier B row already missing, so the counts below are exact.
-    await syncB([], true)
-    expect(await syncB([pluginRow, commandRow, skill], false)).toEqual({ upserted: 3, marked_missing: 0 })
+    // Re-drop with a new description plus one new item: one statement, both returned.
+    const saved = track(created.library, await saveAs(b, [draft('skill', 'mrg', '', 'Review SQL files'), draft('skill', 'mrg-new', '', 'new')]))
+    expect(saved.error).toBeNull()
+    const updated = (saved.data ?? []).find((r) => r.name === `mrg${LIB_SUFFIX}`)
+    expect(updated, 'existing row returned').toMatchObject({ id: stored.id, description: 'Review SQL files' })
+    expect((saved.data ?? []).some((r) => r.name === `mrg-new${LIB_SUFFIX}`)).toBe(true)
 
-    // mark_missing = false (truncated scan): nothing is marked.
-    expect(await syncB([], false)).toEqual({ upserted: 0, marked_missing: 0 })
-    const present = (await libraryB()).filter((r) => [plugin, `cmd${LIB_SUFFIX}`, skill.name].includes(String(r.name)))
-    expect(present.map((r) => r.missing)).toEqual([false, false, false])
+    // A second tab saves the same item again (E1): an update, no error, still one row with the same id and owner.
+    const again = track(created.library, await saveAs(b, [draft('skill', 'mrg', '', 'Review SQL files v2')]))
+    expect(again.error).toBeNull()
+    expect(again.data).toEqual([expect.objectContaining({ id: stored.id, description: 'Review SQL files v2' })])
 
-    // Plugin p1 skipped in this scan (keep scope): its rows stay; the standalone skill is gone from disk.
-    const res = await syncB([], true, [{ kind: 'plugin', marketplace: 'mkt', plugin }])
-    expect(res).toEqual({ upserted: 0, marked_missing: 1 })
-    const byName = new Map((await libraryB()).map((r) => [String(r.name), r]))
-    expect(byName.get(plugin)?.missing).toBe(false)
-    expect(byName.get(`cmd${LIB_SUFFIX}`)?.missing).toBe(false)
-    expect(byName.get(String(skill.name))?.missing).toBe(true)
-
-    // Seen again -> no longer missing.
-    expect(await syncB([skill], false)).toEqual({ upserted: 1, marked_missing: 0 })
-    expect((await libraryB()).find((r) => r.name === skill.name)?.missing).toBe(false)
-
-    // Remove a plugin: its row and children in one statement (LIB-AC28).
-    const removed = ok(await b.from('library_items').delete().eq('marketplace', 'mkt').eq('plugin', plugin).select('id'))
-    expect(removed).toHaveLength(2)
-    expect((await libraryB()).some((r) => r.plugin === plugin)).toBe(false)
+    const rows = (await libraryB()).filter((r) => r.name === `mrg${LIB_SUFFIX}`)
+    expect(rows).toEqual([expect.objectContaining({ id: stored.id, user_id: userB, marketplace: '', description: 'Review SQL files v2' })])
   })
 
-  it('sync_library: bad input rejected with 22023, anon denied (LIB-E22 keep, E14)', async (ctx) => {
+  it('library_items merge upsert: same identity as another user creates or updates only the own row; user_id never moves (LMAN-AC30, LIB-AC27)', async (ctx) => {
     ctx.skip(!schema0002, NO_0002)
-    const cases: [string, Item[], Item[], string][] = [
-      ['101 keep scopes', [], Array.from({ length: 101 }, () => ({ kind: 'none' })), 'invalid_keep'],
-      ['unknown keep kind', [], [{ kind: 'everything' }], 'invalid_keep'],
-      ['plugin keep without plugin', [], [{ kind: 'plugin', marketplace: '' }], 'invalid_keep'],
-      ['duplicate identity', [skillItem('dup'), skillItem('dup')], [], 'duplicate_item'],
-      ['501 items', Array.from({ length: 501 }, (_, i) => skillItem(`n${i}`)), [], 'too_many_items'],
-    ]
-    for (const [label, items, keep, message] of cases) {
-      const res = await b.rpc('sync_library', { items, mark_missing: false, keep })
-      expect(res.error?.code, label).toBe('22023')
-      expect(res.error?.message, label).toBe(message)
+    // A holds `skill||xusr`; the only Library row this suite writes as A.
+    const [rowA] = ok(
+      track(created.library, await a.from('library_items').insert(draft('skill', 'xusr', '', 'A keeps')).select('id')),
+    ) as Row[]
+    const unchangedA = async () => {
+      const own = ok(await a.from('library_items').select('id, user_id, description').eq('name', `xusr${LIB_SUFFIX}`))
+      expect(own, "A's row untouched").toEqual([{ id: rowA.id, user_id: userA, description: 'A keeps' }])
     }
-    // Errors roll back the whole call: nothing from the rejected payloads was stored.
-    expect((await libraryB()).some((r) => String(r.name).startsWith('dup-') || String(r.name).startsWith('n0-'))).toBe(false)
 
-    // A field error inside an otherwise valid payload rolls back the earlier upserts too (E14).
-    const partial = await b.rpc('sync_library', {
-      items: [skillItem('atomic'), { type: 'skill', name: 'bad name' }],
-      mark_missing: false,
-      keep: [],
-    })
-    expect(partial.error?.code).toBe('23514')
-    expect((await libraryB()).some((r) => r.name === `atomic${LIB_SUFFIX}`)).toBe(false)
+    // B saves the same identity: the conflict key includes user_id, so B gets its own new row.
+    const created1 = track(created.library, await saveAs(b, [draft('skill', 'xusr', '', 'B copy')]))
+    expect(created1.error).toBeNull()
+    const [rowB] = created1.data ?? []
+    expect(rowB.id).not.toBe(rowA.id)
+    expect(rowB.description).toBe('B copy')
+    await unchangedA()
 
-    const denied = await anon.rpc('sync_library', { items: [], mark_missing: false, keep: [] })
-    expect(denied.error).not.toBeNull()
+    // B saves it again: B's row is updated in place, A's still untouched.
+    const updated = track(created.library, await saveAs(b, [draft('skill', 'xusr', '', 'B edit')]))
+    expect(updated.error).toBeNull()
+    expect(updated.data).toEqual([expect.objectContaining({ id: rowB.id, description: 'B edit' })])
+    await unchangedA()
+
+    // A forged user_id in the payload cannot take A's row nor create one for A: the insert check rejects it.
+    const forged = track(created.library, await saveAs(b, [{ ...draft('skill', 'xusr', '', 'hijack'), user_id: userA }]))
+    expect(forged.error?.code, 'upsert as A').toBe('42501')
+    await unchangedA()
+
+    const mine = (await libraryB()).filter((r) => r.name === `xusr${LIB_SUFFIX}`)
+    expect(mine).toEqual([expect.objectContaining({ id: rowB.id, user_id: userB, description: 'B edit' })])
   })
 
   it('prompts.variables: default {}, object stored, non-object rejected, edit bumps updated_at, owner-only (PTE-AC18, AC24, E12, E14)', async (ctx) => {

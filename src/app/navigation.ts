@@ -30,7 +30,7 @@ const BRIDGE_NAV_ITEMS: NavItem[] = [
 
 /**
  * Sidebar (frontend-design, Sidebar): Prompts (the store's own content; Categories follow it) and Tools. "Library"
- * names only the synced catalog, so it is a Tools item with the `Library` icon (LIB-AC10).
+ * names only the user's own catalog, so it is a Tools item with the `Library` icon (LIB-AC10).
  */
 export const NAV_GROUPS: NavGroup[] = [
   {

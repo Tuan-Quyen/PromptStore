@@ -25,13 +25,9 @@ export function makeLibraryRow(overrides: Partial<LibraryRow> = {}): LibraryRow 
     id: `lib${nextLibraryId++}`,
     type: 'skill',
     plugin: '',
-    marketplace: '',
     name: 'sql-review',
     description: null,
     transport: null,
-    details: {},
-    missing: false,
-    last_seen_at: '2026-12-02T10:00:00+00:00',
     ...overrides,
   }
 }
@@ -75,7 +71,7 @@ export function createFakePromptsDb() {
   const db = {
     categories,
     rows: [] as PromptRow[],
-    /** `library_items` rows; empty = nothing synced. */
+    /** `library_items` rows; empty = no items. */
     library: [] as LibraryRow[],
     /** What the UI asked for, e.g. `list`, `favorite:p1:true`, `delete:p1`, in call order. */
     calls: [] as string[],
@@ -129,14 +125,20 @@ export function createFakePromptsDb() {
 
   /** `from('library_items').select(...)`: every row, awaitable. */
   class LibraryQuery implements PromiseLike<unknown> {
+    private skipType: string | null = null
     select() {
+      return this
+    }
+    /** The api skips rows of type `plugin` (legacy rows). */
+    neq(column: string, value: string) {
+      if (column === 'type') this.skipType = value
       return this
     }
     then<R1 = unknown, R2 = never>(
       onfulfilled?: ((value: unknown) => R1 | PromiseLike<R1>) | null,
       onrejected?: ((reason: unknown) => R2 | PromiseLike<R2>) | null,
     ) {
-      return run('library', 'library', () => ({ data: db.library.map((r) => ({ ...r })) })).then(onfulfilled, onrejected)
+      return run('library', 'library', () => ({ data: db.library.filter((r) => r.type !== this.skipType).map((r) => ({ ...r })) })).then(onfulfilled, onrejected)
     }
   }
 

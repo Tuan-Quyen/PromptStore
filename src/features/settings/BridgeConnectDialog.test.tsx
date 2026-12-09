@@ -14,7 +14,6 @@ const NEW_TOKEN = 'f0e1d2c3'.repeat(8)
 const okHealth = { bridge: 'ok', claude: { available: true, version: '2.1.333' } }
 const settingsView = {
   claudeTimeoutMs: 120_500,
-  extraPluginDirs: ['/opt/plugins/a', '/opt/plugins/b'],
   port: 8787,
   allowedOrigin: 'http://localhost:5173',
 }
@@ -241,7 +240,7 @@ describe('BridgeConnectDialog, paired', () => {
     const { invalidate } = renderDialog()
     await userEvent.click(screen.getByRole('button', { name: 'Disconnect' }))
     const confirm = await screen.findByRole('alertdialog', { name: 'Disconnect the bridge?' })
-    expect(within(confirm).getByText('Sync, the Generator and the Inbox stop until you connect again.')).toBeInTheDocument()
+    expect(within(confirm).getByText('Import, the Generator and the Inbox stop until you connect again.')).toBeInTheDocument()
     await userEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }))
     expect(readBridgeConfig()).not.toBeNull()
     expect(invalidatedKeys(invalidate)).not.toContainEqual(queryKeys.health)
@@ -263,32 +262,25 @@ describe('BridgeConnectDialog, paired', () => {
 
 describe('BridgeConnectDialog, bridge settings (paired; UISET-AC7)', () => {
   const timeout = () => screen.findByLabelText('Claude timeout (seconds)')
-  const folders = () => screen.getByLabelText('Extra plugin folders')
   const save = () => userEvent.click(screen.getByRole('button', { name: 'Save' }))
   const putCalls = () => fetchMock.mock.calls.filter(([, init]) => init?.method === 'PUT')
 
-  it('shows the timeout as ceil(ms / 1000), the folders one per line, and port and origin read-only', async () => {
+  it('shows the timeout as ceil(ms / 1000), and port and origin read-only', async () => {
     renderDialog()
     expect(await timeout()).toHaveValue(121)
-    expect(folders()).toHaveValue('/opt/plugins/a\n/opt/plugins/b')
     expect(screen.getByText('8787')).toBeInTheDocument()
     expect(screen.getByText('http://localhost:5173')).toBeInTheDocument()
     expect(screen.getByText('Edit .data/bridge.json, then restart npm run dev.')).toBeInTheDocument()
-    expect(screen.getByText('One absolute path per line, up to 20.')).toBeInTheDocument()
   })
 
-  it('Save sends whole seconds as ms and the folders without blank lines, then toasts', async () => {
+  it('Save sends whole seconds as ms, then toasts', async () => {
     renderDialog()
     const field = await timeout()
     await userEvent.clear(field)
     await userEvent.type(field, '90')
-    fireEvent.change(folders(), { target: { value: '/opt/x\n\n  /opt/y  \n' } })
     await save()
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Bridge settings saved'))
-    expect(JSON.parse(String(putCalls()[0][1]?.body))).toEqual({
-      claudeTimeoutMs: 90_000,
-      extraPluginDirs: ['/opt/x', '/opt/y'],
-    })
+    expect(JSON.parse(String(putCalls()[0][1]?.body))).toEqual({ claudeTimeoutMs: 90_000 })
     expect((putCalls()[0][1]?.headers as Record<string, string>).Authorization).toBe(`Bearer ${STORED_TOKEN}`)
   })
 
@@ -303,29 +295,30 @@ describe('BridgeConnectDialog, bridge settings (paired; UISET-AC7)', () => {
     expect(putCalls()).toHaveLength(0)
   })
 
-  it('names the line of a relative path, an over-long line, and more than 20 folders', async () => {
+  it('has no extra plugin folders field and never sends extraPluginDirs (LMAN-AC20)', async () => {
     renderDialog()
     await timeout()
-    fireEvent.change(folders(), { target: { value: '/ok\nrelative/dir' } })
+    expect(screen.queryByLabelText(/folder/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/extra plugin folders|absolute path per line/i)).not.toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: /folder/i })).not.toBeInTheDocument()
     await save()
-    expect(screen.getByText("Line 2 isn't an absolute path")).toBeInTheDocument()
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Bridge settings saved'))
+    expect(String(putCalls()[0][1]?.body)).not.toContain('extraPluginDirs')
+  })
 
-    fireEvent.change(folders(), { target: { value: `/${'a'.repeat(1024)}` } })
-    await save()
-    expect(screen.getByText('Line 1 is too long')).toBeInTheDocument()
-
-    fireEvent.change(folders(), { target: { value: Array.from({ length: 21 }, (_, i) => `/d${i}`).join('\n') } })
-    await save()
-    expect(screen.getByText('Up to 20 folders')).toBeInTheDocument()
-    expect(putCalls()).toHaveLength(0)
+  it('a settings view from an older bridge that still returns extraPluginDirs fails the strict view schema: the status line says the bridge is unreachable, no form', async () => {
+    handlers.getSettings = () => json({ ...settingsView, extraPluginDirs: ['/opt/plugins/a'] })
+    renderDialog()
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent("Couldn't reach the bridge"))
+    expect(screen.queryByLabelText('Claude timeout (seconds)')).not.toBeInTheDocument()
   })
 
   it('shows the bridge message of an invalid_request on the field', async () => {
-    handlers.putSettings = () => errorJson('invalid_request', 'extraPluginDirs.0: must be an absolute folder', 400)
+    handlers.putSettings = () => errorJson('invalid_request', 'claudeTimeoutMs: too big', 400)
     renderDialog()
     await timeout()
     await save()
-    expect(await screen.findByText('extraPluginDirs.0: must be an absolute folder')).toBeInTheDocument()
+    expect(await screen.findByText('claudeTimeoutMs: too big')).toBeInTheDocument()
     expect(toast.success).not.toHaveBeenCalled()
   })
 

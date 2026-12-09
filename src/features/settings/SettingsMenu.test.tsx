@@ -27,7 +27,7 @@ beforeEach(() => {
     if (!url.includes('/api/')) return supabaseReply()
     if (url.endsWith('/api/health')) return healthReply()
     if (url.endsWith('/api/settings')) {
-      return json({ claudeTimeoutMs: 120_000, extraPluginDirs: [], port: 8787, allowedOrigin: 'http://localhost:5173' })
+      return json({ claudeTimeoutMs: 120_000, port: 8787, allowedOrigin: 'http://localhost:5173' })
     }
     throw new Error(`unexpected fetch ${url}`)
   })

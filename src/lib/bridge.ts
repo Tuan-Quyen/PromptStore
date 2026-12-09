@@ -157,9 +157,10 @@ export async function cancelTurn(sessionId: string): Promise<{ canceled: boolean
 }
 
 /**
- * GET /api/library/scan: a read-only scan of ~/.claude on the bridge (LIB-AC1-AC4). The 200 body is re-validated
- * with the shared schema, which drops any key it does not name. Throws `BridgeError`: `claude_dir_not_found` (404,
- * LIB-AC8), `internal_error` (500), `unreachable`, `aborted`, `forbidden`, `unauthorized`.
+ * GET /api/library/scan: a read-only scan of the user scope of ~/.claude on the bridge (LMAN-AC8). The 200 body is
+ * re-validated with the strict shared schema: a body with any key it does not name (url, env, a plugin row, the old
+ * shape) is rejected as `unreachable`, never passed on (LMAN-AC14). Throws `BridgeError`: `claude_dir_not_found`
+ * (404), `internal_error` (500), `unreachable`, `aborted`, `forbidden`, `unauthorized`.
  */
 export async function scanLibrary(signal?: AbortSignal): Promise<ScanResponse> {
   const res = await bridgeFetch('/api/library/scan', { headers: { Accept: 'application/json' } }, signal)
@@ -175,7 +176,7 @@ const settingsRequest = (patch: BridgeSettingsPatch) => ({
   body: JSON.stringify(patch),
 })
 
-/** GET /api/settings: timeout, extra plugin folders, and the read-only port and allowed origin; never the token. */
+/** GET /api/settings: timeout and the read-only port and allowed origin; never the token. */
 export async function getSettings(signal?: AbortSignal): Promise<BridgeSettingsView> {
   const res = await bridgeFetch('/api/settings', { headers: { Accept: 'application/json' } }, signal)
   if (!res.ok) throw await toBridgeError(res)

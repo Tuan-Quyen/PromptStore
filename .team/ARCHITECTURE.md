@@ -2,7 +2,7 @@
 
 > Owner: **team-architect**. The system as it is now; decisions and reasons live in `.team/adr/`, linked by number, never copied.
 > **Budget:** ≤ 200 lines. Change → rewrite the section; cite `file:symbol`, never copy constants.
-> State: MVP built (milestones M1–M5, tickets PROM-T1..T25 done and passed); DEPLOY and UISET (runtime connections, bridge pairing, admin role) built.
+> State: MVP built (milestones M1–M5, tickets PROM-T1..T25 done and passed); DEPLOY and UISET (runtime connections, bridge pairing, admin role) built; LMAN (hand-kept Library with a one-shot user-scope import, ADR-0015) built; LFOLD and LPROJ dropped.
 
 ## Purpose and context
 - Web app for one admin to store, categorise, template and generate prompts, Claude Code skills, plugins and MCP configs (`.team/PRODUCT.md`).
@@ -36,12 +36,12 @@ Browser (Vercel origin) ── supabase-js ────────────�
 | inbox | Drafts from `npm run prompt:send` or an intent (bridge), saved to prompts or discarded; dev build only, polled every 15 s | TanStack Query | `src/features/inbox/` |
 | Shared | `shared/generator/`: Zod schemas, safe-path rule, single-file `checkFiles` / `mainContent`, JSON Schema; `library.ts`, `inbox.ts`, `bridgeSettings.ts`, `allowedOrigin.ts`, `constants.ts` | Zod 4 | `shared/` |
 | Bridge | Config file, guard chain + CORS, `/api/health`, generator, inbox, library scan, settings, Claude runner, prompt templates | Hono, `@hono/node-server`, `child_process` | `bridge/src/` |
-| library | Catalog page, Sync, bulk delete, picker + ref chips (§ Library) | TanStack Query | `src/features/library/` |
+| library | Hand-kept list page, Add item and Import dialogs, bulk delete, picker + ref chips (§ Library) | TanStack Query | `src/features/library/` |
 | Database | Tables, RLS, triggers, RPC | Postgres (Supabase) | `supabase/migrations/` |
 
 Bridge files under `bridge/src/`:
 - `index.ts` (`config.ts:loadBridgeConfigOrExit`, `app.ts:createApp`, `server.ts:startServer`), `checkEnv.ts` (run by `npm run dev` first: forbidden `VITE_*`, legacy env names warned, load-or-create the config file), `guard.ts:guardChain` (Host/Origin + CORS/Sec-Fetch-Site/bearer/content-type).
-- `config.ts` (`.data/bridge.json` schema, load-or-create, migration, atomic write; `defaultConfigPath` honours `BRIDGE_CONFIG_PATH` for tests and tools), `routes/settings.ts:createSettingsStore` (live timeout and extra dirs).
+- `config.ts` (`.data/bridge.json` schema, load-or-create, migration, atomic write; `defaultConfigPath` honours `BRIDGE_CONFIG_PATH` for tests and tools; an old `extraPluginDirs` key is ignored on load and never written back), `routes/settings.ts:createSettingsStore` (live Claude timeout).
 - `routes/{health,generator,inbox,library,settings}.ts`, `runs.ts:createRunRegistry` (in-memory run registry).
 - `claude/args.ts:buildClaudeArgs`, `claude/run.ts:runClaude`, `claude/killTree.ts:killTree`, `claude/health.ts:createHealthChecker`, `claude/childEnv.ts:childEnv` (ADR-0003 §7).
 - `prompts/{clarify,generate,refine}.ts` (prompt templates).
@@ -69,7 +69,7 @@ Bridge files under `bridge/src/`:
   - `/cancel` answers only after the run has settled (child closed, registry entry gone, at most `runs.ts:SETTLE_TIMEOUT_MS`), so a following `/turn` never gets 409.
 - **Save result** (PROM-AC38, LIB-AC23): `SaveToStoreDialog` runs `checkFiles` (exactly 1 file), then inserts one `prompts` row through the editor's create path: `content` = `mainContent` (the single file), `refs` = selected Library items the text uses; `kind` is the DB default `prompt`.
 - **Editor save**: `editorModel.ts:toCreateInput` / `toUpdatePatch` send title, description, category, `is_template`, content, `refs`, `variables` (`toStoredVariables`); never `is_favorite`, `kind` or files. No export anywhere (ADR-0007).
-- **Bulk delete** (prompts, Library; both builds): `chunkedDelete.ts:deleteInChunks`, ≤ 100 ids per request; an id is deleted only if returned or confirmed absent by one follow-up `select`; a plugin row goes only after all its children. Detail: `.team/archive/app-ui-settings/system-design/app-ui-settings.md`.
+- **Bulk delete** (prompts, Library; both builds): `chunkedDelete.ts:deleteInChunks`, ≤ 100 ids per request; an id is deleted only if returned or confirmed absent by one follow-up `select`. Detail: `.team/archive/app-ui-settings/system-design/app-ui-settings.md`.
 - **Generator history** (PROM-AC60–AC64): `/generator/history` lists the newest 100 sessions (`updated_at desc`); open → `/generator/:sessionId`; delete = one RLS delete, 0 rows treated as success (E22). Unknown or malformed `:sessionId` (Zod uuid check first) → "Session not found", no bridge call (AC64).
 
 ## Bridge API
@@ -82,7 +82,7 @@ All routes under `/api`, behind `guard.ts:guardChain` (ADR-0003, amended by ADR-
 | `Authorization: Bearer <token from .data/bridge.json>` (own constant-time check `guard.ts:bearerGuard`; missing, malformed or wrong all → 401) | 401 `unauthorized` |
 | POST/PUT: `Content-Type: application/json`, body parses with the route's Zod schema | 415 `unsupported_media_type` / 400 `invalid_request` |
 
-- `GET /api/settings` → `{ claudeTimeoutMs, extraPluginDirs, port, allowedOrigin }` (never the token); `PUT /api/settings` `{ claudeTimeoutMs?, extraPluginDirs? }` → written to the file, applied live; 500 `config_write_failed`. Port, token, origin change only by file edit + restart. Contract: `.team/archive/app-ui-settings/system-design/app-ui-settings.md`.
+- `GET /api/settings` → `{ claudeTimeoutMs, port, allowedOrigin }` (never the token); `PUT /api/settings` `{ claudeTimeoutMs? }` (strict: any other key is 400) → written to the file, applied live; 500 `config_write_failed`. Port, token, origin change only by file edit + restart. Contract: `.team/archive/app-ui-settings/system-design/app-ui-settings.md`.
 - `GET /api/health` → 200 `{ bridge: "ok", claude: { available: boolean, version: string | null } }` (PROM-AC46). Runs `claude --version` (`claude/health.ts:VERSION_TIMEOUT_MS`); only `available: true` is cached (`HEALTH_CACHE_MS`), a failure never, so "Check again" after installing sees it. Network/proxy failure on the client = "bridge unreachable".
 - `POST /api/generator/turn` request:
   - `{ sessionId: uuid, claudeSessionId: uuid | null, step: "clarify" | "generate" | "refine", libraryItems (default []), intent }`; a non-uuid `claudeSessionId` → 400 before any spawn (N1); unknown keys are stripped.
@@ -107,7 +107,7 @@ Schemas in `shared/generator/schemas.ts`; `--json-schema` comes from `jsonSchema
 - Max 3 clarify rounds is enforced by the frontend state machine `src/features/generator/machine.ts`, not by Claude.
 
 ## Data
-Supabase Postgres; schema in `supabase/migrations/` (0001–0003 on the remote); apply by MCP `apply_migration` or SQL editor after user OK, never `supabase db push` (ADR-0009).
+Supabase Postgres; schema in `supabase/migrations/` (0001–0004 on the remote). 0004 = function-only `sync_library` replacement, applied 2026-12-09 through the Supabase connector's `apply_migration` as `library_sync_prune` (remote version 20261209083527); no build calls `sync_library` any more (ADR-0015). Pending, user's own OK each, after the new build runs: roll back 0004 (`supabase/rollback/0004_library_sync_prune.down.sql`) and delete the old Library rows (runbook § 1c). Apply by MCP `apply_migration` or SQL editor after user OK, never `supabase db push` (remote history uses timestamp versions; a push would re-run 0001/0002, and 0002 truncates prompts) (ADR-0009).
 - Every table: `user_id uuid not null default auth.uid() references auth.users on delete cascade`, RLS on, `created_at`, `updated_at` (trigger).
 - Policies per table for select/insert/update/delete, `to authenticated`, `using (user_id = auth.uid())`, `with check (user_id = auth.uid())` (PROM-AC8).
 - `categories`: `id`, `user_id`, `name` (trimmed, length check), `is_system bool` ("Other"); unique `(user_id, lower(btrim(name)))`; partial unique `(user_id) where is_system`; protect + reassign triggers and RPC `ensure_default_categories()` (ADR-0005).
@@ -123,7 +123,7 @@ Supabase Postgres; schema in `supabase/migrations/` (0001–0003 on the remote);
 ## Operations
 - Node pinned to 24 by `.nvmrc` (local and CI); the bridge's floor stays Node ≥ 20.12 (`process.loadEnvFile`).
 - `npm run dev` → `bridge/src/checkEnv.ts` first (forbidden `VITE_*`, legacy `BRIDGE_*` names warned, load-or-create `.data/bridge.json`, exit 1 naming the field on an invalid file), then `concurrently --kill-others-on-fail` runs `vite` and `tsx watch bridge/src/index.ts` (PROM-AC51). No Supabase or bridge env needed.
-  - `.data/bridge.json` (git-ignored, mode 0600, re-tightened on load): port, token, allowed origin, Claude timeout, extra plugin dirs; bridge port must differ from the allowed origin's port. `npm run bridge:token` prints URL + token for pairing.
+  - `.data/bridge.json` (git-ignored, mode 0600, re-tightened on load): port, token, allowed origin, Claude timeout; bridge port must differ from the allowed origin's port. `npm run bridge:token` prints URL + token for pairing.
   - Vite serves only on `localhost:shared/constants.ts:DEV_SERVER_PORT` with `strictPort` and no proxy: a fixed, uncommon port keeps this app's `localStorage` off Vite's shared default origin; a file still on the old default origin is migrated on load (ADR-0010).
   - First use of a new build: `npm run admin:create` once, so the admin account has `app_metadata.role = 'admin'` (ADR-0011).
 - `npm test` → Vitest projects `unit` (jsdom, `src/` + `shared/`) and `bridge` (node); no `.env*` file loaded, fake `VITE_*` pinned (`vitest.config.ts`).
@@ -133,7 +133,7 @@ Supabase Postgres; schema in `supabase/migrations/` (0001–0003 on the remote);
 - Runbook: `.team/docs/runbooks/prompt-store.md`.
 - Env names (in `.env.example`), all optional for `npm run dev`: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (build default connection; also `admin:create`, `test:live`); `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `SUPABASE_SECRET_KEY` (only `npm run admin:create`); `LIVE_TEST_USER_{A,B}_{EMAIL,PASSWORD}`. `BRIDGE_*` and `LIBRARY_EXTRA_PLUGIN_DIRS` moved to `.data/bridge.json`.
 - Hosted build (ADR-0009): `vite build` → Vercel static, Production only; `vite.config.ts` sets `server` only for `command === 'serve'` and defines `__BRIDGE_ENABLED__`, so the bundle carries no bridge code (checked by `npm run verify:dist`).
-  - Bridge off: Generator, Inbox, `HealthBadge`, Library Sync, Bridge settings hidden; Library Delete stays (Supabase only); `/generator*`, `/inbox` redirect to `/prompts`. SPA rewrites and security headers in `vercel.json`.
+  - Bridge off: Generator, Inbox, `HealthBadge`, Library Import from Claude, Bridge settings hidden; the rest of the Library (Add item, delete) stays (Supabase only); `/generator*`, `/inbox` redirect to `/prompts`. SPA rewrites and security headers in `vercel.json`.
   - CSP `connect-src` pinned to the Supabase project of the build-time `VITE_SUPABASE_URL`; the runtime connection may only use that host (ADR-0011); `verify:dist` checks they match.
   - Vercel env (build-time): `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`; never `SUPABASE_SECRET_KEY` or `BRIDGE_*`. Creating the project, env and pushes are user actions.
 
@@ -149,16 +149,17 @@ Supabase Postgres; schema in `supabase/migrations/` (0001–0003 on the remote);
 - No Claude child inherits the bridge env: every spawn/execFile passes `env: childEnv(process.env)` (case-insensitive allowlist; `CLAUDE_CODE_*` only an explicit list; ADR-0003 §7); bridge secrets never use `CLAUDE_` / `ANTHROPIC_` prefixes.
 
 ## Library
-Catalog of the admin's Claude Code plugins (with their commands, skills, MCP servers), standalone skills and MCP servers, stored in Supabase so prompts can reference them. Designs: `.team/archive/library-catalog/system-design/library-catalog.md` (contracts, dedupe, RPC); later scope: `.team/archive/library-synced-plugins/requirements/`, `.team/archive/library-active-only/requirements/`. ADR-0006 (scan route), ADR-0007 (schema, refs).
+The admin's own list of Commands, Skills and MCP servers in Supabase `library_items`, filled by Add item (dropped files, folder or a public GitHub repo; no form, no Edit); prompts reference its items. A one-shot "Import from Claude" copies USER-scope items from the local Claude install. No sync state. ADR-0015 (decision), ADR-0006 (scan route), ADR-0007 (schema, refs); design `.team/system-design/library-manual-list.md`, requirements `.team/requirements/library-manual-list.md`.
 - Building blocks:
-  - Bridge: `routes/library.ts:libraryRoute` (`GET /api/library/scan`, reads nothing from the request, 404 `claude_dir_not_found`, 500 fixed text); `library/scan.ts` (read-only scanner, fixed roots, metadata projection, caps), `library/dedupe.ts` (newest-copy comparators), `library/enabled.ts` (enable/blocklist/skill-override/MCP-disabled filters from settings files), `library/frontmatter.ts` (own `name`/`description` reader).
-  - Shared: `shared/library.ts` (Zod `ScannedItem`, `ScanResponse`, `PromptRef`, limits, `LIBRARY_NAME`, `referenceText`).
-  - Frontend `src/features/library/`: `api.ts` (list, `syncLibrary`, `removeItems`), `hooks.ts`, `model.ts`, `LibraryPage`/`LibraryList`/`LibraryDetail`, `DeleteLibraryItemsDialog`, `LibraryPicker` + `RefChip` (used by prompts and generator).
-  - Data (`0002_library_catalog.sql`): table `library_items` (identity `(user_id, marketplace, plugin, type, name)`, `missing`, `last_seen_at`, RLS as every table), RPC `sync_library`, `prompts.refs` and `generator_sessions.library_items` (jsonb, checked by `library_refs_valid`).
-- Scan roots (`scan.ts`): installed plugins (`~/.claude/plugins/installed_plugins.json`), account-synced plugins (`~/.claude/plugins/synced/*/manifest.json`, listed entries only), `extraPluginDirs` from `.data/bridge.json`, `~/.claude/skills` incl. `synced/` (depth ≤ `MAX_SYNCED_DEPTH`), `~/.claude.json` MCP (user + project). Only active items are kept (`enabled.ts`); an unreadable settings file never hides anything.
-- **Sync** (dev build only, `__BRIDGE_ENABLED__`): Library page → `GET /api/library/scan` via `src/lib/bridge.ts` → `api.ts:syncLibrary` → RPC `sync_library(items, mark_missing = !truncated, keep = keepScopes(skipped))`: upsert + mark absent rows `missing` in one transaction; a skipped source's scope protects its rows. The bridge never writes to Supabase (ADR-0004 pattern).
-- **Hosted build**: lists and deletes `library_items` through Supabase only; Sync button and hint are hidden (`LibraryPage.tsx`), so rows come only from a Sync in the local app.
-- **Delete** (both builds): `api.ts:removeItems` → `chunkedDelete.ts:deleteInChunks` by id; non-plugin rows first, a plugin row only after every one of its children was deleted, else it is reported `failed` (no transaction). Nothing is uninstalled; the next Sync re-adds installed items. Prompts keep refs to deleted items and show them missing.
+  - Bridge: `routes/library.ts:libraryRoute` (`GET /api/library/scan`, reads nothing from the request, 404 `claude_dir_not_found`, 500 fixed text); `library/scan.ts` (read-only user-scope reader, fixed roots, field-by-field projection, caps), `library/frontmatter.ts` (own `name`/`description` reader).
+  - Shared: `shared/library.ts` (`LibraryItemDraft` for Add item and import, `libraryFiles.ts` frontmatter/`.mcp.json` parsers and item builders shared with the bridge, strict `ScannedItem` and `ScanResponse`, `PromptRef`, `refKey`, limits, `LIBRARY_NAME`, `referenceText`).
+  - Frontend `src/features/library/`: `api.ts` (`list`, `saveItems`, `importItems`, `removeItems`), `hooks.ts`, `model.ts` (`refStatus`, `LibraryFullError`), `LibraryPage`/`LibraryList`/`LibraryDetail`, `AddItemDialog` (+ `dropFiles.ts`, `addSources.ts`, `github.ts`, `ItemTickList`), `ImportDialog`, `DeleteLibraryItemsDialog`, `LibraryPicker` + `RefChip` (used by prompts and generator).
+  - Data (`0002_library_catalog.sql`, no newer migration used): table `library_items` (identity `(user_id, marketplace, plugin, type, name)`, RLS as every table), `prompts.refs` and `generator_sessions.library_items` (jsonb, checked by `library_refs_valid`). `sync_library` and the columns `missing`, `last_seen_at`, `details` are dead (later cleanup).
+- **Add item** (both builds, no bridge): `AddItemDialog` reads dropped/picked files (`dropFiles.ts`: ≤ 100 KB per file, `LIBRARY_MAX_DROP_ENTRIES` 500, depth 3) or a public GitHub repo (`github.ts`: browser `fetch`, no credentials, 2 API calls + raw files, ≤ 50 plugins / 300 files, 60 API requests/hour unauthenticated), builds items with `shared/libraryFiles.ts` (name/description from frontmatter; `.mcp.json` → name + transport only, nothing run; no bridge route runs MCP servers, ADR-0016 rejected), previews each as New / Update / Unchanged / Not added (2+ repo plugins start unticked), then `api.ts:saveItems` = one `upsert(..., { onConflict: user_id,marketplace,plugin,type,name })` (insert on conflict do update: atomic, same `id` kept so refs survive). Rows carry `marketplace: ''`, so the stored identity equals `refKey`. A command needs a plugin; legacy `plugin` rows are filtered out of `list`. Cap `LIBRARY_MAX_ITEMS` (500) is client-only (`useSaveItems`). Hosted CSP `connect-src` allows `api.github.com` and `raw.githubusercontent.com` (`vercel.json`).
+- **Import from Claude** (dev build only, `__BRIDGE_ENABLED__`): `ImportDialog` → `GET /api/library/scan` via `src/lib/bridge.ts` → the user ticks (one tick per plugin group selects all its items not yet in the list; items without a plugin under Skills and Connectors) → `api.ts:importItems` = one `upsert(..., { onConflict: user_id,marketplace,plugin,type,name; ignoreDuplicates })` (insert on conflict do nothing: atomic, existing items skipped, never updated). The bridge never writes to Supabase (ADR-0004 pattern).
+- **Scan sources** (`scan.ts`, USER scope only): `~/.claude/plugins/installed_plugins.json` entries with `scope` user (newest `lastUpdated` per plugin; commands, skills, `.mcp.json` servers; one plugin name offered once), `~/.claude/skills` (not `synced/`), top-level `mcpServers` of `~/.claude.json`. Not read: project/local entries, `projects[*]`, synced plugins, settings files, blocklist. An unreadable source goes to `skipped`; the strict `ScannedItem` rejects url, command, args, env, headers.
+- **Hosted build**: the Import button and `ImportDialog` are behind `__BRIDGE_ENABLED__`, so `npm run verify:dist` (which now forbids the string `/api/library/scan` in the hosted dist) finds no scan code; the HealthBadge copy says "Connect the bridge to use Import, the Generator and the Inbox"; add, edit and delete work.
+- **Delete** (both builds): `api.ts:removeItems` → `chunkedDelete.ts:deleteInChunks` by id, plain chunks, no transaction. Prompts keep refs to deleted items and show them missing (`model.ts:refStatus`: present iff a row has the ref's `refKey`).
 
 ## Decision index
 | ADR | Title | Status |
@@ -174,6 +175,10 @@ Catalog of the admin's Claude Code plugins (with their commands, skills, MCP ser
 | 0009 | Hosted Vercel build of the SPA without the bridge | accepted |
 | 0010 | Bridge config in a generated local file; the browser pairs by URL + token | accepted |
 | 0011 | Supabase connection chosen at runtime while signed out; admin gate by app_metadata role | accepted |
+| 0012 | Extra plugin folders picked through an OS native dialog spawned by the bridge | superseded by 0015 |
+| 0013 | Library plugin identity by name; Sync prunes superseded twins | superseded by 0015 |
+| 0014 | Library rows of unchosen projects removed by Sync | superseded by 0015 |
+| 0015 | Library is a hand-kept list with a one-shot user-scope import; no sync | accepted |
 
 ## Decision log
 - 2026-12-02 · Stack recorded from the user request · ADR-0001
@@ -198,3 +203,4 @@ Catalog of the admin's Claude Code plugins (with their commands, skills, MCP ser
 - 2026-12-09 · Supabase connection at runtime with build defaults, edited signed out; admin gate by `app_metadata.role` · user decisions; ADR-0011
 - 2026-12-09 · Dev server fixed at 4717 with `strictPort` · UISET F1: 5173 shared with every Vite project's storage; ADR-0010
 - 2026-12-09 · ADR-0006, ADR-0007 accepted as built; drift logged in each ADR · Library shipped (UISET)
+- 2026-12-09 · Library = hand-kept list + one-shot user-scope import; Sync, "Not found", prune, extra folders, folder picker, project scope removed (LFOLD and LPROJ dropped) · user "chốt B"; ADR-0015

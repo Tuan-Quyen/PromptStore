@@ -18,6 +18,7 @@ describe('F2: bridge leftovers', () => {
     '/api/generator/turn',
     '/api/generator/cancel',
     '/api/inbox',
+    '/api/library/scan',
     '/api/health',
     '/api/settings',
     'promptstore.bridge',
@@ -30,7 +31,7 @@ describe('F2: bridge leftovers', () => {
     },
   )
 
-  it.each(['/api/library/scan', '/api/broadcast'])('does not fail on %s', (needle) => {
+  it.each(['/api/broadcast'])('does not fail on %s', (needle) => {
     expect(run(clean(`fetch("${needle}")`)).problems).toEqual([])
   })
 })

@@ -1,9 +1,9 @@
 # Prompt Store
 
-Ứng dụng web cá nhân, chạy local, để một admin duy nhất lưu, phân loại, tái sử dụng và sinh prompt. PromptStore **không** sinh skill, plugin hay MCP config: nó kết hợp những thứ đang có trong **Library** (quét từ `~/.claude`) để viết prompt.
+Ứng dụng web cá nhân, chạy local, để một admin duy nhất lưu, phân loại, tái sử dụng và sinh prompt. PromptStore **không** sinh skill, plugin hay MCP config: nó kết hợp những thứ trong **Library** (danh sách bạn tự giữ, có thể nhập một lần từ `~/.claude`) để viết prompt.
 
 - **Thư viện prompt**: tạo/sửa/xoá/copy prompt, danh mục, tìm kiếm, sao yêu thích, template với biến `{{param}}` và preview trực tiếp. Bấm vào card mở hộp thoại chi tiết (không ghi gì vào clipboard) với nút **Copy**; template có biến có thêm **Fill and copy** để điền giá trị biến (có preview) rồi mới copy. Chọn nhiều card rồi **Delete selected** để xoá hàng loạt (một lần xác nhận). Giao diện kiểu liquid-glass (nền nhuốm màu, bề mặt kính mờ), font Inter. Mỗi prompt là một đoạn text, kèm danh sách tham chiếu (ref) tới command/skill/MCP trong Library.
-- **Library** (`/library`): bấm **Sync** để bridge quét plugin, command, skill và MCP server của Claude Code trên máy (chỉ metadata, không có url/command/args/env/headers), lưu vào Supabase. Trong trình soạn prompt, **Insert from Library** chèn câu tham chiếu tại vị trí con trỏ và thêm một chip ref; item không còn trên đĩa hiện nhãn missing. Mỗi dòng có nút xoá và có thể chọn nhiều dòng để xoá một lần (cả trên bản hosted).
+- **Library** (`/library`): danh sách của chính bạn (bảng Supabase `library_items`), thêm bằng **Add item** (chọn loại Plugin / Skill / MCP rồi kéo thả file hoặc thư mục; Plugin còn nhận URL GitHub công khai; name và description tự đọc từ frontmatter, không có form nhập tay), xoá từng dòng hoặc nhiều dòng. Bản có bridge có nút **Import from Claude** để sao chép một lần các item ở user scope của Claude Code (chỉ tên, mô tả, transport; không có url/command/args/env/headers). Không có Sync và không có "Not found": thư viện không tự đổi theo máy. Trong trình soạn prompt, **Insert from Library** chèn câu tham chiếu tại vị trí con trỏ và thêm một chip ref; ref không còn khớp item nào hiện nhãn missing. Chọn nhiều dòng để xoá một lần (cả trên bản hosted).
 - **Generator**: nhập ý tưởng, chọn tối đa 10 item từ Library, trả lời các câu hỏi làm rõ, xem/sửa/refine kết quả (chỉ ra prompt, một đoạn text), lưu vào store (kèm các ref thực sự được dùng). Generator gọi Claude Code headless thông qua một **bridge** local (Hono), không gọi trực tiếp từ trình duyệt.
 - **Bảo mật**: một admin duy nhất (tài khoản Supabase có `app_metadata.role = "admin"`, do `npm run admin:create` gán; không có email hay hash nào trong bundle), dữ liệu cách ly bằng RLS của Supabase, bridge chỉ nghe trên `127.0.0.1` và chỉ nhận request từ origin của Vite dev server kèm bearer token (ghép cặp trong Settings, mục 3a).
 
@@ -32,6 +32,10 @@ React 19 + Vite + TypeScript, Tailwind CSS + shadcn/ui (radix-ui), TanStack Quer
    > **Cảnh báo xoá dữ liệu**: bản có Library cần thêm `supabase/migrations/0002_library_catalog.sql`. Migration này `TRUNCATE` bảng `prompts` và `generator_sessions` (xoá **toàn bộ prompt và phiên Generator của mọi user**, không backup, không khôi phục được); `categories` được giữ. Không có bước tự động nào áp dụng nó: bạn tự chạy, chỉ sau khi đã quyết định bỏ dữ liệu cũ. Thứ tự và cách làm: [`docs/runbook.md`](docs/runbook.md). Project mới tạo xong chạy `0001` rồi `0002` là được (bảng còn trống).
 
    Thêm `supabase/migrations/0003_prompt_variables.sql` (chạy sau `0002`, cùng cách áp dụng): thêm cột `prompts.variables` (jsonb, mặc định `{}`) cho Hint/Example của biến template. Chỉ thêm cột, không xoá hay sửa dữ liệu. Áp dụng **trước** khi chạy bản mới: thiếu cột này thì mọi thao tác đọc prompt đều lỗi. Rollback thủ công nằm trong comment của file (mất mọi Hint/Example đã lưu).
+
+   > **Không dùng `supabase db push` với repo này khi nó đang như hiện tại**: lịch sử migration trên remote dùng version dạng timestamp, không khớp 0001..0004 local, nên push bị từ chối, hoặc sau một lần `migration repair` sai sẽ chạy lại 0001/0002 và 0002 `TRUNCATE` prompt.
+
+   `supabase/migrations/0004_library_sync_prune.sql` (chỉ thay hàm `sync_library`, không đổi bảng) **không còn được bản Library hiện tại dùng**: project mới không cần chạy nó (chạy cũng vô hại). Story Library mới (LMAN) không thêm migration nào. Trên project hosted hiện tại 0004 **đã được áp dụng** ngày 2026-12-09 theo chỉ định của user, qua `apply_migration` của Supabase connector (tên `library_sync_prune`, version remote `20261209083527`): không áp dụng lại. Quyết định của user 2026-12-09: user giờ có thể thả mục từ UI nên không cần script sync, và **không còn bước vận hành nào**: không rollback 0004, không xoá SQL các dòng cũ. Xoá dòng cũ ngay trên trang Library (Select all / Delete); xoá mục cũ trước khi Add item lại, nếu không sẽ có dòng trùng. File rollback `supabase/rollback/0004_library_sync_prune.down.sql` chỉ để tham khảo; chi tiết: `.team/docs/runbooks/prompt-store.md` mục 1c. Hàm `sync_library` và các cột `missing`, `last_seen_at`, `details` thành dead code vô hại (dọn ở một story sau).
 5. **Lấy URL và key**: Dashboard → Project Settings → *Data API* (Project URL) và *API Keys*:
    - **Publishable key** (`sb_publishable_...`, trước đây là `anon` / `public`) → nhập ở màn hình đăng nhập (mục 3), hoặc đặt làm mặc định trong `VITE_SUPABASE_PUBLISHABLE_KEY`.
    - **Secret key** (`sb_secret_...`, trước đây là `service_role`) → `SUPABASE_SECRET_KEY`, chỉ dùng cho `npm run admin:create`; nó bỏ qua RLS, **không bao giờ** đặt tiền tố `VITE_` và không commit.
@@ -83,11 +87,11 @@ Cổng admin nay là role của tài khoản (`app_metadata.role = "admin"`). Ad
 
 ## 3a. Ghép cặp bridge (Settings → Bridge)
 
-Bridge lưu cấu hình trong `.data/bridge.json`. Lần `npm run dev` đầu tiên tự tạo file với mặc định (cổng 8787, origin cho phép `http://localhost:4717`, timeout Claude 120 giây, không có thư mục phụ) và một token ngẫu nhiên. Cổng 4717 cố định (`strictPort`), không dùng 5173 mặc định của Vite để dự án Vite khác không đọc được localStorage của app. File cũ còn origin `http://localhost:5173` được tự đổi sang 4717 khi bridge khởi động.
+Bridge lưu cấu hình trong `.data/bridge.json`. Lần `npm run dev` đầu tiên tự tạo file với mặc định (cổng 8787, origin cho phép `http://localhost:4717`, timeout Claude 120 giây) và một token ngẫu nhiên. Cổng 4717 cố định (`strictPort`), không dùng 5173 mặc định của Vite để dự án Vite khác không đọc được localStorage của app. File cũ còn origin `http://localhost:5173` được tự đổi sang 4717 khi bridge khởi động.
 
 1. Chạy `npm run bridge:token`: in `Address:` và `Token:` (tạo file nếu chưa có). Token là bí mật.
 2. Trong app: Settings → Bridge → **Connect**, dán địa chỉ và token. Kết nối được kiểm tra qua `/api/health`, thành công thì lưu ghép cặp trong trình duyệt.
-3. **Áp dụng ngay** (sửa trong Settings → Bridge, ghi vào `.data/bridge.json`): *Claude timeout* (giây, 1-3600; áp dụng từ lượt Claude kế tiếp) và *Extra plugin folders* (đường dẫn tuyệt đối, mỗi dòng một thư mục, tối đa 20; áp dụng từ lần Sync kế tiếp).
+3. **Áp dụng ngay** (sửa trong Settings → Bridge, ghi vào `.data/bridge.json`): *Claude timeout* (giây, 1-3600; áp dụng từ lượt Claude kế tiếp). Chỉ lưu khi bấm **Save**. Không còn mục thư mục plugin phụ: khoá `extraPluginDirs` cũ trong `.data/bridge.json` bị bỏ qua (không lỗi, không ghi lại). Bridge đang chạy từ bản cũ phải khởi động lại (`npm run dev`).
 4. **Cần khởi động lại**: `port`, `token`, `allowedOrigin`. Không sửa được qua HTTP: sửa tay `.data/bridge.json` rồi chạy lại `npm run dev` (cổng phải khác cổng trong `allowedOrigin`). Đổi token hoặc cổng xong thì chạy lại `npm run bridge:token` và Connect lại.
 5. Bản hosted (Vercel) không có bridge và không có mục Bridge.
 
@@ -105,7 +109,7 @@ npm run dev
 
 Mở đúng URL mà Vite in ra terminal (http://localhost:4717), kết nối Supabase nếu là lần đầu, đăng nhập bằng tài khoản admin, rồi ghép cặp bridge (mục 3a). Trạng thái bridge hiển thị ở Settings → Bridge và huy hiệu trong giao diện.
 
-**Bản hosted (Vercel)**: cùng SPA nhưng không có bridge (không có Generator, Inbox, Library Sync, mục Bridge). Library có thể xoá item (từng dòng và chọn nhiều). Item đã xoá trên bản hosted chỉ xuất hiện lại sau khi bấm **Sync** ở app local. Biến môi trường trên Vercel chỉ gồm `VITE_SUPABASE_URL` và `VITE_SUPABASE_PUBLISHABLE_KEY` (không cần `ADMIN_EMAIL`); CSP ghim vào đúng một project Supabase. Xem `.team/docs/runbooks/deploy-vercel.md`.
+**Bản hosted (Vercel)**: cùng SPA nhưng không có bridge (không có Generator, Inbox, nút Import from Claude, mục Bridge). Library dùng đầy đủ: thêm (Add item, kể cả từ URL GitHub), xoá (từng dòng và chọn nhiều), chỉ thiếu Import. Biến môi trường trên Vercel chỉ gồm `VITE_SUPABASE_URL` và `VITE_SUPABASE_PUBLISHABLE_KEY` (không cần `ADMIN_EMAIL`); CSP ghim vào đúng một project Supabase. Xem `.team/docs/runbooks/deploy-vercel.md`.
 
 Các trang chính: `/prompts` (thư viện prompt), `/library` (Library), `/inbox`, `/generator`, `/generator/history`. Trang Builder `/prompts/:id/build` đã bị gỡ (giờ ra trang 404).
 
@@ -119,33 +123,28 @@ Bật **Use as template** trong trình soạn prompt (`/prompts/new`, `/prompts/
 
 Đổi tên hoặc xoá biến thì sửa trực tiếp trong nội dung. Prompt từng lưu từ Builder vẫn là prompt bình thường.
 
-## 4a. Library: quét `~/.claude`
+## 4a. Library: danh sách tự giữ và Import from Claude
 
-Mở `/library` và bấm **Sync**. Bridge (`GET /api/library/scan`, chỉ đọc, đường dẫn cố định trong code, không nhận path từ trình duyệt) đọc:
+Mở `/library`. Library là danh sách của bạn trong bảng Supabase `library_items`; không có Sync, không có trạng thái "Not found", không có gì tự thêm, sửa hay xoá. Không có form nhập tay và không có nút Edit.
 
-- `~/.claude/plugins/installed_plugins.json` và các plugin đã cài (command, skill, `.mcp.json`);
-- các thư mục trong *Extra plugin folders* (Settings → Bridge, lưu ở `.data/bridge.json`; nếu đặt);
-- plugin đồng bộ từ tài khoản claude.ai (loại Claude desktop dùng) trong `~/.claude/plugins/synced/*/manifest.json`, tự đọc, không cần đặt biến môi trường (xem bên dưới);
-- `~/.claude/skills` (kể cả `skills/synced`);
-- `~/.claude.json`: `mcpServers` cấp user và cấp project (chỉ tên server và transport).
+- **Add item** (cả bản local và bản hosted): một hộp thoại, chọn loại **Plugin**, **Skill** hoặc **MCP**, rồi kéo thả (hoặc chọn) file hoặc thư mục. Skill: file `.md`, name và description đọc từ frontmatter. MCP: file `.mcp.json`, chỉ lấy **tên server và transport**, không bao giờ lưu env/args/url/headers và không chạy gì. Plugin: thư mục plugin (hoặc URL repo GitHub công khai, ví dụ `https://github.com/<owner>/<repo>`): mọi plugin trong repo được liệt kê, repo có từ 2 plugin thì các dòng bắt đầu **không tick**; chỉ các item con (command, skill, connector) được lưu, không có dòng plugin. Trước khi lưu có bản xem trước từng dòng: **New** / **Update** / **Unchanged** / **Not added** (kèm lý do). Kéo thả lại một item đã có thì cập nhật description trên cùng dòng (id giữ nguyên nên ref của prompt vẫn đúng). Giới hạn: mỗi file ≤ 100 KB, ≤ 500 entry mỗi lần kéo thả, sâu tối đa 3 cấp thư mục. GitHub: gọi thẳng từ trình duyệt, không token, chỉ repo công khai, 60 request API/giờ, mỗi lần đọc dùng 2 request (file raw không tính), tối đa 50 plugin và 300 file; hết hạn mức thì báo lỗi. Command cần plugin; name theo `LIBRARY_NAME`. Trùng type + plugin + name với item có sẵn được coi là Update/Unchanged, không tạo dòng thứ hai.
+- **Xoá** từng dòng hoặc chọn nhiều dòng rồi xoá một lần (có xác nhận). Muốn đổi tên hoặc plugin thì xoá rồi Add lại: prompt đang tham chiếu tên cũ hiện missing.
+- Tối đa **500 item**, kiểm ở trình duyệt (bảng không có ràng buộc đếm).
+- Prompt tham chiếu item theo type + plugin + name. Không có item khớp thì chip ref hiện **missing** (card hiện "n missing"); nút Copy vẫn copy đủ text và prompt không bị sửa. Thêm lại đúng item thì chip hết missing, không cần sửa prompt.
 
-Sync chỉ liệt kê những gì Claude đang dùng. Để biết điều đó, bridge đọc thêm (chỉ đọc) `enabledPlugins` và `skillOverrides` trong `~/.claude/settings.json` và `settings.local.json`, `~/.claude/plugins/blocklist.json`, và `disabledMcpServers` trong `~/.claude.json`:
+**Import from Claude** (chỉ bản có bridge; bản hosted không có nút này): bridge đọc **user scope** qua `GET /api/library/scan` (chỉ đọc, đường dẫn cố định trong code, không nhận path từ trình duyệt):
 
-- Plugin đã cài chỉ được liệt kê khi bật ở cấp user (`enabledPlugins`) hoặc trong `.claude/settings.json` (`settings.local.json` ghi đè) của chính project mà nó được cài cho. Không có khoá `enabledPlugins` nghĩa là tắt. Plugin nằm trong blocklist bị loại. Command, skill và MCP của plugin đi theo plugin.
-- Skill có `skillOverrides` là `off` bị loại (áp dụng cả skill đồng bộ và skill từ thư mục phụ).
-- MCP server chỉ bị loại khi bị tắt (`disabledMcpServers`) ở mọi project chạy nó; tắt ở một project thì vẫn được liệt kê.
-- Plugin từ thư mục phụ (*Extra plugin folders*) không có cờ bật/tắt nên luôn được giữ.
-- Plugin đồng bộ từ claude.ai: mỗi mục trong `manifest.json` chỉ đọc đúng thư mục của generation đang dùng (`<name>` hoặc `<name>~g<generation>`); các generation cũ, thư mục `.bucket-*` và thư mục không có trong manifest bị bỏ qua. Marketplace lấy từ manifest, khoảng trắng đổi thành `-` (ví dụ "My Uploads" thành `My-Uploads`). Chi tiết hiện nguồn **Synced from claude.ai**. Có trong manifest nghĩa là đang dùng, trừ khi `enabledPlugins` đặt rõ `false` cho plugin đó (khi đó bị ẩn); không có khoá thì vẫn được liệt kê. Blocklist và `skillOverrides` là `off` vẫn áp dụng. Mỗi manifest tối đa 500 mục, phần vượt bị cắt và kết quả quét được đánh dấu `truncated`. Manifest hỏng hoặc không đọc được thì Sync nêu lý do và không đánh dấu missing item đã lưu nào của nguồn đó. Không có thư mục `synced` thì không có gì xảy ra.
-- Item bị tắt hiện **Not found on last sync** như item không còn trên đĩa, và quay lại ở lần Sync sau khi bật lại (không nhân đôi).
-- File settings không đọc được hoặc sai định dạng thì không ẩn và không đánh dấu missing item nào dựa trên file đó.
+- command, skill và connector của plugin cài ở user scope (`~/.claude/plugins/installed_plugins.json`, mục có `scope` là `user`);
+- `~/.claude/skills` (không đọc `skills/synced`);
+- `mcpServers` cấp trên cùng của `~/.claude.json` (không đọc `projects[*]`).
 
-Trình duyệt lưu kết quả vào bảng `library_items` qua RPC `sync_library` (một transaction). Item đã có trong DB mà lần quét này không thấy thì bị đánh dấu **missing**, trừ khi nguồn của nó bị bỏ qua vì lỗi đọc (khi đó Sync nêu lý do và không đánh dấu). Trùng giữa `~/.claude` và thư mục phụ: chỉ giữ bản mới nhất (semver, rồi `lastUpdated`, rồi thứ tự nguồn, rồi mtime).
+Không đọc plugin cài ở project hay local scope, plugin đồng bộ từ claude.ai, `enabledPlugins`, blocklist hay `skillOverrides`: bridge không biết cái nào đang bật, bạn tự chọn. Hộp thoại không tick sẵn item nào: mỗi plugin là một nhóm với MỘT ô tick chung chọn tất cả command, skill và connector của plugin đó chưa có trong Library (vẫn bỏ tick được từng item); item không thuộc plugin nằm ở mục Skills và Connectors; tick rồi bấm **Import** thì app sao chép đúng các item đó **một lần** vào Library (một câu lệnh, hoặc cả lô hoặc không gì). Item đã có trong Library hiện "Already in your list", không tick được và không bao giờ bị ghi đè. Sau khi nhập, Library không còn liên kết với máy: xoá plugin hoặc sửa file ở máy không đổi gì trong Library. Tên plugin cài từ hai marketplace chỉ được đưa ra một lần. Bridge không chạy hoặc token sai thì hộp thoại báo "Bridge unreachable" kèm Retry, phần còn lại của Library vẫn dùng được.
 
 Giới hạn và lưu ý:
 
-- Không bao giờ trả về url, command, args, env, headers, `installPath`, nội dung file. Bridge không có công cụ ghi cho Claude, route quét không spawn Claude.
-- Tối đa 500 item mỗi lần quét; vượt thì báo `truncated` và Sync không đánh dấu missing.
-- Chưa kiểm trên `~/.claude` thật và thư mục Claude desktop thật (ISSUES I68); migration 0002 chưa chạy up/down/up (I66).
+- Không bao giờ trả về url, command, args, env, headers, `installPath`, nội dung file: chỉ tên, mô tả (cắt ở 500 ký tự) và transport của MCP. Bridge không có công cụ ghi cho Claude, route quét không spawn Claude.
+- Quét tối đa 500 item; vượt thì bị cắt và đánh dấu `truncated`. Nhập vượt chỗ còn trống dưới 500 thì bị từ chối cả lô ("Only N more items fit").
+- Chưa kiểm trên `~/.claude` thật và thư mục Claude desktop thật (ISSUES I68); migration 0002 chưa chạy up/down/up (I66). `npm run test:live` (hai tài khoản test A/B, nhập qua PostgREST thật) chưa chạy cho story này.
 
 ## 4b. Gửi prompt từ một phiên Claude Code (Inbox)
 
@@ -184,7 +183,7 @@ src/app/           App shell, router, layout, theme
 src/features/      auth, prompts, categories, library, generator
 src/components/    Component dùng chung (HealthBadge, CopyButton, ui/ ...)
 src/lib/           Supabase client, env, bridge client
-supabase/          migrations/0001_init.sql, 0002_library_catalog.sql, 0003_prompt_variables.sql, tests/ (live RLS)
+supabase/          migrations/0001_init.sql, 0002_library_catalog.sql, 0003_prompt_variables.sql, 0004_library_sync_prune.sql, rollback/0004_library_sync_prune.down.sql, tests/ (live RLS, SQL)
 docs/runbook.md    Runbook phát hành bản Library (tiếng Anh)
 vite.config.ts     Dev server (cổng 4717, strictPort; không proxy /api)
 vitest.config.ts   Projects: unit, bridge, live

@@ -21,7 +21,7 @@ import { clearBridgeConfig, saveBridgeConfig } from './connection/bridgeConfig'
 
 const TOKEN = 'a1b2c3d4'.repeat(8)
 const BASE = 'http://127.0.0.1:8787'
-const settingsView = { claudeTimeoutMs: 120000, extraPluginDirs: ['/opt/plugins'], port: 8787, allowedOrigin: 'http://localhost:4717' }
+const settingsView = { claudeTimeoutMs: 120000, port: 8787, allowedOrigin: 'http://localhost:4717' }
 
 const okHealth: Health = { bridge: 'ok', claude: { available: true, version: '2.1.333' } }
 const json = (body: unknown, status = 200) =>
@@ -460,29 +460,13 @@ describe('runTurn / cancelTurn', () => {
   })
 })
 
-describe('scanLibrary (LIB-AC1-AC4, LIB-AC8)', () => {
+describe('scanLibrary (LMAN-AC8, LMAN-AC14, LMAN-AC16)', () => {
   const scan = {
     items: [
-      {
-        type: 'plugin',
-        plugin: 'technical-team',
-        marketplace: 'mk',
-        name: 'technical-team',
-        description: 'Team',
-        transport: null,
-        details: { origin: '/h/.claude/plugins', source: 'installed', version: '1.0.0', lastUpdated: null, scopes: [] },
-      },
-      {
-        type: 'mcp',
-        plugin: '',
-        marketplace: '',
-        name: 'github',
-        description: null,
-        transport: 'http',
-        details: { origin: '/h/.claude.json', source: 'user', projects: [] },
-      },
+      { type: 'command', plugin: 'technical-team', name: 'feature', description: 'Build', transport: null },
+      { type: 'mcp', plugin: '', name: 'github', description: null, transport: 'http' },
     ],
-    skipped: [{ name: 'broken', reason: 'unreadable', scope: { kind: 'plugin', marketplace: 'mk', plugin: 'broken' } }],
+    skipped: [{ source: 'installed_plugins', reason: 'unreadable' }],
     truncated: false,
   }
   const fail = async (signal?: AbortSignal) =>
@@ -501,14 +485,27 @@ describe('scanLibrary (LIB-AC1-AC4, LIB-AC8)', () => {
     expect(init?.signal).toBe(controller.signal)
   })
 
-  it('drops keys the schema does not name, so a secret in a 200 body never reaches the caller (AC3)', async () => {
+  it('rejects a body whose item carries url, command, args or env, so a secret never reaches the caller (AC14)', async () => {
     const dirty = {
       ...scan,
       items: [{ ...scan.items[1], url: 'https://x?key=abc', command: 'npx', args: ['--token', 't9'], env: { K: 'v7' } }],
     }
     stubFetch(async () => json(dirty))
-    const result = await scanLibrary()
-    expect(JSON.stringify(result)).not.toMatch(/abc|t9|v7|npx|https/)
+    expect(await fail()).toMatchObject({ code: 'unreachable', status: 200 })
+  })
+
+  it('rejects the old response shape (plugin items, marketplace, details, scoped skipped entries)', async () => {
+    const old = {
+      items: [{ type: 'plugin', plugin: 'tt', marketplace: 'mk', name: 'tt', description: null, transport: null, details: {} }],
+      skipped: [{ name: 'broken', reason: 'unreadable', scope: { kind: 'plugin', marketplace: 'mk', plugin: 'broken' } }],
+      truncated: false,
+    }
+    stubFetch(async () => json(old))
+    expect(await fail()).toMatchObject({ code: 'unreachable' })
+    stubFetch(async () => json({ ...scan, skipped: old.skipped }))
+    expect(await fail()).toMatchObject({ code: 'unreachable' })
+    stubFetch(async () => json({ items: scan.items, skipped: [] }))
+    expect(await fail()).toMatchObject({ code: 'unreachable' })
   })
 
   it('keeps the bridge code for a missing ~/.claude (404 claude_dir_not_found, AC8)', async () => {
@@ -657,7 +654,7 @@ describe('getSettings / putSettings', () => {
 
   it('PUTs the JSON patch and returns the view', async () => {
     const fetchMock = stubFetch(async () => json(settingsView))
-    const patch = { claudeTimeoutMs: 30_000, extraPluginDirs: ['/opt/plugins'] }
+    const patch = { claudeTimeoutMs: 30_000 }
     await expect(putSettings(patch)).resolves.toEqual(settingsView)
     const [url, init] = fetchMock.mock.calls[0] ?? []
     expect(url).toBe(`${BASE}/api/settings`)
@@ -674,9 +671,9 @@ describe('getSettings / putSettings', () => {
     )
     expect(err).toMatchObject({ code: 'invalid_request', status: 0 })
     expect((err as BridgeError).message).toContain('claudeTimeoutMs')
-    const dirErr = await putSettings({ extraPluginDirs: ['/ok', 'relative'] }).catch((e: unknown) => e)
-    expect((dirErr as BridgeError).message).toContain('extraPluginDirs.1')
-    expect((dirErr as BridgeError).message).not.toContain('relative')
+    const zeroErr = await putSettings({ claudeTimeoutMs: 0 }).catch((e: unknown) => e)
+    expect(zeroErr).toMatchObject({ code: 'invalid_request', status: 0 })
+    expect((zeroErr as BridgeError).message).toContain('claudeTimeoutMs')
     expect(fetchMock).not.toHaveBeenCalled()
   })
 

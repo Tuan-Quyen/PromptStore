@@ -15,14 +15,10 @@ export type BridgeConfig = {
   allowedOrigin: string
   allowed: AllowedOrigin
   claudeTimeoutMs: number
-  /** Absolute dirs, at most 20. */
-  extraPluginDirs: string[]
 }
 
 export const CONFIG_FILE_NAME = 'bridge.json'
 const DEFAULT_CLAUDE_TIMEOUT_MS = 120_000
-const MAX_EXTRA_DIRS = 20
-const MAX_DIR_LENGTH = 1024
 
 /** `<project>/.data/bridge.json`; BRIDGE_CONFIG_PATH only lets tests and tools point elsewhere. */
 export function defaultConfigPath(env: NodeJS.ProcessEnv = process.env): string {
@@ -36,15 +32,6 @@ const fileSchema = z
     token: z.string().min(BRIDGE_TOKEN_MIN_LENGTH),
     allowedOrigin: z.string(),
     claudeTimeoutMs: z.number().int().min(1000).max(3_600_000),
-    extraPluginDirs: z
-      .array(
-        z
-          .string()
-          .max(MAX_DIR_LENGTH)
-          .refine((dir) => !dir.includes('\0'), 'must not contain NUL')
-          .refine((dir) => path.isAbsolute(dir), 'must be an absolute folder'),
-      )
-      .max(MAX_EXTRA_DIRS),
   })
   .superRefine((value, ctx) => {
     try {
@@ -77,6 +64,8 @@ function parseFile(raw: string, file: string): ConfigFile {
   } catch {
     throw new ConfigError(`${file} is not valid JSON`)
   }
+  // extraPluginDirs was retired (LMAN): an old file may still hold it. Ignore it, whatever its value; it is never written back.
+  if (typeof json === 'object' && json !== null && !Array.isArray(json)) delete (json as Record<string, unknown>).extraPluginDirs
   const result = fileSchema.safeParse(json)
   if (!result.success) {
     throw new ConfigError(`${file}: ${result.error.issues.map(describeIssue).join('; ')}`)
@@ -91,7 +80,6 @@ function defaults(): ConfigFile {
     token: randomBytes(32).toString('hex'),
     allowedOrigin: `http://localhost:${DEV_SERVER_PORT}`,
     claudeTimeoutMs: DEFAULT_CLAUDE_TIMEOUT_MS,
-    extraPluginDirs: [],
   }
 }
 
@@ -115,7 +103,6 @@ function toConfig(value: ConfigFile): BridgeConfig {
     allowedOrigin: value.allowedOrigin,
     allowed: parseAllowedOrigin(value.allowedOrigin),
     claudeTimeoutMs: value.claudeTimeoutMs,
-    extraPluginDirs: value.extraPluginDirs,
   }
 }
 
@@ -150,19 +137,18 @@ function tightenMode(file: string): void {
 }
 
 /**
- * Writes the two live settings into the existing file (read, merge, validate, temp file + rename) and leaves
+ * Writes the live setting into the existing file (read, merge, validate, temp file + rename) and leaves
  * every other field as the file has it, so a hand edit of port, token or origin waiting for a restart survives.
  * Throws when the file is missing or invalid or cannot be written; it never creates a file (that would mint a token).
  */
 export function saveBridgeSettings(
-  patch: { claudeTimeoutMs?: number; extraPluginDirs?: string[] },
+  patch: { claudeTimeoutMs?: number },
   file: string = defaultConfigPath(),
 ): void {
   const current = parseFile(readFileSync(file, 'utf8'), file)
   const next = fileSchema.parse({
     ...current,
     ...(patch.claudeTimeoutMs !== undefined && { claudeTimeoutMs: patch.claudeTimeoutMs }),
-    ...(patch.extraPluginDirs !== undefined && { extraPluginDirs: patch.extraPluginDirs }),
   })
   writeAtomic(file, next)
 }

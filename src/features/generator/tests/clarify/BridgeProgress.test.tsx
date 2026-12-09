@@ -49,7 +49,7 @@ describe('turnErrorMessage (copy table)', () => {
     ['session_expired', 'This Claude session has expired.'],
     ['unreachable', 'Start the bridge, then check again.'],
     ['unauthorized', 'The bridge rejected the token. Reconnect it in Settings.'],
-    ['not_configured', 'Connect the bridge to use Sync, the Generator and the Inbox.'],
+    ['not_configured', 'Connect the bridge to use Import, the Generator and the Inbox.'],
     ['forbidden', /doesn't accept this page's address/],
     ['interrupted', 'The last request did not finish.'],
     ['claude_failed', 'Claude returned an error. Try again.'],

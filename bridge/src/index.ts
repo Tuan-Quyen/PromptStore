@@ -8,7 +8,6 @@ const app = createApp({
   allowed: config.allowed,
   port: config.port,
   claudeTimeoutMs: config.claudeTimeoutMs,
-  extraPluginDirs: config.extraPluginDirs,
 })
 startServer(app, config.port, (port) => {
   console.log(`Bridge listening on 127.0.0.1:${port}`)

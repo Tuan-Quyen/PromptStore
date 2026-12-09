@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Eye, EyeOff } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
-import { BridgeSettingsPatch, EXTRA_DIRS_MAX, EXTRA_DIR_MAX_LENGTH, type BridgeSettingsView } from '@shared/bridgeSettings'
+import { type BridgeSettingsView } from '@shared/bridgeSettings'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,7 +18,6 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
-import { Textarea } from '@/components/ui/textarea'
 import { BridgeError, getSettings, healthQueryOptions, putSettings, toHealthState } from '@/lib/bridge'
 import {
   clearBridgeConfig,
@@ -85,7 +84,7 @@ export function BridgeConnectDialog({ open, onOpenChange, onCloseAutoFocus }: Pr
       >
         <DialogHeader>
           <DialogTitle>Local bridge</DialogTitle>
-          <DialogDescription>The bridge runs Claude Code on this computer for Sync, the Generator and the Inbox.</DialogDescription>
+          <DialogDescription>The bridge runs Claude Code on this computer for Import, the Generator and the Inbox.</DialogDescription>
         </DialogHeader>
         {/* Mounted only while open, so every open starts from the stored pairing with an empty token. */}
         <BridgeDialogBody onClose={() => onOpenChange(false)} />
@@ -325,7 +324,7 @@ function BridgeDialogBody({ onClose }: { onClose: () => void }) {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Disconnect the bridge?</AlertDialogTitle>
-            <AlertDialogDescription>Sync, the Generator and the Inbox stop until you connect again.</AlertDialogDescription>
+            <AlertDialogDescription>Import, the Generator and the Inbox stop until you connect again.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
@@ -337,29 +336,13 @@ function BridgeDialogBody({ onClose }: { onClose: () => void }) {
   )
 }
 
-const dirSchema = BridgeSettingsPatch.shape.extraPluginDirs.unwrap().element
-
-type SettingsErrors = { timeout?: string; folders?: string; form?: string }
+type SettingsErrors = { timeout?: string; form?: string }
 
 /** Whole seconds 1–3600 from the field text, or `null`. */
 function parseSeconds(text: string): number | null {
   if (!/^\d+$/.test(text.trim())) return null
   const seconds = Number(text)
   return seconds >= 1 && seconds <= 3600 ? seconds : null
-}
-
-/** The folder lines (blank ones ignored) or the message of the first bad line; the bridge re-checks them all. */
-function parseFolders(text: string): { dirs: string[] } | { error: string } {
-  const entries = text
-    .split('\n')
-    .map((line, index) => ({ dir: line.trim(), line: index + 1 }))
-    .filter((entry) => entry.dir !== '')
-  if (entries.length > EXTRA_DIRS_MAX) return { error: `Up to ${EXTRA_DIRS_MAX} folders` }
-  for (const { dir, line } of entries) {
-    if (dir.length > EXTRA_DIR_MAX_LENGTH) return { error: `Line ${line} is too long` }
-    if (!dirSchema.safeParse(dir).success) return { error: `Line ${line} isn't an absolute path` }
-  }
-  return { dirs: entries.map((entry) => entry.dir) }
 }
 
 function BridgeSettingsForm({
@@ -372,33 +355,27 @@ function BridgeSettingsForm({
   onConnectionError: (code: ConnectionCode) => void
 }) {
   const [timeout, setTimeoutText] = useState(String(Math.ceil(view.claudeTimeoutMs / 1000)))
-  const [folders, setFolders] = useState(view.extraPluginDirs.join('\n'))
   const [errors, setErrors] = useState<SettingsErrors>({})
   const [saving, setSaving] = useState(false)
   const timeoutId = useId()
-  const foldersId = useId()
   const timeoutErrorId = useId()
-  const foldersErrorId = useId()
-  const foldersHintId = useId()
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
     if (saving) return
     const seconds = parseSeconds(timeout)
-    const parsed = parseFolders(folders)
     const next: SettingsErrors = {}
     if (seconds === null) next.timeout = 'Enter a whole number from 1 to 3600'
-    if ('error' in parsed) next.folders = parsed.error
     setErrors(next)
-    if (seconds === null || 'error' in parsed) return
+    if (seconds === null) return
     setSaving(true)
     try {
-      onSaved(await putSettings({ claudeTimeoutMs: seconds * 1000, extraPluginDirs: parsed.dirs }))
+      onSaved(await putSettings({ claudeTimeoutMs: seconds * 1000 }))
       toast.success('Bridge settings saved')
     } catch (error) {
       if (!(error instanceof BridgeError)) throw error
       if (error.code === 'invalid_request') {
-        setErrors(error.message.startsWith('claudeTimeoutMs') ? { timeout: error.message } : { folders: error.message })
+        setErrors(error.message.startsWith('claudeTimeoutMs') ? { timeout: error.message } : { form: error.message })
       } else if (error.code === 'config_write_failed') {
         setErrors({ form: "Couldn't save the bridge settings." })
       } else if (isConnectionCode(error.code)) {
@@ -434,29 +411,6 @@ function BridgeSettingsForm({
         {errors.timeout && (
           <p id={timeoutErrorId} className="text-sm text-destructive">
             {errors.timeout}
-          </p>
-        )}
-      </div>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor={foldersId}>Extra plugin folders</Label>
-        <Textarea
-          id={foldersId}
-          value={folders}
-          onChange={(e) => setFolders(e.target.value)}
-          readOnly={saving}
-          rows={3}
-          className="font-mono"
-          spellCheck={false}
-          aria-invalid={errors.folders ? true : undefined}
-          aria-describedby={errors.folders ? foldersErrorId : foldersHintId}
-        />
-        {errors.folders ? (
-          <p id={foldersErrorId} className="text-sm text-destructive">
-            {errors.folders}
-          </p>
-        ) : (
-          <p id={foldersHintId} className="text-xs text-muted-foreground">
-            One absolute path per line, up to 20.
           </p>
         )}
       </div>
