@@ -5,7 +5,7 @@ Every step marked **[user]** is an outward action: the user does it or gives an 
 
 ## 1. What gets built
 
-- Build command (`vercel.json`): `npm run build && npm run verify:dist`; install `npm ci`; output `dist`; framework `vite`. Node `24.x` (`package.json` `engines`; CI reads `.nvmrc`, which holds `24`).
+- Build command (`vercel.json`): `unset VITE_VERCEL_OBSERVABILITY_CLIENT_CONFIG && npm run build && npm run verify:dist` (the `unset` is a POSIX shell builtin, safe if the variable is absent; Vercel injects that variable, see step 3.5); install `npm ci`; output `dist`; framework `vite`. Node `24.x` (`package.json` `engines`; CI reads `.nvmrc`, which holds `24`).
 - `vite build` does not need `BRIDGE_*`: `vite.config.ts` builds the `server` block only for `vite` dev (`command === 'serve'`, not preview) and sets `__BRIDGE_ENABLED__` false for builds.
 - Build only for `master`: `vercel.json` has `git.deploymentEnabled` = `{"master": true, "**": false}` (minimatch globs; `**` also matches branch names containing `/`, `*` would not; a branch matching any `true` rule deploys, so `master` deploys and every other branch gets no deployment). There is no `ignoreCommand`: it read `VERCEL_GIT_COMMIT_REF`, which is empty when system env exposure is off (step 3.5), so `test` returned 0 and Vercel cancelled every build (dpl_AJjcFYFyfW7EfFsXjFKUVozomKvL, 2026-12-10).
 - `vite.config.ts` fails the build if any `VITE_*` variable other than `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` or Vite's own internal names is in the environment. The error names the variable, not its value.
@@ -42,7 +42,7 @@ Verify: the sign-up toggle reads off; the redirect list shows both origins.
 
 4. Never add `SUPABASE_SECRET_KEY`, `ADMIN_PASSWORD`, `ADMIN_EMAIL`, any `BRIDGE_*` or any `LIVE_TEST_*` variable. `ADMIN_EMAIL` is not needed on Vercel any more.
    Before the first hosted sign-in, run `npm run admin:create` once from a local checkout so the admin account has the role (see `prompt-store.md`).
-5. Untick "Automatically expose System Environment Variables" (project `autoExposeSystemEnvs: false`). Vercel would otherwise expose `VITE_VERCEL_*` names that the `VITE_*` guard in `vite.config.ts` rejects, failing the build `[assumption, not tested with it on]`. Observed 2026-12-10: with it off, `VERCEL_GIT_*` variables are empty in the build, so never branch on them in `vercel.json` or build scripts; use `git.deploymentEnabled`.
+5. Untick "Automatically expose System Environment Variables" (project `autoExposeSystemEnvs: false`); this keeps most `VITE_VERCEL_*` names out of the build. Observed 2026-12-10: Vercel still injects `VITE_VERCEL_OBSERVABILITY_CLIENT_CONFIG`, which the `VITE_*` guard in `vite.config.ts` rejects (build failed, dpl_FyzhZNM419CdBQunngQfLNyo4w73). Decision 2026-12-10: the `buildCommand` unsets that one variable; the guard is unchanged. If a build fails on another `VITE_VERCEL_*` name, add it to the `unset` list. Also observed: `VERCEL_GIT_*` variables are empty in the build, so never branch on them in `vercel.json` or build scripts; use `git.deploymentEnabled`.
 6. Deploy. Then return to step 1, item 3, with the production host.
 
 ## 3. What `verify:dist` checks, and what to do on failure

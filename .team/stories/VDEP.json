@@ -4,25 +4,8 @@
   "slug": "deploy-vercel-branch-filter",
   "area": "DEPLOY",
   "title": "Vercel builds master without system env",
-  "status": "doing",
+  "status": "done",
   "pipeline": "infra",
-  "step": "1 — devops build",
-  "next": "devops replaces ignoreCommand with git.deploymentEnabled master-only; then checks, code-reviewer, commit and push",
-  "round": 1,
-  "findings": [
-    {
-      "id": "F1",
-      "title": "\"*\" does not block branches with /",
-      "by": "code-reviewer",
-      "severity": "major",
-      "blocking": true,
-      "status": "fixed",
-      "test": "node -e \"console.log(require('minimatch').minimatch('feat/x','*'))\" -> false",
-      "owner": "VDEP-T1",
-      "file": "vercel.json",
-      "detail": "Use \"**\": false; update runbook sections 1 and 6 to match."
-    }
-  ],
   "contract": {
     "scope": "vercel.json: drop ignoreCommand (reads VERCEL_GIT_COMMIT_REF, empty with system env off, so every build is skipped); restrict Git deploys to master with git.deploymentEnabled; update deploy-vercel.md.",
     "accept": [
@@ -41,12 +24,13 @@
       "id": "VDEP-T1",
       "title": "Branch filter via git.deploymentEnabled",
       "owner": "devops",
-      "status": "doing",
+      "status": "done",
       "files": [
         "vercel.json",
         ".team/docs/runbooks/deploy-vercel.md"
       ],
-      "built": true
+      "commit": "4ed6fd8",
+      "closed": "2026-12-09"
     }
   ],
   "gates": [
@@ -57,15 +41,15 @@
       "date": "2026-12-10",
       "by": "user",
       "text": "Dùng git.deploymentEnabled"
+    },
+    {
+      "date": "2026-12-10",
+      "by": "user",
+      "text": "Unset trong buildCommand"
     }
   ],
   "suggest": [
     "devops"
   ],
-  "verdicts": {
-    "code-reviewer": {
-      "v": "PASS",
-      "round": 1
-    }
-  }
+  "closed": "2026-12-09"
 }
