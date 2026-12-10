@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
 import {
@@ -31,7 +32,14 @@ import { Switch } from "@/components/ui/switch";
 import { useCategories } from "@/features/categories";
 import { RefLabel, usedRefs } from "@/features/library";
 import type { PromptInput } from "@/features/prompts/api";
-import { useCreatePrompt } from "@/features/prompts/hooks";
+import { PromptNotFoundError } from "@/features/prompts/api";
+import {
+  useCreatePrompt,
+  useSessionPrompt,
+  useUnlinkSession,
+  useUpdatePrompt,
+} from "@/features/prompts/hooks";
+import { promptKeys } from "@/features/prompts/keys";
 import { parseTemplate } from "@/features/prompts/template/template";
 import {
   TITLE_MAX,
@@ -52,6 +60,11 @@ type Props = {
   libraryItems: readonly LibraryItemInput[];
   /** The category Claude suggested (a name, or null/absent for none); preselected when the user has it. */
   category?: string | null;
+  /**
+   * The generator session (GLINK). With it, the prompt is created linked to the session, or the already linked
+   * prompt is updated. Without it the dialog only creates.
+   */
+  sessionId?: string;
   /** Mount the dialog only while it is open: its fields reset with it. */
   onClose: () => void;
 };
@@ -60,18 +73,30 @@ type Props = {
  * Save to store (PROM-AC38, LIB-AC23, AC24): one new prompt row, `content` = the single file's text, `refs` = the
  * selected items whose reference text the CURRENT text uses. Unused items are listed, not stored; mentions of
  * unselected items stay plain text. The create path is the editor's, so the row is the same.
+ * From a session (GLINK): the first Save links the new prompt; later Saves update the linked prompt (title, category,
+ * template, content, refs only), or "Save as new prompt" unlinks it and creates another.
  */
 export function SaveToStoreDialog({
   name,
   files,
   libraryItems,
   category,
+  sessionId,
   onClose,
 }: Props) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const create = useCreatePrompt();
+  const update = useUpdatePrompt();
+  const unlink = useUnlinkSession();
+  const lookup = useSessionPrompt(sessionId);
+  const linked = lookup.data ?? null;
+  const lookupFailed = !!sessionId && lookup.isError;
+  const lookupLoading = !!sessionId && lookup.isPending && !lookupFailed;
   const { status, categories } = useCategories();
-  const [title, setTitle] = useState(name);
+  // Untouched fields (null) follow the linked prompt, so they fill in when the lookup answers.
+  const [editedTitle, setEditedTitle] = useState<string | null>(null);
+  const title = editedTitle ?? linked?.title ?? name;
   const [chosen, setChosen] = useState<string | null>(null);
   const [reason, setReason] = useState<string | null>(null);
   const [showTitleError, setShowTitleError] = useState(false);
@@ -84,15 +109,20 @@ export function SaveToStoreDialog({
         (c) => !c.is_system && c.name.trim().toLowerCase() === wanted,
       )
     : undefined;
-  const categoryId = chosen ?? suggested?.id ?? other?.id ?? NO_CATEGORY;
-  const pending = create.isPending;
+  const categoryId =
+    chosen ??
+    (linked
+      ? (linked.category_id ?? NO_CATEGORY)
+      : (suggested?.id ?? other?.id ?? NO_CATEGORY));
+  const [working, setWorking] = useState(false);
+  const pending = working;
   const loadingCategories = status === "seeding" || status === "loading";
 
   const text = mainContent(filesToRecord(files)) ?? "";
   // Variables in the text mean a template by default; the user can turn it off (STPL).
-  const [isTemplate, setIsTemplate] = useState(
-    () => parseTemplate(text).length > 0,
-  );
+  const [editedTemplate, setEditedTemplate] = useState<boolean | null>(null);
+  const isTemplate =
+    editedTemplate ?? linked?.is_template ?? parseTemplate(text).length > 0;
   const { used, unused } = useMemo(() => {
     const usedKeys = new Set(usedRefs(text, libraryItems).map(refKey));
     return {
@@ -109,7 +139,8 @@ export function SaveToStoreDialog({
         ? TITLE_TOO_LONG
         : null;
 
-  async function save() {
+  /** `asNew`: "Save as new prompt" (unlink the linked prompt, then create). */
+  async function save(asNew = false) {
     if (busy.current) return;
     setShowTitleError(true);
     if (titleError) return;
@@ -126,31 +157,74 @@ export function SaveToStoreDialog({
     }
     setReason(null);
     busy.current = true;
+    setWorking(true);
+    const category_id = categoryId === NO_CATEGORY ? null : categoryId;
+    const refs = used.map(({ type, plugin, name }): PromptRef => ({
+      type,
+      plugin,
+      name,
+    }));
     const input: PromptInput = {
       title: trimmed,
       description: "",
-      category_id: categoryId === NO_CATEGORY ? null : categoryId,
+      category_id,
       is_template: isTemplate,
       content,
-      refs: used.map(({ type, plugin, name }): PromptRef => ({
-        type,
-        plugin,
-        name,
-      })),
+      refs,
+      ...(sessionId ? { source_session_id: sessionId } : {}),
     };
+    const open = (id: string) => ({
+      label: "Open",
+      onClick: () => void navigate(`/prompts/${id}`),
+    });
     try {
-      const saved = await create.mutateAsync(input);
-      toast.success("Saved to store", {
-        action: {
-          label: "Open",
-          onClick: () => void navigate(`/prompts/${saved.id}`),
-        },
-      });
+      if (linked && !asNew) {
+        try {
+          // Never description or variables: the editor owns them.
+          const saved = await update.mutateAsync({
+            id: linked.id,
+            sourceSessionId: sessionId,
+            patch: { title: trimmed, category_id, is_template: isTemplate, content, refs },
+          });
+          toast.success("Prompt updated", { action: open(saved.id) });
+        } catch (err) {
+          if (!(err instanceof PromptNotFoundError)) throw err;
+          // Deleted or unlinked since the dialog opened: create and relink.
+          const saved = await create.mutateAsync(input);
+          toast.success("The saved prompt was deleted, so a new one was created.", {
+            action: open(saved.id),
+          });
+        }
+      } else {
+        if (linked) await unlink.mutateAsync(linked.id);
+        let saved;
+        try {
+          saved = await create.mutateAsync(input);
+        } catch (err) {
+          // The old prompt is already unlinked: refresh the lookup so the dialog matches the DB.
+          if (linked && sessionId) {
+            await queryClient.invalidateQueries({ queryKey: promptKeys.bySession(sessionId) });
+          }
+          throw err;
+        }
+        toast.success("Saved to store", { action: open(saved.id) });
+      }
       onClose();
     } catch (err) {
-      toast.error(toUserMessage(err, "Couldn't save to store. Try again.")); // dialog stays, button back
+      if (sessionId && (err as { code?: unknown } | null)?.code === "23505") {
+        // Another tab linked this session first: show its prompt, write nothing more.
+        toast.error(
+          "This session was just saved in another tab. Try again to update that prompt.",
+        );
+        await queryClient.invalidateQueries({
+          queryKey: promptKeys.bySession(sessionId),
+        });
+      } else {
+        toast.error(toUserMessage(err, "Couldn't save to store. Try again.")); // dialog stays, button back
+      }
     } finally {
       busy.current = false;
+      setWorking(false);
     }
   }
 
@@ -158,9 +232,11 @@ export function SaveToStoreDialog({
     <Dialog open onOpenChange={(open) => !open && !pending && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Save to store</DialogTitle>
+          <DialogTitle>{linked ? "Update saved prompt" : "Save to store"}</DialogTitle>
           <DialogDescription>
-            Saves the current prompt as a new item in your store.
+            {linked
+              ? `Updates \u201C${linked.title}\u201D in your store. Its description and variable hints stay the same.`
+              : "Saves the current prompt as a new item in your store."}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -182,7 +258,7 @@ export function SaveToStoreDialog({
               aria-describedby={
                 showTitleError && titleError ? "save-title-error" : undefined
               }
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => setEditedTitle(e.target.value)}
             />
             {showTitleError && titleError && (
               <p id="save-title-error" className="text-sm text-destructive">
@@ -218,7 +294,7 @@ export function SaveToStoreDialog({
                 id="save-template"
                 checked={isTemplate}
                 disabled={pending}
-                onCheckedChange={setIsTemplate}
+                onCheckedChange={setEditedTemplate}
               />
               <Label htmlFor="save-template">Use as template</Label>
             </div>
@@ -259,6 +335,21 @@ export function SaveToStoreDialog({
               </div>
             )}
           </div>
+          {lookupFailed && (
+            <Alert variant="destructive" role="alert">
+              <AlertDescription className="flex items-center justify-between gap-2">
+                Couldn't check the saved prompt.
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void lookup.refetch()}
+                >
+                  Retry
+                </Button>
+              </AlertDescription>
+            </Alert>
+          )}
           {reason && (
             <Alert variant="destructive" role="alert">
               <AlertDescription>Can't save: {reason}.</AlertDescription>
@@ -273,12 +364,24 @@ export function SaveToStoreDialog({
             >
               Cancel
             </Button>
+            {linked && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={pending || loadingCategories}
+                onClick={() => void save(true)}
+              >
+                Save as new prompt
+              </Button>
+            )}
             <Button
               type="submit"
-              disabled={pending || loadingCategories}
+              disabled={
+                pending || loadingCategories || lookupLoading || lookupFailed
+              }
               aria-busy={pending}
             >
-              {pending ? "Saving…" : "Save to store"}
+              {pending ? "Saving…" : linked ? "Update prompt" : "Save to store"}
             </Button>
           </DialogFooter>
         </form>

@@ -10,6 +10,13 @@ Sprint: none open
 |---|---|---|---|---|---|---|
 | – | | | | | | nothing open |
 
+## [GENERATOR] GLINK — Generator session saves update its linked prompt · done
+
+| Ticket | Title | Owner | Status | Sprint | Depends on | Files |
+|---|---|---|---|---|---|---|
+| GLINK-T1 | Migration 0006 prompts.source_session_id | dba | done | – | – | supabase/migrations/0006_prompt_source_session.sql supabase/rollback/0006_prompt_source_session.down.sql supabase/tests/ |
+| GLINK-T2 | Save dialog updates the linked prompt | developer | done | – | – | src/features/prompts/api.ts src/features/prompts/keys.ts src/features/prompts/hooks.ts src/features/generator/SaveToStor |
+
 ## [GENERATOR] GVIET — Generator: Vietnamese prompt body, English variable names · done
 
 | Ticket | Title | Owner | Status | Sprint | Depends on | Files |

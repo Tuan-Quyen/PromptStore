@@ -24,6 +24,8 @@ export type ResultViewProps = {
   onRefine: (message: string, files: GeneratedFile[]) => void;
   onCancelRefine: () => void;
   onNewIdea: () => void;
+  /** The generator session: Save to store links the prompt to it and later saves update that prompt (GLINK). */
+  sessionId?: string;
   /** Extra toolbar actions, between [New idea] and [Save to store]. */
   toolbarExtra?: ReactNode;
 };
@@ -44,6 +46,7 @@ export function ResultView({
   onRefine,
   onCancelRefine,
   onNewIdea,
+  sessionId,
   toolbarExtra,
 }: ResultViewProps) {
   const file = result.files[0];
@@ -152,6 +155,7 @@ export function ResultView({
           files={current}
           libraryItems={used}
           category={result.category}
+          sessionId={sessionId}
           onClose={() => setSaving(false)}
         />
       )}

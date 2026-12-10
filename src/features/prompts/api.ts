@@ -82,6 +82,21 @@ export type PromptInput = {
   refs?: PromptRef[]
   /** Hint and Example per name still in the text. Omitted = the DB default `{}` (PTE-E12). */
   variables?: Record<string, VariableMeta>
+  /** The generator session this prompt was saved from (GLINK); one prompt per session, same user (DB: 23505 / 23503). */
+  source_session_id?: string
+}
+
+/** The prompt linked to a generator session; `null` = none (never saved, deleted, or unlinked). */
+export async function getBySourceSession(sessionId: string): Promise<PromptRow | null> {
+  const { data, error } = await supabase.from('prompts').select(ROW_COLUMNS).eq('source_session_id', sessionId).maybeSingle()
+  if (error) throw error
+  return (data as PromptRow | null) ?? null
+}
+
+/** Cuts the session link. Zero rows is fine: a prompt that is gone is the state the caller wanted. */
+export async function unlinkSession(promptId: string): Promise<void> {
+  const { error } = await supabase.from('prompts').update({ source_session_id: null }).eq('id', promptId)
+  if (error) throw error
 }
 
 export async function create(input: PromptInput): Promise<PromptRow> {
@@ -94,8 +109,11 @@ export async function create(input: PromptInput): Promise<PromptRow> {
  * Saves the patch from `toUpdatePatch`; the DB bumps `updated_at` (PROM-AC11). Zero rows touched means the prompt
  * is gone, which must not look like a save (PROM-E8: otherwise last write wins).
  */
-export async function update(id: string, patch: Record<string, unknown>): Promise<PromptRow> {
-  const { data, error } = await supabase.from('prompts').update(patch).eq('id', id).select(ROW_COLUMNS).maybeSingle()
+export async function update(id: string, patch: Record<string, unknown>, sourceSessionId?: string): Promise<PromptRow> {
+  let query = supabase.from('prompts').update(patch).eq('id', id)
+  // GLINK: from a generator session, only a prompt still linked to it may be written (a stale tab must not overwrite an unlinked one).
+  if (sourceSessionId) query = query.eq('source_session_id', sourceSessionId)
+  const { data, error } = await query.select(ROW_COLUMNS).maybeSingle()
   if (error) throw error
   if (!data) throw new PromptNotFoundError()
   return data as PromptRow

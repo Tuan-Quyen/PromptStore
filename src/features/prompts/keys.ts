@@ -9,5 +9,7 @@ export const promptKeys = {
   lists: [...PROMPTS_KEY_PREFIX, 'list'] as const,
   /** One prompt for the editor. Outside `lists`, so star patches (which read `key[2]` as filters) never touch it. */
   detail: (id: string) => [...PROMPTS_KEY_PREFIX, 'detail', id] as const,
+  /** The prompt a generator session is linked to (GLINK). Outside `lists`, like `detail`. */
+  bySession: (sessionId: string) => [...PROMPTS_KEY_PREFIX, 'session', sessionId] as const,
   list: (filters: PromptFilters) => [...PROMPTS_KEY_PREFIX, 'list', filters] as const,
 }

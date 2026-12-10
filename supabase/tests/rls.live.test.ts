@@ -1,11 +1,12 @@
 // Live RLS and trigger test against the real Supabase project (PROM-AC8, AC13, AC16, AC19, AC22, AC22a, I5;
-// LIB-AC26, AC27; LMAN-AC2, AC5, AC9, AC30, E1, E2, E3; PTE-AC18, AC24, E12, E14).
+// LIB-AC26, AC27; LMAN-AC2, AC5, AC9, AC30, E1, E2, E3; PTE-AC18, AC24, E12, E14; GLINK AC3).
 // Collected only by the Vitest project `live` (`npm run test:live`); `npm test` never includes it.
 // Library rows are written as LIVE_TEST_USER_B; only the merge-upsert isolation case writes ONE row as A. Every
 // Library row of this run ends in `-${RUN}` (no real item can match) and both owners delete theirs in afterAll. The Library is a plain CRUD list under RLS (LMAN): no sync_library call.
 // Needs migrations 0001 and 0002 applied. Without 0002 (probed read-only in beforeAll) every LIB-* test is
 // skipped before it writes anything and the test 'schema: migration 0002 applied' fails, so the run is not green.
 // Same for 0003 (prompts.variables): without it the PTE test is skipped and 'schema: migration 0003 applied' fails.
+// Same for 0006 (prompts.source_session_id): without it the GLINK test is skipped and 'schema: migration 0006 applied' fails.
 // Every insert records any id it returns (track), so afterAll leaves nothing behind even if a rejection regresses.
 // Needs, in .env:
 //   VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY,
@@ -61,12 +62,14 @@ let userB = ''
 const created = { prompts: [] as string[], categories: [] as string[], sessions: [] as string[], library: [] as string[] }
 let schema0002 = false
 let schema0003 = false
+let schema0006 = false
 
 // Postgres / PostgREST codes for a missing table or column (0002 not applied).
 const MISSING_SCHEMA = new Set(['42P01', '42703', 'PGRST204', 'PGRST205'])
 // Each LIB-* test starts with ctx.skip(!schema0002, NO_0002): skipped before any write; the schema test fails.
 const NO_0002 = 'migration 0002 not applied (no library_items or prompts.refs): LIB tests skipped, nothing written'
 const NO_0003 = 'migration 0003 not applied (no prompts.variables): PTE test skipped, nothing written'
+const NO_0006 = 'migration 0006 not applied (no prompts.source_session_id): GLINK test skipped, nothing written'
 
 /** Records every row an insert returned, so afterAll removes it even when an expected rejection regresses. */
 function track<R extends { data: { id: string }[] | null }>(list: string[], res: R): R {
@@ -159,6 +162,8 @@ beforeAll(async () => {
   schema0002 = library && refs
   // Read-only probe as B: 0003 adds prompts.variables.
   schema0003 = present(await b.from('prompts').select('variables').limit(1))
+  // Read-only probe as B: 0006 adds prompts.source_session_id.
+  schema0006 = present(await b.from('prompts').select('source_session_id').limit(1))
 })
 
 afterAll(async () => {
@@ -187,6 +192,10 @@ describe('rls.live', () => {
 
   it('schema: migration 0003 applied (PTE test needs it)', () => {
     expect(schema0003, NO_0003).toBe(true)
+  })
+
+  it('schema: migration 0006 applied (GLINK test needs it)', () => {
+    expect(schema0006, NO_0006).toBe(true)
   })
 
   it('ensure-defaults: six defaults exactly once, concurrent and repeated calls add nothing (AC19)', async () => {
@@ -672,5 +681,62 @@ describe('rls.live', () => {
       expect(write.data ?? [], `${who} update variables`).toEqual([])
     }
     expect((await getPrompt(a, plain.id)).variables).toEqual(meta)
+  })
+
+  it('prompts.source_session_id one prompt per session (23505), nulls on session delete without bumping updated_at, rejects another user\'s session (23503)', async (ctx) => {
+    ctx.skip(!schema0006, NO_0006)
+    const newSession = async (intent: string) => {
+      const row = ok(await a.from('generator_sessions').insert({ intent: `${intent} ${RUN}` }).select().single<Row>())
+      created.sessions.push(row.id)
+      return row
+    }
+    const session = await newSession('link')
+
+    // First Save: insert carries the link (one statement).
+    const linked = await createPrompt(a, { source_session_id: session.id })
+    expect(linked.source_session_id).toBe(session.id)
+
+    // One prompt per session: a second link (another tab) is 23505.
+    const dup = track(
+      created.prompts,
+      await a.from('prompts').insert({ title: 'x', content: 'x', source_session_id: session.id }).select('id'),
+    )
+    expect(dup.error?.code, 'second prompt for the session').toBe('23505')
+
+    // B cannot link to A's session, on insert or update (same-owner composite FK; FK checks bypass RLS).
+    // The session is already linked to A's prompt: B must still get 23503, never 23505, or it would learn
+    // that A's session is linked (unique index is per user: (user_id, source_session_id)).
+    const steal = track(
+      created.prompts,
+      await b.from('prompts').insert({ title: 'x', content: 'x', source_session_id: session.id }).select('id'),
+    )
+    expect(steal.error?.code, 'B insert onto A session').toBe('23503')
+    const own = await createPrompt(b)
+    const move = await b.from('prompts').update({ source_session_id: session.id }).eq('id', own.id).select('id')
+    expect(move.error?.code, 'B update onto A session').toBe('23503')
+
+    // A link change alone keeps updated_at (unlink, then relink).
+    const unlinked = ok(
+      await a.from('prompts').update({ source_session_id: null }).eq('id', linked.id).select().single<Row>(),
+    )
+    expect(unlinked.updated_at).toBe(linked.updated_at)
+    const relinked = ok(
+      await a.from('prompts').update({ source_session_id: session.id }).eq('id', linked.id).select().single<Row>(),
+    )
+    expect(relinked.updated_at).toBe(linked.updated_at)
+
+    // Session delete: the FK nulls only the link; prompt kept, updated_at not bumped.
+    expect(ok(await a.from('generator_sessions').delete().eq('id', session.id).select('id'))).toHaveLength(1)
+    const kept = await getPrompt(a, linked.id)
+    expect(kept.source_session_id).toBeNull()
+    expect(kept.user_id).toBe(userA)
+    expect(kept.updated_at).toBe(linked.updated_at)
+
+    // Linked prompt deleted: the session is free again, a new prompt links to it (create-and-relink fallback).
+    const other = await newSession('relink')
+    const first = await createPrompt(a, { source_session_id: other.id })
+    expect(ok(await a.from('prompts').delete().eq('id', first.id).select('id'))).toHaveLength(1)
+    const again = await createPrompt(a, { source_session_id: other.id })
+    expect(again.source_session_id).toBe(other.id)
   })
 })

@@ -121,6 +121,7 @@ function Session({ sessionId }: { sessionId: string }) {
         <ResultView
           result={state.base.result}
           libraryItems={catalog}
+          sessionId={sessionId}
           refining={busy && turn.kind !== 'idle' && turn.step === 'refine'}
           canceling={canceling}
           turns={refineTurns(state.session.messages)}

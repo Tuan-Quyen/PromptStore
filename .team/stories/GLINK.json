@@ -1,0 +1,68 @@
+{
+  "v": 2,
+  "key": "GLINK",
+  "slug": "generator-session-prompt-link",
+  "title": "Generator session saves update its linked prompt",
+  "area": "GENERATOR",
+  "pipeline": "feature",
+  "status": "done",
+  "gates": [
+    "code-reviewer",
+    "dba",
+    "security",
+    "qa"
+  ],
+  "contract": {
+    "scope": "First Save from a generator session creates and links the prompt; later Saves from that session update it, no duplicate. Same-user link only; a deleted linked prompt falls back to create and relink.",
+    "accept": [
+      "src/features/generator/SaveToStoreDialog.test.tsx::second save from a linked session updates the prompt instead of inserting",
+      "src/features/generator/SaveToStoreDialog.test.tsx::linked prompt deleted falls back to create and relinks",
+      "supabase/tests/rls.live.test.ts::prompts.source_session_id one prompt per session (23505), nulls on session delete without bumping updated_at, rejects another user's session (23503)",
+      "Live check: generate, save, refine, save again; prompts count unchanged and content updated"
+    ],
+    "out": [
+      "Applying the migration to the hosted database without the user's OK",
+      "Refine from the prompt editor for prompts saved before this change",
+      "Backfilling links for existing prompts and sessions"
+    ]
+  },
+  "decisions": [
+    "2026-12-10 user: \"B, nối và update\" (link session to prompt; later saves update it, history kept)",
+    "2026-12-10 user approved architect plan (\"Duyệt, build đi\"): link on prompts.source_session_id, composite FK, overwrite with Save-as-new option; migration number 0006"
+  ],
+  "tickets": [
+    {
+      "id": "GLINK-T1",
+      "title": "Migration 0006 prompts.source_session_id",
+      "owner": "dba",
+      "status": "done",
+      "files": [
+        "supabase/migrations/0006_prompt_source_session.sql",
+        "supabase/rollback/0006_prompt_source_session.down.sql",
+        "supabase/tests/prompt_source_session.sql",
+        "supabase/tests/rls.live.test.ts"
+      ],
+      "closed": "2026-12-10"
+    },
+    {
+      "id": "GLINK-T2",
+      "title": "Save dialog updates the linked prompt",
+      "owner": "developer",
+      "status": "done",
+      "deps": [
+        "GLINK-T1"
+      ],
+      "files": [
+        "src/features/prompts/api.ts",
+        "src/features/prompts/keys.ts",
+        "src/features/prompts/hooks.ts",
+        "src/features/generator/SaveToStoreDialog.tsx",
+        "src/features/generator/SaveToStoreDialog.test.tsx",
+        "src/features/generator/ResultView.tsx",
+        "src/features/generator/SessionPage.tsx"
+      ],
+      "closed": "2026-12-10"
+    }
+  ],
+  "closed": "2026-12-10"
+}
