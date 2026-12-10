@@ -51,7 +51,18 @@ describe('GET /api/library/scan guard (LIB-AC9)', () => {
 describe('GET /api/library/scan result (LIB-AC8)', () => {
   it('200 with the scan response', async () => {
     const response: ScanResponse = {
-      items: [{ type: 'skill', plugin: '', name: 'review', description: 'Review', transport: null }],
+      items: [
+        {
+          type: 'skill',
+          plugin: '',
+          name: 'review',
+          description: 'Review',
+          argument_hint: null,
+          transport: null,
+          origins: [{ scope: 'user', path: null, missing: false }],
+          disabled: false,
+        },
+      ],
       skipped: [],
       truncated: false,
     }

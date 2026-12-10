@@ -103,3 +103,68 @@ describe('ItemTickList', () => {
     expect(within(section).queryByRole('checkbox')).not.toBeInTheDocument()
   })
 })
+
+describe('ItemTickList: collapsible groups', () => {
+  it('a plugin group and a type section collapse and expand; the group tick does not toggle collapse', async () => {
+    const { onToggle } = renderList()
+    const group = screen.getByRole('button', { name: 'acme (2)' })
+    expect(group).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'acme' }))
+    expect(onToggle).toHaveBeenCalledWith(['c'], true)
+    expect(group).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.click(group)
+    expect(group).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('checkbox', { name: 'Command ship' })).not.toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'acme' })).toBeInTheDocument()
+    await userEvent.click(group)
+    expect(screen.getByRole('checkbox', { name: 'Command ship' })).toBeInTheDocument()
+
+    const skills = screen.getByRole('button', { name: 'Skills' })
+    await userEvent.click(skills)
+    expect(screen.queryByRole('checkbox', { name: 'Skill pdf' })).not.toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Connector github' })).toBeInTheDocument()
+  })
+  it('shows origin and marks on loose rows, once on a plugin header, and a note under a section', () => {
+    const entries = [
+      entry({ key: 'a', type: 'command', plugin: 'acme', name: 'ship', origin: 'Local: app', originTitle: 'Local: ~/w/app', marks: ['disabled'] }),
+      entry({ key: 'b', type: 'skill', plugin: 'acme', name: 'lint', origin: 'Local: app', originTitle: 'Local: ~/w/app', marks: ['disabled'] }),
+      entry({ key: 'c', type: 'mcp', name: 'linear', origin: 'claude.ai', marks: ['disabled'] }),
+      entry({ key: 'd', type: 'mcp', name: 'gh', origin: 'User' }),
+    ]
+    renderList({ entries, sectionNotes: { mcp: 'may no longer be connected' } })
+    expect(screen.getAllByText('Local: app')).toHaveLength(1)
+    expect(screen.getByText('Local: app')).toHaveAttribute('title', 'Local: ~/w/app')
+    expect(screen.getAllByText('disabled')).toHaveLength(2) // the group header and the loose row
+    expect(screen.getByText('claude.ai')).toBeInTheDocument()
+    expect(screen.getByText('may no longer be connected')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Command ship' })).toBeEnabled()
+  })
+
+  it('summarises a long origin list: title intact, first two labels then "+N more", dedupes, full list in the tooltip', () => {
+    const names = Array.from({ length: 15 }, (_, i) => `proj${i}`)
+    const entries = [
+      ...names.map((n, i) =>
+        entry({ key: `k${i}`, type: 'skill', plugin: 'demo-studio', name: `s${i}`, origin: `Local: ${n}, Local: ${n}`, originTitle: `Local: ~/w/${n}` }),
+      ),
+      entry({ key: 'dup', type: 'skill', plugin: 'demo-studio', name: 'dup', origin: 'Local: proj0', originTitle: 'Local: ~/x/proj0' }),
+      entry({ key: 'l', type: 'mcp', name: 'loose', origin: 'User, Local: a, Local: b, Local: c', originTitle: 'User; ~/a; ~/b; ~/c' }),
+    ]
+    renderList({ entries })
+    const title = screen.getByText('demo-studio (16)')
+    expect(title).toHaveClass('whitespace-nowrap', 'shrink-0')
+    const summary = screen.getByText('Local: proj0, Local: proj1 +13 more')
+    expect(summary).toHaveClass('truncate')
+    const tip = summary.getAttribute('title') ?? ''
+    for (const n of names) expect(tip).toContain(`~/w/${n}`)
+    expect(screen.getByText('User, Local: a +2 more')).toHaveAttribute('title', 'User; ~/a; ~/b; ~/c')
+  })
+
+  it('does not mark a plugin header disabled unless every item of it is', () => {
+    const entries = [
+      entry({ key: 'a', type: 'command', plugin: 'acme', name: 'ship', marks: ['disabled'] }),
+      entry({ key: 'b', type: 'skill', plugin: 'acme', name: 'lint' }),
+    ]
+    renderList({ entries })
+    expect(screen.queryByText('disabled')).not.toBeInTheDocument()
+  })
+})

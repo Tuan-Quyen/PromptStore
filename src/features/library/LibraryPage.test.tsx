@@ -60,6 +60,8 @@ function renderPage(url = '/library') {
 }
 
 
+const USER = [{ scope: 'user' as const, path: null, missing: false }]
+
 /** A dropped loose file, as the browser hands it to `webkitGetAsEntry`. */
 const dropFile = (name: string, text: string) => ({
   dataTransfer: {
@@ -162,14 +164,14 @@ describe('acceptance (LMAN-AC1, AC3, AC6, AC9, AC12, AC16, AC18)', () => {
     expect(await screen.findByRole('heading', { name: 'Add your first item' })).toBeInTheDocument()
   })
 
-  it('Import from Claude copies only the ticked user-scope items, once', async () => {
+  it('Import from Claude copies only the ticked items, once', async () => {
     const user = userEvent.setup()
     scanMock.mockResolvedValue(
       scan([
-        { type: 'command', plugin: 'acme', name: 'ship', description: 'Ship it', transport: null },
-        { type: 'skill', plugin: '', name: 'fresh', description: 'A new skill', transport: null },
-        { type: 'skill', plugin: '', name: 'pdf', description: 'Read PDFs', transport: null },
-        { type: 'mcp', plugin: '', name: 'gh2', description: null, transport: 'http' },
+        { type: 'command', plugin: 'acme', name: 'ship', description: 'Ship it', transport: null, origins: USER, disabled: false },
+        { type: 'skill', plugin: '', name: 'fresh', description: 'A new skill', transport: null, origins: USER, disabled: false },
+        { type: 'skill', plugin: '', name: 'pdf', description: 'Read PDFs', transport: null, origins: USER, disabled: false },
+        { type: 'mcp', plugin: '', name: 'gh2', description: null, transport: 'http', origins: USER, disabled: false },
       ]),
     )
     renderPage()

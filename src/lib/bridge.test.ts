@@ -440,8 +440,8 @@ describe('runTurn / cancelTurn', () => {
 describe('scanLibrary (LMAN-AC8, LMAN-AC14, LMAN-AC16)', () => {
   const scan = {
     items: [
-      { type: 'command', plugin: 'technical-team', name: 'feature', description: 'Build', transport: null },
-      { type: 'mcp', plugin: '', name: 'github', description: null, transport: 'http' },
+      { type: 'command', plugin: 'technical-team', name: 'feature', description: 'Build', transport: null, origins: [{ scope: 'user', path: null, missing: false }], disabled: false },
+      { type: 'mcp', plugin: '', name: 'github', description: null, transport: 'http', origins: [{ scope: 'local', path: '~/work/api', missing: false }], disabled: false },
     ],
     skipped: [{ source: 'installed_plugins', reason: 'unreadable' }],
     truncated: false,

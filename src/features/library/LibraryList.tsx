@@ -1,4 +1,5 @@
-import { Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { ChevronDown, Trash2 } from 'lucide-react'
 import { RippleLayer } from '@/components/RippleLayer'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -89,28 +90,51 @@ export function LibraryList({ view, type = 'all', selectedId, onSelect, ticked, 
     { id: 'library-skills', type: 'skill', title: 'Skills', rows: view.skills },
     { id: 'library-connectors', type: 'mcp', title: 'Connectors', rows: view.connectors },
   ].filter((section) => type === 'all' || section.type === type)
+  // Collapse is plain UI state (not persisted); it only hides rows, so ticks and the open detail are unaffected.
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
+  const toggleSection = (id: string) =>
+    setCollapsed((prev) => {
+      const next = new Set(prev)
+      if (!next.delete(id)) next.add(id)
+      return next
+    })
   return (
     <div className="space-y-6">
-      {sections.map(({ id, title, rows }) => (
-        <section key={id} aria-labelledby={id}>
-          <h2 id={id} tabIndex={-1} className="outline-none mb-1 px-3 text-xs font-medium text-muted-foreground">
-            {title} ({rows.length})
-          </h2>
-          <ul className="space-y-1">
-            {rows.map((row) => (
-              <Entry
-                key={row.id}
-                row={row}
-                selected={selectedId === row.id}
-                ticked={ticked}
-                onSelect={onSelect}
-                onToggle={onToggle}
-                onDelete={onDelete}
-              />
-            ))}
-          </ul>
-        </section>
-      ))}
+      {sections.map(({ id, title, rows }) => {
+        const open = !collapsed.has(id)
+        return (
+          <section key={id} aria-labelledby={id}>
+            <h2 id={id} tabIndex={-1} className="outline-none mb-1 text-xs font-medium text-muted-foreground">
+              <button
+                type="button"
+                aria-expanded={open}
+                aria-controls={`${id}-rows`}
+                onClick={() => toggleSection(id)}
+                className="flex w-full items-center gap-1 rounded-md px-3 py-1 text-left outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <ChevronDown
+                  aria-hidden="true"
+                  className={cn('size-3.5 shrink-0 transition-transform motion-reduce:transition-none', !open && '-rotate-90')}
+                />
+                {title} ({rows.length})
+              </button>
+            </h2>
+            <ul id={`${id}-rows`} hidden={!open} className="space-y-1">
+              {rows.map((row) => (
+                <Entry
+                  key={row.id}
+                  row={row}
+                  selected={selectedId === row.id}
+                  ticked={ticked}
+                  onSelect={onSelect}
+                  onToggle={onToggle}
+                  onDelete={onDelete}
+                />
+              ))}
+            </ul>
+          </section>
+        )
+      })}
     </div>
   )
 }

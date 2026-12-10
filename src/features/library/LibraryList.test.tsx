@@ -118,3 +118,20 @@ describe('LibraryList icon colours and hover ripple (UISET-AC5, AC6)', () => {
     for (const button of plain) expect(button).toHaveClass('relative', 'isolate')
   })
 })
+
+describe('LibraryList: collapsible sections', () => {
+  it('a section header collapses and expands its rows', async () => {
+    renderList()
+    const toggle = screen.getByRole('button', { name: 'Skills (2)' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: /^sql-review/ })).toBeInTheDocument()
+    await userEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('button', { name: /^sql-review/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Skills (2)' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^github/ })).toBeInTheDocument()
+    await userEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: /^sql-review/ })).toBeInTheDocument()
+  })
+})

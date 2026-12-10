@@ -16,6 +16,10 @@ export const LIBRARY_MAX_DROP_ENTRIES = 500
 export const LIBRARY_MAX_REPO_PLUGINS = 50
 export const LIBRARY_MAX_REPO_FILES = 300
 export const LIBRARY_MAX_ITEMS_PER_TURN = 10
+/** Import scan: project folders read, origins shown per row, chars of a shown folder path. */
+export const LIBRARY_MAX_PROJECTS = 100
+export const LIBRARY_MAX_ORIGINS = 20
+export const LIBRARY_MAX_PATH = 1024
 
 /** Identity text of a plugin, marketplace, command, skill or server; keeps inserted text and quotes safe. */
 export const LIBRARY_NAME = /^[A-Za-z0-9][A-Za-z0-9._:@-]{0,127}$/
@@ -56,14 +60,68 @@ export const LibraryItemDraft = z
   .refine((i) => i.type === 'mcp' || i.transport === null, transportOnlyMcp)
 export type LibraryItemDraft = z.infer<typeof LibraryItemDraft>
 
+/** Where a scanned item was found. Shown in the Import dialog only; never stored. */
+/** Control (Cc) and format (Cf: bidi marks, zero-width, soft hyphen) characters can disguise a path. */
+const hasControlChar = (v: string) => /[\p{Cc}\p{Cf}]/u.test(v)
+
+export const ScanOrigin = z
+  .strictObject({
+    scope: z.enum(['user', 'local', 'project', 'claude.ai']),
+    /** Project folder, home prefix shortened to `~`; null for user and claude.ai. */
+    path: z
+      .string()
+      .min(1)
+      .max(LIBRARY_MAX_PATH)
+      .refine((v) => !hasControlChar(v), { message: 'no control characters' })
+      .nullable(),
+    /** The folder does not exist. */
+    missing: z.boolean(),
+  })
+  .refine((o) => (o.scope === 'local' || o.scope === 'project' ? o.path !== null : o.path === null && !o.missing), {
+    message: 'a local or project origin has a path; user and claude.ai have none',
+    path: ['path'],
+  })
+export type ScanOrigin = z.infer<typeof ScanOrigin>
+
+const originKey = (o: ScanOrigin) => `${o.scope}|${o.path ?? ''}|${o.missing}`
+
 /**
- * One item the bridge offers for import. Strict: an unknown key (url, command, args, env, headers) is an
- * error, so a secret cannot pass through this shape (AC14).
+ * One item the bridge offers for import: one row per identity with every origin. Strict: an unknown key (url,
+ * command, args, env, headers) is an error, so a secret cannot pass through this shape (AC14, AC20).
+ * `origins` and `disabled` exist in the scan response only; the saved draft has neither.
  */
 export const ScannedItem = z
-  .strictObject(itemFields)
+  .strictObject({
+    ...itemFields,
+    origins: z
+      .array(ScanOrigin)
+      .min(1)
+      .max(LIBRARY_MAX_ORIGINS)
+      .refine((l) => new Set(l.map(originKey)).size === l.length, {
+        message: 'duplicate origin',
+      }),
+    /** The plugin is switched off in the user's settings. Always false without a plugin. */
+    disabled: z.boolean(),
+  })
   .refine((i) => i.type !== 'command' || i.plugin !== '', commandNeedsPlugin)
   .refine((i) => i.type === 'mcp' || i.transport === null, transportOnlyMcp)
+  .refine(
+    (i) =>
+      !i.origins.some((o) => o.scope === 'claude.ai') ||
+      (i.type === 'mcp' && i.plugin === '' && i.transport === null && i.description === null),
+    {
+      message: 'a claude.ai connector is an mcp item without plugin, transport or description',
+      path: ['origins'],
+    },
+  )
+  .refine((i) => i.plugin !== '' || i.type === 'mcp' || i.origins.every((o) => o.scope === 'user'), {
+    message: 'a standalone skill has only user origins',
+    path: ['origins'],
+  })
+  .refine((i) => i.plugin !== '' || !i.disabled, {
+    message: 'disabled needs a plugin',
+    path: ['disabled'],
+  })
 export type ScannedItem = z.infer<typeof ScannedItem>
 
 export const SkipReason = z.enum([
@@ -78,7 +136,7 @@ export type SkipReason = z.infer<typeof SkipReason>
 
 /** A source the scan could not read; the rest of the scan is still returned. */
 export const SkippedEntry = z.strictObject({
-  source: z.enum(['installed_plugins', 'user_skills', 'claude_json']),
+  source: z.enum(['installed_plugins', 'user_skills', 'claude_json', 'projects', 'claude_settings', 'plugin_json']),
   reason: SkipReason,
 })
 export type SkippedEntry = z.infer<typeof SkippedEntry>

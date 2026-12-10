@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
-import { LIBRARY_MAX_ITEMS, refKey, type LibraryItemDraft, type ScanResponse } from '@shared/library'
+import { LIBRARY_MAX_ITEMS, refKey, type LibraryItemDraft, type ScanOrigin, type ScanResponse } from '@shared/library'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -20,15 +20,34 @@ type Props = {
 
 type Scan = { status: 'loading' } | { status: 'error'; code: string } | { status: 'ready'; scan: ScanResponse }
 
-const SOURCE_LABEL = { installed_plugins: 'installed plugins', user_skills: '~/.claude/skills', claude_json: '~/.claude.json' }
+const SOURCE_LABEL = {
+  installed_plugins: 'installed plugins',
+  user_skills: '~/.claude/skills',
+  claude_json: '~/.claude.json',
+  projects: 'project folders',
+  claude_settings: '~/.claude/settings.json',
+  plugin_json: 'plugin.json files',
+}
+const CLAUDE_AI_NOTE = 'from your connection history; may no longer be connected'
+
+const lastSegment = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path
+
+/** "User", "Local: app", "Project: app", "claude.ai"; the full path replaces the folder name when `full`. */
+function originLabel(o: ScanOrigin, full: boolean): string {
+  const folder = o.path === null ? '' : full ? o.path : lastSegment(o.path)
+  const text = o.scope === 'user' ? 'User' : o.scope === 'claude.ai' ? 'claude.ai' : `${o.scope === 'local' ? 'Local' : 'Project'}: ${folder}`
+  return o.missing ? `${text} (folder not found)` : text
+}
+const originsLabel = (item: Scanned, full: boolean) => item.origins.map((o) => originLabel(o, full)).join(', ')
 const IMPORT_ERROR = "Couldn't import. Try again."
 
 function matches(item: Scanned, query: string): boolean {
   const q = query.trim().toLowerCase()
   if (!q) return true
-  return [item.name, item.plugin, item.description ?? ''].some((text) => text.toLowerCase().includes(q))
+  return [item.name, item.plugin, item.description ?? '', originsLabel(item, false)].some((text) => text.toLowerCase().includes(q))
 }
 
+/** Only the draft fields: origins and `disabled` are scan-only and never saved. */
 const toDraft = ({ type, plugin, name, description, argument_hint, transport }: Scanned): LibraryItemDraft => ({
   type,
   plugin,
@@ -39,7 +58,7 @@ const toDraft = ({ type, plugin, name, description, argument_hint, transport }: 
 })
 
 /**
- * "Import from Claude" (LMAN-AC8-AC11, AC13, AC16, AC17): reads the bridge's user-scope scan on open, lists it as a tick
+ * "Import from Claude" (LMAN-AC8-AC11, AC13, AC16, AC17): reads the bridge's scan of your Claude setup on open, lists it as a tick
  * list (one group per plugin with ONE tick for all its commands, skills and connectors, then the items without a plugin), and copies the ticked items into
  * the Library once. Nothing is saved before Import. Mount it only in the bridge build (the page decides).
  */
@@ -112,18 +131,23 @@ function ImportBody({ rows, onClose }: Omit<Props, 'open'>) {
       type: item.type,
       plugin: item.plugin,
       name: item.name,
-      detail: item.description || null,
+      detail: item.description || (item.transport ?? (item.origins.some((o) => o.scope === 'claude.ai') ? 'claude.ai connector' : null)),
       disabled: exists,
       present: exists,
+      origin: originsLabel(item, false),
+      originTitle: originsLabel(item, true),
+      marks: item.disabled ? ['disabled'] : [],
     }
   })
+
+  const hasClaudeAi = visible.some((i) => i.plugin === '' && i.type === 'mcp' && i.origins.some((o) => o.scope === 'claude.ai'))
 
   return (
     <Dialog open onOpenChange={(next) => !next && !pending && onClose()}>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Import from Claude</DialogTitle>
-          <DialogDescription>Pick what to copy from your Claude user scope. Nothing is saved until you press Import.</DialogDescription>
+          <DialogDescription>Pick what to copy from your Claude setup. Nothing is saved until you press Import.</DialogDescription>
         </DialogHeader>
 
         {state.status === 'loading' && <p className="text-sm text-muted-foreground">Reading ~/.claude…</p>}
@@ -134,13 +158,13 @@ function ImportBody({ rows, onClose }: Omit<Props, 'open'>) {
           </p>
         )}
 
-        {ready && ready.items.length === 0 && <p className="text-sm text-muted-foreground">Nothing found in your Claude user scope</p>}
+        {ready && ready.items.length === 0 && <p className="text-sm text-muted-foreground">Nothing found in your Claude setup</p>}
 
         {ready && ready.items.length > 0 && (
           <div className="grid gap-3">
             <Input aria-label="Search items" placeholder="Search" value={query} onChange={(e) => setQuery(e.target.value)} />
             <div className="max-h-[50vh] space-y-4 overflow-y-auto pr-1">
-              <ItemTickList entries={entries} selected={selected} onToggle={toggle} disabled={pending} />
+              <ItemTickList entries={entries} selected={selected} onToggle={toggle} disabled={pending} sectionNotes={hasClaudeAi ? { mcp: CLAUDE_AI_NOTE } : undefined} />
               {visible.length === 0 && <p className="text-sm text-muted-foreground">No items match</p>}
             </div>
           </div>
@@ -149,7 +173,7 @@ function ImportBody({ rows, onClose }: Omit<Props, 'open'>) {
         {ready && (ready.skipped.length > 0 || ready.truncated) && (
           <p className="text-xs text-muted-foreground">
             {ready.skipped.length > 0 &&
-              `Couldn't read ${[...new Set(ready.skipped.map((s) => SOURCE_LABEL[s.source]))].join(', ')}. The rest is shown. `}
+              `Some sources couldn't be read (${[...new Set(ready.skipped.map((s) => SOURCE_LABEL[s.source]))].join(', ')}). The rest is shown. `}
             {ready.truncated && `Only the first ${LIBRARY_MAX_ITEMS} items are shown.`}
           </p>
         )}

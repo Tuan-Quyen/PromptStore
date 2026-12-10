@@ -635,7 +635,7 @@ describe('flow 1d: the 500 cap (LMAN-AC7, AC17)', () => {
 })
 
 describe('flow 2: Import from Claude through the real bridge (LMAN-AC8-AC11, AC14, AC15, E3)', () => {
-  it('lists user scope only, leaks no secret, imports the ticked items once, then shows them as already in the list', async () => {
+  it('lists user, local and project items with origin labels, leaks no secret, imports the ticked items once, then shows them as already in the list', async () => {
     const user = userEvent.setup()
     const app = await load(true)
     app.render('/library')
@@ -643,11 +643,18 @@ describe('flow 2: Import from Claude through the real bridge (LMAN-AC8-AC11, AC1
     const dialog = await screen.findByRole('dialog', { name: 'Import from Claude' })
     await within(dialog).findByText('Read PDFs')
 
-    // User scope only: project plugin and project MCP server are absent; user items are present.
+    // ADR-0018 (LCOL-AC12, AC13, AC15): local and project items are listed too, each with an origin label.
     for (const name of ['Command ship', 'Skill lint', 'Connector acme-conn', 'Skill pdf', 'Connector github', 'Connector localsrv']) {
       expect(within(dialog).getByRole('checkbox', { name })).not.toBeChecked()
     }
-    expect(within(dialog).queryByText(/projcmd|projplug|projsrv/)).not.toBeInTheDocument()
+    for (const name of ['Command projcmd', 'Connector projsrv']) expect(within(dialog).getByRole('checkbox', { name })).not.toBeChecked()
+    expect(within(dialog).getByRole('checkbox', { name: 'projplug' })).not.toBeChecked()
+    expect(dialog).toHaveTextContent('projplug (1)')
+    // The fixture folder /some/project does not exist, so its labels carry "(folder not found)" (LCOL E3).
+    // Origin labels: the project plugin's group and the project-scoped (local) server say where they came from; user items say "User".
+    expect(within(dialog).getAllByText(/^Project: project/).length).toBeGreaterThan(0)
+    expect(within(dialog).getAllByText(/^Local: project/).length).toBeGreaterThan(0)
+    expect(within(dialog).getAllByText('User').length).toBeGreaterThan(0)
     expect(lib.rows).toEqual([]) // nothing saved before Import
 
     // No secret in the DOM, in the bridge traffic, or in anything written to the table.
@@ -679,6 +686,7 @@ describe('flow 2: Import from Claude through the real bridge (LMAN-AC8-AC11, AC1
     expect(await screen.findByRole('button', { name: 'Delete "ship" from the Library' })).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: 'Delete "github" from the Library' })).toBeInTheDocument()
     for (const secret of SECRETS) expect(JSON.stringify([lib.rows, lib.writes])).not.toContain(secret)
+    expect(JSON.stringify([lib.rows, lib.writes])).not.toMatch(/origin|disabled|missing/i) // LCOL-AC19: origin is not stored
 
     // Second pass: those two are "Already in your list" and cannot be ticked; the rest can.
     await user.click(screen.getByRole('button', { name: 'Import from Claude' }))

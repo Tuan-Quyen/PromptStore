@@ -22,6 +22,8 @@ const item = (over: Partial<Scanned> & Pick<Scanned, 'type' | 'name'>): Scanned 
   description: null,
   argument_hint: null,
   transport: null,
+  origins: [{ scope: 'user', path: null, missing: false }],
+  disabled: false,
   ...over,
 })
 
@@ -39,7 +41,16 @@ const pdf = item({ type: 'skill', name: 'pdf', description: 'Read PDFs', argumen
 const github = item({ type: 'mcp', name: 'github', transport: 'http' })
 const FULL = scan([feature, review, reviewSkill, pdf, github])
 
-const saved = (draft: Scanned, id: string): LibraryRow => ({ id, ...draft })
+// A saved row has no origin or disabled flag (they are scan-only).
+const saved = (s: Scanned, id: string): LibraryRow => ({
+  id,
+  type: s.type,
+  plugin: s.plugin,
+  name: s.name,
+  description: s.description,
+  argument_hint: s.argument_hint,
+  transport: s.transport,
+})
 
 function renderDialog(rows: LibraryRow[] = [], open = true) {
   const onClose = vi.fn()
@@ -126,7 +137,7 @@ describe('ImportDialog (LMAN-AC8, E6)', () => {
     scanMock.mockResolvedValue(scan([pdf], { skipped: [{ source: 'claude_json', reason: 'unreadable' }], truncated: true }))
     renderDialog()
     const d = await dialog()
-    expect(await within(d).findByText(/Couldn't read ~\/\.claude\.json/)).toBeInTheDocument()
+    expect(await within(d).findByText(/Some sources couldn't be read \(~\/\.claude\.json\)/)).toBeInTheDocument()
     expect(within(d).getByText(/Only the first 500 items are shown/)).toBeInTheDocument()
   })
 })
@@ -281,6 +292,53 @@ describe('ImportDialog import (LMAN-AC9, AC10, AC11, E3)', () => {
   })
 })
 
+describe('ImportDialog origins (LCOL-AC11-AC19, AC22)', () => {
+  const local = (path: string, missing = false) => ({ scope: 'local' as const, path, missing })
+  const proj = (path: string) => ({ scope: 'project' as const, path, missing: false })
+  const user = { scope: 'user' as const, path: null, missing: false }
+  const ai = { scope: 'claude.ai' as const, path: null, missing: false }
+  const ctx = item({ type: 'mcp', name: 'context7', transport: 'stdio', origins: [user, proj('~/work/app')] })
+  const linear = item({ type: 'mcp', name: 'linear', origins: [ai] })
+  const gone = item({ type: 'mcp', name: 'ghost', transport: 'http', origins: [local('~/old/proj', true)] })
+  const off = item({ type: 'command', plugin: 'acme', name: 'go', description: 'Go', origins: [local('~/work/app')], disabled: true })
+  const offSkill = item({ type: 'skill', plugin: 'acme', name: 'plan', origins: [local('~/work/app')], disabled: true })
+
+  it('shows origin labels, a disabled mark and the claude.ai note, and imports without origin', async () => {
+    scanMock.mockResolvedValue(scan([ctx, linear, gone, off, offSkill]))
+    importMock.mockResolvedValue([])
+    renderDialog()
+    const d = await dialog()
+    await within(d).findByText('context7')
+    // one row, all origins; full path in the tooltip
+    expect(within(d).getByText('User, Project: app')).toHaveAttribute('title', 'User, Project: ~/work/app')
+    expect(within(d).getByText('Local: proj (folder not found)')).toHaveAttribute('title', 'Local: ~/old/proj (folder not found)')
+    // plugin header: origin once, "disabled", items still tickable
+    expect(within(d).getByText('disabled')).toBeInTheDocument()
+    expect(within(d).getAllByText('Local: app')).toHaveLength(1)
+    expect(tickBox('Command go')).toBeEnabled()
+    // claude.ai: label, detail, note; nothing pre-ticked
+    expect(within(d).getByText('claude.ai')).toBeInTheDocument()
+    expect(within(d).getByText('claude.ai connector')).toBeInTheDocument()
+    expect(within(d).getByText('from your connection history; may no longer be connected')).toBeInTheDocument()
+    for (const box of within(d).getAllByRole('checkbox')) expect(box).not.toBeChecked()
+    // search matches the origin label
+    await userEvent.type(within(d).getByLabelText('Search items'), 'claude.ai')
+    expect(within(d).getByText('linear')).toBeInTheDocument()
+    expect(within(d).queryByText('context7')).not.toBeInTheDocument()
+    await userEvent.clear(within(d).getByLabelText('Search items'))
+    // import: drafts carry neither origins nor disabled
+    await userEvent.click(tickBox('Connector linear'))
+    await userEvent.click(tickBox('Connector context7'))
+    await userEvent.click(tickBox('acme'))
+    await userEvent.click(within(d).getByRole('button', { name: 'Import' }))
+    await waitFor(() => expect(importMock).toHaveBeenCalled())
+    const drafts = importMock.mock.calls[0][0]
+    expect(drafts).toHaveLength(4)
+    for (const draft of drafts) expect(Object.keys(draft).sort()).toEqual(['argument_hint', 'description', 'name', 'plugin', 'transport', 'type'])
+    expect(drafts.find((x) => x.name === 'linear')).toMatchObject({ transport: null })
+  })
+})
+
 describe('ImportDialog cap (LMAN-AC17)', () => {
   it('refuses as a whole before sending when the ticked items do not fit', async () => {
     const existing = Array.from({ length: 490 }, (_, i) => saved(item({ type: 'skill', name: `have-${i}` }), `id-${i}`))
@@ -298,11 +356,11 @@ describe('ImportDialog cap (LMAN-AC17)', () => {
 })
 
 describe('ImportDialog states (LMAN-AC13, AC16)', () => {
-  it('nothing in user scope: says so and Import stays disabled (AC13)', async () => {
+  it('nothing in the Claude setup: says so and Import stays disabled (AC13)', async () => {
     scanMock.mockResolvedValue(scan([]))
     renderDialog()
     const d = await dialog()
-    expect(await within(d).findByText('Nothing found in your Claude user scope')).toBeInTheDocument()
+    expect(await within(d).findByText('Nothing found in your Claude setup')).toBeInTheDocument()
     expect(within(d).getByRole('button', { name: 'Import' })).toBeDisabled()
   })
 

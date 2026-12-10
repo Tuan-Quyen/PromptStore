@@ -1,0 +1,105 @@
+{
+  "v": 2,
+  "key": "LCOL",
+  "slug": "library-collapse-mcp-import",
+  "area": "LIBRARY",
+  "title": "Collapsible sections; Import misses MCP servers",
+  "status": "done",
+  "pipeline": "fix",
+  "gates": [
+    "code-reviewer",
+    "security",
+    "qa"
+  ],
+  "contract": {
+    "scope": "Section headers collapse and expand; Import lists MCP from user, local, project, plugins and claude.ai names, with origin labels (ADR-0018).",
+    "accept": [
+      "src/features/library/LibraryList.test.tsx::a section header collapses and expands its rows",
+      "bridge/src/library/scan.test.ts::lists user, local, project, plugin and claude.ai MCP servers once each with all origins",
+      "src/features/library/ImportDialog.test.tsx::shows origin labels, a disabled mark and the claude.ai note, and imports without origin",
+      "npm run check passes"
+    ],
+    "out": [
+      "Storing origin in the Library",
+      "Reading or showing env, headers or tokens"
+    ]
+  },
+  "tickets": [
+    {
+      "id": "LCOL-T1",
+      "title": "Collapse and expand section headers",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "src/features/library/LibraryList.tsx",
+        "src/features/library/LibraryList.test.tsx",
+        "src/features/library/ItemTickList.tsx",
+        "src/features/library/ItemTickList.test.tsx"
+      ],
+      "depends": [],
+      "group": "a",
+      "closed": "2026-12-10"
+    },
+    {
+      "id": "LCOL-T3",
+      "title": "Scan schema gains origins and disabled",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "shared/library.ts",
+        "shared/library.test.ts"
+      ],
+      "depends": [],
+      "group": "b",
+      "closed": "2026-12-10"
+    },
+    {
+      "id": "LCOL-T2",
+      "title": "Bridge scan reads every MCP origin",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "bridge/src/library/scan.ts",
+        "bridge/src/library/scan.test.ts"
+      ],
+      "depends": [
+        "LCOL-T3"
+      ],
+      "group": "c",
+      "closed": "2026-12-10"
+    },
+    {
+      "id": "LCOL-T4",
+      "title": "Import shows origins and disabled mark",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "src/features/library/ImportDialog.tsx",
+        "src/features/library/ImportDialog.test.tsx",
+        "src/features/library/ItemTickList.tsx",
+        "src/features/library/ItemTickList.test.tsx",
+        "src/features/library/LibraryPage.tsx",
+        "src/features/library/LibraryPage.test.tsx"
+      ],
+      "depends": [
+        "LCOL-T3",
+        "LCOL-T1"
+      ],
+      "group": "c",
+      "closed": "2026-12-10"
+    }
+  ],
+  "decisions": [
+    {
+      "date": "2026-12-10",
+      "by": "user",
+      "text": "Debugger: user scope has 0 MCP; missing ones are claude.ai connectors and project/local. User chose \"2 & 3\": Import also reads local/project MCP and claude.ai connector names; and \"Sửa cả hai\": read plugin.json mcpServers, mark disabled plugins."
+    },
+    {
+      "date": "2026-12-10",
+      "by": "user",
+      "text": "Approved ADR-0018 (\"Duyệt\"): origins shown only in Import, not stored. claude.ai items saved with transport null (\"Để null\")."
+    }
+  ],
+  "closed": "2026-12-10"
+}

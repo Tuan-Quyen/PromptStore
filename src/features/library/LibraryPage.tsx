@@ -60,7 +60,7 @@ const focusHeading = () => document.querySelector<HTMLElement>('#main-content h1
 
 /**
  * Library (S-Library, `/library?item=<id>`): the admin's own list of commands, skills and MCP servers (LMAN-AC1).
- * Items are added by dropping files or a GitHub plugin (AddItemDialog, same on every build); "Import from Claude" copies user-scope items in once and exists
+ * Items are added by dropping files or a GitHub plugin (AddItemDialog, same on every build); "Import from Claude" copies items from your Claude setup in once and exists
  * only in the bridge build (LMAN-AC9). Rows can be deleted one by one or ticked and deleted together behind one confirm;
  * the selection is cleared when the search changes. The list is the admin's own rows (RLS).
  */
@@ -220,7 +220,7 @@ export function LibraryPage() {
           <EmptyState
             icon={LibraryIcon}
             title="Add your first item"
-            hint={__BRIDGE_ENABLED__ ? 'Drop a file to add one, or import them from your Claude user scope.' : undefined}
+            hint={__BRIDGE_ENABLED__ ? 'Drop a file to add one, or import them from your Claude setup.' : undefined}
             action={
               <div className="flex items-center gap-2">
                 {addButton}

@@ -16,7 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed (Library redefinition)
 
 - **The Library is your own list, not a mirror of `~/.claude`.** Rows live in Supabase `library_items`; there is no Sync, no "Not found on last sync", no automatic delete and no "Last synced" text. **Add item** is one dialog (no form, no Edit): choose Plugin | Skill | MCP, then drop or pick files or a folder; name and description are read from frontmatter. Skill = `.md`; MCP = `.mcp.json` (names and transport only, never env/args/url/headers, nothing is run); Plugin = a folder or a public GitHub repo URL (every plugin in the repo is listed, 2+ start unticked; only the child commands, skills and connectors are stored). A preview marks each row New / Update / Unchanged / Not added; dropping again updates the description on the same row (same id, so prompt refs keep working). Limits: 100 KB per file, 500 entries, depth 3; GitHub: unauthenticated, public repos only, 60 API requests/hour (2 per fetch, raw files not counted), 50 plugins / 300 files. Works on the hosted and the local build. Delete stays by row or multi-select. At most 500 items, checked in the browser. A plugin is only a field of an item: there are no plugin rows.
-- **Import from Claude** (local build only; the hosted build has no such button): reads USER scope through the bridge (`GET /api/library/scan`: commands, skills and connectors of user-scope plugins, `~/.claude/skills`, and the top-level `mcpServers` of `~/.claude.json`), you tick items and the app copies them once. Items already in the list are skipped, never updated; an import that does not fit under 500 is refused whole. Only names, descriptions and transport come through, never env, args, url or headers.
+- **Import from Claude** (local build only; the hosted build has no such button): reads your Claude setup through the bridge (`GET /api/library/scan`, see Added (Library import and collapse)), you tick items and the app copies them once. Items already in the list are skipped, never updated; an import that does not fit under 500 is refused whole. Only names, descriptions and transport come through, never env, args, url or headers.
 - Prompt references resolve by type + plugin + name and show as missing when no item matches; a prompt is never rewritten.
 - Hosted build: everything works except Import. Its CSP `connect-src` now also allows `https://api.github.com` and `https://raw.githubusercontent.com` (for Add item from GitHub); it takes effect on the next Vercel deploy.
 
@@ -24,6 +24,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Library list: type filter All / Commands / Skills / MCP, multi-select plugin chips with counts, and a plugin tag on each row.
 - Import and Add item dialogs: green marks your own ticks; an icon marks items already in your list.
+
+### Added (Library import and collapse)
+
+- Library list and the Import / Add item dialogs: section headers (Commands, Skills, Connectors) and plugin-group headers fold and unfold with a chevron. The state is not remembered across reloads or dialog opens. Folding changes no tick and no selection; hidden rows still count for select-all, Delete and Import.
+- **Import from Claude** now lists MCP servers from every scope, not only user scope: user (`mcpServers` of `~/.claude.json`), local (`projects[*].mcpServers` of `~/.claude.json`), the project `.mcp.json` of each known project folder (symlinked roots resolved), plugins installed at any scope (including `mcpServers` inside `plugin.json`), and claude.ai connector names from the connection history in `~/.claude.json` (may include removed ones; saved with no transport).
+- Each row shows its origin: "User", "Local: <folder>", "Project: <folder>", "claude.ai". A long origin list shows as "+N more", the tooltip has the full list. Disabled plugins are marked "disabled" and can still be imported. Origins are shown in the dialog only, never stored.
+- Still only names and transport are read, never env, args, url or headers. Caps: 100 projects with servers, 1000 folders looked at.
 
 ### Removed (Library redefinition)
 

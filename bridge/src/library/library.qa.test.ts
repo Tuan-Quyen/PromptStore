@@ -74,17 +74,18 @@ describe('QA AC14, E16: secret sweep over the whole serialized response', () => 
         github: { type: 'http', url: 'https://x.example/mcp?key=abc', headers: { Authorization: 'Bearer t9' } },
         sentry: { command: 'npx', args: ['--token', 't9'], env: { K: 'v7' } },
       },
-      projects: { 'D:/code/app': { mcpServers: { projdb: { command: 'npx', env: { P: 'w5' } } } } },
+      projects: { [path.join(f.home, 'app')]: { mcpServers: { projdb: { command: 'npx', env: { P: 'w5' } } } } },
     })
     const { res, text } = await scanVia(f)
     expect(res.status).toBe(200)
     const body = ScanResponse.parse(JSON.parse(text))
     expect(body.items.filter((i) => i.type === 'mcp').map((i) => `${i.plugin}:${i.name}:${i.transport}`).sort()).toEqual([
       ':github:http',
+      ':projdb:stdio',
       ':sentry:stdio',
       'technical-team:db:stdio',
     ])
-    for (const s of ['abc', 't9', 'v7', 'w5', 'x.example', 'psql-cmd', 'npx', 'PGPASSWORD', 'Bearer', 'Authorization', '--token', 'projdb']) {
+    for (const s of ['abc', 't9', 'v7', 'w5', 'x.example', 'psql-cmd', 'npx', 'PGPASSWORD', 'Bearer', 'Authorization', '--token']) {
       expect(text, `leaked ${s}`).not.toContain(s)
     }
     expect(text).not.toContain(f.home.replace(/\\/g, '\\\\')) // no absolute install path of the fake home

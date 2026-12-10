@@ -84,6 +84,15 @@ Sprint: none open
 |---|---|---|---|---|---|---|
 | GTUNE-T1 | Grounded additions and fixed headings | developer | done | – | – | bridge/src/prompts/generate.ts bridge/src/prompts/generate.test.ts bridge/src/prompts/refine.ts bridge/src/prompts/promp |
 
+## [LIBRARY] LCOL — Collapsible sections; Import misses MCP servers · done
+
+| Ticket | Title | Owner | Status | Sprint | Depends on | Files |
+|---|---|---|---|---|---|---|
+| LCOL-T1 | Collapse and expand section headers | developer | done | – | – | src/features/library/LibraryList.tsx src/features/library/LibraryList.test.tsx src/features/library/ItemTickList.tsx src |
+| LCOL-T3 | Scan schema gains origins and disabled | developer | done | – | – | shared/library.ts shared/library.test.ts |
+| LCOL-T2 | Bridge scan reads every MCP origin | developer | done | – | LCOL-T3 | bridge/src/library/scan.ts bridge/src/library/scan.test.ts |
+| LCOL-T4 | Import shows origins and disabled mark | developer | done | – | LCOL-T3 LCOL-T1 | src/features/library/ImportDialog.tsx src/features/library/ImportDialog.test.tsx src/features/library/ItemTickList.tsx s |
+
 ## [LIBRARY] LFOLD — Extra plugin folder picker and dedupe · done
 
 | Ticket | Title | Owner | Status | Sprint | Depends on | Files |

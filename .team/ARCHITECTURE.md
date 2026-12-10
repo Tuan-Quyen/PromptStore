@@ -181,6 +181,7 @@ The admin's own list of Commands, Skills and MCP servers in Supabase `library_it
 | 0015 | Library is a hand-kept list with a one-shot user-scope import; no sync | accepted |
 | 0016 | The bridge runs a confirmed stdio MCP server once to read its tool names | rejected |
 | 0017 | Generator turns read the Library only through the bridge-hosted prompt-store MCP, authorised by the user's JWT per turn (amends 0003, 0004, 0006) | proposed |
+| 0018 | Import from Claude reads every scope the CLI shows; origin is shown, never stored (amends 0006, 0015) | proposed |
 
 ## Decision log
 - 2026-12-02 · Stack recorded from the user request · ADR-0001

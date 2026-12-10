@@ -4,6 +4,9 @@ import {
   LIBRARY_MAX_ARGUMENT_HINT,
   LIBRARY_MAX_ITEMS,
   LIBRARY_MAX_ITEMS_PER_TURN,
+  LIBRARY_MAX_ORIGINS,
+  LIBRARY_MAX_PATH,
+  LIBRARY_MAX_PROJECTS,
   LIBRARY_MAX_REFS,
   LIBRARY_MAX_REPO_FILES,
   LIBRARY_MAX_REPO_PLUGINS,
@@ -22,9 +25,41 @@ import {
   type PromptRef as PromptRefT,
 } from './library'
 
-const commandItem = { type: 'command', plugin: 'technical-team', name: 'feature', description: null, transport: null }
-const skillItem = { type: 'skill', plugin: '', name: 'sql-review', description: 'Review SQL', transport: null }
-const mcpItem = { type: 'mcp', plugin: '', name: 'github', description: null, transport: 'http' }
+const user = { scope: 'user', path: null, missing: false }
+const scanned = { origins: [user], disabled: false }
+const commandItem = {
+  type: 'command',
+  plugin: 'technical-team',
+  name: 'feature',
+  description: null,
+  transport: null,
+  ...scanned,
+}
+const skillItem = {
+  type: 'skill',
+  plugin: '',
+  name: 'sql-review',
+  description: 'Review SQL',
+  transport: null,
+  ...scanned,
+}
+const mcpItem = {
+  type: 'mcp',
+  plugin: '',
+  name: 'github',
+  description: null,
+  transport: 'http',
+  ...scanned,
+}
+const local = { scope: 'local', path: '~/code/app', missing: false }
+const project = { scope: 'project', path: '~/code/app', missing: true }
+const claudeAi = { scope: 'claude.ai', path: null, missing: false }
+const claudeAiItem = {
+  ...mcpItem,
+  name: 'Gmail',
+  transport: null,
+  origins: [claudeAi],
+}
 
 describe('referenceText (AC13-AC15)', () => {
   it('command -> /<plugin>:<name> (AC13)', () => {
@@ -182,6 +217,112 @@ describe('ScannedItem (AC14)', () => {
   })
 })
 
+describe('ScannedItem origins and disabled (LCOL AC11-AC17, AC20)', () => {
+  const ok = (extra: object) => ScannedItem.safeParse({ ...mcpItem, ...extra }).success
+
+  it('limits are 100 projects, 20 origins, 1024 path chars', () => {
+    expect(LIBRARY_MAX_PROJECTS).toBe(100)
+    expect(LIBRARY_MAX_ORIGINS).toBe(20)
+    expect(LIBRARY_MAX_PATH).toBe(1024)
+  })
+
+  it('requires origins and disabled', () => {
+    const noOrigins = { ...mcpItem, origins: undefined }
+    const noDisabled = { ...mcpItem, disabled: undefined }
+    expect(ScannedItem.safeParse(noOrigins).success).toBe(false)
+    expect(ScannedItem.safeParse(noDisabled).success).toBe(false)
+    expect(ok({ disabled: 'no' })).toBe(false)
+  })
+
+  it('accepts every scope with its path rule', () => {
+    expect(ok({ origins: [user, local, project, claudeAi].slice(0, 3) })).toBe(true)
+    expect(ok({ origins: [local] })).toBe(true)
+    expect(ok({ origins: [project] })).toBe(true)
+    expect(ok({ origins: [{ ...local, missing: true }] })).toBe(true)
+  })
+
+  it('needs a path for local/project and no path or missing for user/claude.ai', () => {
+    expect(ok({ origins: [{ ...local, path: null }] })).toBe(false)
+    expect(ok({ origins: [{ ...project, path: null }] })).toBe(false)
+    expect(ok({ origins: [{ ...user, path: '~/x' }] })).toBe(false)
+    expect(ok({ origins: [{ ...user, missing: true }] })).toBe(false)
+    expect(ok({ origins: [{ ...claudeAi, path: '~/x' }] })).toBe(false)
+    expect(ok({ origins: [{ ...claudeAi, missing: true }] })).toBe(false)
+  })
+
+  it('rejects bidi and zero-width format characters in an origin path', () => {
+    for (const bad of ['/tmp/\u202Eevil', '/tmp/a\u200Bb', '/tmp/a\u2066b', '/tmp/a\u00ADb'])
+      expect(ok({ origins: [{ ...local, path: bad }] })).toBe(false)
+  })
+
+  it('bounds the path at 1024 and rejects control characters and an empty path', () => {
+    expect(LIBRARY_MAX_PATH).toBe(1024)
+    expect(
+      ok({
+        origins: [{ ...local, path: '~/' + 'a'.repeat(LIBRARY_MAX_PATH - 2) }],
+      }),
+    ).toBe(true)
+    expect(
+      ok({
+        origins: [{ ...local, path: '~/' + 'a'.repeat(LIBRARY_MAX_PATH - 1) }],
+      }),
+    ).toBe(false)
+    expect(ok({ origins: [{ ...local, path: '~/a\nb' }] })).toBe(false)
+    expect(ok({ origins: [{ ...local, path: '~/a\u0000b' }] })).toBe(false)
+    expect(ok({ origins: [{ ...local, path: '' }] })).toBe(false)
+  })
+
+  it('rejects an unknown scope and any extra key on an origin (strict)', () => {
+    expect(ok({ origins: [{ ...user, scope: 'global' }] })).toBe(false)
+    for (const key of ['url', 'env', 'command', 'args', 'headers']) {
+      expect(ok({ origins: [{ ...user, [key]: 'x' }] })).toBe(false)
+    }
+  })
+
+  it('needs 1 to 20 origins and no two equal', () => {
+    expect(ok({ origins: [] })).toBe(false)
+    const many = (n: number) => Array.from({ length: n }, (_, i) => ({ ...local, path: `~/p${i}` }))
+    expect(ok({ origins: many(LIBRARY_MAX_ORIGINS) })).toBe(true)
+    expect(ok({ origins: many(LIBRARY_MAX_ORIGINS + 1) })).toBe(false)
+    expect(ok({ origins: [local, { ...local }] })).toBe(false)
+    expect(ok({ origins: [local, { ...local, missing: true }] })).toBe(true)
+  })
+
+  it('claude.ai is an mcp item with no plugin, transport or description (AC14)', () => {
+    expect(ScannedItem.safeParse(claudeAiItem).success).toBe(true)
+    expect(ScannedItem.safeParse({ ...claudeAiItem, transport: 'http' }).success).toBe(false)
+    expect(ScannedItem.safeParse({ ...claudeAiItem, plugin: 'p' }).success).toBe(false)
+    expect(ScannedItem.safeParse({ ...claudeAiItem, description: 'x' }).success).toBe(false)
+    expect(ScannedItem.safeParse({ ...skillItem, origins: [claudeAi] }).success).toBe(false)
+    expect(ScannedItem.safeParse({ ...claudeAiItem, origins: [claudeAi, user] }).success).toBe(true)
+  })
+
+  it('an mcp item can have user, local, project and claude.ai origins together (E1)', () => {
+    expect(ok({ origins: [user, local, project] })).toBe(true)
+  })
+
+  it('a standalone skill has only user origins', () => {
+    expect(ScannedItem.safeParse({ ...skillItem, origins: [local] }).success).toBe(false)
+    expect(ScannedItem.safeParse({ ...skillItem, origins: [user, project] }).success).toBe(false)
+    expect(ScannedItem.safeParse({ ...skillItem, origins: [user] }).success).toBe(true)
+  })
+
+  it('a plugin command or skill may have any scope origin', () => {
+    expect(ScannedItem.safeParse({ ...commandItem, origins: [user, local, project] }).success).toBe(true)
+  })
+
+  it('disabled is false for an item without a plugin (standalone)', () => {
+    expect(ScannedItem.safeParse({ ...skillItem, disabled: true }).success).toBe(false)
+    expect(ScannedItem.safeParse({ ...mcpItem, disabled: true }).success).toBe(false)
+    expect(ScannedItem.safeParse({ ...commandItem, disabled: true }).success).toBe(true)
+  })
+
+  it('stays strict at the item level', () => {
+    expect(ok({ scope: 'user' })).toBe(false)
+    expect(ok({ path: '~/x' })).toBe(false)
+  })
+})
+
 describe('ScanResponse', () => {
   const ok = { items: [commandItem, skillItem, mcpItem], skipped: [], truncated: false }
 
@@ -192,7 +333,8 @@ describe('ScanResponse', () => {
   it('accepts a skipped entry with a source and reason, rejects an unknown source or reason', () => {
     const entry = { source: 'installed_plugins', reason: 'not_found' }
     expect(ScanResponse.safeParse({ ...ok, skipped: [entry] }).success).toBe(true)
-    for (const source of ['installed_plugins', 'user_skills', 'claude_json']) {
+    const sources = ['installed_plugins', 'user_skills', 'claude_json', 'projects', 'claude_settings', 'plugin_json']
+    for (const source of sources) {
       expect(ScanResponse.safeParse({ ...ok, skipped: [{ ...entry, source }] }).success).toBe(true)
     }
     expect(ScanResponse.safeParse({ ...ok, skipped: [{ ...entry, source: 'extra_dirs' }] }).success).toBe(false)
