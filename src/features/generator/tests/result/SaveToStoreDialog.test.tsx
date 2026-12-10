@@ -117,10 +117,10 @@ describe('the saved row (PROM-AC38, LIB-AC23)', () => {
   })
 
   it('stores a ref without the description of the item snapshot', async () => {
-    const { user, saveButton } = await openDialog('Use the "github" MCP server.', [GITHUB])
+    const { user, saveButton } = await openDialog('Use the "github" skill.', [GITHUB])
     await user.click(saveButton())
     await waitFor(() => expect(db.sent).toHaveLength(1))
-    expect(db.sent[0].payload.refs).toEqual([{ type: 'mcp', plugin: '', name: 'github' }])
+    expect(db.sent[0].payload.refs).toEqual([{ type: 'skill', plugin: '', name: 'github' }])
   })
 
   it('keeps a mention of an unselected item as plain text, with no ref (LIB-AC24)', async () => {

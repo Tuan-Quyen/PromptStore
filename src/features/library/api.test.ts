@@ -12,7 +12,7 @@ vi.mock('@/lib/supabase', async () => ({ supabase: (await import('@/features/aut
 type Result = { data: unknown; error: unknown }
 const pgError = { code: '23505', message: 'duplicate key value', details: '', hint: '' }
 
-const COLUMNS = 'id, type, plugin, name, description, argument_hint, transport'
+const COLUMNS = 'id, type, plugin, name, description, argument_hint'
 
 /** A thenable PostgREST-like builder that records every call made on it. */
 function builder(result: Result, calls: string[]) {
@@ -36,24 +36,23 @@ function patchFrom(result: Result) {
   })
 }
 
-const stored = { id: 'a', type: 'skill', plugin: '', name: 'sql-review', description: 'Review SQL', argument_hint: '<query>', transport: null }
+const stored = { id: 'a', type: 'skill', plugin: '', name: 'sql-review', description: 'Review SQL', argument_hint: '<query>' }
 const draft = (over: Partial<LibraryItemDraft> = {}): LibraryItemDraft => ({
   type: 'skill',
   plugin: '',
   name: 'sql-review',
   description: 'Review SQL',
   argument_hint: '<query>',
-  transport: null,
   ...over,
 })
 
 beforeEach(() => fakeSupabase.reset())
 
 describe('list', () => {
-  it('reads the slim columns without any user filter (RLS scopes the rows) and skips legacy plugin rows', async () => {
+  it('reads the slim columns without any user filter (RLS scopes the rows) and lists commands and skills only (legacy plugin and mcp rows are skipped)', async () => {
     patchFrom({ data: [stored], error: null })
     await expect(list()).resolves.toEqual([stored])
-    expect(calls).toEqual(['from("library_items")', `select("${COLUMNS}")`, 'neq("type", "plugin")'])
+    expect(calls).toEqual(['from("library_items")', `select("${COLUMNS}")`, 'in("type", ["command","skill"])'])
     expect(calls.join(' ')).not.toMatch(/user_id|(^| )eq\(|missing|marketplace|details|last_seen/)
   })
 
@@ -66,7 +65,7 @@ describe('list', () => {
 })
 
 describe('importItems (LMAN-AC9)', () => {
-  const two = [draft({ name: 'pdf' }), draft({ type: 'mcp', name: 'github', transport: 'http' })]
+  const two = [draft({ name: 'pdf' }), draft({ type: 'command', plugin: 'tt', name: 'github' })]
 
   it('writes every row in one upsert on the identity columns, do nothing on conflict, and returns the inserted rows', async () => {
     const inserted = [{ ...stored, name: 'pdf' }]
@@ -74,7 +73,7 @@ describe('importItems (LMAN-AC9)', () => {
     await expect(importItems(two)).resolves.toEqual(inserted)
     expect(calls).toHaveLength(3)
     expect(calls[0]).toBe('from("library_items")')
-    const rows = two.map((d) => ({ type: d.type, plugin: d.plugin, name: d.name, description: d.description, argument_hint: d.argument_hint ?? null, transport: d.transport, marketplace: '' }))
+    const rows = two.map((d) => ({ type: d.type, plugin: d.plugin, name: d.name, description: d.description, argument_hint: d.argument_hint ?? null, marketplace: '' }))
     expect(calls[1]).toBe(`upsert(${JSON.stringify(rows)}, ${JSON.stringify({ onConflict: 'user_id,marketplace,plugin,type,name', ignoreDuplicates: true })})`)
     expect(calls[2]).toBe(`select("${COLUMNS}")`)
   })
@@ -97,7 +96,7 @@ describe('importItems (LMAN-AC9)', () => {
 })
 
 describe('saveItems (LMAN-AC30, E1: merge upsert)', () => {
-  const two = [draft({ name: 'pdf' }), draft({ type: 'mcp', name: 'github', transport: 'http' })]
+  const two = [draft({ name: 'pdf' }), draft({ type: 'command', plugin: 'tt', name: 'github' })]
 
   it('writes every row in ONE upsert on the identity columns, WITHOUT ignoreDuplicates, marketplace empty, no user_id', async () => {
     const saved = [{ ...stored, name: 'pdf' }]
@@ -105,7 +104,7 @@ describe('saveItems (LMAN-AC30, E1: merge upsert)', () => {
     await expect(saveItems(two)).resolves.toEqual(saved)
     expect(calls).toHaveLength(3)
     expect(calls[0]).toBe('from("library_items")')
-    const rows = two.map((d) => ({ type: d.type, plugin: d.plugin, name: d.name, description: d.description, argument_hint: d.argument_hint ?? null, transport: d.transport, marketplace: '' }))
+    const rows = two.map((d) => ({ type: d.type, plugin: d.plugin, name: d.name, description: d.description, argument_hint: d.argument_hint ?? null, marketplace: '' }))
     expect(calls[1]).toBe(`upsert(${JSON.stringify(rows)}, ${JSON.stringify({ onConflict: 'user_id,marketplace,plugin,type,name' })})`)
     expect(calls[1]).not.toContain('ignoreDuplicates')
     expect(calls[1]).not.toContain('user_id":')

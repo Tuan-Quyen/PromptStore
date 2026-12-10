@@ -47,7 +47,6 @@ function Entry({ row, selected, ticked, onSelect, onToggle, onDelete }: EntryPro
               {row.type === 'command' && row.plugin ? `/${row.plugin}:${row.name}` : row.name}
             </span>
             {row.plugin && <Badge variant="secondary">{row.plugin}</Badge>}
-            {row.type === 'mcp' && row.transport && <Badge variant="outline">{row.transport}</Badge>}
           </span>
           {row.description ? (
             <span className="truncate text-sm text-muted-foreground">{row.description}</span>
@@ -83,12 +82,11 @@ type Props = {
   onDelete: (row: LibraryRow, opener: HTMLElement) => void
 }
 
-/** The list pane (S-Library): Commands, Skills and Connectors, each an `h2` with its count (LMAN-AC19). */
+/** The list pane (S-Library): Commands and Skills, each an `h2` with its count (LMAN-AC19). */
 export function LibraryList({ view, type = 'all', selectedId, onSelect, ticked, onToggle, onDelete }: Props) {
   const sections = [
     { id: 'library-commands', type: 'command', title: 'Commands', rows: view.commands },
     { id: 'library-skills', type: 'skill', title: 'Skills', rows: view.skills },
-    { id: 'library-connectors', type: 'mcp', title: 'Connectors', rows: view.connectors },
   ].filter((section) => type === 'all' || section.type === type)
   // Collapse is plain UI state (not persisted); it only hides rows, so ticks and the open detail are unaffected.
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())

@@ -21,7 +21,6 @@ const item = (over: Partial<Scanned> & Pick<Scanned, 'type' | 'name'>): Scanned 
   plugin: '',
   description: null,
   argument_hint: null,
-  transport: null,
   origins: [{ scope: 'user', path: null, missing: false }],
   disabled: false,
   ...over,
@@ -38,7 +37,7 @@ const feature = item({ type: 'command', plugin: 'technical-team', name: 'feature
 const review = item({ type: 'command', plugin: 'technical-team', name: 'review', description: 'Review a diff' })
 const reviewSkill = item({ type: 'skill', plugin: 'technical-team', name: 'review' })
 const pdf = item({ type: 'skill', name: 'pdf', description: 'Read PDFs', argument_hint: '<file>' })
-const github = item({ type: 'mcp', name: 'github', transport: 'http' })
+const github = item({ type: 'skill', name: 'github', description: 'Git helper' })
 const FULL = scan([feature, review, reviewSkill, pdf, github])
 
 // A saved row has no origin or disabled flag (they are scan-only).
@@ -49,7 +48,6 @@ const saved = (s: Scanned, id: string): LibraryRow => ({
   name: s.name,
   description: s.description,
   argument_hint: s.argument_hint,
-  transport: s.transport,
 })
 
 function renderDialog(rows: LibraryRow[] = [], open = true) {
@@ -100,13 +98,13 @@ describe('ImportDialog (LMAN-AC8, E6)', () => {
     expect(importMock).not.toHaveBeenCalled()
   })
 
-  it('lists the items by name and description in Commands, Skills and Connectors, plugin groups inside, none ticked, nothing saved', async () => {
+  it('lists the items by name and description in Commands and Skills, plugin groups inside, none ticked, nothing saved', async () => {
     scanMock.mockResolvedValue(FULL)
     renderDialog()
     const d = await dialog()
     await within(d).findByText('Read PDFs')
     // one group per plugin, then the items without a plugin under their type heading
-    for (const heading of ['Skills', 'Connectors']) expect(within(d).getByText(heading)).toBeInTheDocument()
+    expect(within(d).getByText('Skills')).toBeInTheDocument()
     expect(within(d).queryByText('Commands')).not.toBeInTheDocument()
     expect(within(d).getByText('Build a feature')).toBeInTheDocument()
     expect(within(d).getByLabelText('Search items')).toBeInTheDocument()
@@ -134,11 +132,27 @@ describe('ImportDialog (LMAN-AC8, E6)', () => {
   })
 
   it('shows a short note for skipped sources and a truncated scan', async () => {
-    scanMock.mockResolvedValue(scan([pdf], { skipped: [{ source: 'claude_json', reason: 'unreadable' }], truncated: true }))
+    scanMock.mockResolvedValue(scan([pdf], { skipped: [{ source: 'claude_settings', reason: 'unreadable' }], truncated: true }))
     renderDialog()
     const d = await dialog()
-    expect(await within(d).findByText(/Some sources couldn't be read \(~\/\.claude\.json\)/)).toBeInTheDocument()
+    expect(await within(d).findByText(/Some sources couldn't be read \(~\/\.claude\/settings\.json\)/)).toBeInTheDocument()
     expect(within(d).getByText(/Only the first 500 items are shown/)).toBeInTheDocument()
+  })
+})
+
+describe('LNOMCP', () => {
+  it('import lists no MCP section', async () => {
+    scanMock.mockResolvedValue(scan([feature, pdf]))
+    importMock.mockResolvedValue([])
+    renderDialog()
+    const d = await dialog()
+    await within(d).findByText('Read PDFs')
+    expect(within(d).queryByText(/connector|mcp|claude\.ai/i)).not.toBeInTheDocument()
+    await userEvent.click(tickBox('Skill pdf'))
+    await userEvent.click(within(d).getByRole('button', { name: 'Import' }))
+    await waitFor(() => expect(importMock).toHaveBeenCalled())
+    // a draft carries the schema's keys only: no transport
+    expect(Object.keys(importMock.mock.calls[0][0][0]).sort()).toEqual(['argument_hint', 'description', 'name', 'plugin', 'type'])
   })
 })
 
@@ -150,38 +164,38 @@ describe('ImportDialog import (LMAN-AC9, AC10, AC11, E3)', () => {
     const d = await dialog()
     await within(d).findByText('Read PDFs')
     await userEvent.click(tickBox('Skill pdf'))
-    await userEvent.click(tickBox('Connector github'))
+    await userEvent.click(tickBox('Skill github'))
     expect(within(d).getByText('2 selected')).toBeInTheDocument()
     await userEvent.click(within(d).getByRole('button', { name: 'Import' }))
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
     expect(importMock).toHaveBeenCalledTimes(1)
     expect(importMock).toHaveBeenCalledWith([
-      { type: 'skill', plugin: '', name: 'pdf', description: 'Read PDFs', argument_hint: '<file>', transport: null },
-      { type: 'mcp', plugin: '', name: 'github', description: null, argument_hint: null, transport: 'http' },
+      { type: 'skill', plugin: '', name: 'pdf', description: 'Read PDFs', argument_hint: '<file>' },
+      { type: 'skill', plugin: '', name: 'github', description: 'Git helper', argument_hint: null },
     ])
     expect(toastMock.success).toHaveBeenCalledWith('Imported 2 items')
   })
 
-  it('ONE tick per plugin selects its commands, skills and connectors; each can be unticked (AC10)', async () => {
-    const conn = item({ type: 'mcp', plugin: 'technical-team', name: 'tt-conn', transport: 'stdio' })
-    scanMock.mockResolvedValue(scan([feature, review, reviewSkill, conn, pdf]))
+  it('ONE tick per plugin selects its commands and skills; each can be unticked (AC10)', async () => {
+    const extra = item({ type: 'skill', plugin: 'technical-team', name: 'tt-extra' })
+    scanMock.mockResolvedValue(scan([feature, review, reviewSkill, extra, pdf]))
     importMock.mockResolvedValue([saved(feature, 'a')])
     renderDialog()
     const d = await dialog()
     await within(d).findByText('Read PDFs')
     const header = within(d).getByRole('checkbox', { name: 'technical-team' })
     await userEvent.click(header)
-    for (const name of ['Command feature', 'Command review', 'Skill review', 'Connector tt-conn']) expect(tickBox(name)).toBeChecked()
+    for (const name of ['Command feature', 'Command review', 'Skill review', 'Skill tt-extra']) expect(tickBox(name)).toBeChecked()
     expect(tickBox('Skill pdf')).not.toBeChecked()
     expect(within(d).getByText('4 selected')).toBeInTheDocument()
     await userEvent.click(tickBox('Skill review'))
     await userEvent.click(tickBox('Command review'))
-    await userEvent.click(tickBox('Connector tt-conn'))
+    await userEvent.click(tickBox('Skill tt-extra'))
     expect(header).toHaveAttribute('aria-checked', 'mixed')
     await userEvent.click(within(d).getByRole('button', { name: 'Import' }))
     await waitFor(() => expect(importMock).toHaveBeenCalled())
     expect(importMock).toHaveBeenCalledWith([
-      { type: 'command', plugin: 'technical-team', name: 'feature', description: 'Build a feature', argument_hint: null, transport: null },
+      { type: 'command', plugin: 'technical-team', name: 'feature', description: 'Build a feature', argument_hint: null },
     ])
   })
 
@@ -204,7 +218,7 @@ describe('ImportDialog import (LMAN-AC9, AC10, AC11, E3)', () => {
     await within(d).findByText('Read PDFs')
     expect(within(d).getByText('Already in your list')).toBeInTheDocument()
     expect(tickBox('Skill pdf')).toBeDisabled()
-    await userEvent.click(tickBox('Connector github'))
+    await userEvent.click(tickBox('Skill github'))
     await userEvent.click(within(d).getByRole('button', { name: 'Import' }))
     await waitFor(() => expect(importMock).toHaveBeenCalled())
     expect(importMock.mock.calls[0][0].map((d) => d.name)).toEqual(['github'])
@@ -220,7 +234,7 @@ describe('ImportDialog import (LMAN-AC9, AC10, AC11, E3)', () => {
     expect(tickBox('Skill pdf')).toBeDisabled()
     expect(within(d).getByTitle('Already in your list')).toBeInTheDocument()
     expect(within(d).getByText('0 selected')).toBeInTheDocument()
-    await userEvent.click(tickBox('Connector github'))
+    await userEvent.click(tickBox('Skill github'))
     expect(within(d).getByText('1 selected')).toBeInTheDocument()
     await userEvent.click(within(d).getByRole('button', { name: 'Import' }))
     await waitFor(() => expect(importMock).toHaveBeenCalled())
@@ -234,7 +248,7 @@ describe('ImportDialog import (LMAN-AC9, AC10, AC11, E3)', () => {
     const d = await dialog()
     await within(d).findByText('Read PDFs')
     await userEvent.click(tickBox('Skill pdf'))
-    await userEvent.click(tickBox('Connector github'))
+    await userEvent.click(tickBox('Skill github'))
     expect(within(d).getByText('2 selected')).toBeInTheDocument()
     rerender(true, [saved(pdf, 'p')])
     expect(within(d).getByText('1 selected')).toBeInTheDocument()
@@ -271,7 +285,7 @@ describe('ImportDialog import (LMAN-AC9, AC10, AC11, E3)', () => {
     const d = await dialog()
     await within(d).findByText('Read PDFs')
     await userEvent.click(tickBox('Skill pdf'))
-    await userEvent.click(tickBox('Connector github'))
+    await userEvent.click(tickBox('Skill github'))
     await userEvent.click(within(d).getByRole('button', { name: 'Import' }))
     await waitFor(() => expect(onClose).toHaveBeenCalled())
     expect(toastMock.success).toHaveBeenCalledWith('Imported 1 item')
@@ -296,14 +310,13 @@ describe('ImportDialog origins (LCOL-AC11-AC19, AC22)', () => {
   const local = (path: string, missing = false) => ({ scope: 'local' as const, path, missing })
   const proj = (path: string) => ({ scope: 'project' as const, path, missing: false })
   const user = { scope: 'user' as const, path: null, missing: false }
-  const ai = { scope: 'claude.ai' as const, path: null, missing: false }
-  const ctx = item({ type: 'mcp', name: 'context7', transport: 'stdio', origins: [user, proj('~/work/app')] })
-  const linear = item({ type: 'mcp', name: 'linear', origins: [ai] })
-  const gone = item({ type: 'mcp', name: 'ghost', transport: 'http', origins: [local('~/old/proj', true)] })
+  const ctx = item({ type: 'skill', name: 'context7', origins: [user, proj('~/work/app')] })
+  const linear = item({ type: 'skill', name: 'linear', origins: [proj('~/work/lin')] })
+  const gone = item({ type: 'skill', name: 'ghost', origins: [local('~/old/proj', true)] })
   const off = item({ type: 'command', plugin: 'acme', name: 'go', description: 'Go', origins: [local('~/work/app')], disabled: true })
   const offSkill = item({ type: 'skill', plugin: 'acme', name: 'plan', origins: [local('~/work/app')], disabled: true })
 
-  it('shows origin labels, a disabled mark and the claude.ai note, and imports without origin', async () => {
+  it('shows origin labels, and a disabled mark, and imports without origin', async () => {
     scanMock.mockResolvedValue(scan([ctx, linear, gone, off, offSkill]))
     importMock.mockResolvedValue([])
     renderDialog()
@@ -316,26 +329,23 @@ describe('ImportDialog origins (LCOL-AC11-AC19, AC22)', () => {
     expect(within(d).getByText('disabled')).toBeInTheDocument()
     expect(within(d).getAllByText('Local: app')).toHaveLength(1)
     expect(tickBox('Command go')).toBeEnabled()
-    // claude.ai: label, detail, note; nothing pre-ticked
-    expect(within(d).getByText('claude.ai')).toBeInTheDocument()
-    expect(within(d).getByText('claude.ai connector')).toBeInTheDocument()
-    expect(within(d).getByText('from your connection history; may no longer be connected')).toBeInTheDocument()
+    // nothing pre-ticked, and no claude.ai label or note
+    expect(within(d).queryByText(/claude\.ai/)).not.toBeInTheDocument()
     for (const box of within(d).getAllByRole('checkbox')) expect(box).not.toBeChecked()
     // search matches the origin label
-    await userEvent.type(within(d).getByLabelText('Search items'), 'claude.ai')
+    await userEvent.type(within(d).getByLabelText('Search items'), 'lin')
     expect(within(d).getByText('linear')).toBeInTheDocument()
     expect(within(d).queryByText('context7')).not.toBeInTheDocument()
     await userEvent.clear(within(d).getByLabelText('Search items'))
     // import: drafts carry neither origins nor disabled
-    await userEvent.click(tickBox('Connector linear'))
-    await userEvent.click(tickBox('Connector context7'))
+    await userEvent.click(tickBox('Skill linear'))
+    await userEvent.click(tickBox('Skill context7'))
     await userEvent.click(tickBox('acme'))
     await userEvent.click(within(d).getByRole('button', { name: 'Import' }))
     await waitFor(() => expect(importMock).toHaveBeenCalled())
     const drafts = importMock.mock.calls[0][0]
     expect(drafts).toHaveLength(4)
-    for (const draft of drafts) expect(Object.keys(draft).sort()).toEqual(['argument_hint', 'description', 'name', 'plugin', 'transport', 'type'])
-    expect(drafts.find((x) => x.name === 'linear')).toMatchObject({ transport: null })
+    for (const draft of drafts) expect(Object.keys(draft).sort()).toEqual(['argument_hint', 'description', 'name', 'plugin', 'type'])
   })
 })
 

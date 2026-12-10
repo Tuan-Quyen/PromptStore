@@ -1,5 +1,5 @@
 import type { Built } from '@shared/libraryFiles'
-import { LIBRARY_MAX_ITEMS, refKey, referenceText, type LibraryItemDraft, type PromptRef, type Transport } from '@shared/library'
+import { LIBRARY_MAX_ITEMS, refKey, referenceText, type LibraryItemDraft, type PromptRef } from '@shared/library'
 
 /** A `library_items` row as the browser reads it (RLS scopes it to the signed-in admin). */
 export type LibraryRow = {
@@ -11,7 +11,6 @@ export type LibraryRow = {
   description: string | null
   /** Optional only so fixtures that predate the column still type; the table always returns it (null = none). */
   argument_hint?: string | null
-  transport: Transport | null
 }
 
 // --- Reference status (LMAN-AC22) -----------------------------------------------------------------
@@ -41,13 +40,11 @@ export function copiedMessage(missing: number): string {
   return missing === 1 ? 'Copied. 1 referenced item is missing' : `Copied. ${missing} referenced items are missing`
 }
 
-// --- List view: three flat sections, search -------------------------------------------------------
+// --- List view: two flat sections, search -------------------------------------------------------
 
 export type LibraryView = {
   commands: LibraryRow[]
   skills: LibraryRow[]
-  /** MCP servers. */
-  connectors: LibraryRow[]
   /** Rows whose name or description matched (all rows for an empty query). */
   matches: number
 }
@@ -61,7 +58,7 @@ function matcher(query: string): (row: LibraryRow) => boolean {
   return (row) => row.name.toLowerCase().includes(q) || (row.description ?? '').toLowerCase().includes(q)
 }
 
-export type TypeFilter = 'all' | 'command' | 'skill' | 'mcp'
+export type TypeFilter = 'all' | 'command' | 'skill'
 
 export type LibraryFilters = {
   /** One type's section only; default 'all'. */
@@ -71,7 +68,7 @@ export type LibraryFilters = {
 }
 
 /**
- * Commands, Skills, Connectors for the list pane, each sorted by name. Search is case-insensitive on name +
+ * Commands and Skills for the list pane, each sorted by name. Search is case-insensitive on name +
  * description; `filters` narrow it further (type AND plugin, LMAN-AC47/48). The plugin is a field of a row, not a
  * section; a row of any other type (a legacy `plugin` row) is in none.
  */
@@ -80,8 +77,8 @@ export function buildLibraryView(rows: readonly LibraryRow[], query = '', filter
   const { type = 'all', plugins = [] } = filters
   const kept = rows.filter((row) => matches(row) && (plugins.length === 0 || plugins.includes(row.plugin)))
   const of = (t: LibraryRow['type']) => (type === 'all' || type === t ? kept.filter((row) => row.type === t).sort(byName) : [])
-  const view = { commands: of('command'), skills: of('skill'), connectors: of('mcp') }
-  return { ...view, matches: view.commands.length + view.skills.length + view.connectors.length }
+  const view = { commands: of('command'), skills: of('skill') }
+  return { ...view, matches: view.commands.length + view.skills.length }
 }
 
 /** Every distinct non-empty plugin with its row count, sorted. Counts cover the whole Library, not the search or filters, so chips do not jump while filtering. */
@@ -119,8 +116,7 @@ export type Classified =
 
 /**
  * Each candidate against the loaded rows; identity = `refKey` (type + plugin + name). Update = a non-empty new
- * description or argument_hint that differs, or another transport. A null or empty incoming description, argument_hint
- * or transport never overwrites a stored one. A repeated `refKey` keeps the first and shows the rest as Invalid. Order kept.
+ * description or argument_hint that differs, A null or empty incoming description or argument_hint never overwrites a stored one. A repeated `refKey` keeps the first and shows the rest as Invalid. Order kept.
  */
 export function classify(candidates: readonly Built[], rows: readonly LibraryRow[]): Classified[] {
   const byKey = new Map(rows.map((row) => [refKey(row), row]))
@@ -146,12 +142,11 @@ export function classify(candidates: readonly Built[], rows: readonly LibraryRow
     const descriptionChanged = incoming !== null && incoming !== existing.description
     const incomingHint = c.item.argument_hint || null
     const hintChanged = incomingHint !== null && incomingHint !== (existing.argument_hint ?? null)
-    const transport = c.item.transport ?? existing.transport
-    if (!descriptionChanged && !hintChanged && transport === existing.transport) {
+    if (!descriptionChanged && !hintChanged) {
       out.push({ status: 'unchanged', item: c.item, note: c.note })
       continue
     }
-    const item = { ...c.item, description: incoming ?? existing.description, argument_hint: incomingHint ?? existing.argument_hint ?? null, transport }
+    const item = { ...c.item, description: incoming ?? existing.description, argument_hint: incomingHint ?? existing.argument_hint ?? null }
     out.push({ status: 'update', id: existing.id, item, note: c.note })
   }
   return out

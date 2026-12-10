@@ -109,7 +109,7 @@ describe('Library items the prompt uses (GLIB)', () => {
   it('recomputes from the edited text', async () => {
     const user = userEvent.setup()
     renderWithApp(<ResultView {...props({ result: makeResult('Run /technical-team:feature'), libraryItems: [FEATURE, GITHUB] })} />)
-    await user.type(editor(), '{Enter}Use the "github" MCP server.')
+    await user.type(editor(), '{Enter}Use the "github" skill.')
     expect(within(panel()).getAllByRole('listitem')).toHaveLength(2)
     await user.clear(editor())
     await user.type(editor(), 'nothing here')

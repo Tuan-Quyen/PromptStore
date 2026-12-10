@@ -8,7 +8,6 @@ import {
   LIBRARY_MAX_ITEMS,
   LIBRARY_MAX_ORIGINS,
   LIBRARY_MAX_PATH,
-  LIBRARY_MAX_PROJECTS,
   LIBRARY_MAX_SKIPPED,
   LIBRARY_NAME,
   refKey,
@@ -19,19 +18,18 @@ import {
   type SkipReason,
   type SkippedEntry,
 } from '@shared/library'
-import { commandItem, mcpItems, skillItem, type Built } from '@shared/libraryFiles'
+import { commandItem, skillItem, type Built } from '@shared/libraryFiles'
 
 /**
- * Read-only scanner of the local Claude Code install, every scope the CLI shows (ADR-0006, ADR-0015, ADR-0018):
- * user (`~/.claude/skills`, `mcpServers` of `~/.claude.json`), local (`projects[*].mcpServers`), project
- * (`<project>/.mcp.json`), plugins installed at any scope (commands, skills, `.mcp.json`, `plugin.json`
- * `mcpServers`) and the claude.ai connector names in `claudeAiMcpEverConnected`. It uses only lstat, stat,
- * realpath, readdir and readFile, never follows a link, and builds every item field by field, so a url, command,
- * args, env, headers or file body cannot reach the result (AC14, LCOL-AC20). One row per identity carries every
- * origin; it does not know what is enabled beyond `disabled`: the user ticks what to import.
+ * Read-only scanner of the local Claude Code install (ADR-0006, ADR-0015, ADR-0019): user skills
+ * (`~/.claude/skills`) and the commands and skills of plugins installed at any scope (user, local, project). It
+ * reads no MCP source: not `~/.claude.json`, `.mcp.json` or `plugin.json`. It uses only lstat, stat, realpath,
+ * readdir and readFile, never follows a link, and builds every item field by field, so a file body cannot reach
+ * the result (AC14, LCOL-AC20). One row per identity carries every origin; it does not know what is enabled
+ * beyond `disabled`: the user ticks what to import.
  */
 export type ScanOptions = {
-  /** Folder that holds `.claude/` and `.claude.json` (os.homedir() in production). */
+  /** Folder that holds `.claude/` (os.homedir() in production). */
   claudeHome: string
 }
 
@@ -47,7 +45,7 @@ type Obj = Record<string, unknown>
 type Found = { draft: LibraryItemDraft; origins: ScanOrigin[]; source: Source }
 
 type Ctx = {
-  /** Folder that holds `.claude/` and `.claude.json`; shown as `~` in origin paths. */
+  /** Folder that holds `.claude/`; shown as `~` in origin paths. */
   home: string
   /** Plugin names that `enabledPlugins` switches off. */
   disabled: Set<string>
@@ -156,8 +154,7 @@ function add(ctx: Ctx, source: Source, built: Built, origins: ScanOrigin[]): voi
 }
 
 const USER: ScanOrigin = { scope: 'user', path: null, missing: false }
-const CLAUDE_AI: ScanOrigin = { scope: 'claude.ai', path: null, missing: false }
-const RANK: Record<ScanOrigin['scope'], number> = { user: 0, local: 1, project: 2, 'claude.ai': 3 }
+const RANK: Record<ScanOrigin['scope'], number> = { user: 0, local: 1, project: 2 }
 
 const originCmp = (a: ScanOrigin, b: ScanOrigin) =>
   RANK[a.scope] - RANK[b.scope] || cmp(a.path ?? '', b.path ?? '') || Number(a.missing) - Number(b.missing)
@@ -194,44 +191,7 @@ async function folderOrigin(ctx: Ctx, scope: 'local' | 'project', folder: string
   return { scope, path: shown(ctx.home, folder), missing }
 }
 
-/** Server files named by a `plugin.json` `mcpServers` string or array: relative, inside the plugin. */
-const MAX_PLUGIN_MCP_FILES = 10
-
-/** `mcpServers` of `<plugin>/.claude-plugin/plugin.json`: an object, a relative file path, or a list of paths. */
-async function loadPluginJson(ctx: Ctx, plugin: string, dir: string, origins: ScanOrigin[]): Promise<void> {
-  const source: Source = 'plugin_json'
-  const r = await readText(ctx, path.join(dir, '.claude-plugin', 'plugin.json'), dir, LIBRARY_MAX_FILE_BYTES)
-  if (!r.ok) return skipFail(ctx, source, r.reason, true)
-  const json = parseJson(r.text)
-  if (!isObj(json)) return skip(ctx, source, 'invalid')
-  const m = json['mcpServers']
-  if (m === undefined) return
-  if (isObj(m)) {
-    for (const b of mcpItems({ mcpServers: m }, plugin) ?? []) add(ctx, source, b, origins)
-    return
-  }
-  const refs = typeof m === 'string' ? [m] : Array.isArray(m) ? (m as unknown[]) : null
-  if (refs === null) return skip(ctx, source, 'invalid')
-  if (refs.length > MAX_PLUGIN_MCP_FILES) ctx.truncated = true
-  for (const ref of refs.slice(0, MAX_PLUGIN_MCP_FILES)) {
-    if (ctx.stop) return
-    const rel = typeof ref === 'string' ? path.normalize(ref) : ''
-    if (rel === '' || rel === '.' || path.isAbsolute(rel) || rel === '..' || rel.startsWith(`..${path.sep}`)) {
-      skip(ctx, source, 'invalid')
-      continue
-    }
-    const file = await readText(ctx, path.join(dir, rel), dir, LIBRARY_MAX_FILE_BYTES)
-    if (!file.ok) {
-      skipFail(ctx, source, file.reason)
-      continue
-    }
-    const items = mcpItems(parseJson(file.text), plugin)
-    if (items === null) skip(ctx, source, 'invalid')
-    else for (const b of items) add(ctx, source, b, origins)
-  }
-}
-
-/** Commands, skills and servers of one plugin folder (`dir` is its real path). */
+/** Commands and skills of one plugin folder (`dir` is its real path). */
 async function loadPluginChildren(ctx: Ctx, plugin: string, dir: string, origins: ScanOrigin[]): Promise<void> {
   const source: Source = 'installed_plugins'
 
@@ -267,16 +227,6 @@ async function loadPluginChildren(ctx: Ctx, plugin: string, dir: string, origins
       }
     }
   }
-
-  const mcp = await readText(ctx, path.join(dir, '.mcp.json'), dir, LIBRARY_MAX_FILE_BYTES)
-  if (!mcp.ok) skipFail(ctx, source, mcp.reason, true)
-  else {
-    const json = parseJson(mcp.text)
-    if (!isObj(json)) skip(ctx, source, 'invalid')
-    else for (const b of mcpItems(json, plugin) ?? []) add(ctx, source, b, origins)
-  }
-
-  await loadPluginJson(ctx, plugin, dir, origins)
 }
 
 type Entry = { raw: Obj; scope: 'user' | 'local' | 'project'; projectPath: string | null }
@@ -406,124 +356,7 @@ async function loadSkills(ctx: Ctx, claudeDir: string): Promise<void> {
   }
 }
 
-/** `~/.claude.json` read once. Only `mcpServers`, `projects` and `claudeAiMcpEverConnected` are used (E6). */
-async function readClaudeJson(ctx: Ctx, claudeJson: string): Promise<Obj | null> {
-  const source: Source = 'claude_json'
-  const r = await readText(ctx, claudeJson, null, LIBRARY_MAX_CONFIG_BYTES)
-  if (!r.ok) {
-    skipFail(ctx, source, r.reason, true)
-    return null
-  }
-  const json = parseJson(r.text)
-  if (!isObj(json)) {
-    skip(ctx, source, 'invalid')
-    return null
-  }
-  return json
-}
-
-/** User scope: the top-level `mcpServers`, name and transport only. */
-function loadUserMcp(ctx: Ctx, json: Obj): void {
-  if (isObj(json['mcpServers'])) {
-    for (const b of mcpItems({ mcpServers: json['mcpServers'] }, '') ?? []) add(ctx, 'claude_json', b, [USER])
-  }
-}
-
-/** Most project folders looked at (one lstat each); only folders that carry servers count against LIBRARY_MAX_PROJECTS. */
-const MAX_PROJECT_FOLDERS = 1000
-
-/** The real path of a project folder, a link to a folder resolved once; or why it cannot be read. */
-async function projectRoot(dir: string): Promise<{ real: string } | SkipReason> {
-  try {
-    const real = await realpath(dir)
-    return (await stat(real)).isDirectory() ? { real } : 'unreadable'
-  } catch (e) {
-    return failFrom(e)
-  }
-}
-
-/**
- * Local scope (`projects[path].mcpServers`) and project scope (`<path>/.mcp.json`). A folder is looked at with one
- * realpath (a linked folder is resolved once) and one `.mcp.json` read that must be a regular file inside it; at
- * most LIBRARY_MAX_PROJECTS folders that carry servers are used, in sorted order, and MAX_PROJECT_FOLDERS looked at.
- * Both caps set `truncated` (the schema has one flag for every cut). A read failure is skipped once per reason.
- */
-async function loadProjects(ctx: Ctx, json: Obj): Promise<void> {
-  const source: Source = 'projects'
-  const projects = json['projects']
-  if (!isObj(projects)) return
-  let used = 0
-  let looked = 0
-  const failed = new Set<SkipReason>()
-  const skipOnce = (reason: SkipReason) => {
-    if (!failed.has(reason)) {
-      failed.add(reason)
-      skip(ctx, source, reason)
-    }
-  }
-  for (const key of Object.keys(projects).sort(cmp)) {
-    if (ctx.stop) return
-    if (!usablePath(key)) {
-      skip(ctx, source, 'invalid')
-      continue
-    }
-    if (looked >= MAX_PROJECT_FOLDERS) {
-      ctx.truncated = true
-      return
-    }
-    looked++
-    const entry = projects[key]
-    const servers = isObj(entry) ? entry['mcpServers'] : undefined
-    const local = isObj(servers) ? (mcpItems({ mcpServers: servers }, '') ?? []) : []
-    let project: Built[] = []
-    const dir = await projectRoot(key)
-    if (typeof dir === 'string') {
-      // Gone or not a folder: nothing to read; a folder we may not read is reported once.
-      if (dir !== 'not_found') skipOnce(dir)
-    } else {
-      const r = await readText(ctx, path.join(dir.real, '.mcp.json'), dir.real, LIBRARY_MAX_FILE_BYTES)
-      if (!r.ok) {
-        if (r.reason !== 'budget' && r.reason !== 'not_found') skipOnce(r.reason)
-      } else {
-        const items = mcpItems(parseJson(r.text), '')
-        if (items === null) skip(ctx, source, 'invalid')
-        else project = items
-      }
-    }
-    if (local.length + project.length === 0) continue
-    if (used >= LIBRARY_MAX_PROJECTS) {
-      ctx.truncated = true
-      return
-    }
-    used++
-    if (local.length > 0) {
-      const origin = await folderOrigin(ctx, 'local', key)
-      for (const b of local) add(ctx, source, b, [origin])
-    }
-    if (project.length > 0) {
-      const origin = await folderOrigin(ctx, 'project', key)
-      for (const b of project) add(ctx, source, b, [origin])
-    }
-  }
-}
-
-/** claude.ai connectors: only the names in `claudeAiMcpEverConnected` (history, not a live list). */
-function loadClaudeAi(ctx: Ctx, json: Obj): void {
-  const source: Source = 'claude_json'
-  const list = json['claudeAiMcpEverConnected']
-  if (list === undefined) return
-  if (!Array.isArray(list)) return skip(ctx, source, 'invalid')
-  for (const raw of list as unknown[]) {
-    const name = typeof raw === 'string' ? raw.replace(/^claude\.ai\s+/i, '').trim().replace(/\s+/g, '-') : ''
-    if (!validName(name)) {
-      skip(ctx, source, 'invalid')
-      continue
-    }
-    add(ctx, source, { ok: true, item: { type: 'mcp', plugin: '', name, description: null, transport: null }, note: null }, [CLAUDE_AI])
-  }
-}
-
-/** One row per identity: fields from the first origin (User, Local, Project, claude.ai), every origin kept. */
+/** One row per identity: fields from the first origin (User, Local, Project), every origin kept. */
 function merge(ctx: Ctx): { rows: ScannedItem[]; cut: boolean } {
   type Row = { draft: LibraryItemDraft; origins: ScanOrigin[]; source: Source; best: number }
   const rows = new Map<string, Row>()
@@ -547,8 +380,6 @@ function merge(ctx: Ctx): { rows: ScannedItem[]; cut: boolean } {
         return !seen.has(k) && seen.add(k)
       })
       .sort(originCmp)
-    // A claude.ai row has no transport; a configured server of that name keeps its own fields and origins.
-    if (row.draft.transport !== null) origins = origins.filter((o) => o.scope !== 'claude.ai')
     if (origins.length > LIBRARY_MAX_ORIGINS) {
       origins = origins.slice(0, LIBRARY_MAX_ORIGINS)
       cut = true
@@ -578,15 +409,9 @@ export async function scanLibrary(opts: ScanOptions): Promise<ScanOutcome> {
     skipped: [],
     found: [],
   }
-  const claudeJson = await readClaudeJson(ctx, path.join(opts.claudeHome, '.claude.json'))
   const off = await loadSettings(ctx, path.join(claudeDir, 'settings.json'))
   await loadInstalled(ctx, claudeDir, off)
   await loadSkills(ctx, claudeDir)
-  if (claudeJson !== null) {
-    loadUserMcp(ctx, claudeJson)
-    await loadProjects(ctx, claudeJson)
-    loadClaudeAi(ctx, claudeJson)
-  }
 
   const { rows, cut } = merge(ctx)
   const truncated = ctx.truncated || cut || rows.length > LIBRARY_MAX_ITEMS

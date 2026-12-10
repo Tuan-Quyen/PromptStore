@@ -27,12 +27,10 @@ type Failure = { message: string; retry: boolean }
 const TYPES: { value: SourceType; label: string }[] = [
   { value: 'plugin', label: 'Plugin' },
   { value: 'skill', label: 'Skill' },
-  { value: 'mcp', label: 'MCP' },
 ]
 const DROP_HINT: Record<SourceType, string> = {
   plugin: 'Drop a plugin folder here',
   skill: 'Drop skill .md files or a folder here',
-  mcp: 'Drop an .mcp.json file here',
 }
 const STATUS_LABEL = { new: 'New', update: 'Update', unchanged: 'Unchanged' } as const
 const READ_ERROR = "Couldn't read the files. Try again."
@@ -174,7 +172,7 @@ function AddBody({ rows, onClose }: Omit<Props, 'open'>) {
       type: c.item.type,
       plugin: c.item.plugin,
       name: c.item.name,
-      detail: c.item.description ?? (c.item.type === 'mcp' ? c.item.transport : null),
+      detail: c.item.description,
       status: STATUS_LABEL[c.status],
       disabled: c.status === 'unchanged',
       present: c.status === 'unchanged',
@@ -195,7 +193,7 @@ function AddBody({ rows, onClose }: Omit<Props, 'open'>) {
   }
 
   const locked = busy || pending
-  const filesPicker = type === 'skill' || type === 'mcp'
+  const filesPicker = type === 'skill'
   const folderPicker = type === 'skill' || type === 'plugin'
 
   return (
@@ -243,7 +241,7 @@ function AddBody({ rows, onClose }: Omit<Props, 'open'>) {
             )}
           </div>
           {filesPicker && (
-            <input ref={files} type="file" multiple={type === 'skill'} accept={type === 'mcp' ? '.json' : '.md'} aria-label="Choose files" tabIndex={-1} className="sr-only" onChange={onPick} />
+            <input ref={files} type="file" multiple={type === 'skill'} accept=".md" aria-label="Choose files" tabIndex={-1} className="sr-only" onChange={onPick} />
           )}
           {folderPicker && <input ref={folder} type="file" multiple aria-label="Choose folder" tabIndex={-1} className="sr-only" onChange={onPick} {...FOLDER_ATTRS} />}
         </div>

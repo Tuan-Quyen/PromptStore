@@ -15,22 +15,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed (Library redefinition)
 
-- **The Library is your own list, not a mirror of `~/.claude`.** Rows live in Supabase `library_items`; there is no Sync, no "Not found on last sync", no automatic delete and no "Last synced" text. **Add item** is one dialog (no form, no Edit): choose Plugin | Skill | MCP, then drop or pick files or a folder; name and description are read from frontmatter. Skill = `.md`; MCP = `.mcp.json` (names and transport only, never env/args/url/headers, nothing is run); Plugin = a folder or a public GitHub repo URL (every plugin in the repo is listed, 2+ start unticked; only the child commands, skills and connectors are stored). A preview marks each row New / Update / Unchanged / Not added; dropping again updates the description on the same row (same id, so prompt refs keep working). Limits: 100 KB per file, 500 entries, depth 3; GitHub: unauthenticated, public repos only, 60 API requests/hour (2 per fetch, raw files not counted), 50 plugins / 300 files. Works on the hosted and the local build. Delete stays by row or multi-select. At most 500 items, checked in the browser. A plugin is only a field of an item: there are no plugin rows.
-- **Import from Claude** (local build only; the hosted build has no such button): reads your Claude setup through the bridge (`GET /api/library/scan`, see Added (Library import and collapse)), you tick items and the app copies them once. Items already in the list are skipped, never updated; an import that does not fit under 500 is refused whole. Only names, descriptions and transport come through, never env, args, url or headers.
+- **The Library is your own list, not a mirror of `~/.claude`.** Rows live in Supabase `library_items`; there is no Sync, no "Not found on last sync", no automatic delete and no "Last synced" text. **Add item** is one dialog (no form, no Edit): choose Plugin | Skill, then drop or pick files or a folder; name and description are read from frontmatter. Skill = `.md`; Plugin = a folder or a public GitHub repo URL (every plugin in the repo is listed, 2+ start unticked; only the child commands and skills are stored). A preview marks each row New / Update / Unchanged / Not added; dropping again updates the description on the same row (same id, so prompt refs keep working). Limits: 100 KB per file, 500 entries, depth 3; GitHub: unauthenticated, public repos only, 60 API requests/hour (2 per fetch, raw files not counted), 50 plugins / 300 files. Works on the hosted and the local build. Delete stays by row or multi-select. At most 500 items, checked in the browser. A plugin is only a field of an item: there are no plugin rows.
+- **Import from Claude** (local build only; the hosted build has no such button): reads your Claude setup through the bridge (`GET /api/library/scan`, see Added (Library import and collapse)), you tick items and the app copies them once. Items already in the list are skipped, never updated; an import that does not fit under 500 is refused whole. Only names and descriptions come through.
 - Prompt references resolve by type + plugin + name and show as missing when no item matches; a prompt is never rewritten.
 - Hosted build: everything works except Import. Its CSP `connect-src` now also allows `https://api.github.com` and `https://raw.githubusercontent.com` (for Add item from GitHub); it takes effect on the next Vercel deploy.
 
 ### Added (Library list)
 
-- Library list: type filter All / Commands / Skills / MCP, multi-select plugin chips with counts, and a plugin tag on each row.
+- Library list: type filter All / Commands / Skills, multi-select plugin chips with counts, and a plugin tag on each row.
 - Import and Add item dialogs: green marks your own ticks; an icon marks items already in your list.
 
 ### Added (Library import and collapse)
 
-- Library list and the Import / Add item dialogs: section headers (Commands, Skills, Connectors) and plugin-group headers fold and unfold with a chevron. The state is not remembered across reloads or dialog opens. Folding changes no tick and no selection; hidden rows still count for select-all, Delete and Import.
-- **Import from Claude** now lists MCP servers from every scope, not only user scope: user (`mcpServers` of `~/.claude.json`), local (`projects[*].mcpServers` of `~/.claude.json`), the project `.mcp.json` of each known project folder (symlinked roots resolved), plugins installed at any scope (including `mcpServers` inside `plugin.json`), and claude.ai connector names from the connection history in `~/.claude.json` (may include removed ones; saved with no transport).
-- Each row shows its origin: "User", "Local: <folder>", "Project: <folder>", "claude.ai". A long origin list shows as "+N more", the tooltip has the full list. Disabled plugins are marked "disabled" and can still be imported. Origins are shown in the dialog only, never stored.
-- Still only names and transport are read, never env, args, url or headers. Caps: 100 projects with servers, 1000 folders looked at.
+- Library list and the Import / Add item dialogs: section headers (Commands, Skills) and plugin-group headers fold and unfold with a chevron. The state is not remembered across reloads or dialog opens. Folding changes no tick and no selection; hidden rows still count for select-all, Delete and Import.
+- **Import from Claude** now lists plugins installed at any scope (user, local, project; commands and skills) beside `~/.claude/skills`, not only user scope. No MCP source is read (see Removed (Library MCP)).
+- Each row shows its origin: "User", "Local: <folder>", "Project: <folder>". A long origin list shows as "+N more", the tooltip has the full list. Disabled plugins are marked "disabled" and can still be imported. Origins are shown in the dialog only, never stored.
+
+### Removed (Library MCP)
+
+- **The Library has no MCP item type** (ADR-0019, supersedes ADR-0018). No MCP in Add item, Import from Claude, the list, the type filter, the picker or the Generator catalog. Import no longer reads `~/.claude.json`, `.mcp.json`, `plugin.json` or claude.ai connectors, so it needs no MCP descriptions; Claude Code already knows its connected MCP servers, so a pasted prompt can use them. The Generator sends only commands and skills.
+- Stored refs keep a legacy `mcp` value: old prompts and sessions still open, and their MCP chips show "missing" (the prompt text is not rewritten). Nothing creates a new `mcp` ref.
+- Old `mcp` rows in `library_items` are hidden by the list and do not count toward the 500 cap. Deleting them is an optional manual SQL step: `docs/runbook.md` / `.team/docs/runbooks/prompt-store.md` section 1d. No migration: the `library_items.type` check and `library_refs_valid` still accept `mcp`.
+- Browser and bridge must be the same build: after updating, restart `npm run dev`, or Import shows "Bridge unreachable".
 
 ### Removed (Library redefinition)
 
@@ -47,7 +53,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed (Generate with Claude)
 
-- **No manual Library pick** (the 10-item picker is gone). Every analyze, generate and refine turn sends your whole Library (at most 500 command, skill and MCP items); Claude uses only the items that fit the idea, or none. The result lists only the items the prompt uses. Sessions created before this change are sent the whole Library too. No migration: `generator_sessions.library_items` stays (old sessions keep up to 10, new ones store `[]`).
+- **No manual Library pick** (the 10-item picker is gone). Every analyze, generate and refine turn sends your whole Library (at most 500 command and skill items); Claude uses only the items that fit the idea, or none. The result lists only the items the prompt uses. Sessions created before this change are sent the whole Library too. No migration: `generator_sessions.library_items` stays (old sessions keep up to 10, new ones store `[]`).
 - **Category suggestion**: generate and refine turns send your category names; Claude suggests one (never a new one). **Save to store** preselects it; you can change it, and a name that is not one of your categories falls back to Other.
 - **Save to store saves a prompt with `{{variables}}` as a template** by default; the **Use as template** switch turns it off. A prompt without variables is saved as before. Prompts already in the store are not touched.
 - **Fixed: 502 "Not logged in"** on macOS. The bridge's Claude child env now keeps `USER` and `LOGNAME` (the CLI needs them to find its Keychain login). Restart `npm run dev` after updating.
@@ -86,7 +92,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- Library page (`/library`, under Tools): your own list of Commands, Skills and MCP servers, kept in the new `library_items` table; see "Changed (Library redefinition)" above.
+- Library page (`/library`, under Tools): your own list of Commands and Skills, kept in the new `library_items` table; see "Changed (Library redefinition)" above.
 - Prompt references: **Insert from Library** puts the reference text at the caret and adds a ref chip (stored in `prompts.refs`); prompt cards and Copy show how many referenced items are missing.
 - Generator composes prompts from your Library: Claude uses only items that fit, the result lists the items used, and saving stores those refs (see "Changed (Generate with Claude)"). Output is prompt-only.
 - Quick use from the prompt list: a template with variables offers **Fill and copy** (from the card's detail dialog), which opens a dialog with one field per variable and a live preview, then copies the filled text. Clicking a card no longer copies (see UI settings below).

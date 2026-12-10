@@ -26,13 +26,12 @@ const row = (over: Partial<LibraryRow> & Pick<LibraryRow, 'type' | 'name'>): Lib
   id: `id-${n++}`,
   plugin: '',
   description: null,
-  transport: null,
   ...over,
 })
 const tt = { plugin: 'technical-team' }
 const library = (): LibraryRow[] => [
   row({ type: 'command', name: 'feature', ...tt, description: 'Run the feature pipeline' }),
-  row({ type: 'mcp', name: 'github', description: 'GitHub server' }),
+  row({ type: 'skill', name: 'github', description: 'GitHub server' }),
 ]
 
 function renderIdea() {

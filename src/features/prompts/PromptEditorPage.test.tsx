@@ -611,13 +611,13 @@ describe('Library references (LIB-AC13-AC18, AC32, E9, E10, E13)', () => {
   const TT = { plugin: 'technical-team' }
   const feature = { type: 'command', plugin: 'technical-team', name: 'feature' } as const
   const review = { type: 'skill', plugin: 'technical-team', name: 'review' } as const
-  const github = { type: 'mcp', plugin: '', name: 'github' } as const
+  const github = { type: 'skill', plugin: '', name: 'github' } as const
 
   function seedLibrary() {
     db.addLibrary({ type: 'command', name: 'feature', description: 'Run a feature', ...TT })
     db.addLibrary({ type: 'skill', name: 'review', description: 'Review code', ...TT })
     db.addLibrary({ type: 'skill', name: 'sql-review', description: 'Review SQL' })
-    db.addLibrary({ type: 'mcp', name: 'github', description: 'GitHub server' })
+    db.addLibrary({ type: 'skill', name: 'github', description: 'GitHub server' })
   }
 
   /** Opens the picker, searches and presses Enter on the first match. */
@@ -671,7 +671,7 @@ describe('Library references (LIB-AC13-AC18, AC32, E9, E10, E13)', () => {
   it.each([
     ['review code', 'Use the "review" skill from the "technical-team" plugin.', review],
     ['sql-review', 'Use the "sql-review" skill.', { type: 'skill', plugin: '', name: 'sql-review' }],
-    ['github', 'Use the "github" MCP server.', github],
+    ['github', 'Use the "github" skill.', github],
   ])('"%s" inserts the sentence form at the end when Content was never focused (AC14, AC15)', async (query, text, ref) => {
     const user = userEvent.setup()
     addPrompt({ content: 'Start ' })
@@ -692,11 +692,11 @@ describe('Library references (LIB-AC13-AC18, AC32, E9, E10, E13)', () => {
     await insert(user, 'feature')
     await waitFor(() => expect(area()).toHaveValue('Plan: /technical-team:feature'))
     await insert(user, 'github')
-    await waitFor(() => expect(area()).toHaveValue('Plan: /technical-team:featureUse the "github" MCP server.'))
+    await waitFor(() => expect(area()).toHaveValue('Plan: /technical-team:featureUse the "github" skill.'))
     await user.click(save())
     await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith('Prompt created'))
     expect(db.sent[0].payload.refs).toEqual([feature, github])
-    expect(db.rows[0].content).toBe('Plan: /technical-team:featureUse the "github" MCP server.')
+    expect(db.rows[0].content).toBe('Plan: /technical-team:featureUse the "github" skill.')
     expect(db.rows[0].refs).toEqual([feature, github])
   })
 
@@ -716,7 +716,7 @@ describe('Library references (LIB-AC13-AC18, AC32, E9, E10, E13)', () => {
     renderEditor([`/prompts/${ID}`])
     await editHeading()
     await insert(user, 'github')
-    await waitFor(() => expect(area()).toHaveValue('Use the "github" MCP server.'))
+    await waitFor(() => expect(area()).toHaveValue('Use the "github" skill.'))
     await insert(user, 'github')
     await waitFor(() => expect(area().value.match(/github/g)).toHaveLength(2))
     expect(chips()).toHaveLength(1)

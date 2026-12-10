@@ -58,7 +58,6 @@ describe('GET /api/library/scan result (LIB-AC8)', () => {
           name: 'review',
           description: 'Review',
           argument_hint: null,
-          transport: null,
           origins: [{ scope: 'user', path: null, missing: false }],
           disabled: false,
         },
@@ -99,7 +98,7 @@ describe('GET /api/library/scan result (LIB-AC8)', () => {
 describe('GET /api/library/scan end to end on a temp home', () => {
   const get = setupFixture()
 
-  it('returns metadata only, never url, command, args, env or headers (AC3, E16)', async () => {
+  it('returns metadata only and no mcp item, never url, command, args, env or headers (AC3, E16)', async () => {
     const f = get()
     await f.write(f.home + '/.claude.json', {
       mcpServers: {
@@ -118,7 +117,7 @@ describe('GET /api/library/scan end to end on a temp home', () => {
     expect(res.status).toBe(200)
     const text = await res.text()
     const body = ScanResponse.parse(JSON.parse(text))
-    expect(body.items.map((i) => `${i.type}:${i.name}`).sort()).toEqual(['mcp:local', 'mcp:remote', 'skill:review'])
+    expect(body.items.map((i) => `${i.type}:${i.name}`).sort()).toEqual(['skill:review'])
     for (const secret of ['abc', 't9', 'v7', 'mcp.example.com', 'node', 'Bearer', 'SECRET']) expect(text).not.toContain(secret)
   })
 

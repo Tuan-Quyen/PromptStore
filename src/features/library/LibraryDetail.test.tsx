@@ -4,14 +4,14 @@ import { describe, expect, it, vi } from 'vitest'
 import { LibraryDetail } from './LibraryDetail'
 import type { LibraryRow } from './model'
 
-const base = { plugin: '', description: null, transport: null }
+const base = { plugin: '', description: null }
 const row = (over: Partial<LibraryRow> & Pick<LibraryRow, 'id' | 'type' | 'name'>): LibraryRow => ({ ...base, ...over })
 
 const rows: LibraryRow[] = [
   row({ id: 'c', type: 'command', name: 'feature', plugin: 'technical-team', description: 'Run <b>a</b> feature' }),
   row({ id: 'k', type: 'skill', name: 'review', plugin: 'technical-team' }),
   row({ id: 's', type: 'skill', name: 'sql-review', description: 'Review SQL' }),
-  row({ id: 'm', type: 'mcp', name: 'github', transport: 'http', description: 'GitHub' }),
+  row({ id: 'm', type: 'skill', name: 'github', description: 'GitHub' }),
 ]
 
 function renderDetail(selectedId: string | null, over: Partial<React.ComponentProps<typeof LibraryDetail>> = {}) {
@@ -59,12 +59,11 @@ describe('LibraryDetail (LMAN-AC24)', () => {
     expect(screen.getByText('No description')).toBeInTheDocument()
   })
 
-  it('a connector shows transport, its reference and the no-secrets note', () => {
+  it('a plugin-less skill shows its type and reference', () => {
     renderDetail('m')
     const detail = screen.getByRole('article')
-    expect(within(detail).getByText('http')).toBeInTheDocument()
-    expect(within(detail).getByText('Use the "github" MCP server.')).toBeInTheDocument()
-    expect(within(detail).getByText('Prompts use the name only. URLs, commands and secrets are never stored.')).toBeInTheDocument()
+    expect(within(detail).getByText('Skill')).toBeInTheDocument()
+    expect(within(detail).getByText('Use the "github" skill.')).toBeInTheDocument()
   })
 
   it('has no Not found alert and no Delete button', () => {

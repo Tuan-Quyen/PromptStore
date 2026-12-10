@@ -1,14 +1,13 @@
 /**
  * File parsers and item builders shared by the browser (dropped files, GitHub) and the bridge scanner
  * (design: library-manual-list). Pure: no node: imports, so the same code runs in both builds.
- * Nothing here ever copies a command, args, env, url or headers out of an `.mcp.json` (AC37).
+ * Commands and skills only: an `.mcp.json` is never read (ADR-0019).
  */
 import {
   LIBRARY_MAX_ARGUMENT_HINT,
   LIBRARY_MAX_DESCRIPTION,
   LIBRARY_NAME,
   LibraryItemDraft,
-  type Transport,
 } from './library'
 
 /**
@@ -148,21 +147,6 @@ export function cleanArgumentHint(value: unknown): string | null {
   return cleanText(value, LIBRARY_MAX_ARGUMENT_HINT).text
 }
 
-type Obj = Record<string, unknown>
-
-function isObj(v: unknown): v is Obj {
-  return typeof v === 'object' && v !== null && !Array.isArray(v)
-}
-
-/** `type` when it is a known transport; else `command` -> stdio; else `url` -> http; else null. The values are never kept. */
-export function transportOf(config: Obj): Transport | null {
-  const t = config['type']
-  if (t === 'http' || t === 'sse' || t === 'stdio') return t
-  if (config['command'] !== undefined && config['command'] !== null) return 'stdio'
-  if (config['url'] !== undefined && config['url'] !== null) return 'http'
-  return null
-}
-
 const LABEL_MAX = 128
 
 /** A label of an invalid row from third-party text: cut to 128 characters with a closing "…". */
@@ -172,21 +156,6 @@ export function cutLabel(label: string): string {
   const last = head.charCodeAt(head.length - 1)
   if (last >= 0xd800 && last <= 0xdbff) head = head.slice(0, -1)
   return `${head}…`
-}
-
-const nonEmpty = (v: unknown): boolean => typeof v === 'string' && v !== ''
-
-/** A top-level entry counts as a server only with a `command`, a `url` or a known `type`. */
-function isServer(v: unknown): v is Obj {
-  return isObj(v) && (nonEmpty(v['command']) || nonEmpty(v['url']) || v['type'] === 'http' || v['type'] === 'sse' || v['type'] === 'stdio')
-}
-
-/** The `mcpServers` map, else the top-level entries that look like servers, else null (E8). */
-export function serversOf(json: unknown): Obj | null {
-  if (!isObj(json)) return null
-  if (isObj(json['mcpServers'])) return json['mcpServers']
-  const servers = Object.entries(json).filter(([, v]) => isServer(v))
-  return servers.length > 0 ? Object.fromEntries(servers) : null
 }
 
 /** A file read in the browser or on disk. `path` is relative to the dropped or scanned root, `/`-separated. */
@@ -227,7 +196,7 @@ export function skillItem(file: VFile, plugin: string): Built {
   }
   const d = cleanDescription(fm.description)
   return built(
-    { type: 'skill', plugin, name, description: d.text, argument_hint: cleanArgumentHint(fm['argument-hint']), transport: null },
+    { type: 'skill', plugin, name, description: d.text, argument_hint: cleanArgumentHint(fm['argument-hint']) },
     name,
     d.cut ? CUT_NOTE : null,
   )
@@ -240,42 +209,17 @@ export function commandItem(file: VFile, plugin: string): Built {
   if (fm.broken) return { ok: false, name: cutLabel(name), reason: "Can't read the frontmatter" }
   const d = cleanDescription(fm.description)
   return built(
-    { type: 'command', plugin, name, description: d.text, argument_hint: cleanArgumentHint(fm['argument-hint']), transport: null },
+    { type: 'command', plugin, name, description: d.text, argument_hint: cleanArgumentHint(fm['argument-hint']) },
     name,
     d.cut ? CUT_NOTE : null,
   )
 }
 
-/** Servers of a parsed `.mcp.json`: name + transport only, description null. `null` = not an `.mcp.json` file. */
-export function mcpItems(json: unknown, plugin: string): Built[] | null {
-  const servers = serversOf(json)
-  if (servers === null) return null
-  return Object.keys(servers)
-    .sort(cmp)
-    .flatMap((name) => {
-      const config = servers[name]
-      if (!isObj(config)) return []
-      return [built({ type: 'mcp', plugin, name, description: null, transport: transportOf(config) }, name)]
-    })
-}
-
-/** Commands (`commands/*.md`), skills (`skills/<dir>/SKILL.md`) and servers (`.mcp.json`) of one plugin folder. */
+/** Commands (`commands/*.md`) and skills (`skills/<dir>/SKILL.md`) of one plugin folder. */
 export function pluginItems(src: PluginSource): Built[] {
   const files = [...src.files].sort((a, b) => cmp(a.path, b.path))
   const out: Built[] = []
   for (const f of files) if (/^commands\/[^/]+\.md$/i.test(f.path)) out.push(commandItem(f, src.name))
   for (const f of files) if (/^skills\/[^/]+\/SKILL\.md$/i.test(f.path)) out.push(skillItem(f, src.name))
-  const mcp = files.find((f) => f.path === '.mcp.json')
-  if (mcp) {
-    let json: unknown
-    try {
-      json = JSON.parse(mcp.text)
-    } catch {
-      json = undefined
-    }
-    const servers = mcpItems(json, src.name)
-    if (servers === null) out.push({ ok: false, name: '.mcp.json', reason: 'Not an .mcp.json file' })
-    else out.push(...servers)
-  }
   return out
 }

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ChevronDown, CircleCheck } from 'lucide-react'
 import { Checkbox } from '@/components/ui/checkbox'
 
-export type TickType = 'command' | 'skill' | 'mcp'
+export type TickType = 'command' | 'skill'
 
 /** One tickable row. `key` is what `onToggle` reports (the item's `refKey`). */
 export type TickEntry = {
@@ -11,7 +11,7 @@ export type TickEntry = {
   /** '' = no plugin. */
   plugin: string
   name: string
-  /** The line under the name: a description, or a transport for a connector. */
+  /** The line under the name: the description. */
   detail: string | null
   /** A word after the name: "New", "Update", "Unchanged", "Already in your list". */
   status?: string
@@ -36,17 +36,14 @@ type Props = {
   onToggle: (keys: string[], on: boolean) => void
   /** Everything is locked (a save is running). */
   disabled?: boolean
-  /** A line under a section heading of the items without a plugin. */
-  sectionNotes?: Partial<Record<TickType, string>>
 }
 
 /** Headings for the items without a plugin (a command always has one, so it has no section here). */
 const SECTIONS: { type: TickType; title: string }[] = [
   { type: 'skill', title: 'Skills' },
-  { type: 'mcp', title: 'Connectors' },
 ]
-const TYPE_LABEL: Record<TickType, string> = { command: 'Command', skill: 'Skill', mcp: 'Connector' }
-const TYPE_ORDER: TickType[] = ['command', 'skill', 'mcp']
+const TYPE_LABEL: Record<TickType, string> = { command: 'Command', skill: 'Skill' }
+const TYPE_ORDER: TickType[] = ['command', 'skill']
 
 /** Green = the user's own ticks (checked or mixed), readable in light and dark. */
 const TICK_GREEN =
@@ -119,10 +116,10 @@ function groupByPlugin(entries: readonly TickEntry[]): { plugin: string; entries
 
 /**
  * The tick list of Import and Add item: one group per plugin with ONE tick for all its tickable items (each item can
- * still be unticked), then the items without a plugin in Skills and Connectors, then the rows that cannot be added.
+ * still be unticked), then the items without a plugin in Skills, then the rows that cannot be added.
  * It owns no state: the dialog holds `selected`.
  */
-export function ItemTickList({ entries, invalid = [], selected, onToggle, disabled = false, sectionNotes = {} }: Props) {
+export function ItemTickList({ entries, invalid = [], selected, onToggle, disabled = false }: Props) {
   // Collapse is plain UI state; ticking (group tick, parent select-all) acts on all items whether shown or not.
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
   const toggleCollapsed = (id: string) =>
@@ -201,7 +198,6 @@ export function ItemTickList({ entries, invalid = [], selected, onToggle, disabl
                 {title}
               </CollapseToggle>
             </h3>
-            {sectionNotes[type] && <p className="text-xs text-muted-foreground">{sectionNotes[type]}</p>}
             <ul id={listId} hidden={collapsed.has(type)} className="space-y-1">{loose.map((e) => renderItem(e))}</ul>
           </section>
         )

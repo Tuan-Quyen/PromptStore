@@ -72,15 +72,14 @@ const pluginFiles = (root: string, name = 'technical-team') => [
   picked(`${root}/.claude-plugin/plugin.json`, JSON.stringify({ name })),
   picked(`${root}/commands/feature.md`, fm(null, 'Build a feature')),
   picked(`${root}/skills/review/SKILL.md`, fm('review', 'Review code')),
-  picked(`${root}/.mcp.json`, JSON.stringify({ mcpServers: { db: { command: 'npx', args: ['-y', 'x'] } } })),
   picked(`${root}/README.md`, '# readme'),
   picked(`${root}/agents/a.md`, 'x'),
 ]
 
 describe('Plugin (LMAN-AC32, AC33, AC34)', () => {
-  it('lists the commands, skills and servers of a dropped plugin folder under the plugin name', async () => {
+  it('lists the commands and skills of a dropped plugin folder under the plugin name', async () => {
     const out = await candidatesFromFiles('plugin', pluginFiles('whatever-folder'))
-    expect(summary(out)).toEqual(['command:technical-team:feature', 'skill:technical-team:review', 'mcp:technical-team:db'])
+    expect(summary(out)).toEqual(['command:technical-team:feature', 'skill:technical-team:review'])
   })
 
   it('uses the folder name without plugin.json, or when its name is not valid', async () => {
@@ -92,7 +91,7 @@ describe('Plugin (LMAN-AC32, AC33, AC34)', () => {
     expect(summary(await candidatesFromFiles('plugin', broken))[0]).toBe('command:my-plugin:feature')
   })
 
-  it('says "Nothing to add in this folder" for a folder without commands, skills or servers', async () => {
+  it('says "Nothing to add in this folder" for a folder without commands or skills', async () => {
     const out = await candidatesFromFiles('plugin', [picked('empty/README.md', 'x'), picked('empty/src/a.ts', 'x')])
     expect(summary(out)).toEqual(['invalid:empty:Nothing to add in this folder'])
   })
@@ -113,48 +112,14 @@ describe('Plugin (LMAN-AC32, AC33, AC34)', () => {
   })
 })
 
-const SECRETS = ['SUPER_SECRET_TOKEN', 'db-mcp', 'postgres://u:pw@host', 'https://mcp.example.com/api', 'Bearer abc123']
-const mcpJson = JSON.stringify({
-  mcpServers: {
-    db: { command: 'npx', args: ['-y', 'db-mcp'], env: { DB_URL: 'postgres://u:pw@host', TOKEN: 'SUPER_SECRET_TOKEN' } },
-    docs: { type: 'http', url: 'https://mcp.example.com/api', headers: { Authorization: 'Bearer abc123' } },
-  },
-})
-
-describe('MCP (LMAN-AC37, E8)', () => {
-  it('keeps name and transport only, with no description, and never any command, args, env, url or headers', async () => {
-    const logs = [vi.spyOn(console, 'log'), vi.spyOn(console, 'warn'), vi.spyOn(console, 'error'), vi.spyOn(console, 'info'), vi.spyOn(console, 'debug')]
-    const out = await candidatesFromFiles('mcp', [picked('.mcp.json', mcpJson)])
-    expect(summary(out)).toEqual(['mcp::db', 'mcp::docs'])
-    expect(out.map((b) => b.ok && [b.item.transport, b.item.description])).toEqual([
-      ['stdio', null],
-      ['http', null],
-    ])
-    const dump = JSON.stringify(out)
-    for (const s of SECRETS) expect(dump).not.toContain(s)
-    for (const spy of logs) expect(spy).not.toHaveBeenCalled()
+describe('MCP files are never read (ADR-0019)', () => {
+  it('an .mcp.json inside a plugin folder yields no item and is not read', async () => {
+    const files = [picked('p/commands/go.md', fm(null, 'Go')), picked('p/.mcp.json', '{"mcpServers":{"db":{"command":"npx"}}}')]
+    expect(summary(await candidatesFromFiles('plugin', files))).toEqual(['command:p:go'])
   })
 
-  it('reads a one-server file and a top-level server map (E8)', async () => {
-    const top = await candidatesFromFiles('mcp', [picked('.mcp.json', '{"github":{"type":"sse","url":"https://x"}}')])
-    expect(summary(top)).toEqual(['mcp::github'])
-  })
-
-  it('refuses other JSON, unparsable JSON and non-JSON files with "Not an .mcp.json file"', async () => {
-    expect(summary(await candidatesFromFiles('mcp', [picked('package.json', '{"name":"x","version":"1"}')]))).toEqual([
-      'invalid:package.json:Not an .mcp.json file',
-    ])
-    expect(summary(await candidatesFromFiles('mcp', [picked('.mcp.json', '{oops')]))).toEqual(['invalid:.mcp.json:Not an .mcp.json file'])
-    expect(summary(await candidatesFromFiles('mcp', [picked('a.md', 'x')]))).toEqual(['invalid:a.md:Not an .mcp.json file'])
-  })
-
-  it('takes the .mcp.json out of a dropped folder holding several .json files', async () => {
-    const out = await candidatesFromFiles('mcp', [picked('proj/package.json', '{"name":"x"}'), picked('proj/.mcp.json', mcpJson)])
-    expect(summary(out)).toEqual(['mcp::db', 'mcp::docs'])
-  })
-
-  it('asks for one file when several .json files cannot be told apart', async () => {
-    const out = await candidatesFromFiles('mcp', [picked('a.json', '{}'), picked('b.json', '{}')])
-    expect(summary(out)).toEqual(['invalid:a.json:Drop one .mcp.json file'])
+  it('a folder holding only an .mcp.json has nothing to add', async () => {
+    const out = await candidatesFromFiles('plugin', [picked('p/.mcp.json', '{"mcpServers":{"db":{"command":"npx"}}}')])
+    expect(summary(out)).toEqual(['invalid:p:Nothing to add in this folder'])
   })
 })

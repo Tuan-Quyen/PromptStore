@@ -41,18 +41,15 @@ The bridge listens on `127.0.0.1:<port>` and accepts only the allowed origin plu
 
 ### 1b. How the Library works (rules)
 
-- The Library is the user's own list in Supabase `library_items`: add and delete (no manual form, no Edit; types Command, Skill, MCP server; fields name, plugin, description up to 500; a command needs a plugin). No Sync, no "Not found", nothing changes by itself. Cap 500 items, checked in the browser only.
+- The Library is the user's own list in Supabase `library_items`: add and delete (no manual form, no Edit; types Command, Skill; no MCP, ADR-0019; fields name, plugin, description up to 500; a command needs a plugin). No Sync, no "Not found", nothing changes by itself. Cap 500 items, checked in the browser only.
 - Identity is type + plugin + name (the same key a prompt ref uses). The browser inserts rows with `marketplace = ''`; dropping an item that already exists updates its description (merge upsert, same row). In the Import dialog, items already in your list carry an icon; green means your ticks.
-- **Add item** (both builds; no bridge needed): one dialog, type Plugin | Skill | MCP, drop or pick files or a folder. Name and description come from frontmatter (Skill `.md`; Plugin folder: its commands, skills and `.mcp.json`; MCP `.mcp.json`). MCP stores server name + transport only, never env, args, url or headers; nothing is run (there is no bridge route that runs MCP servers, ADR-0016 was rejected). Plugin also takes a public GitHub repo URL: every plugin in the repo is listed, 2+ start unticked; only child items are stored. A preview marks New / Update / Unchanged / Not added; dropping again updates the description on the same row, so prompt refs keep working. Caps: 100 KB per file, 500 entries, depth 3; GitHub: no token, public repos only, 60 API requests/hour (2 per fetch, raw files not counted), 50 plugins / 300 files. The hosted CSP `connect-src` includes `https://api.github.com` and `https://raw.githubusercontent.com` (effective on the next Vercel deploy).
-- **Import from Claude** (local build only, needs the paired bridge): `GET /api/library/scan` is read-only, fixed roots, no path from the browser. Import sources (ADR-0018):
-  - user scope: `~/.claude/skills`, top-level `mcpServers` of `~/.claude.json`;
-  - local scope: `projects[*].mcpServers` of `~/.claude.json`;
-  - project scope: `.mcp.json` of each known project folder (symlinked roots resolved);
-  - plugins installed at any scope in `installed_plugins.json` (commands, skills, connectors, including `mcpServers` in `plugin.json`); disabled ones (`enabledPlugins` false) are listed, marked "disabled", still importable;
-  - claude.ai connectors: names from `claudeAiMcpEverConnected` (history, may include removed ones; saved with no transport).
-  - Each row shows its origin ("User", "Local: <folder>", "Project: <folder>", "claude.ai"); long lists show "+N more", the tooltip has the full list. Origins are never stored.
-  - Names, descriptions and transport only, never env, args, url or headers. Caps: 100 projects with servers, 1000 folders looked at; a source that cannot be read shows "Some sources couldn't be read" and the rest still lists.
-  - The dialog has one group per plugin with ONE tick that selects all its items not yet in the list (items without a plugin sit under Skills and Connectors); the user ticks, items are copied once, existing ones are skipped (never updated), a batch that would pass 500 is refused whole. Bridge down: "Bridge unreachable" with Retry, the rest of the Library still works.
+- **Add item** (both builds; no bridge needed): one dialog, type Plugin | Skill, drop or pick files or a folder. Name and description come from frontmatter (Skill `.md`; Plugin folder: its commands and skills; `.mcp.json` is not read). Nothing is run (no bridge route runs MCP servers, ADR-0016 rejected). Plugin also takes a public GitHub repo URL: every plugin in the repo is listed, 2+ start unticked; only child items are stored. A preview marks New / Update / Unchanged / Not added; dropping again updates the description on the same row, so prompt refs keep working. Caps: 100 KB per file, 500 entries, depth 3; GitHub: no token, public repos only, 60 API requests/hour (2 per fetch, raw files not counted), 50 plugins / 300 files. The hosted CSP `connect-src` includes `https://api.github.com` and `https://raw.githubusercontent.com` (effective on the next Vercel deploy).
+- **Import from Claude** (local build only, needs the paired bridge): `GET /api/library/scan` is read-only, fixed roots, no path from the browser. Import sources (ADR-0019, supersedes ADR-0018):
+  - user scope: `~/.claude/skills` (not `synced/`);
+  - plugins installed at any scope (user, local, project) in `installed_plugins.json`: commands and skills; disabled ones (`enabledPlugins` false) are listed, marked "disabled", still importable.
+  - No MCP source: `~/.claude.json`, `.mcp.json`, `plugin.json` and claude.ai connectors are not read (no MCP descriptions are available; Claude Code knows its own MCP servers).
+  - Each row shows its origin ("User", "Local: <folder>", "Project: <folder>"); long lists show "+N more", the tooltip has the full list. Origins are never stored.
+  - The dialog has one group per plugin with ONE tick that selects all its items not yet in the list (items without a plugin sit under Skills); the user ticks, items are copied once, existing ones are skipped (never updated), a batch that would pass 500 is refused whole. Bridge down: "Bridge unreachable" with Retry, the rest of the Library still works.
 - **Collapse**: section headers in the Library list and the Import / Add item tick lists, and plugin-group headers, fold with a chevron (the group checkbox does not fold). Not remembered across reloads; folding changes no selection.
 - Hosted build: no Import button; everything else works.
 - A prompt ref resolves by type + plugin + name and shows "missing" when no item matches; the prompt is not rewritten. Renaming or deleting an item therefore marks refs missing; adding the same type + plugin + name back fixes them.
@@ -71,6 +68,10 @@ Removing the old rows: on the Library page, Select all then Delete (irreversible
 - Optional reference only: `supabase/rollback/0004_library_sync_prune.down.sql` restores the 0002 function body (re-apply `0004_library_sync_prune.sql` to undo). Not needed.
 
 Not run: `npm run test:live` (test accounts A/B), which now also covers the Add item merge upsert (same id on re-save; a forged `user_id` fails with 42501) and the import, through real PostgREST. `TODO(verify)`: the import's `upsert ... ignoreDuplicates` with the defaulted `user_id` on the live project.
+
+### 1d. Removing legacy mcp/plugin rows (optional)
+
+Decision 2026-12-10 (user): no MCP in the Library (ADR-0019). The app hides `library_items` rows with type `mcp` (9 on the hosted project) and `plugin` (3); they are harmless. Optional manual delete (backup select, transaction, commit only if the count is 12 = 9 + 3): full steps in `docs/runbook.md`, section "Removing legacy mcp/plugin rows". Never `supabase db push`; `library_refs_valid` keeps `'mcp'`; no 0006 migration. Old prompt refs of type `mcp` stay and show "missing".
 
 ### Upgrading: give the existing admin the role (once)
 

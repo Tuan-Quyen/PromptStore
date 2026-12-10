@@ -32,13 +32,14 @@ const post = (runner: Runner, body: unknown) =>
   )
 
 const cmd = { type: 'command', plugin: 'technical-team', name: 'feature', description: 'Run a feature' }
+const skill = { type: 'skill', plugin: '', name: 'github', description: null }
 const mcp = { type: 'mcp', plugin: '', name: 'github', description: null }
 
 describe('QA AC22: library block in the generate prompt', () => {
   it('both selected items appear once with their exact reference text (AC13-AC15 forms)', () => {
-    const p = buildGeneratePrompt({ intent: 'x', libraryItems: [cmd, mcp] as never })
+    const p = buildGeneratePrompt({ intent: 'x', libraryItems: [cmd, skill] as never })
     expect(referenceText(cmd as never)).toBe('/technical-team:feature')
-    expect(referenceText(mcp as never)).toBe('Use the "github" MCP server.')
+    expect(referenceText(skill as never)).toBe('Use the "github" skill.')
     expect(p.split('/technical-team:feature').length - 1).toBeGreaterThanOrEqual(1)
     expect(p).toContain('exactly its "reference" text')
   })
@@ -73,9 +74,9 @@ describe('QA AC22, E10 on the route: limits and shape', () => {
     expect(runner).not.toHaveBeenCalled()
   })
 
-  it('duplicate identity, plugin type and a name with a quote are rejected', async () => {
+  it('duplicate identity, mcp type (ADR-0019), plugin type and a name with a quote are rejected', async () => {
     const runner = vi.fn<Runner>(okResult)
-    for (const items of [[cmd, cmd], [{ ...cmd, type: 'plugin' }], [{ ...cmd, name: 'a"b' }], [{ ...cmd, name: 'a b' }]]) {
+    for (const items of [[cmd, cmd], [mcp], [cmd, mcp], [{ ...cmd, type: 'plugin' }], [{ ...cmd, name: 'a"b' }], [{ ...cmd, name: 'a b' }]]) {
       expect((await post(runner, turn(items))).status).toBe(400)
     }
     expect(runner).not.toHaveBeenCalled()

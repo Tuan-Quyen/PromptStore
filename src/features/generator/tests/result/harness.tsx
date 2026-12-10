@@ -3,7 +3,7 @@ import { render } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import type { GenerationResult } from '@shared/generator'
-import type { LibraryItemInput } from '@shared/library'
+import type { LibraryCatalogItem } from '@shared/library'
 
 export function renderWithApp(ui: ReactElement) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -27,5 +27,5 @@ export function makeResult(content = '# Prompt\n\nDo the thing.', name = 'my-res
   return { name, summary: 'A summary', files: [{ path: 'prompt.md', content }] }
 }
 
-export const FEATURE: LibraryItemInput = { type: 'command', plugin: 'technical-team', name: 'feature', description: 'Build a feature' }
-export const GITHUB: LibraryItemInput = { type: 'mcp', plugin: '', name: 'github', description: null }
+export const FEATURE: LibraryCatalogItem = { type: 'command', plugin: 'technical-team', name: 'feature', description: 'Build a feature' }
+export const GITHUB: LibraryCatalogItem = { type: 'skill', plugin: '', name: 'github', description: null }

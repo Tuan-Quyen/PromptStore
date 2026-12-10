@@ -1,6 +1,6 @@
 # ADR 0018 — Import from Claude reads every scope the CLI shows; origin is shown, never stored
 
-Status: proposed · Date: 2026-12-10 · Story: LCOL
+Status: Superseded by ADR-0019 · Date: 2026-12-10 · Story: LCOL
 
 > Owner: **team-architect**. Amends ADR-0015 (Decision line "the scan reads user scope only"; "one-shot user-scope import") and ADR-0006 (scan sources). Detail: `.team/system-design/library-collapse-mcp-import.md`; requirements `.team/requirements/library-collapse-mcp-import.md` (LCOL-AC11..AC23).
 

@@ -25,7 +25,6 @@ const row = (over: Partial<LibraryRow> & Pick<LibraryRow, 'id' | 'type' | 'name'
   plugin: '',
   description: null,
   argument_hint: null,
-  transport: null,
   ...over,
 })
 const tt = { plugin: 'technical-team' }
@@ -35,7 +34,7 @@ const library = (): LibraryRow[] => [
   row({ id: 's1', type: 'skill', name: 'review', ...tt, description: 'Review code' }),
   row({ id: 's2', type: 'skill', name: 'sql-review', description: 'Review SQL' }),
   row({ id: 's3', type: 'skill', name: 'pdf', description: 'Read PDFs' }),
-  row({ id: 'm1', type: 'mcp', name: 'github', transport: 'http' }),
+  row({ id: 'm1', type: 'skill', name: 'github' }),
 ]
 
 const scan = (items: ScanResponse['items'] = []): ScanResponse => ({ items, skipped: [], truncated: false })
@@ -132,7 +131,7 @@ describe('acceptance (LMAN-AC1, AC3, AC6, AC9, AC12, AC16, AC18)', () => {
     expect(within(dialog).getByText('New')).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Add 1 item' }))
     await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1))
-    expect(saveMock).toHaveBeenLastCalledWith([{ type: 'skill', plugin: '', name: 'sql-review', description: 'Review SQL', argument_hint: '<query>', transport: null }])
+    expect(saveMock).toHaveBeenLastCalledWith([{ type: 'skill', plugin: '', name: 'sql-review', description: 'Review SQL', argument_hint: '<query>' }])
     expect(toastMock.success).toHaveBeenLastCalledWith('Added 1, updated 0')
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add item' })).not.toBeInTheDocument())
     expect(await screen.findByRole('heading', { level: 2, name: 'Skills (1)' })).toBeInTheDocument()
@@ -147,7 +146,7 @@ describe('acceptance (LMAN-AC1, AC3, AC6, AC9, AC12, AC16, AC18)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Add 1 item' }))
     await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(2))
     expect(saveMock).toHaveBeenLastCalledWith([
-      { type: 'skill', plugin: '', name: 'sql-review', description: 'Review SQL, v2', argument_hint: '<query> [--fix]', transport: null },
+      { type: 'skill', plugin: '', name: 'sql-review', description: 'Review SQL, v2', argument_hint: '<query> [--fix]' },
     ])
     expect(db[0]?.argument_hint).toBe('<query> [--fix]')
     expect(toastMock.success).toHaveBeenLastCalledWith('Added 0, updated 1')
@@ -168,10 +167,9 @@ describe('acceptance (LMAN-AC1, AC3, AC6, AC9, AC12, AC16, AC18)', () => {
     const user = userEvent.setup()
     scanMock.mockResolvedValue(
       scan([
-        { type: 'command', plugin: 'acme', name: 'ship', description: 'Ship it', transport: null, origins: USER, disabled: false },
-        { type: 'skill', plugin: '', name: 'fresh', description: 'A new skill', transport: null, origins: USER, disabled: false },
-        { type: 'skill', plugin: '', name: 'pdf', description: 'Read PDFs', transport: null, origins: USER, disabled: false },
-        { type: 'mcp', plugin: '', name: 'gh2', description: null, transport: 'http', origins: USER, disabled: false },
+        { type: 'command', plugin: 'acme', name: 'ship', description: 'Ship it', origins: USER, disabled: false },
+        { type: 'skill', plugin: '', name: 'fresh', description: 'A new skill', origins: USER, disabled: false },
+        { type: 'skill', plugin: '', name: 'pdf', description: 'Read PDFs', origins: USER, disabled: false },
       ]),
     )
     renderPage()
@@ -183,12 +181,11 @@ describe('acceptance (LMAN-AC1, AC3, AC6, AC9, AC12, AC16, AC18)', () => {
     await user.click(within(dialog).getByRole('checkbox', { name: 'Skill fresh' }))
     await user.click(within(dialog).getByRole('button', { name: 'Import' }))
     await waitFor(() => expect(importMock).toHaveBeenCalledTimes(1))
-    expect(importMock).toHaveBeenCalledWith([{ type: 'skill', plugin: '', name: 'fresh', description: 'A new skill', transport: null }])
+    expect(importMock).toHaveBeenCalledWith([{ type: 'skill', plugin: '', name: 'fresh', description: 'A new skill' }])
     expect(scanMock).toHaveBeenCalledTimes(1)
     expect(toastMock.success).toHaveBeenCalledWith('Imported 1 item')
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Import from Claude' })).not.toBeInTheDocument())
-    expect(await screen.findByRole('heading', { level: 2, name: 'Skills (4)' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /^gh2/ })).not.toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Skills (5)' })).toBeInTheDocument()
     expect(importMock).toHaveBeenCalledTimes(1)
   })
 
@@ -196,7 +193,7 @@ describe('acceptance (LMAN-AC1, AC3, AC6, AC9, AC12, AC16, AC18)', () => {
     flag.__BRIDGE_ENABLED__ = false
     const user = userEvent.setup()
     renderPage()
-    expect(await screen.findByRole('heading', { level: 2, name: 'Skills (3)' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Skills (4)' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Add item' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Import from Claude' })).not.toBeInTheDocument()
     expect(scanMock).not.toHaveBeenCalled()
@@ -212,12 +209,12 @@ describe('acceptance (LMAN-AC1, AC3, AC6, AC9, AC12, AC16, AC18)', () => {
 })
 
 describe('list and search (LMAN-AC19)', () => {
-  it('shows Commands, Skills and Connectors with counts, and no sync line or Sync button', async () => {
+  it('shows Commands and Skills with counts, and no sync line or Sync button', async () => {
     renderPage()
     expect(await screen.findByRole('heading', { level: 1, name: 'Library' })).toBeInTheDocument()
     expect(await screen.findByRole('heading', { level: 2, name: 'Commands (1)' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'Skills (3)' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'Connectors (1)' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Skills (4)' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 2, name: /^Connectors/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /sync/i })).not.toBeInTheDocument()
     expect(screen.queryByText(/synced|Not found/i)).not.toBeInTheDocument()
   })
@@ -239,7 +236,7 @@ describe('list and search (LMAN-AC19)', () => {
     await user.type(await screen.findByLabelText('Search Library'), 'zzz')
     expect(screen.getByText('No items match "zzz"')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Clear search' }))
-    expect(await screen.findByRole('heading', { level: 2, name: 'Skills (3)' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Skills (4)' })).toBeInTheDocument()
   })
 
   it('"/" focuses the search field, but not while typing in it', async () => {
@@ -259,29 +256,37 @@ const pluginLibrary = (): LibraryRow[] => [
   row({ id: 's1', type: 'skill', name: 'lint', plugin: 'alpha' }),
   row({ id: 's2', type: 'skill', name: 'fmt', plugin: 'beta' }),
   row({ id: 's3', type: 'skill', name: 'pdf' }),
-  row({ id: 'm1', type: 'mcp', name: 'github', plugin: 'beta', transport: 'http' }),
-  row({ id: 'm2', type: 'mcp', name: 'local' }),
+  row({ id: 'm1', type: 'skill', name: 'github', plugin: 'beta' }),
+  row({ id: 'm2', type: 'skill', name: 'local' }),
 ]
 
+describe('LNOMCP', () => {
+  it('type filter has no MCP option and list has no MCP section', async () => {
+    db = pluginLibrary()
+    renderPage()
+    const group = await screen.findByRole('radiogroup', { name: 'Type' })
+    expect(within(group).getAllByRole('radio').map((r) => r.textContent)).toEqual(['All', 'Commands', 'Skills'])
+    expect(screen.queryByRole('heading', { level: 2, name: /^Connectors/ })).not.toBeInTheDocument()
+    expect(screen.queryByText(/mcp|connector/i)).not.toBeInTheDocument()
+  })
+})
+
 describe('type filter, plugin chips and plugin tag (LMAN-AC47, AC48, AC49)', () => {
-  it('type filter shows only that type\'s section; All shows the three; counts follow; search still applies (LMAN-AC47)', async () => {
+  it('type filter shows only that type\'s section; All shows both; counts follow; search still applies (LMAN-AC47)', async () => {
     db = pluginLibrary()
     const user = userEvent.setup()
     renderPage()
     const group = await screen.findByRole('radiogroup', { name: 'Type' })
     await user.click(within(group).getByRole('radio', { name: 'Skills' }))
-    expect(screen.getByRole('heading', { level: 2, name: 'Skills (3)' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Skills (5)' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { level: 2, name: /^Commands/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { level: 2, name: /^Connectors/ })).not.toBeInTheDocument()
     await user.type(screen.getByLabelText('Search Library'), 'pdf')
     expect(screen.getByRole('heading', { level: 2, name: 'Skills (1)' })).toBeInTheDocument()
     await user.clear(screen.getByLabelText('Search Library'))
-    await user.click(within(group).getByRole('radio', { name: 'MCP' }))
-    expect(screen.getByRole('heading', { level: 2, name: 'Connectors (2)' })).toBeInTheDocument()
     await user.click(within(group).getByRole('radio', { name: 'All' }))
     expect(screen.getByRole('heading', { level: 2, name: 'Commands (1)' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'Skills (3)' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'Connectors (2)' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Skills (5)' })).toBeInTheDocument()
   })
 
   it('plugin chips list every plugin sorted with counts, filter as multi-select toggles, and clear the selection (LMAN-AC48)', async () => {
@@ -297,17 +302,15 @@ describe('type filter, plugin chips and plugin tag (LMAN-AC47, AC48, AC49)', () 
     expect(alpha).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('heading', { level: 2, name: 'Commands (1)' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Skills (1)' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'Connectors (0)' })).toBeInTheDocument()
     await user.click(beta)
-    expect(screen.getByRole('heading', { level: 2, name: 'Skills (2)' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'Connectors (1)' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Skills (3)' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^pdf/ })).not.toBeInTheDocument()
     await user.click(screen.getByRole('checkbox', { name: 'Select "lint"' }))
     expect(screen.getByText('1 selected')).toBeInTheDocument()
     await user.click(alpha)
     expect(screen.queryByText('1 selected')).not.toBeInTheDocument()
     await user.click(beta)
-    expect(screen.getByRole('heading', { level: 2, name: 'Skills (3)' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Skills (5)' })).toBeInTheDocument()
   })
 
   it('a filter that matches nothing offers Clear filters (LMAN-AC48)', async () => {
@@ -318,7 +321,7 @@ describe('type filter, plugin chips and plugin tag (LMAN-AC47, AC48, AC49)', () 
     await user.click(screen.getByRole('button', { name: /^beta/ }))
     expect(screen.getByText('No items match the filters')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Clear filters' }))
-    expect(await screen.findByRole('heading', { level: 2, name: 'Skills (3)' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Skills (5)' })).toBeInTheDocument()
   })
 
   it('deleting the last rows of a selected plugin drops that chip filter instead of leaving a stale one (LMAN-AC48)', async () => {
@@ -331,8 +334,7 @@ describe('type filter, plugin chips and plugin tag (LMAN-AC47, AC48, AC49)', () 
     await user.click(screen.getByRole('button', { name: /Delete selected/ }))
     await confirmDelete(user, 'Delete 2 items')
     await waitFor(() => expect(screen.queryByRole('button', { name: /^alpha/ })).not.toBeInTheDocument())
-    expect(await screen.findByRole('heading', { level: 2, name: 'Skills (2)' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'Connectors (2)' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Skills (4)' })).toBeInTheDocument()
     expect(screen.queryByText('No items match the filters')).not.toBeInTheDocument()
   })
 
@@ -380,7 +382,7 @@ describe('states', () => {
     renderPage()
     expect(await screen.findByText("Couldn't load the Library")).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Retry' }))
-    expect(await screen.findByRole('heading', { level: 2, name: 'Skills (3)' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Skills (4)' })).toBeInTheDocument()
   })
 })
 
@@ -489,9 +491,9 @@ describe('row delete and multi-select', () => {
     await confirmDelete(user)
     await waitFor(() => expect(screen.getByRole('button', { name: 'Delete "review" from the Library' })).toHaveFocus())
 
-    await user.click(screen.getByRole('button', { name: 'Delete "github" from the Library' }))
+    await user.click(screen.getByRole('button', { name: 'Delete "sql-review" from the Library' }))
     await confirmDelete(user)
-    await waitFor(() => expect(screen.getByRole('heading', { name: /^Connectors/ })).toHaveFocus())
+    await waitFor(() => expect(screen.getByRole('heading', { name: /^Skills/ })).toHaveFocus())
   })
 
   it('cancelling the confirm returns focus to the trash; a bulk delete ends on the page heading', async () => {

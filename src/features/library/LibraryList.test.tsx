@@ -1,18 +1,18 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { LibraryList } from './LibraryList'
 import { buildLibraryView, type LibraryRow } from './model'
 
-const base = { plugin: '', description: null, transport: null }
+const base = { plugin: '', description: null }
 const row = (over: Partial<LibraryRow> & Pick<LibraryRow, 'id' | 'type' | 'name'>): LibraryRow => ({ ...base, ...over })
 
 const rows: LibraryRow[] = [
   row({ id: 'c', type: 'command', name: 'feature', plugin: 'technical-team', description: 'Run a feature' }),
   row({ id: 'k', type: 'skill', name: 'review', plugin: 'technical-team', description: 'Review code' }),
   row({ id: 's', type: 'skill', name: 'sql-review', description: 'Review SQL' }),
-  row({ id: 'm', type: 'mcp', name: 'github', transport: 'sse', description: 'GitHub' }),
-  row({ id: 'n', type: 'mcp', name: 'old', transport: 'stdio' }),
+  row({ id: 'm', type: 'skill', name: 'github', description: 'GitHub' }),
+  row({ id: 'n', type: 'skill', name: 'old' }),
 ]
 
 function renderList(query = '', selectedId: string | null = null, ticked: string[] = []) {
@@ -32,20 +32,18 @@ function renderList(query = '', selectedId: string | null = null, ticked: string
   return { onSelect, onToggle, onDelete }
 }
 
-describe('LibraryList: three flat sections (LMAN-AC19)', () => {
-  it('lists Commands, Skills, Connectors in that order, each h2 with its count', () => {
+describe('LibraryList: two flat sections (LMAN-AC19)', () => {
+  it('lists Commands and Skills in that order, each h2 with its count', () => {
     renderList()
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
       'Commands (1)',
-      'Skills (2)',
-      'Connectors (2)',
+      'Skills (4)',
     ])
   })
 
-  it('a command shows /plugin:name, a connector its transport, and the selected row is marked', () => {
+  it('a command shows /plugin:name, and the selected row is marked', () => {
     renderList('', 's')
     expect(screen.getByRole('button', { name: /^\/technical-team:feature/ })).toBeInTheDocument()
-    expect(within(screen.getByRole('button', { name: /^github/ })).getByText('sse')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^sql-review/ })).toHaveAttribute('aria-current', 'true')
     expect(screen.getByRole('button', { name: /^github/ })).not.toHaveAttribute('aria-current')
   })
@@ -68,8 +66,7 @@ describe('LibraryList: three flat sections (LMAN-AC19)', () => {
     renderList('github')
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
       'Commands (0)',
-      'Skills (0)',
-      'Connectors (1)',
+      'Skills (1)',
     ])
   })
 })
@@ -122,14 +119,14 @@ describe('LibraryList icon colours and hover ripple (UISET-AC5, AC6)', () => {
 describe('LibraryList: collapsible sections', () => {
   it('a section header collapses and expands its rows', async () => {
     renderList()
-    const toggle = screen.getByRole('button', { name: 'Skills (2)' })
+    const toggle = screen.getByRole('button', { name: 'Skills (4)' })
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByRole('button', { name: /^sql-review/ })).toBeInTheDocument()
     await userEvent.click(toggle)
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByRole('button', { name: /^sql-review/ })).not.toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'Skills (2)' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^github/ })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Skills (4)' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^\/technical-team:feature/ })).toBeInTheDocument()
     await userEvent.click(toggle)
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByRole('button', { name: /^sql-review/ })).toBeInTheDocument()

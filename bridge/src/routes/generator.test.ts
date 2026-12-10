@@ -111,7 +111,7 @@ describe('POST /api/generator/turn success (AC29, AC32)', () => {
   })
 
   it('AC22: libraryItems reach the prompt of every step as data with their reference text; none = no block', async () => {
-    const libraryItems = [item('feature'), { type: 'mcp', plugin: '', name: 'github', description: null }]
+    const libraryItems = [item('feature'), { type: 'skill', plugin: '', name: 'github', description: null }]
     for (const [step, out, extra] of [
       ['generate', resultOut, {}],
       ['refine', resultOut, { files: resultOut.files, message: 'm' }],
@@ -122,11 +122,19 @@ describe('POST /api/generator/turn success (AC29, AC32)', () => {
       const { prompt } = runner.mock.calls[0]![0]
       expect(prompt).toContain('name="library_items"')
       expect(prompt).toContain('/tt:feature')
-      expect(prompt).toContain('Use the \\"github\\" MCP server.')
+      expect(prompt).toContain('Use the \\"github\\" skill.')
     }
     const runner = vi.fn<Runner>(ok(resultOut))
     await post(appWith(runner), '/api/generator/turn', turn())
     expect(runner.mock.calls[0]![0].prompt).not.toContain('library_items')
+  })
+
+  it('LNOMCP: a libraryItems entry of type mcp is a 400 invalid_request and nothing is spawned', async () => {
+    const runner = vi.fn<Runner>(ok(resultOut))
+    const res = await post(appWith(runner), '/api/generator/turn', turn({ libraryItems: [{ type: 'mcp', plugin: '', name: 'github', description: null }] }))
+    expect(res.status).toBe(400)
+    expect((await res.json()).error.code).toBe('invalid_request')
+    expect(runner).not.toHaveBeenCalled()
   })
 
   it('GCAT: categories reach the generate and refine prompt as data; none = no block', async () => {

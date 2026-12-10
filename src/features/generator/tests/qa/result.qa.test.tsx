@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Message } from '@shared/generator'
-import type { LibraryItemInput } from '@shared/library'
+import type { LibraryCatalogItem } from '@shared/library'
 import { Providers } from '@/app/providers'
 import { routes } from '@/app/router'
 import { ADMIN_EMAIL, fakeSupabase, makeSession } from '@/features/auth/fakeSupabase'
@@ -24,8 +24,8 @@ const AT = '2026-12-01T10:00:00.000Z'
 const SLOW = { timeout: 8000 }
 vi.setConfig({ testTimeout: 20000 })
 
-const FEATURE: LibraryItemInput = { type: 'command', plugin: 'technical-team', name: 'feature', description: null }
-const GITHUB: LibraryItemInput = { type: 'mcp', plugin: '', name: 'github', description: null }
+const FEATURE: LibraryCatalogItem = { type: 'command', plugin: 'technical-team', name: 'feature', description: null }
+const GITHUB: LibraryCatalogItem = { type: 'skill', plugin: '', name: 'github', description: null }
 
 const ready = (content: string): Message[] => [
   { role: 'user', step: 'clarify', payload: {}, at: AT },
@@ -38,7 +38,7 @@ let bridge: ReturnType<typeof createFakeBridge>
 let sessions: ReturnType<typeof createFakeSessionsDb>
 let prompts: FakePromptsDb
 
-function open(content: string, items: LibraryItemInput[]) {
+function open(content: string, items: LibraryCatalogItem[]) {
   // The Library is the catalog of the session (the stored snapshot is ignored).
   createFakeLibraryDb(items.map((i) => libraryRow(i))).install()
   const row = sessions.add({ status: 'ready', library_items: [], messages: ready(content), claude_session_id: CLAUDE_ID })
@@ -107,13 +107,13 @@ describe('QA: AC23 Used / Not used and save', () => {
     open('Nothing yet', [GITHUB])
     const box = await editor()
     await u.clear(box)
-    await u.type(box, 'Use the "github" MCP server.')
+    await u.type(box, 'Use the "github" skill.')
     await u.click(screen.getByRole('button', { name: 'Save to store' }))
     const dialog = await screen.findByRole('dialog', { name: 'Save to store' })
     const save = within(dialog).getByRole('button', { name: 'Save to store' })
     await waitFor(() => expect(save).toBeEnabled())
     await u.click(save)
     await waitFor(() => expect(prompts.sent).toHaveLength(1))
-    expect(prompts.sent[0].payload.refs).toEqual([{ type: 'mcp', plugin: '', name: 'github' }])
+    expect(prompts.sent[0].payload.refs).toEqual([{ type: 'skill', plugin: '', name: 'github' }])
   })
 })

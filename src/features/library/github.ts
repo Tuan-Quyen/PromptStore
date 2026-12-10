@@ -203,7 +203,7 @@ async function pool<T, R>(items: T[], signal: AbortSignal | undefined, run: (ite
 
 /** The only files of a plugin root that are read. */
 const wantedUnder = (rel: string): boolean =>
-  /^(?:\.claude-plugin\/plugin\.json|\.mcp\.json|commands\/[^/]+\.md|skills\/[^/]+\/SKILL\.md)$/i.test(rel)
+  /^(?:\.claude-plugin\/plugin\.json|commands\/[^/]+\.md|skills\/[^/]+\/SKILL\.md)$/i.test(rel)
 
 /**
  * Every plugin of the repository at `input` (or of the `/tree/<ref>/<path>` folder). Throws `GithubError`
@@ -292,7 +292,7 @@ export async function readGithubRepo(input: string, signal?: AbortSignal): Promi
   // (c) Neither found, but the address itself looks like a plugin folder: one plugin.
   if (roots.size === 0 && !hasMarket) {
     const rootsHere = inScope.some((f) =>
-      /^(?:commands\/|skills\/|\.mcp\.json$)/.test(scope === '' ? f.path : f.path.slice(scope.length + 1)),
+      /^(?:commands\/|skills\/)/.test(scope === '' ? f.path : f.path.slice(scope.length + 1)),
     )
     if (rootsHere) roots.set(scope, { path: scope, entryName: null })
   }

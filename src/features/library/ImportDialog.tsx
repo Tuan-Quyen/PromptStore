@@ -23,19 +23,15 @@ type Scan = { status: 'loading' } | { status: 'error'; code: string } | { status
 const SOURCE_LABEL = {
   installed_plugins: 'installed plugins',
   user_skills: '~/.claude/skills',
-  claude_json: '~/.claude.json',
-  projects: 'project folders',
   claude_settings: '~/.claude/settings.json',
-  plugin_json: 'plugin.json files',
 }
-const CLAUDE_AI_NOTE = 'from your connection history; may no longer be connected'
 
 const lastSegment = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path
 
-/** "User", "Local: app", "Project: app", "claude.ai"; the full path replaces the folder name when `full`. */
+/** "User", "Local: app", "Project: app"; the full path replaces the folder name when `full`. */
 function originLabel(o: ScanOrigin, full: boolean): string {
   const folder = o.path === null ? '' : full ? o.path : lastSegment(o.path)
-  const text = o.scope === 'user' ? 'User' : o.scope === 'claude.ai' ? 'claude.ai' : `${o.scope === 'local' ? 'Local' : 'Project'}: ${folder}`
+  const text = o.scope === 'user' ? 'User' : `${o.scope === 'local' ? 'Local' : 'Project'}: ${folder}`
   return o.missing ? `${text} (folder not found)` : text
 }
 const originsLabel = (item: Scanned, full: boolean) => item.origins.map((o) => originLabel(o, full)).join(', ')
@@ -48,18 +44,17 @@ function matches(item: Scanned, query: string): boolean {
 }
 
 /** Only the draft fields: origins and `disabled` are scan-only and never saved. */
-const toDraft = ({ type, plugin, name, description, argument_hint, transport }: Scanned): LibraryItemDraft => ({
+const toDraft = ({ type, plugin, name, description, argument_hint }: Scanned): LibraryItemDraft => ({
   type,
   plugin,
   name,
   description,
   argument_hint,
-  transport,
 })
 
 /**
  * "Import from Claude" (LMAN-AC8-AC11, AC13, AC16, AC17): reads the bridge's scan of your Claude setup on open, lists it as a tick
- * list (one group per plugin with ONE tick for all its commands, skills and connectors, then the items without a plugin), and copies the ticked items into
+ * list (one group per plugin with ONE tick for all its commands and skills, then the items without a plugin), and copies the ticked items into
  * the Library once. Nothing is saved before Import. Mount it only in the bridge build (the page decides).
  */
 export function ImportDialog({ open, rows, onClose }: Props) {
@@ -131,7 +126,7 @@ function ImportBody({ rows, onClose }: Omit<Props, 'open'>) {
       type: item.type,
       plugin: item.plugin,
       name: item.name,
-      detail: item.description || (item.transport ?? (item.origins.some((o) => o.scope === 'claude.ai') ? 'claude.ai connector' : null)),
+      detail: item.description,
       disabled: exists,
       present: exists,
       origin: originsLabel(item, false),
@@ -139,8 +134,6 @@ function ImportBody({ rows, onClose }: Omit<Props, 'open'>) {
       marks: item.disabled ? ['disabled'] : [],
     }
   })
-
-  const hasClaudeAi = visible.some((i) => i.plugin === '' && i.type === 'mcp' && i.origins.some((o) => o.scope === 'claude.ai'))
 
   return (
     <Dialog open onOpenChange={(next) => !next && !pending && onClose()}>
@@ -164,7 +157,7 @@ function ImportBody({ rows, onClose }: Omit<Props, 'open'>) {
           <div className="grid gap-3">
             <Input aria-label="Search items" placeholder="Search" value={query} onChange={(e) => setQuery(e.target.value)} />
             <div className="max-h-[50vh] space-y-4 overflow-y-auto pr-1">
-              <ItemTickList entries={entries} selected={selected} onToggle={toggle} disabled={pending} sectionNotes={hasClaudeAi ? { mcp: CLAUDE_AI_NOTE } : undefined} />
+              <ItemTickList entries={entries} selected={selected} onToggle={toggle} disabled={pending} />
               {visible.length === 0 && <p className="text-sm text-muted-foreground">No items match</p>}
             </div>
           </div>

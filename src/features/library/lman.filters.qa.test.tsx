@@ -24,7 +24,6 @@ const scanMock = vi.mocked(scanLibrary)
 const row = (over: Partial<LibraryRow> & Pick<LibraryRow, 'id' | 'type' | 'name'>): LibraryRow => ({
   plugin: '',
   description: null,
-  transport: null,
   ...over,
 })
 const tt = { plugin: 'technical-team' }
@@ -34,7 +33,7 @@ const library = (): LibraryRow[] => [
   row({ id: 's1', type: 'skill', name: 'review', ...tt, description: 'Review code' }),
   row({ id: 's2', type: 'skill', name: 'sql-review', description: 'Review SQL' }),
   row({ id: 's3', type: 'skill', name: 'pdf', description: 'Read PDFs' }),
-  row({ id: 'm1', type: 'mcp', name: 'github', transport: 'http' }),
+  row({ id: 'm1', type: 'skill', name: 'github' }),
 ]
 
 const scan = (items: ScanResponse['items'] = []): ScanResponse => ({ items, skipped: [], truncated: false })
@@ -96,8 +95,8 @@ const pluginLibrary = (): LibraryRow[] => [
   row({ id: 's1', type: 'skill', name: 'lint', plugin: 'alpha' }),
   row({ id: 's2', type: 'skill', name: 'fmt', plugin: 'beta' }),
   row({ id: 's3', type: 'skill', name: 'pdf' }),
-  row({ id: 'm1', type: 'mcp', name: 'github', plugin: 'beta', transport: 'http' }),
-  row({ id: 'm2', type: 'mcp', name: 'local' }),
+  row({ id: 'm1', type: 'skill', name: 'github', plugin: 'beta' }),
+  row({ id: 'm2', type: 'skill', name: 'local' }),
 ]
 const h2 = (name: string) => screen.getByRole('heading', { level: 2, name })
 const rowBtn = (re: RegExp) => screen.queryByRole('button', { name: re })
@@ -113,7 +112,7 @@ describe('QA LMAN-T18 filters (AC47-AC49)', () => {
     renderPage()
     await user.click(await screen.findByRole('radio', { name: 'Skills' }))
     await user.click(screen.getByRole('button', { name: /^beta/ }))
-    expect(h2('Skills (1)')).toBeInTheDocument()
+    expect(h2('Skills (2)')).toBeInTheDocument()
     expect(rowBtn(/^fmt/)).toBeInTheDocument()
     expect(rowBtn(/^lint/)).toBeNull()
     await user.type(screen.getByLabelText('Search Library'), 'zzz')
@@ -138,8 +137,8 @@ describe('QA LMAN-T18 filters (AC47-AC49)', () => {
     expect(screen.getByRole('radio', { name: 'All' })).toBeChecked()
     expect(screen.getByRole('button', { name: /^beta/ })).toHaveAttribute('aria-pressed', 'false')
     expect(h2('Commands (1)')).toBeInTheDocument()
-    expect(h2('Skills (3)')).toBeInTheDocument()
-    expect(h2('Connectors (2)')).toBeInTheDocument()
+    expect(h2('Skills (5)')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 2, name: /^Connectors/ })).not.toBeInTheDocument()
   })
 
   it('search-only empty state still says Clear search (no filter active)', async () => {
@@ -196,11 +195,10 @@ describe('QA LMAN-T18 filters (AC47-AC49)', () => {
     db = pluginLibrary()
     const user = userEvent.setup()
     renderPage()
-    await user.click(await screen.findByRole('radio', { name: 'MCP' }))
+    await user.click(await screen.findByRole('radio', { name: 'Skills' }))
     await user.click(screen.getByRole('checkbox', { name: 'Select "local"' }))
     await user.click(screen.getByRole('button', { name: 'Select all' }))
-    expect(screen.getByText('2 selected')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Clear selection' }))
+    expect(screen.getByText('5 selected')).toBeInTheDocument()
     await user.click(screen.getByRole('radio', { name: 'All' }))
     expect(screen.getByRole('checkbox', { name: 'Select "run"' })).not.toBeChecked()
   })
@@ -210,7 +208,7 @@ describe('QA LMAN-T18 filters (AC47-AC49)', () => {
     const user = userEvent.setup()
     renderPage()
     const group = await screen.findByRole('radiogroup', { name: 'Type' })
-    expect(within(group).getAllByRole('radio').map((r) => r.textContent)).toEqual(['All', 'Commands', 'Skills', 'MCP'])
+    expect(within(group).getAllByRole('radio').map((r) => r.textContent)).toEqual(['All', 'Commands', 'Skills'])
     expect(within(group).getByRole('radio', { name: 'All' })).toBeChecked()
     within(group).getByRole('radio', { name: 'All' }).focus()
     await user.keyboard('{ArrowRight}{Enter}')
@@ -227,7 +225,7 @@ describe('QA LMAN-T18 filters (AC47-AC49)', () => {
     expect(alpha).toHaveAttribute('aria-pressed', 'false')
   })
 
-  it('AC49: tag on command, skill and mcp rows; none for plugin-less rows', async () => {
+  it('AC49: tag on command and skill rows; none for plugin-less rows', async () => {
     db = pluginLibrary()
     renderPage()
     await screen.findByRole('button', { name: /^lint/ })

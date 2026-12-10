@@ -19,7 +19,7 @@ import {
 let seq = 0
 function row(over: Partial<LibraryRow> & Pick<LibraryRow, 'type' | 'name'>): LibraryRow {
   seq += 1
-  return { id: `id-${seq}`, plugin: '', description: null, argument_hint: null, transport: null, ...over }
+  return { id: `id-${seq}`, plugin: '', description: null, argument_hint: null, ...over }
 }
 
 const ref = (type: PromptRef['type'], name: string, plugin = ''): PromptRef => ({ type, plugin, name })
@@ -27,7 +27,7 @@ const ref = (type: PromptRef['type'], name: string, plugin = ''): PromptRef => (
 describe('refStatus (LMAN-AC22)', () => {
   const library = [
     row({ type: 'command', plugin: 'tt', name: 'feature' }),
-    row({ type: 'mcp', name: 'github' }),
+    row({ type: 'skill', name: 'github' }),
     // An old row (before the manual list) may still carry these; they are not part of the type and never read.
     { ...row({ type: 'skill', name: 'old' }), missing: true, marketplace: 'mk' } as LibraryRow,
   ]
@@ -39,10 +39,12 @@ describe('refStatus (LMAN-AC22)', () => {
 
   it('is present when a row has the ref\'s type + plugin + name (its refKey)', () => {
     expect(refStatus(ref('command', 'feature', 'tt'), library)).toBe('present')
-    expect(refStatus(ref('mcp', 'github'), library)).toBe('present')
+    expect(refStatus(ref('skill', 'github'), library)).toBe('present')
   })
 
   it('is missing when no row has that refKey, and when the Library is empty', () => {
+    // a legacy mcp ref has no row to match: the Library lists commands and skills only
+    expect(refStatus(ref('mcp', 'github'), library)).toBe('missing')
     expect(refStatus(ref('skill', 'never-added'), library)).toBe('missing')
     expect(refStatus(ref('skill', 'x'), [])).toBe('missing')
   })
@@ -52,7 +54,7 @@ describe('refStatus (LMAN-AC22)', () => {
   })
 
   it('matches on type and plugin too: same name, other type or plugin is another item', () => {
-    expect(refStatus(ref('skill', 'github'), library)).toBe('missing')
+    expect(refStatus(ref('skill', 'github', 'tt'), library)).toBe('missing')
     expect(refStatus(ref('command', 'feature', 'other'), library)).toBe('missing')
     expect(refStatus(ref('command', 'feature', ''), library)).toBe('missing')
   })
@@ -64,7 +66,7 @@ describe('refStatus (LMAN-AC22)', () => {
   })
 
   it('countMissing counts only the missing refs of a loaded list', () => {
-    const refs = [ref('mcp', 'github'), ref('skill', 'removed'), ref('skill', 'removed-too')]
+    const refs = [ref('skill', 'github'), ref('skill', 'removed'), ref('skill', 'removed-too')]
     expect(countMissing(refs, library)).toBe(2)
     expect(countMissing([], library)).toBe(0)
   })
@@ -78,23 +80,21 @@ describe('copiedMessage (LIB-AC17, LIB-AC32)', () => {
   })
 })
 
-describe('buildLibraryView (LMAN-AC1, three flat sections)', () => {
+describe('buildLibraryView (LMAN-AC1, two flat sections)', () => {
   const rows = [
     row({ type: 'skill', name: 'sql-review', description: 'Review SQL' }),
     row({ type: 'skill', name: 'pdf', description: 'Read PDFs' }),
     row({ type: 'command', plugin: 'tt', name: 'feature', description: 'Run a feature' }),
     row({ type: 'command', plugin: 'tt', name: 'review', description: 'Review code' }),
-    row({ type: 'mcp', name: 'github', transport: 'http' }),
   ]
 
-  it('Commands, Skills and Connectors, each sorted by name; the plugin stays a field of the row', () => {
+  it('Commands and Skills, each sorted by name; the plugin stays a field of the row', () => {
     const view = buildLibraryView(rows)
     expect(view.commands.map((r) => r.name)).toEqual(['feature', 'review'])
     expect(view.commands.every((r) => r.plugin === 'tt')).toBe(true)
     expect(view.skills.map((r) => r.name)).toEqual(['pdf', 'sql-review'])
-    expect(view.connectors.map((r) => r.name)).toEqual(['github'])
     expect(view.matches).toBe(rows.length)
-    expect(Object.keys(view).sort()).toEqual(['commands', 'connectors', 'matches', 'skills'])
+    expect(Object.keys(view).sort()).toEqual(['commands', 'matches', 'skills'])
   })
 
   it('same name, different plugin: both stay, ordered by plugin then id', () => {
@@ -110,7 +110,6 @@ describe('buildLibraryView (LMAN-AC1, three flat sections)', () => {
       const view = buildLibraryView(rows, q)
       expect(view.commands.map((r) => r.name)).toEqual(['review'])
       expect(view.skills.map((r) => r.name)).toEqual(['sql-review'])
-      expect(view.connectors).toEqual([])
       expect(view.matches).toBe(2)
     }
   })
@@ -119,12 +118,12 @@ describe('buildLibraryView (LMAN-AC1, three flat sections)', () => {
     const view = buildLibraryView(rows, 'pdfs')
     expect(view.skills.map((r) => r.name)).toEqual(['pdf'])
     expect(view.matches).toBe(1)
-    expect(buildLibraryView(rows, 'zzz')).toEqual({ commands: [], skills: [], connectors: [], matches: 0 })
+    expect(buildLibraryView(rows, 'zzz')).toEqual({ commands: [], skills: [], matches: 0 })
   })
 
   it('an empty or blank query shows everything; an empty Library has empty sections', () => {
     expect(buildLibraryView(rows, '   ').matches).toBe(rows.length)
-    expect(buildLibraryView([])).toEqual({ commands: [], skills: [], connectors: [], matches: 0 })
+    expect(buildLibraryView([])).toEqual({ commands: [], skills: [], matches: 0 })
   })
 
   it('a legacy plugin row is in no section', () => {
@@ -205,7 +204,7 @@ describe('usedRefs (design S9, S14)', () => {
     expect(used('/p:feature-dev and /p:feature.')).toEqual(['feature'])
   })
 
-  it('skills and MCP servers use their full sentence; a partial sentence is not a use', () => {
+  it('skills and legacy MCP refs use their full sentence; a partial sentence is not a use', () => {
     expect(used('Use the "review" skill from the "p" plugin.')).toEqual(['review'])
     expect(used('Use the "github" MCP server.')).toEqual(['github'])
     expect(used('Use the "github" MCP server')).toEqual([])
@@ -229,7 +228,7 @@ describe('classify (LMAN-AC30, AC34, E1: merge by type + plugin + name)', () => 
   const ok = (over: Partial<LibraryItemDraft> = {}, note: string | null = null): Built => ({
     ok: true,
     note,
-    item: { type: 'skill', plugin: '', name: 'pdf', description: 'Read PDFs', transport: null, ...over },
+    item: { type: 'skill', plugin: '', name: 'pdf', description: 'Read PDFs', ...over },
   })
 
   it('no row with the refKey is New', () => {
@@ -259,12 +258,6 @@ describe('classify (LMAN-AC30, AC34, E1: merge by type + plugin + name)', () => 
 
   it('a null incoming description on an existing null one is Unchanged', () => {
     expect(classify([ok({ description: null })], [row({ type: 'skill', name: 'pdf' })])[0].status).toBe('unchanged')
-  })
-
-  it('a changed transport is an Update that still sends the stored description, never null', () => {
-    const existing = row({ type: 'mcp', name: 'gh', description: 'Kept', transport: 'stdio' })
-    const [c] = classify([ok({ type: 'mcp', name: 'gh', description: null, transport: 'http' })], [existing])
-    expect(c).toMatchObject({ status: 'update', item: { description: 'Kept', transport: 'http' } })
   })
 
   it('a changed non-null argument_hint is an Update that carries it (AC7)', () => {
@@ -301,17 +294,6 @@ describe('classify (LMAN-AC30, AC34, E1: merge by type + plugin + name)', () => 
     expect(out[1]).toEqual({ status: 'invalid', name: 'pdf', reason: 'Duplicate in this drop' })
   })
 
-  it('an Update whose incoming transport is null keeps the stored transport', () => {
-    const existing = row({ type: 'mcp', name: 'gh', description: 'Old', transport: 'sse' })
-    const [c] = classify([ok({ type: 'mcp', name: 'gh', description: 'New', transport: null })], [existing])
-    expect(c).toMatchObject({ status: 'update', item: { description: 'New', transport: 'sse' } })
-  })
-
-  it('a null incoming transport with nothing else changed is Unchanged', () => {
-    const existing = row({ type: 'mcp', name: 'gh', description: 'Same', transport: 'sse' })
-    expect(classify([ok({ type: 'mcp', name: 'gh', description: 'Same', transport: null })], [existing])[0].status).toBe('unchanged')
-  })
-
   it('keeps the candidates order', () => {
     const out = classify([ok({ name: 'b' }), { ok: false, name: 'x', reason: 'r' }, ok({ name: 'a' })], [])
     expect(out.map((c) => c.status)).toEqual(['new', 'invalid', 'new'])
@@ -321,7 +303,7 @@ describe('classify (LMAN-AC30, AC34, E1: merge by type + plugin + name)', () => 
 describe('countNew (updates take no slot)', () => {
   it('counts only drafts whose refKey is not in the list', () => {
     const rows = [row({ type: 'skill', name: 'a' })]
-    const d = (name: string): LibraryItemDraft => ({ type: 'skill', plugin: '', name, description: null, transport: null })
+    const d = (name: string): LibraryItemDraft => ({ type: 'skill', plugin: '', name, description: null })
     expect(countNew([d('a'), d('b'), d('c')], rows)).toBe(2)
     expect(countNew([d('a')], rows)).toBe(0)
   })
@@ -333,11 +315,11 @@ describe('buildLibraryView filters and pluginCounts (LMAN-AC47, AC48)', () => {
     row({ type: 'skill', name: 'lint', plugin: 'alpha' }),
     row({ type: 'skill', name: 'fmt', plugin: 'beta' }),
     row({ type: 'skill', name: 'pdf' }),
-    row({ type: 'mcp', name: 'gh', plugin: 'beta' }),
+    row({ type: 'skill', name: 'gh', plugin: 'beta' }),
   ]
-  it('type keeps one section; "all" keeps three', () => {
+  it('type keeps one section; "all" keeps both', () => {
     const v = buildLibraryView(rows, '', { type: 'skill' })
-    expect([v.commands.length, v.skills.length, v.connectors.length, v.matches]).toEqual([0, 3, 0, 3])
+    expect([v.commands.length, v.skills.length, v.matches]).toEqual([0, 4, 4])
     expect(buildLibraryView(rows, '', { type: 'all' }).matches).toBe(5)
   })
   it('plugins is an OR filter; empty = none; combines with type and search', () => {

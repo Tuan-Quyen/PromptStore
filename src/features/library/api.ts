@@ -3,7 +3,7 @@ import { deleteInChunks, type DeleteManyResult } from '@/lib/chunkedDelete'
 import { supabase } from '@/lib/supabase'
 import type { LibraryRow } from './model'
 
-const COLUMNS = 'id, type, plugin, name, description, argument_hint, transport'
+const COLUMNS = 'id, type, plugin, name, description, argument_hint'
 
 /** The identity of a row as the schema defines it (`library_items_identity_key`, supabase/migrations/0002). */
 const IDENTITY = 'user_id,marketplace,plugin,type,name'
@@ -15,7 +15,6 @@ const fields = (d: LibraryItemDraft) => ({
   name: d.name,
   description: d.description,
   argument_hint: d.argument_hint ?? null,
-  transport: d.transport,
 })
 
 /** A new row: `marketplace = ''`, so its identity is the `refKey` (type + plugin + name). */
@@ -23,11 +22,11 @@ const newRow = (d: LibraryItemDraft) => ({ ...fields(d), marketplace: '' })
 
 /**
  * Every Library row of the signed-in admin. No user filter on purpose: RLS scopes the table, and a client-side
- * `user_id` could only ever narrow it. Rows of type `plugin` (legacy rows) are skipped. Unsorted;
+ * `user_id` could only ever narrow it. Rows of any other type (legacy `plugin` rows, `mcp` rows) are skipped. Unsorted;
  * ordering is `buildLibraryView`.
  */
 export async function list(): Promise<LibraryRow[]> {
-  const { data, error } = await supabase.from('library_items').select(COLUMNS).neq('type', 'plugin')
+  const { data, error } = await supabase.from('library_items').select(COLUMNS).in('type', ['command', 'skill'])
   if (error) throw error
   return (data ?? []) as LibraryRow[]
 }

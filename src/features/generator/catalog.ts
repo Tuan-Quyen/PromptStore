@@ -3,7 +3,7 @@ import { MAX_CATEGORIES, MAX_CATEGORY_NAME } from "@shared/generator";
 import {
   LIBRARY_MAX_ITEMS,
   refKey,
-  type LibraryItemInput,
+  type LibraryCatalogItem,
 } from "@shared/library";
 import {
   list as listCategories,
@@ -15,17 +15,17 @@ import type { LibraryRow } from "@/features/library";
 import { queryKeys } from "@/lib/queryKeys";
 
 /**
- * The Library as the turn's catalog: command, skill and mcp rows only (a stray `plugin` row would fail the request),
+ * The Library as the turn's catalog: command and skill rows only (a stray `plugin` or legacy `mcp` row would fail the request),
  * one entry per identity, at most LIBRARY_MAX_ITEMS.
  */
 export function toCatalog(
   rows: readonly LibraryRow[] | undefined,
-): LibraryItemInput[] {
+): LibraryCatalogItem[] {
   const seen = new Set<string>();
-  const out: LibraryItemInput[] = [];
+  const out: LibraryCatalogItem[] = [];
   for (const { type, plugin, name, description, argument_hint } of rows ?? []) {
-    if (type !== "command" && type !== "skill" && type !== "mcp") continue;
-    const item: LibraryItemInput = { type, plugin, name, description };
+    if (type !== "command" && type !== "skill") continue;
+    const item: LibraryCatalogItem = { type, plugin, name, description };
     if (argument_hint) item.argument_hint = argument_hint;
     const key = refKey(item);
     if (seen.has(key)) continue;
@@ -39,7 +39,7 @@ export function toCatalog(
 /** The whole Library for a turn: waits for a load in flight, and is `[]` when it fails (the turn still runs). */
 export async function loadCatalog(
   client: QueryClient,
-): Promise<LibraryItemInput[]> {
+): Promise<LibraryCatalogItem[]> {
   try {
     return toCatalog(
       await client.fetchQuery({

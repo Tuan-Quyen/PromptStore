@@ -25,7 +25,7 @@ vi.mock('sonner', () => ({ toast: toastMock, Toaster: () => null }))
 
 const lib = vi.hoisted(() => ({ rows: [] as LibraryRow[], writes: [] as unknown[], seq: 0 }))
 vi.mock('@/features/library/api', () => {
-  type Draft = Pick<LibraryRow, 'type' | 'plugin' | 'name' | 'description' | 'transport'>
+  type Draft = Pick<LibraryRow, 'type' | 'plugin' | 'name' | 'description'>
   const key = (r: Pick<Draft, 'type' | 'plugin' | 'name'>) => `${r.type}|${r.plugin}|${r.name}`
   const insert = (d: Draft): LibraryRow => {
     const row: LibraryRow = {
@@ -34,7 +34,6 @@ vi.mock('@/features/library/api', () => {
       plugin: d.plugin,
       name: d.name,
       description: d.description,
-      transport: d.transport,
     }
     lib.rows = [...lib.rows, row]
     return row
@@ -258,7 +257,7 @@ const fmd = (name: string | null, description: string | null) =>
   `---\n${name ? `name: ${name}\n` : ''}${description ? `description: ${description}\n` : ''}---\nbody`
 const SKILL_DIR = (name: string, description: string) => ({ [name]: { 'SKILL.md': fmd(name, description) } })
 
-async function chooseType(user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement, type: 'Plugin' | 'Skill' | 'MCP') {
+async function chooseType(user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement, type: 'Plugin' | 'Skill') {
   await user.click(within(dialog).getByRole('radio', { name: type }))
 }
 const addButton = (dialog: HTMLElement, n: number) => within(dialog).getByRole('button', { name: `Add ${n} ${n === 1 ? 'item' : 'items'}` })
@@ -409,7 +408,7 @@ describe('flow 1b: plugin folder, .mcp.json, no secret stored (LMAN-AC32-AC34, A
     },
   }
 
-  it('a plugin folder lists its commands, skills and connectors under the plugin name; no plugin row; no secret anywhere', async () => {
+  it('a plugin folder lists its commands and skills under the plugin name; its .mcp.json is ignored; no plugin row; no secret anywhere', async () => {
     const user = userEvent.setup()
     const log = spyConsole()
     const app = await load(true)
@@ -418,19 +417,15 @@ describe('flow 1b: plugin folder, .mcp.json, no secret stored (LMAN-AC32-AC34, A
     expect(within(dialog).getByRole('radio', { name: 'Plugin' })).toBeChecked()
     drop(dialog, PLUGIN)
     const header = await within(dialog).findByRole('checkbox', { name: 'technical-team' })
-    expect(dialog).toHaveTextContent('technical-team (4)')
+    expect(dialog).toHaveTextContent('technical-team (2)')
     expect(header).toBeChecked()
-    for (const name of ['Command feature', 'Skill review', 'Connector db', 'Connector docs']) expect(within(dialog).getByRole('checkbox', { name })).toBeChecked()
-    expect(dialog).toHaveTextContent('stdio')
+    for (const name of ['Command feature', 'Skill review']) expect(within(dialog).getByRole('checkbox', { name })).toBeChecked()
+    expect(within(dialog).queryByRole('checkbox', { name: /^Connector/ })).not.toBeInTheDocument()
+    expect(dialog).not.toHaveTextContent(/stdio|http|connector|mcp/i)
     noSecretAnywhere(log)
-    await user.click(addButton(dialog, 4))
-    await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith('Added 4, updated 0'))
-    expect(lib.rows.map((r) => `${r.type}|${r.plugin}|${r.name}|${r.transport ?? ''}`).sort()).toEqual([
-      'command|technical-team|feature|',
-      'mcp|technical-team|db|stdio',
-      'mcp|technical-team|docs|http',
-      'skill|technical-team|review|',
-    ])
+    await user.click(addButton(dialog, 2))
+    await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith('Added 2, updated 0'))
+    expect(lib.rows.map((r) => `${r.type}|${r.plugin}|${r.name}`).sort()).toEqual(['command|technical-team|feature', 'skill|technical-team|review'])
     expect(lib.rows.some((r) => (r.type as string) === 'plugin')).toBe(false)
     noSecretAnywhere(log)
     expect(bridgeCalls()).toEqual([]) // no bridge call (the health badge polls /api/health, that is not Add)
@@ -447,7 +442,7 @@ describe('flow 1b: plugin folder, .mcp.json, no secret stored (LMAN-AC32-AC34, A
     expect(within(again).getByRole('checkbox', { name: 'Command feature' })).toBeDisabled() // unchanged
     await user.click(addButton(again, 1))
     await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith('Added 1, updated 0'))
-    expect(lib.rows).toHaveLength(5)
+    expect(lib.rows).toHaveLength(3)
   })
 
   it('a plugin folder with nothing in it says so; a folder without plugin.json takes the folder name', async () => {
@@ -462,31 +457,20 @@ describe('flow 1b: plugin folder, .mcp.json, no secret stored (LMAN-AC32-AC34, A
     expect(within(dialog).getByRole('checkbox', { name: 'Command go' })).toBeChecked()
   })
 
-  it('an .mcp.json gives name + transport only; env, args, url, headers and command appear nowhere (DOM, rows, writes, console, network)', async () => {
+  it('Add item has no MCP type, and a folder holding only an .mcp.json has nothing to add and leaks no secret', async () => {
     const user = userEvent.setup()
     const log = spyConsole()
     const app = await load(true)
     app.render('/library')
     const dialog = await openAdd(user)
-    await chooseType(user, dialog, 'MCP')
-    drop(dialog, { '.mcp.json': MCP_JSON })
-    expect(await within(dialog).findByRole('checkbox', { name: 'Connector db' })).toBeChecked()
-    expect(within(dialog).getByRole('checkbox', { name: 'Connector docs' })).toBeChecked()
-    expect(dialog).toHaveTextContent('stdio')
-    expect(dialog).toHaveTextContent('http')
+    expect(within(dialog).queryByRole('radio', { name: 'MCP' })).not.toBeInTheDocument()
+    drop(dialog, { proj: { '.mcp.json': MCP_JSON } })
+    expect(await within(dialog).findByText('Nothing to add in this folder')).toBeInTheDocument()
+    expect(within(dialog).queryAllByRole('checkbox')).toHaveLength(0)
     noSecretAnywhere(log)
-    await user.click(addButton(dialog, 2))
-    await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith('Added 2, updated 0'))
-    expect(lib.rows.map((r) => `${r.name}|${r.transport}|${r.description ?? ''}`).sort()).toEqual(['db|stdio|', 'docs|http|'])
-    for (const w of lib.writes) expect(Object.keys(w as object).sort()).toEqual(['description', 'name', 'plugin', 'transport', 'type'])
-    noSecretAnywhere(log)
+    expect(lib.rows).toEqual([])
     expect(repo.calls).toEqual([])
     expect(bridgeCalls()).toEqual([])
-    // A file that is not an .mcp.json is refused.
-    const again = await openAdd(user)
-    await chooseType(user, again, 'MCP')
-    drop(again, { '.mcp.json': JSON.stringify({ hello: 1 }) })
-    expect(await within(again).findByText('Not an .mcp.json file')).toBeInTheDocument()
   })
 })
 
@@ -590,7 +574,7 @@ describe('flow 1c: plugin from a GitHub URL, mocked GitHub (LMAN-AC35, AC36, AC4
 
 describe('flow 1d: the 500 cap (LMAN-AC7, AC17)', () => {
   const seed = (n: number) =>
-    Array.from({ length: n }, (_, i): (typeof lib.rows)[number] => ({ id: `seed-${i}`, type: 'skill', plugin: '', name: `seed-${i}`, description: null, transport: null }))
+    Array.from({ length: n }, (_, i): (typeof lib.rows)[number] => ({ id: `seed-${i}`, type: 'skill', plugin: '', name: `seed-${i}`, description: null }))
 
   it('refuses the whole add when the new items do not fit (nothing partly saved), but an update takes no slot', async () => {
     const user = userEvent.setup()
@@ -644,16 +628,18 @@ describe('flow 2: Import from Claude through the real bridge (LMAN-AC8-AC11, AC1
     await within(dialog).findByText('Read PDFs')
 
     // ADR-0018 (LCOL-AC12, AC13, AC15): local and project items are listed too, each with an origin label.
-    for (const name of ['Command ship', 'Skill lint', 'Connector acme-conn', 'Skill pdf', 'Connector github', 'Connector localsrv']) {
+    for (const name of ['Command ship', 'Skill lint', 'Skill pdf']) {
       expect(within(dialog).getByRole('checkbox', { name })).not.toBeChecked()
     }
-    for (const name of ['Command projcmd', 'Connector projsrv']) expect(within(dialog).getByRole('checkbox', { name })).not.toBeChecked()
+    expect(within(dialog).getByRole('checkbox', { name: 'Command projcmd' })).not.toBeChecked()
+    // ADR-0019: the MCP servers in ~/.claude.json and .mcp.json are not read, so no connector is listed.
+    expect(within(dialog).queryByRole('checkbox', { name: /^Connector/ })).not.toBeInTheDocument()
+    expect(dialog).not.toHaveTextContent(/connector|claude\.ai/i)
     expect(within(dialog).getByRole('checkbox', { name: 'projplug' })).not.toBeChecked()
     expect(dialog).toHaveTextContent('projplug (1)')
     // The fixture folder /some/project does not exist, so its labels carry "(folder not found)" (LCOL E3).
-    // Origin labels: the project plugin's group and the project-scoped (local) server say where they came from; user items say "User".
+    // Origin labels: the project plugin's group says where it came from; user items say "User".
     expect(within(dialog).getAllByText(/^Project: project/).length).toBeGreaterThan(0)
-    expect(within(dialog).getAllByText(/^Local: project/).length).toBeGreaterThan(0)
     expect(within(dialog).getAllByText('User').length).toBeGreaterThan(0)
     expect(lib.rows).toEqual([]) // nothing saved before Import
 
@@ -666,41 +652,41 @@ describe('flow 2: Import from Claude through the real bridge (LMAN-AC8-AC11, AC1
     }
     expect(wire).not.toMatch(/"(env|args|url|headers|command)":/)
 
-    // AC10 (decided: one shared tick): ONE header per plugin, ticking it selects all three of its items.
+    // AC10 (decided: one shared tick): ONE header per plugin, ticking it selects both of its items.
     const header = within(dialog).getByRole('checkbox', { name: 'acme' })
     expect(within(dialog).getAllByRole('checkbox', { name: 'acme' })).toHaveLength(1)
-    expect(dialog).toHaveTextContent('acme (3)')
+    expect(dialog).toHaveTextContent('acme (2)')
     await user.click(header)
-    for (const name of ['Command ship', 'Skill lint', 'Connector acme-conn']) expect(within(dialog).getByRole('checkbox', { name })).toBeChecked()
+    for (const name of ['Command ship', 'Skill lint']) expect(within(dialog).getByRole('checkbox', { name })).toBeChecked()
     expect(header).toBeChecked()
     expect(within(dialog).getByRole('checkbox', { name: 'Skill pdf' })).not.toBeChecked() // plugin-less items are not part of it
     await user.click(within(dialog).getByRole('checkbox', { name: 'Skill lint' }))
     expect(header).toHaveAttribute('aria-checked', 'mixed')
     await user.click(within(dialog).getByRole('checkbox', { name: 'Skill lint' }))
     expect(header).toBeChecked()
-    await user.click(within(dialog).getByRole('checkbox', { name: 'Connector github' }))
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Command projcmd' }))
     await user.click(within(dialog).getByRole('button', { name: 'Import' }))
-    await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith('Imported 4 items'))
+    await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith('Imported 3 items'))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Import from Claude' })).not.toBeInTheDocument())
-    expect(lib.rows.map((r) => `${r.type}|${r.plugin}|${r.name}`).sort()).toEqual(['command|acme|ship', 'mcp|acme|acme-conn', 'mcp||github', 'skill|acme|lint'])
+    expect(lib.rows.map((r) => `${r.type}|${r.plugin}|${r.name}`).sort()).toEqual(['command|acme|ship', 'command|projplug|projcmd', 'skill|acme|lint'])
     expect(await screen.findByRole('button', { name: 'Delete "ship" from the Library' })).toBeInTheDocument()
-    expect(await screen.findByRole('button', { name: 'Delete "github" from the Library' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Delete "projcmd" from the Library' })).toBeInTheDocument()
     for (const secret of SECRETS) expect(JSON.stringify([lib.rows, lib.writes])).not.toContain(secret)
     expect(JSON.stringify([lib.rows, lib.writes])).not.toMatch(/origin|disabled|missing/i) // LCOL-AC19: origin is not stored
 
-    // Second pass: those two are "Already in your list" and cannot be ticked; the rest can.
+    // Second pass: those three are "Already in your list" and cannot be ticked; the rest can.
     await user.click(screen.getByRole('button', { name: 'Import from Claude' }))
     const again = await screen.findByRole('dialog', { name: 'Import from Claude' })
     await within(again).findByText('Read PDFs')
-    expect(within(again).getAllByText('Already in your list')).toHaveLength(4)
+    expect(within(again).getAllByText('Already in your list')).toHaveLength(3)
     expect(within(again).getByRole('checkbox', { name: 'acme' })).toBeDisabled() // nothing of the plugin is left to tick
-    for (const name of ['Command ship', 'Skill lint', 'Connector acme-conn', 'Connector github']) {
+    for (const name of ['Command ship', 'Skill lint', 'Command projcmd']) {
       expect(within(again).getByRole('checkbox', { name })).toBeDisabled()
     }
     expect(within(again).getByRole('checkbox', { name: 'Skill pdf' })).toBeEnabled()
 
     // Another tab adds `pdf` after the dialog was read: importing it adds nothing and says so.
-    lib.rows = [...lib.rows, { id: 'other-tab', type: 'skill', plugin: '', name: 'pdf', description: 'Read PDFs', transport: null }]
+    lib.rows = [...lib.rows, { id: 'other-tab', type: 'skill', plugin: '', name: 'pdf', description: 'Read PDFs' }]
     await user.click(within(again).getByRole('checkbox', { name: 'Skill pdf' }))
     await user.click(within(again).getByRole('button', { name: 'Import' }))
     await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith('Nothing new to import'))
@@ -750,7 +736,7 @@ describe('flow 3: bridge unreachable (LMAN-AC16)', () => {
 })
 
 describe('flow 4: hosted build (LMAN-AC18, AC41)', () => {
-  it('Add item works with a skill, a plugin folder and an .mcp.json; Import is hidden; no bridge call', async () => {
+  it('Add item works with a skill and a plugin folder; Import is hidden; no bridge call', async () => {
     const user = userEvent.setup()
     const log = spyConsole()
     const app = await load(false)
@@ -772,18 +758,11 @@ describe('flow 4: hosted build (LMAN-AC18, AC41)', () => {
     await user.click(addButton(dialog, 1))
     await waitFor(() => expect(lib.rows).toHaveLength(2))
 
-    dialog = await openAdd(user)
-    await chooseType(user, dialog, 'MCP')
-    drop(dialog, { '.mcp.json': MCP_JSON })
-    await within(dialog).findByRole('checkbox', { name: 'Connector db' })
-    noSecretAnywhere(log)
-    await user.click(addButton(dialog, 2))
-    await waitFor(() => expect(lib.rows).toHaveLength(4))
     noSecretAnywhere(log)
 
     await user.click(screen.getByRole('button', { name: 'Delete "hosted-skill" from the Library' }))
     await confirmDelete(user)
-    await waitFor(() => expect(lib.rows).toHaveLength(3))
+    await waitFor(() => expect(lib.rows).toHaveLength(1))
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
     expect(fetchStub.mock.calls.filter(([url]) => String(url).includes('/api/'))).toEqual([])
     expect(bridgeCalls()).toEqual([])
@@ -817,7 +796,7 @@ describe('flow 5: prompt references (LMAN-AC22)', () => {
 
   it('a re-drop updates the description and keeps the row id, so a prompt ref keeps resolving', async () => {
     const user = userEvent.setup()
-    lib.rows = [{ id: 'keep-me', type: 'skill', plugin: '', name: 'sql-review', description: 'Old', transport: null }]
+    lib.rows = [{ id: 'keep-me', type: 'skill', plugin: '', name: 'sql-review', description: 'Old' }]
     const app = await load(true)
     app.db.add({ id: 'p1', title: 'Uses sql', content: 'x', refs: [{ type: 'skill', plugin: '', name: 'sql-review' }] })
     const router = app.render('/library')

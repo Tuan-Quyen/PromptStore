@@ -1,10 +1,9 @@
 import type { ReactNode } from 'react'
 import { referenceText, type LibraryType } from '@shared/library'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import type { LibraryRow } from './model'
 
-const TYPE_WORD: Record<LibraryType, string> = { command: 'Command', skill: 'Skill', mcp: 'MCP connector' }
+const TYPE_WORD: Record<LibraryType, string> = { command: 'Command', skill: 'Skill' }
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -52,7 +51,6 @@ export function LibraryDetail({ selectedId, rows, onClear }: Props) {
           </h2>
           <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <span>{TYPE_WORD[row.type]}</span>
-            {row.type === 'mcp' && row.transport && <Badge variant="outline">{row.transport}</Badge>}
           </div>
         </div>
       </header>
@@ -70,11 +68,6 @@ export function LibraryDetail({ selectedId, rows, onClear }: Props) {
         </Field>
       </dl>
 
-      {row.type === 'mcp' && (
-        <p className="text-sm text-muted-foreground">
-          Prompts use the name only. URLs, commands and secrets are never stored.
-        </p>
-      )}
     </article>
   )
 }

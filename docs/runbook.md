@@ -36,12 +36,38 @@ You are moving a database that already has `0001_init.sql` to the Library build.
    ```
    Expect prompts 0, sessions 0, categories unchanged from step 1, library_items 0.
 5. **Run the new build.** Run `npm install` and `npm run dev`. Bridge settings are in Settings > Bridge (stored in `.data/bridge.json`), not in `.env`; there are no extra plugin folders. If this checkout is being upgraded from the env-based setup, also see "Upgrading" in `.team/docs/runbooks/prompt-store.md` (one-time `npm run admin:create` so the admin account has the role, and pairing the bridge).
-6. **Verify the app.** Sign in, then pair the bridge (`npm run bridge:token`, Settings > Bridge > Connect). Open `/library`: add items with **Add item** (drop files, a folder or a GitHub URL; after the old Library rows are deleted, see `.team/docs/runbooks/prompt-store.md` section 1c), or use **Import from Claude** to copy items from your Claude setup (user, local, project, plugins, claude.ai) once. Create a prompt, use **Insert from Library**, save, reload: the ref chip persists.
+6. **Verify the app.** Sign in, then pair the bridge (`npm run bridge:token`, Settings > Bridge > Connect). Open `/library`: add items with **Add item** (drop files, a folder or a GitHub URL; after the old Library rows are deleted, see `.team/docs/runbooks/prompt-store.md` section 1c), or use **Import from Claude** to copy items from your Claude setup (plugins at any scope and `~/.claude/skills`; no MCP) once. Create a prompt, use **Insert from Library**, save, reload: the ref chip persists.
 7. Optional, with two throwaway users in `.env`: `npm run test:live` (RLS and RPC checks). Never run it with the admin account as a test user.
 
 ## Rollback
 
 Manual, SQL editor, using the commented block in the header of `0002_library_catalog.sql`. It restores the 0001 schema and drops all Library rows and all refs. It never brings back the wiped prompts and sessions. If 0002 was applied with `supabase db push`, also delete its row from `supabase_migrations.schema_migrations`. Then check out the previous build (`git checkout <earlier tag>`, `npm ci`, `npm run dev`).
+
+## Removing legacy mcp/plugin rows (optional)
+
+When: the Library no longer has an MCP type (ADR-0019) and never shows plugin rows, so old `library_items` rows with type `mcp` or `plugin` are hidden by the app. They are harmless (not counted toward the 500 cap, refs to them show "missing"). The owner may delete them; nothing requires it.
+
+Steps, by hand in the Supabase SQL Editor (the editor bypasses RLS, so these see every user's rows):
+
+1. Back up: `select to_jsonb(li) from public.library_items li where li.type in ('mcp','plugin');` and save the output. Expected 12 rows = 9 mcp + 3 plugin.
+2. Delete in one transaction that commits only when the count matches 12 (9 + 3); any other count raises and rolls everything back:
+   ```sql
+   do $$
+   declare n int;
+   begin
+     delete from public.library_items where type in ('mcp','plugin');
+     get diagnostics n = row_count;
+     if n <> 12 then
+       raise exception 'expected 12 rows, deleted %', n;
+     end if;
+   end $$;
+   ```
+3. Verify: re-run the step 1 select (0 rows); `/library` lists the same items as before.
+
+Rules:
+- Never `supabase db push` with this repo (remote history does not match local; see `.team/docs/runbooks/prompt-store.md` section 1c).
+- Do not tighten constraints: `library_refs_valid` must keep `'mcp'` (old prompt and session refs still carry it), and there is no 0006 migration.
+- Rollback: re-insert the rows from the step 1 backup by hand. `TODO(verify)`: the restore statement was not run. Prompts keep their refs either way.
 
 ## Known gaps
 

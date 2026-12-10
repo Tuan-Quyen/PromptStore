@@ -44,13 +44,12 @@ const toItem = (row: LibraryRow): LibraryItemInput => ({
 
 type Section = { key: string; heading: string; rows: LibraryRow[] }
 
-/** Groups for the picker (design S-Picker): Commands, Skills, Connectors; an empty one is left out. */
+/** Groups for the picker (design S-Picker): Commands and Skills; an empty one is left out. */
 function sectionsOf(rows: readonly LibraryRow[]): Section[] {
   const view = buildLibraryView(rows)
   return [
     { key: 'commands', heading: 'Commands', rows: view.commands },
     { key: 'skills', heading: 'Skills', rows: view.skills },
-    { key: 'mcp', heading: 'Connectors', rows: view.connectors },
   ].filter((section) => section.rows.length > 0)
 }
 
@@ -115,7 +114,7 @@ function PickerBody(props: LibraryPickerProps) {
         <EmptyState
           icon={Library}
           title="Nothing in the Library yet"
-          hint="Add commands, skills and connectors on the Library page."
+          hint="Add commands and skills on the Library page."
           action={
             <Button asChild variant="outline" size="sm">
               <Link to="/library">Open Library</Link>

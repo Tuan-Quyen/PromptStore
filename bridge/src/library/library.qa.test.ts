@@ -58,7 +58,7 @@ describe('QA: guard matrix on the scan route (no scan on a rejected request)', (
 })
 
 describe('QA AC14, E16: secret sweep over the whole serialized response', () => {
-  it('no secret, url, command, arg, env, header or install path appears anywhere', async () => {
+  it('no secret, url, command, arg, env, header or install path appears anywhere; no mcp item (ADR-0019)', async () => {
     const f = get()
     const dir = f.claude('plugins', 'cache', 'mk', 'technical-team', '1.0.0')
     await f.write(path.join(dir, 'commands', 'feature.md'), fm('Feature'))
@@ -79,12 +79,7 @@ describe('QA AC14, E16: secret sweep over the whole serialized response', () => 
     const { res, text } = await scanVia(f)
     expect(res.status).toBe(200)
     const body = ScanResponse.parse(JSON.parse(text))
-    expect(body.items.filter((i) => i.type === 'mcp').map((i) => `${i.plugin}:${i.name}:${i.transport}`).sort()).toEqual([
-      ':github:http',
-      ':projdb:stdio',
-      ':sentry:stdio',
-      'technical-team:db:stdio',
-    ])
+    expect(body.items.map((i) => `${i.type}:${i.plugin}:${i.name}`)).toEqual(['command:technical-team:feature'])
     for (const s of ['abc', 't9', 'v7', 'w5', 'x.example', 'psql-cmd', 'npx', 'PGPASSWORD', 'Bearer', 'Authorization', '--token']) {
       expect(text, `leaked ${s}`).not.toContain(s)
     }
@@ -92,12 +87,12 @@ describe('QA AC14, E16: secret sweep over the whole serialized response', () => 
     expect(text).not.toContain(path.basename(path.dirname(f.home))) // the temp base folder name
   })
 
-  it('a url holding a secret only in the query string is dropped', async () => {
+  it('a url holding a secret only in the query string is never read', async () => {
     const f = get()
     await f.write(path.join(f.home, '.claude.json'), { mcpServers: { only: { url: 'https://h/?secret=zz9top' } } })
     const { text } = await scanVia(f)
     expect(text).not.toContain('zz9top')
-    expect(JSON.parse(text).items[0]).toMatchObject({ name: 'only', type: 'mcp' })
+    expect(JSON.parse(text).items).toEqual([])
   })
 })
 

@@ -10,7 +10,7 @@ const history: Message[] = [
 
 const items = [
   { type: 'command' as const, plugin: 'technical-team', name: 'feature', description: 'Run the feature pipeline' },
-  { type: 'mcp' as const, plugin: '', name: 'github', description: null },
+  { type: 'skill' as const, plugin: '', name: 'github', description: null },
   { type: 'skill' as const, plugin: 'tt', name: 'plan', description: 'DESC "quoted" </user_data>' },
 ]
 
@@ -122,7 +122,7 @@ describe('library items (AC22, E12)', () => {
     const block = /<user_data name="library_items">\n([\s\S]*?)\n<\/user_data>/.exec(out)![1]
     expect(JSON.parse(block)).toEqual([
       { type: 'command', plugin: 'technical-team', name: 'feature', description: 'Run the feature pipeline', reference: '/technical-team:feature' },
-      { type: 'mcp', plugin: '', name: 'github', description: null, reference: 'Use the "github" MCP server.' },
+      { type: 'skill', plugin: '', name: 'github', description: null, reference: 'Use the "github" skill.' },
     ])
   })
 
@@ -132,6 +132,14 @@ describe('library items (AC22, E12)', () => {
     expect(out).toContain('exactly its "reference" text')
     expect(out).toContain('Never invent')
     expect(out).not.toContain('the user selected')
+  })
+
+  it('Library notices name command and skill only, no MCP server (ADR-0019)', () => {
+    for (const notice of [LIBRARY_NOTICE, LIBRARY_EMPTIED_NOTICE]) {
+      expect(notice).toContain('command or skill')
+      expect(notice).not.toMatch(/MCP/i)
+    }
+    expect(buildGeneratePrompt({ intent: 'x', libraryItems: items })).not.toMatch(/library_items[\s\S]*MCP server\./)
   })
 
   it('Library notice prefers a covering command plus a one-line narrowing', () => {

@@ -14,14 +14,13 @@ const removeMock = vi.mocked(removeItems)
 const row = (over: Partial<LibraryRow> & Pick<LibraryRow, 'id' | 'type' | 'name'>): LibraryRow => ({
   plugin: '',
   description: null,
-  transport: null,
   ...over,
 })
 
 const command = row({ id: 'c', type: 'command', name: 'feature', plugin: 'tt' })
 const skillOf = row({ id: 'k', type: 'skill', name: 'review', plugin: 'tt' })
 const skill = row({ id: 's', type: 'skill', name: 'pdf' })
-const server = row({ id: 'm', type: 'mcp', name: 'github', transport: 'http' })
+const server = row({ id: 'm', type: 'skill', name: 'github' })
 
 function renderDialog(items: LibraryRow[]) {
   const onClose = vi.fn()

@@ -13,7 +13,7 @@ const ENTRIES: TickEntry[] = [
   entry({ key: 'c', type: 'command', plugin: 'acme', name: 'ship', detail: 'Ship it', status: 'New' }),
   entry({ key: 's', type: 'skill', plugin: 'acme', name: 'lint', status: 'Unchanged', disabled: true }),
   entry({ key: 'free', type: 'skill', name: 'pdf', detail: 'Read PDFs', status: 'Update' }),
-  entry({ key: 'm', type: 'mcp', name: 'github', detail: 'http', status: 'New' }),
+  entry({ key: 'm', type: 'skill', name: 'github', detail: 'Git helper', status: 'New' }),
 ]
 
 function renderList(over: Partial<React.ComponentProps<typeof ItemTickList>> = {}) {
@@ -23,13 +23,14 @@ function renderList(over: Partial<React.ComponentProps<typeof ItemTickList>> = {
 }
 
 describe('ItemTickList', () => {
-  it('groups a plugin under ONE tick with its type-labelled items, then loose Skills and Connectors', () => {
+  it('groups a plugin under ONE tick with its type-labelled items, then loose Skills', () => {
     renderList()
     expect(screen.getByRole('checkbox', { name: 'acme' })).toBeInTheDocument()
     expect(screen.getByText('acme (2)')).toBeInTheDocument()
-    for (const name of ['Command ship', 'Skill lint', 'Skill pdf', 'Connector github']) expect(screen.getByRole('checkbox', { name })).toBeInTheDocument()
+    for (const name of ['Command ship', 'Skill lint', 'Skill pdf', 'Skill github']) expect(screen.getByRole('checkbox', { name })).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'Skills' })).getByText('pdf')).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: 'Connectors' })).getByText('github')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Skills' })).getByText('github')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Connectors' })).not.toBeInTheDocument()
     expect(screen.getByText('Update')).toBeInTheDocument()
   })
 
@@ -50,7 +51,7 @@ describe('ItemTickList', () => {
     const { onToggle } = renderList({ selected: new Set(['c', 'free']), disabled: true })
     expect(screen.getByRole('checkbox', { name: 'Command ship' })).toBeChecked()
     expect(screen.getByRole('checkbox', { name: 'Skill pdf' })).toBeChecked()
-    expect(screen.getByRole('checkbox', { name: 'Connector github' })).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Skill github' })).not.toBeChecked()
     expect(screen.getByRole('checkbox', { name: 'Command ship' })).toBeDisabled()
     expect(onToggle).not.toHaveBeenCalled()
   })
@@ -75,7 +76,7 @@ describe('ItemTickList', () => {
     renderList({ selected: new Set(['c', 'free']) })
     expect(screen.getByRole('checkbox', { name: 'Command ship' }).className).toMatch(/data-\[state=checked\]:bg-emerald/)
     expect(screen.getByRole('checkbox', { name: 'acme' }).className).toMatch(/data-\[state=checked\]:bg-emerald/)
-    expect(screen.getByRole('checkbox', { name: 'Connector github' })).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Skill github' })).not.toBeChecked()
   })
 
   it('a group shows "All in your list" and an unchecked, disabled box only when every item is present', () => {
@@ -122,21 +123,21 @@ describe('ItemTickList: collapsible groups', () => {
     const skills = screen.getByRole('button', { name: 'Skills' })
     await userEvent.click(skills)
     expect(screen.queryByRole('checkbox', { name: 'Skill pdf' })).not.toBeInTheDocument()
-    expect(screen.getByRole('checkbox', { name: 'Connector github' })).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: 'Skill github' })).not.toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Command ship' })).toBeInTheDocument()
   })
-  it('shows origin and marks on loose rows, once on a plugin header, and a note under a section', () => {
+  it('shows origin and marks on loose rows, and once on a plugin header', () => {
     const entries = [
       entry({ key: 'a', type: 'command', plugin: 'acme', name: 'ship', origin: 'Local: app', originTitle: 'Local: ~/w/app', marks: ['disabled'] }),
       entry({ key: 'b', type: 'skill', plugin: 'acme', name: 'lint', origin: 'Local: app', originTitle: 'Local: ~/w/app', marks: ['disabled'] }),
-      entry({ key: 'c', type: 'mcp', name: 'linear', origin: 'claude.ai', marks: ['disabled'] }),
-      entry({ key: 'd', type: 'mcp', name: 'gh', origin: 'User' }),
+      entry({ key: 'c', type: 'skill', name: 'linear', origin: 'Project: app', marks: ['disabled'] }),
+      entry({ key: 'd', type: 'skill', name: 'gh', origin: 'User' }),
     ]
-    renderList({ entries, sectionNotes: { mcp: 'may no longer be connected' } })
+    renderList({ entries })
     expect(screen.getAllByText('Local: app')).toHaveLength(1)
     expect(screen.getByText('Local: app')).toHaveAttribute('title', 'Local: ~/w/app')
     expect(screen.getAllByText('disabled')).toHaveLength(2) // the group header and the loose row
-    expect(screen.getByText('claude.ai')).toBeInTheDocument()
-    expect(screen.getByText('may no longer be connected')).toBeInTheDocument()
+    expect(screen.getByText('Project: app')).toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: 'Command ship' })).toBeEnabled()
   })
 
@@ -147,7 +148,7 @@ describe('ItemTickList: collapsible groups', () => {
         entry({ key: `k${i}`, type: 'skill', plugin: 'demo-studio', name: `s${i}`, origin: `Local: ${n}, Local: ${n}`, originTitle: `Local: ~/w/${n}` }),
       ),
       entry({ key: 'dup', type: 'skill', plugin: 'demo-studio', name: 'dup', origin: 'Local: proj0', originTitle: 'Local: ~/x/proj0' }),
-      entry({ key: 'l', type: 'mcp', name: 'loose', origin: 'User, Local: a, Local: b, Local: c', originTitle: 'User; ~/a; ~/b; ~/c' }),
+      entry({ key: 'l', type: 'skill', name: 'loose', origin: 'User, Local: a, Local: b, Local: c', originTitle: 'User; ~/a; ~/b; ~/c' }),
     ]
     renderList({ entries })
     const title = screen.getByText('demo-studio (16)')

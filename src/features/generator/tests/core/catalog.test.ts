@@ -28,3 +28,10 @@ describe('toCatalog argument_hint (GLEAN)', () => {
     for (const item of out) expect(item.argument_hint ?? null).toBeNull()
   })
 })
+
+describe('toCatalog legacy rows (LNOMCP)', () => {
+  it('drops a legacy mcp row (and a plugin row), keeping command and skill rows', () => {
+    const out = toCatalog([row({ type: 'mcp' as never, name: 'old' }), row({ type: 'plugin' as never, name: 'pl' }), row({ name: 'keep' })])
+    expect(out.map((i) => i.name)).toEqual(['keep'])
+  })
+})

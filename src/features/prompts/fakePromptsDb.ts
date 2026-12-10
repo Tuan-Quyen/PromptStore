@@ -27,7 +27,6 @@ export function makeLibraryRow(overrides: Partial<LibraryRow> = {}): LibraryRow 
     plugin: '',
     name: 'sql-review',
     description: null,
-    transport: null,
     ...overrides,
   }
 }
@@ -125,20 +124,20 @@ export function createFakePromptsDb() {
 
   /** `from('library_items').select(...)`: every row, awaitable. */
   class LibraryQuery implements PromiseLike<unknown> {
-    private skipType: string | null = null
+    private onlyTypes: string[] | null = null
     select() {
       return this
     }
-    /** The api skips rows of type `plugin` (legacy rows). */
-    neq(column: string, value: string) {
-      if (column === 'type') this.skipType = value
+    /** The api lists commands and skills only: legacy `plugin` and `mcp` rows are skipped. */
+    in(column: string, values: string[]) {
+      if (column === 'type') this.onlyTypes = values
       return this
     }
     then<R1 = unknown, R2 = never>(
       onfulfilled?: ((value: unknown) => R1 | PromiseLike<R1>) | null,
       onrejected?: ((reason: unknown) => R2 | PromiseLike<R2>) | null,
     ) {
-      return run('library', 'library', () => ({ data: db.library.filter((r) => r.type !== this.skipType).map((r) => ({ ...r })) })).then(onfulfilled, onrejected)
+      return run('library', 'library', () => ({ data: db.library.filter((r) => this.onlyTypes === null || this.onlyTypes.includes(r.type)).map((r) => ({ ...r })) })).then(onfulfilled, onrejected)
     }
   }
 

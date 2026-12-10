@@ -16,8 +16,8 @@ const removeMock = vi.mocked(removeItems)
 const importMock = vi.mocked(importItems)
 const saveMock = vi.mocked(saveItems)
 
-const row = (id: string): LibraryRow => ({ id, type: 'skill', plugin: '', name: id, description: null, transport: null })
-const draft = (name: string): LibraryItemDraft => ({ type: 'skill', plugin: '', name, description: null, transport: null })
+const row = (id: string): LibraryRow => ({ id, type: 'skill', plugin: '', name: id, description: null })
+const draft = (name: string): LibraryItemDraft => ({ type: 'skill', plugin: '', name, description: null })
 const rows = (n: number) => Array.from({ length: n }, (_, i) => row(`r${i}`))
 
 function setup() {

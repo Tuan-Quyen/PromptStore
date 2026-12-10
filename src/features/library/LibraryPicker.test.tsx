@@ -17,7 +17,6 @@ const row = (over: Partial<LibraryRow> & Pick<LibraryRow, 'type' | 'name'>): Lib
   id: `id-${n++}`,
   plugin: '',
   description: null,
-  transport: null,
   ...over,
 })
 const tt = { plugin: 'technical-team' }
@@ -26,7 +25,7 @@ const library = (): LibraryRow[] => [
   row({ type: 'command', name: 'feature', ...tt, description: 'Run the feature pipeline' }),
   row({ type: 'skill', name: 'review', ...tt, description: 'Review code' }),
   row({ type: 'skill', name: 'sql-review', description: 'Review SQL' }),
-  row({ type: 'mcp', name: 'github', description: 'GitHub server' }),
+  row({ type: 'skill', name: 'github', description: 'GitHub server' }),
 ]
 
 function wrap(children: React.ReactNode, client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
@@ -61,7 +60,8 @@ describe('LibraryPicker single (LIB-AC13-AC15)', () => {
     renderSingle()
     expect(await screen.findByRole('dialog', { name: 'Insert from Library' })).toBeInTheDocument()
     expect(await screen.findByLabelText('Search Library items')).toHaveFocus()
-    for (const heading of ['Commands', 'Skills', 'Connectors']) expect(screen.getByText(heading)).toBeInTheDocument()
+    for (const heading of ['Commands', 'Skills']) expect(screen.getByText(heading)).toBeInTheDocument()
+    expect(screen.queryByText('Connectors')).not.toBeInTheDocument()
     expect(screen.queryByText(/plugin$/)).not.toBeInTheDocument()
   })
 
@@ -69,7 +69,7 @@ describe('LibraryPicker single (LIB-AC13-AC15)', () => {
     ['feature', { type: 'command', plugin: 'technical-team', name: 'feature' }],
     ['review code', { type: 'skill', plugin: 'technical-team', name: 'review' }],
     ['sql-review', { type: 'skill', plugin: '', name: 'sql-review' }],
-    ['github', { type: 'mcp', plugin: '', name: 'github' }],
+    ['github', { type: 'skill', plugin: '', name: 'github' }],
   ])('typing "%s" then Enter calls onPick with the item and closes', async (query, expected) => {
     const { onPick, onOpenChange } = renderSingle()
     await userEvent.type(await screen.findByLabelText('Search Library items'), query)
@@ -83,7 +83,7 @@ describe('LibraryPicker single (LIB-AC13-AC15)', () => {
     renderSingle()
     const search = await screen.findByLabelText('Search Library items')
     await userEvent.type(search, 'github')
-    await waitFor(() => expect(screen.getByText('Inserts: Use the "github" MCP server.')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Inserts: Use the "github" skill.')).toBeInTheDocument())
     await userEvent.clear(search)
     await userEvent.type(search, 'sql-review')
     await waitFor(() => expect(screen.getByText('Inserts: Use the "sql-review" skill.')).toBeInTheDocument())
@@ -142,7 +142,7 @@ describe('LibraryPicker single (LIB-AC13-AC15)', () => {
     const { onPick, onOpenChange } = renderSingle({ canInsert })
     await userEvent.type(await screen.findByLabelText('Search Library items'), 'github')
     await userEvent.keyboard('{Enter}')
-    expect(canInsert).toHaveBeenCalledWith('Use the "github" MCP server.')
+    expect(canInsert).toHaveBeenCalledWith('Use the "github" skill.')
     expect(await screen.findByRole('alert')).toHaveTextContent("Can't insert. Use 100,000 characters or fewer.")
     expect(onPick).not.toHaveBeenCalled()
     expect(onOpenChange).not.toHaveBeenCalledWith(false)
@@ -195,7 +195,7 @@ describe('LibraryPicker multi (LIB-AC21)', () => {
     await userEvent.click(screen.getByRole('option', { name: /sql-review/ }))
     expect(screen.getByText('1 of 10 selected')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Done' }))
-    expect(onDone).toHaveBeenCalledWith([{ type: 'mcp', plugin: '', name: 'github', description: 'GitHub server' }])
+    expect(onDone).toHaveBeenCalledWith([{ type: 'skill', plugin: '', name: 'github', description: 'GitHub server' }])
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
@@ -215,7 +215,7 @@ describe('LibraryPicker multi (LIB-AC21)', () => {
   })
 
   it('starts from the given selection', async () => {
-    renderMulti([{ type: 'mcp', plugin: '', name: 'github', description: 'GitHub server' }])
+    renderMulti([{ type: 'skill', plugin: '', name: 'github', description: 'GitHub server' }])
     expect(await screen.findByText('1 of 10 selected')).toBeInTheDocument()
     expect(await screen.findByRole('option', { name: /github/ })).toHaveAttribute('data-chosen', 'true')
   })

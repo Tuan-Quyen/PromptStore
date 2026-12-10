@@ -73,7 +73,7 @@ let bridge: ReturnType<typeof createFakeBridge>
 let library: ReturnType<typeof createFakeLibraryDb>
 
 const FEATURE: LibraryItemInput = { type: 'command', plugin: 'technical-team', name: 'feature', description: 'Run the feature pipeline' }
-const GITHUB: LibraryItemInput = { type: 'mcp', plugin: '', name: 'github', description: null }
+const GITHUB: LibraryItemInput = { type: 'skill', plugin: '', name: 'github', description: null }
 
 function renderApp(url: string, { strict = false } = {}) {
   fakeSupabase.initialSession = makeSession(ADMIN_EMAIL)
@@ -98,7 +98,7 @@ beforeEach(() => {
   sessions.install()
   library = createFakeLibraryDb([
     libraryRow({ type: 'command', name: 'feature', plugin: 'technical-team', description: 'Run the feature pipeline' }),
-    libraryRow({ type: 'mcp', name: 'github' }),
+    libraryRow({ type: 'skill', name: 'github' }),
   ])
   library.install()
   bridge = createFakeBridge()

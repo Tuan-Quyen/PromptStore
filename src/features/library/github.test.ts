@@ -62,7 +62,6 @@ describe('GitHub reader (LMAN-AC35, AC36, AC46)', () => {
         { path: 'plugins/alpha/README.md' },
         { path: 'tools/beta/commands/go.md' },
         { path: 'tools/beta/skills/pdf/SKILL.md' },
-        { path: 'tools/beta/.mcp.json' },
         { path: 'tools/beta/src/index.ts' },
       ]),
       [`${RAW}/.claude-plugin/marketplace.json`]: JSON.stringify({
@@ -78,12 +77,11 @@ describe('GitHub reader (LMAN-AC35, AC36, AC46)', () => {
       [`${RAW}/plugins/alpha/commands/hi.md`]: cmd('Say hi'),
       [`${RAW}/tools/beta/commands/go.md`]: cmd('Go'),
       [`${RAW}/tools/beta/skills/pdf/SKILL.md`]: cmd('Pdf'),
-      [`${RAW}/tools/beta/.mcp.json`]: '{"mcpServers":{"db":{"command":"npx"}}}',
     })
     const out = await readGithubRepo(URL_)
     expect(out.plugins.map((p) => [p.name, p.files.map((f) => f.path)])).toEqual([
       ['alpha-real', ['.claude-plugin/plugin.json', 'commands/hi.md']],
-      ['beta', ['.mcp.json', 'commands/go.md', 'skills/pdf/SKILL.md']],
+      ['beta', ['commands/go.md', 'skills/pdf/SKILL.md']],
     ])
     expect(out.invalid).toEqual([
       { name: 'far', reason: 'In another repository: paste its URL' },
@@ -95,7 +93,7 @@ describe('GitHub reader (LMAN-AC35, AC36, AC46)', () => {
       API,
       `${API}/git/trees/main?recursive=1`,
     ])
-    expect(calls.filter((c) => c.url.startsWith(RAW))).toHaveLength(6)
+    expect(calls.filter((c) => c.url.startsWith(RAW))).toHaveLength(5)
     expect(calls.map((c) => c.url)).not.toContain(`${RAW}/plugins/alpha/README.md`)
     for (const c of calls)
       expect(c.init).toMatchObject({

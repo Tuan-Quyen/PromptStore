@@ -59,7 +59,7 @@ function focusAfterRowDelete(trash: HTMLElement): FocusAfter {
 const focusHeading = () => document.querySelector<HTMLElement>('#main-content h1')?.focus()
 
 /**
- * Library (S-Library, `/library?item=<id>`): the admin's own list of commands, skills and MCP servers (LMAN-AC1).
+ * Library (S-Library, `/library?item=<id>`): the admin's own list of commands and skills (LMAN-AC1).
  * Items are added by dropping files or a GitHub plugin (AddItemDialog, same on every build); "Import from Claude" copies items from your Claude setup in once and exists
  * only in the bridge build (LMAN-AC9). Rows can be deleted one by one or ticked and deleted together behind one confirm;
  * the selection is cleared when the search changes. The list is the admin's own rows (RLS).
@@ -102,7 +102,7 @@ export function LibraryPage() {
   const loadFailed = rows === undefined && library.isError
   const loading = rows === undefined && !loadFailed
 
-  const topLevel = [...view.commands, ...view.skills, ...view.connectors]
+  const topLevel = [...view.commands, ...view.skills]
   // What the bar counts: ticked rows still in the Library.
   const chosen = useMemo(() => (rows ?? []).filter((r) => ticked.has(r.id)), [rows, ticked])
 
@@ -196,7 +196,7 @@ export function LibraryPage() {
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="Library"
-        description="Commands, skills and MCP servers you can reference from prompts."
+        description="Commands and skills you can reference from prompts."
         actions={
           rows !== undefined && !empty ? (
             <>
@@ -271,7 +271,6 @@ export function LibraryPage() {
                 <ToggleGroupItem value="all">All</ToggleGroupItem>
                 <ToggleGroupItem value="command">Commands</ToggleGroupItem>
                 <ToggleGroupItem value="skill">Skills</ToggleGroupItem>
-                <ToggleGroupItem value="mcp">MCP</ToggleGroupItem>
               </ToggleGroup>
               {chips.length > 0 && (
                 <div role="group" aria-label="Plugins" className="flex flex-wrap gap-1.5">

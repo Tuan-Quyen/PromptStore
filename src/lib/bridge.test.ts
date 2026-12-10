@@ -440,8 +440,8 @@ describe('runTurn / cancelTurn', () => {
 describe('scanLibrary (LMAN-AC8, LMAN-AC14, LMAN-AC16)', () => {
   const scan = {
     items: [
-      { type: 'command', plugin: 'technical-team', name: 'feature', description: 'Build', transport: null, origins: [{ scope: 'user', path: null, missing: false }], disabled: false },
-      { type: 'mcp', plugin: '', name: 'github', description: null, transport: 'http', origins: [{ scope: 'local', path: '~/work/api', missing: false }], disabled: false },
+      { type: 'command', plugin: 'technical-team', name: 'feature', description: 'Build', origins: [{ scope: 'user', path: null, missing: false }], disabled: false },
+      { type: 'skill', plugin: 'acme', name: 'pdf', description: null, origins: [{ scope: 'local', path: '~/work/api', missing: false }], disabled: false },
     ],
     skipped: [{ source: 'installed_plugins', reason: 'unreadable' }],
     truncated: false,
@@ -462,10 +462,10 @@ describe('scanLibrary (LMAN-AC8, LMAN-AC14, LMAN-AC16)', () => {
     expect(init?.signal).toBe(controller.signal)
   })
 
-  it('rejects a body whose item carries url, command, args or env, so a secret never reaches the caller (AC14)', async () => {
+  it('rejects a body whose item carries url, command, args, env or a transport, so a secret never reaches the caller (AC14)', async () => {
     const dirty = {
       ...scan,
-      items: [{ ...scan.items[1], url: 'https://x?key=abc', command: 'npx', args: ['--token', 't9'], env: { K: 'v7' } }],
+      items: [{ ...scan.items[1], url: 'https://x?key=abc', command: 'npx', args: ['--token', 't9'], env: { K: 'v7' }, transport: 'http' }],
     }
     stubFetch(async () => json(dirty))
     expect(await fail()).toMatchObject({ code: 'unreachable', status: 200 })

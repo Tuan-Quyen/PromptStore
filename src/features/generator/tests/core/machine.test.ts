@@ -23,7 +23,7 @@ const CLAUDE_2 = crypto.randomUUID()
 const INTENT = 'A prompt that reviews SQL'
 const ITEMS: LibraryItemInput[] = [
   { type: 'command', plugin: 'technical-team', name: 'feature', description: 'Build a feature' },
-  { type: 'mcp', plugin: '', name: 'github', description: null },
+  { type: 'skill', plugin: '', name: 'github', description: null },
 ]
 const T = (n: number) => `2026-12-02T10:00:0${n}.000Z`
 
@@ -84,6 +84,12 @@ describe('Library items (LIB-AC21, AC22)', () => {
   it('zero items is allowed and sent as an empty list', () => {
     const s = run(emptyState, { type: 'SUBMIT_IDEA', session: { ...idea, libraryItems: [] }, at: T(1) })
     expect(s.turn.kind === 'running' && s.turn.request.libraryItems).toEqual([])
+  })
+
+  it('a stored legacy mcp item is not sent on a turn request (LNOMCP)', () => {
+    const legacy = { type: 'mcp', plugin: '', name: 'old-server', description: null } as unknown as LibraryItemInput
+    const s = run(emptyState, { type: 'SUBMIT_IDEA', session: { ...idea, libraryItems: [legacy, ...ITEMS] }, at: T(1) })
+    expect(s.turn.kind === 'running' && s.turn.request.libraryItems).toEqual(ITEMS)
   })
 
   it('a restart with history keeps the items', () => {

@@ -68,7 +68,6 @@ const row = (over: Partial<LibraryRow> & Pick<LibraryRow, 'id' | 'type' | 'name'
   plugin: '',
   description: null,
   argument_hint: null,
-  transport: null,
   ...over,
 })
 
@@ -98,28 +97,40 @@ beforeEach(() => {
 })
 
 describe('acceptance (LMAN-AC25, AC26, AC42)', () => {
-  it('a dropped plugin folder previews its commands, skills and connectors under the plugin name', async () => {
+  it('a dropped plugin folder previews its commands and skills under the plugin name; an .mcp.json beside them is ignored', async () => {
     const user = userEvent.setup()
     renderDialog()
     const d = await dialog()
     expect(within(d).getByRole('radio', { name: 'Plugin' })).toBeChecked()
     fireEvent.drop(zone(), dropOf(ACME))
 
-    expect(await within(d).findByText('acme (3)')).toBeInTheDocument()
-    for (const name of ['Command ship', 'Skill lint', 'Connector gh']) expect(within(d).getByRole('checkbox', { name })).toBeChecked()
+    expect(await within(d).findByText('acme (2)')).toBeInTheDocument()
+    for (const name of ['Command ship', 'Skill lint']) expect(within(d).getByRole('checkbox', { name })).toBeChecked()
     expect(within(d).getByText('Ship it')).toBeInTheDocument()
     expect(within(d).getByText('Lint code')).toBeInTheDocument()
     expect(within(d).queryByText(/secret\.example/)).not.toBeInTheDocument()
     expect(saveMock).not.toHaveBeenCalled()
 
-    await user.click(within(d).getByRole('button', { name: 'Add 3 items' }))
+    await user.click(within(d).getByRole('button', { name: 'Add 2 items' }))
     await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1))
     expect(saveMock.mock.calls[0]?.[0]).toEqual<LibraryItemDraft[]>([
-      { type: 'command', plugin: 'acme', name: 'ship', description: 'Ship it', argument_hint: '[env] [--dry-run]', transport: null },
-      { type: 'skill', plugin: 'acme', name: 'lint', description: 'Lint code', argument_hint: null, transport: null },
-      { type: 'mcp', plugin: 'acme', name: 'gh', description: null, transport: 'http' },
+      { type: 'command', plugin: 'acme', name: 'ship', description: 'Ship it', argument_hint: '[env] [--dry-run]' },
+      { type: 'skill', plugin: 'acme', name: 'lint', description: 'Lint code', argument_hint: null },
     ])
-    expect(toastMock.success).toHaveBeenCalledWith('Added 3, updated 0')
+    expect(toastMock.success).toHaveBeenCalledWith('Added 2, updated 0')
+  })
+})
+
+describe('LNOMCP', () => {
+  it('add item offers no MCP type', async () => {
+    renderDialog()
+    const d = await dialog()
+    expect(within(d).getAllByRole('radio').map((r) => r.getAttribute('aria-label') ?? r.textContent)).toEqual(['Plugin', 'Skill'])
+    expect(within(d).queryByText(/mcp|connector/i)).not.toBeInTheDocument()
+    // a plugin folder with an .mcp.json yields commands and skills only; the file's text and servers are ignored
+    fireEvent.drop(zone(), dropOf(ACME))
+    expect(await within(d).findByText('acme (2)')).toBeInTheDocument()
+    expect(within(d).queryByRole('checkbox', { name: 'Connector gh' })).not.toBeInTheDocument()
   })
 })
 
@@ -129,10 +140,10 @@ describe('AddItemDialog preview', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('has a type switch Plugin | Skill | MCP, a drop zone and pickers, and no name or description field', async () => {
+  it('has a type switch Plugin | Skill, a drop zone and pickers, and no name or description field', async () => {
     renderDialog()
     const d = await dialog()
-    expect(within(d).getAllByRole('radio').map((r) => r.getAttribute('aria-label') ?? r.textContent)).toEqual(['Plugin', 'Skill', 'MCP'])
+    expect(within(d).getAllByRole('radio').map((r) => r.getAttribute('aria-label') ?? r.textContent)).toEqual(['Plugin', 'Skill'])
     expect(zone()).toBeInTheDocument()
     expect(within(d).getByRole('button', { name: 'Choose folder' })).toBeInTheDocument()
     expect(within(d).queryByLabelText(/^(Name|Description)$/)).not.toBeInTheDocument()
@@ -160,7 +171,7 @@ describe('AddItemDialog preview', () => {
     await user.click(within(d).getByRole('checkbox', { name: 'Skill fresh' }))
     await user.click(within(d).getByRole('button', { name: 'Add 1 item' }))
     await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1))
-    expect(saveMock).toHaveBeenCalledWith([{ type: 'skill', plugin: '', name: 'older', description: 'New text', argument_hint: null, transport: null }])
+    expect(saveMock).toHaveBeenCalledWith([{ type: 'skill', plugin: '', name: 'older', description: 'New text', argument_hint: null }])
     expect(toastMock.success).toHaveBeenCalledWith('Added 0, updated 1')
   })
 
@@ -173,7 +184,7 @@ describe('AddItemDialog preview', () => {
     expect(await within(d).findByText('Update')).toBeInTheDocument()
     await user.click(within(d).getByRole('button', { name: 'Add 1 item' }))
     await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1))
-    expect(saveMock).toHaveBeenCalledWith([{ type: 'skill', plugin: '', name: 'same', description: 'Same text', argument_hint: '<new>', transport: null }])
+    expect(saveMock).toHaveBeenCalledWith([{ type: 'skill', plugin: '', name: 'same', description: 'Same text', argument_hint: '<new>' }])
   })
 
   it('an Invalid row shows its reason and no tick; a bad drop alone leaves Add disabled', async () => {
@@ -192,20 +203,10 @@ describe('AddItemDialog preview', () => {
     renderDialog()
     fireEvent.drop(zone(), dropOf(ACME))
     const d = await dialog()
-    await within(d).findByText('acme (3)')
-    await pick('MCP')
-    expect(within(d).queryByText('acme (3)')).not.toBeInTheDocument()
+    await within(d).findByText('acme (2)')
+    await pick('Skill')
+    expect(within(d).queryByText('acme (2)')).not.toBeInTheDocument()
     expect(within(d).queryAllByRole('checkbox')).toHaveLength(0)
-  })
-
-  it('an MCP file shows the server name and transport only', async () => {
-    renderDialog()
-    await pick('MCP')
-    fireEvent.drop(zone(), dropOf(file('.mcp.json', JSON.stringify({ mcpServers: { gh: { command: 'npx', args: ['--token', 'abc'] } } }))))
-    const d = await dialog()
-    expect(await within(d).findByRole('checkbox', { name: 'Connector gh' })).toBeChecked()
-    expect(within(d).getByText('stdio')).toBeInTheDocument()
-    expect(within(d).queryByText(/npx|abc/)).not.toBeInTheDocument()
   })
 
   it('the file picker works like a drop', async () => {
@@ -255,7 +256,7 @@ describe('AddItemDialog preview', () => {
     const { onClose } = renderDialog()
     fireEvent.drop(zone(), dropOf(ACME))
     const d = await dialog()
-    await within(d).findByText('acme (3)')
+    await within(d).findByText('acme (2)')
     await user.click(within(d).getByRole('button', { name: 'Cancel' }))
     expect(onClose).toHaveBeenCalledTimes(1)
     expect(saveMock).not.toHaveBeenCalled()
@@ -302,7 +303,7 @@ describe('AddItemDialog GitHub (LMAN-AC44)', () => {
     await user.click(within(d).getByRole('checkbox', { name: 'beta' }))
     await user.click(within(d).getByRole('button', { name: 'Add 1 item' }))
     await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1))
-    expect(saveMock).toHaveBeenCalledWith([{ type: 'command', plugin: 'beta', name: 'go', description: 'Go from beta', argument_hint: '<task>', transport: null }])
+    expect(saveMock).toHaveBeenCalledWith([{ type: 'command', plugin: 'beta', name: 'go', description: 'Go from beta', argument_hint: '<task>' }])
   })
 
   it('shows the repo note and invalid entries', async () => {

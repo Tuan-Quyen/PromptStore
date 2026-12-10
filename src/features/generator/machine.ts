@@ -10,7 +10,7 @@ import {
   type TurnRequest,
 } from '@shared/generator'
 import { z } from 'zod'
-import type { LibraryItemInput } from '@shared/library'
+import type { LibraryCatalogItem, LibraryItemInput } from '@shared/library'
 import type { BridgeErrorCode } from '@/lib/bridge'
 
 /**
@@ -157,7 +157,8 @@ function pending(ctx: SessionCtx, step: Step, at: string, extra: { message?: str
     sessionId: ctx.id,
     claudeSessionId: ctx.claudeSessionId,
     step,
-    libraryItems: ctx.libraryItems,
+    // Stored picks of an old session may hold a legacy mcp item; a turn request carries command/skill only (LNOMCP).
+    libraryItems: ctx.libraryItems.filter((item): item is LibraryCatalogItem => item.type !== 'mcp'),
     intent: ctx.intent,
     ...extra,
   }

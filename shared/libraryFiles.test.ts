@@ -3,12 +3,9 @@ import {
   cleanArgumentHint,
   cleanDescription,
   commandItem,
-  mcpItems,
   parseFrontmatter,
   pluginItems,
-  serversOf,
   skillItem,
-  transportOf,
 } from './libraryFiles'
 
 describe('parseFrontmatter', () => {
@@ -114,28 +111,6 @@ describe('cleanDescription', () => {
   })
 })
 
-describe('transportOf and serversOf', () => {
-  it('infers the transport and never keeps values', () => {
-    expect(transportOf({ type: 'sse', url: 'u' })).toBe('sse')
-    expect(transportOf({ command: 'x' })).toBe('stdio')
-    expect(transportOf({ url: 'u' })).toBe('http')
-    expect(transportOf({})).toBeNull()
-  })
-  it('reads mcpServers, else a top-level map of objects, else null (E8)', () => {
-    expect(serversOf({ mcpServers: { a: {} } })).toEqual({ a: {} })
-    expect(serversOf({ a: { command: 'x' } })).toEqual({ a: { command: 'x' } })
-    expect(serversOf({ name: 'x', version: 1 })).toBeNull()
-    expect(serversOf([])).toBeNull()
-    expect(serversOf('x')).toBeNull()
-  })
-  it('a top-level map keeps only entries with a command, url or known type (a package.json is not an .mcp.json)', () => {
-    expect(serversOf({ name: 'x', scripts: { a: 'b' }, dependencies: { c: '1' } })).toBeNull()
-    expect(mcpItems({ scripts: { a: 'b' } }, '')).toBeNull()
-    expect(serversOf({ scripts: { a: 'b' }, db: { command: 'x' }, empty: {} })).toEqual({ db: { command: 'x' } })
-    expect(serversOf({ s: { type: 'sse' }, h: { url: 'https://x' } })).toEqual({ s: { type: 'sse' }, h: { url: 'https://x' } })
-  })
-})
-
 describe('cleanDescription invisible Unicode (AC4)', () => {
   const invisible = [
     '\u200B', '\u200C', '\u200D', '\u200E', '\u200F', '\u2060', '\u2064', '\uFEFF',
@@ -199,11 +174,6 @@ describe('argument-hint frontmatter (AC3)', () => {
     })
     expect(skillItem({ path: 's/SKILL.md', text: 'body' }, '')).toMatchObject({ ok: true, item: { argument_hint: null } })
   })
-  it('mcp items carry no argument_hint', () => {
-    const r = mcpItems({ mcpServers: { db: { command: 'x' } } }, '')
-    expect(r?.[0]).toMatchObject({ ok: true })
-    expect(r?.[0]?.ok && 'argument_hint' in r[0].item && r[0].item.argument_hint).toBeFalsy()
-  })
 })
 
 describe('skillItem (AC26, AC28, AC29, AC31)', () => {
@@ -211,7 +181,7 @@ describe('skillItem (AC26, AC28, AC29, AC31)', () => {
   it('uses the frontmatter name and description', () => {
     expect(skillItem(file('sql-review/SKILL.md', '---\nname: sql-review\ndescription: Review SQL\n---\n'), '')).toEqual({
       ok: true,
-      item: { type: 'skill', plugin: '', name: 'sql-review', description: 'Review SQL', argument_hint: null, transport: null },
+      item: { type: 'skill', plugin: '', name: 'sql-review', description: 'Review SQL', argument_hint: null },
       note: null,
     })
   })
@@ -262,51 +232,29 @@ describe('commandItem', () => {
   })
 })
 
-describe('mcpItems (AC37, E8)', () => {
-  const secret = {
-    db: { command: 'npx', args: ['-y', 'db-mcp'], env: { DB_URL: 'postgres://secret' } },
-    docs: { type: 'http', url: 'https://docs.example/secret', headers: { Authorization: 'Bearer secret' } },
-  }
-  it('keeps name and transport only, description null, never a value', () => {
-    const r = mcpItems({ mcpServers: secret }, '')
-    expect(r).toEqual([
-      { ok: true, item: { type: 'mcp', plugin: '', name: 'db', description: null, transport: 'stdio' }, note: null },
-      { ok: true, item: { type: 'mcp', plugin: '', name: 'docs', description: null, transport: 'http' }, note: null },
-    ])
-    expect(JSON.stringify(r)).not.toMatch(/secret|npx|Bearer|db-mcp/)
-  })
-  it('reads a top-level map and marks a bad server name invalid', () => {
-    const r = mcpItems({ ok: { command: 'x' }, '../bad': { command: 'x' } }, 'p')
-    expect(r).toEqual([
-      { ok: false, name: '../bad', reason: "Name isn't valid" },
-      { ok: true, item: { type: 'mcp', plugin: 'p', name: 'ok', description: null, transport: 'stdio' }, note: null },
-    ])
-  })
-  it('returns null for JSON that is not an .mcp.json', () => {
-    expect(mcpItems({ name: 'x' }, '')).toBeNull()
-  })
-})
-
 describe('pluginItems', () => {
-  it('builds commands, skills and servers of a plugin folder; others are ignored', () => {
+  it('builds commands and skills of a plugin folder; others are ignored', () => {
     const items = pluginItems({
       name: 'p',
       files: [
         { path: 'commands/go.md', text: '---\ndescription: Go\n---\n' },
         { path: 'skills/s/SKILL.md', text: '---\ndescription: S\n---\n' },
-        { path: '.mcp.json', text: JSON.stringify({ mcpServers: { m: { url: 'https://secret' } } }) },
         { path: 'README.md', text: 'x' },
         { path: 'commands/sub/deep.md', text: 'x' },
       ],
     })
-    expect(items.map((i) => (i.ok ? `${i.item.type}:${i.item.name}` : 'bad'))).toEqual(['command:go', 'skill:s', 'mcp:m'])
-    expect(JSON.stringify(items)).not.toContain('secret')
+    expect(items.map((i) => (i.ok ? `${i.item.type}:${i.item.name}` : 'bad'))).toEqual(['command:go', 'skill:s'])
   })
-  it('flags a bad .mcp.json and finds nothing in an empty folder', () => {
-    expect(pluginItems({ name: 'p', files: [{ path: '.mcp.json', text: '{ nope' }] })).toEqual([
-      { ok: false, name: '.mcp.json', reason: 'Not an .mcp.json file' },
-    ])
+
+  it('never reads an .mcp.json: no mcp item, no invalid row, no secret (ADR-0019)', () => {
+    const files = [
+      { path: 'commands/go.md', text: '---\ndescription: Go\n---\n' },
+      { path: '.mcp.json', text: JSON.stringify({ mcpServers: { m: { url: 'https://secret' } } }) },
+    ]
+    const items = pluginItems({ name: 'p', files })
+    expect(items.map((i) => (i.ok ? `${i.item.type}:${i.item.name}` : 'bad'))).toEqual(['command:go'])
+    expect(JSON.stringify(items)).not.toContain('secret')
+    expect(pluginItems({ name: 'p', files: [{ path: '.mcp.json', text: '{ nope' }] })).toEqual([])
     expect(pluginItems({ name: 'p', files: [] })).toEqual([])
   })
 })
-
