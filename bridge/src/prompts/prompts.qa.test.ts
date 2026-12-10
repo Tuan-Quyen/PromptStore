@@ -29,12 +29,12 @@ describe('QA prompts: pinned rules (N5, AC38, E16)', () => {
   it('generate and refine both carry the spec-shape rule (GSPEC)', () => {
     for (const step of ['generate', 'refine'] as const) {
       expect(all()[step]).toContain('compact spec')
-      expect(all()[step]).toContain('Requirements:')
+      expect(all()[step]).toContain('Yêu cầu:')
     }
   })
   it('generate and refine pin the five section names and keep assumptions out of the body (GTUNE)', () => {
     for (const step of ['generate', 'refine'] as const) {
-      expect(all()[step]).toContain('Goal, Context, Requirements, Constraints, Output')
+      expect(all()[step]).not.toContain('Goal, Context, Requirements, Constraints, Output')
       expect(all()[step]).toContain('Mục tiêu, Bối cảnh, Yêu cầu, Ràng buộc, Đầu ra')
       expect(all()[step]).toContain('each {{name}} appears once in the prompt')
       expect(all()[step]).toContain('never write them into the prompt body as requirements, constraints or stop points')

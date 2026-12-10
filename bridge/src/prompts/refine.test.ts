@@ -29,8 +29,16 @@ describe('buildRefinePrompt', () => {
   it('states the fixed prompt rules', () => {
     const out = buildRefinePrompt({ intent: 'x', files, message: 'm' })
     expect(out).toContain('kebab-case')
-    expect(out).toContain('same language as the intent text')
+    expect(out).toContain('Vietnamese with full diacritics')
     expect(out).toContain('Never generate a skill, an MCP server configuration or a plugin')
+  })
+
+  it('refine keeps Vietnamese and English variable names', () => {
+    const out = buildRefinePrompt({ intent: 'x', files, message: 'đổi tên biến thành tiếng Việt' })
+    expect(out).toContain('Vietnamese with full diacritics')
+    expect(out).toContain('English snake_case ASCII')
+    expect(out).toContain('Mục tiêu, Bối cảnh, Yêu cầu, Ràng buộc, Đầu ra')
+    expect(out).toContain('keep the sections the prompt already has')
   })
 
   it('E14: replays history and says the files win', () => {

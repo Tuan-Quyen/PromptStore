@@ -10,6 +10,12 @@ Sprint: none open
 |---|---|---|---|---|---|---|
 | – | | | | | | nothing open |
 
+## [GENERATOR] GVIET — Generator: Vietnamese prompt body, English variable names · done
+
+| Ticket | Title | Owner | Status | Sprint | Depends on | Files |
+|---|---|---|---|---|---|---|
+| GVIET-T1 | Language and variable-name rules in generator prompts | developer | done | – | – | bridge/src/prompts/generate.ts bridge/src/prompts/refine.ts bridge/src/prompts/generate.test.ts bridge/src/prompts/refin |
+
 ## [LIBRARY] LNOMCP — Remove MCP type from Library · done
 
 | Ticket | Title | Owner | Status | Sprint | Depends on | Files |

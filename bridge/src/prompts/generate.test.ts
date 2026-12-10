@@ -44,6 +44,28 @@ describe('buildGeneratePrompt untrusted intent', () => {
   })
 })
 
+describe('language and variable names (GVIET)', () => {
+  const gen = () => buildGeneratePrompt({ intent: 'Review pull requests for security issues' })
+  const ref = () => buildRefinePrompt({ intent: 'x', files: [{ path: 'prompt.md', content: 'c' }], message: 'm' })
+
+  it('English idea still asks for a Vietnamese prompt with English technical terms', () => {
+    for (const out of [gen(), ref()]) {
+      expect(out).toContain('Vietnamese with full diacritics, whatever language the intent is in')
+      expect(out).toContain('summary')
+      expect(out).toContain('Technical terms stay in English')
+      expect(out).not.toContain('same language as the intent text')
+      expect(out).not.toContain('language of the idea')
+    }
+  })
+
+  it('variable names are English snake_case ASCII', () => {
+    for (const out of [gen(), ref()]) {
+      expect(out).toContain('English snake_case ASCII')
+      expect(out).toContain('default value may be Vietnamese')
+    }
+  })
+})
+
 describe('spec shape (GSPEC)', () => {
   const gen = () => buildGeneratePrompt({ intent: 'x' })
   const ref = () => buildRefinePrompt({ intent: 'x', files: [{ path: 'prompt.md', content: 'c' }], message: 'm' })
@@ -51,8 +73,8 @@ describe('spec shape (GSPEC)', () => {
   it('generate and refine rules require goal, context, requirements, constraints and output sections', () => {
     for (const out of [gen(), ref()]) {
       expect(out).toContain('compact spec')
-      for (const s of ['Goal:', 'Context:', 'Requirements:', 'Constraints:', 'Output:']) expect(out).toContain(s)
-      expect(out).toContain('in the language of the idea')
+      for (const s of ['Mục tiêu:', 'Bối cảnh:', 'Yêu cầu:', 'Ràng buộc:', 'Đầu ra:']) expect(out).toContain(s)
+      expect(out).not.toContain('in the language of the idea')
       expect(out).toContain('up to 5 bullets')
       expect(out).not.toContain('2-5 bullets')
       expect(out).toContain('first line is the Library reference')
@@ -92,14 +114,14 @@ describe('spec shape (GSPEC)', () => {
       expect(out).toContain("the sections carry only what the idea adds; never restate what the item itself does (its steps, checks, report format)")
       // A2: variables once, default only when the idea gives it
       expect(out).toContain('each {{name}} appears once in the prompt')
-      expect(out).toContain('Context does not list it again')
+      expect(out).toContain('Bối cảnh does not list it again')
       expect(out).toContain('add "|default" only when the idea gives that value')
       // A3: fixed headings per language, multi-stage form
-      expect(out).toContain('Goal, Context, Requirements, Constraints, Output')
       expect(out).toContain('Mục tiêu, Bối cảnh, Yêu cầu, Ràng buộc, Đầu ra')
-      expect(out).toContain('any other language: those five names translated')
+      expect(out).not.toContain('Goal, Context, Requirements, Constraints, Output')
+      expect(out).not.toContain('those five names translated')
       expect(out).toContain('no other section names')
-      expect(out).toContain('"## Stage N: <name>"')
+      expect(out).not.toContain('"## Stage N: <name>"')
       expect(out).toContain('"## Giai đoạn N: <tên>"')
       expect(out).toContain('the same sections inside')
       // A4: assumptions only in the summary

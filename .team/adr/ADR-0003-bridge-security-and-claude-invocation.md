@@ -17,7 +17,7 @@ Status: accepted · Date: 2026-12-02 · Item: prompt-store
 1. Listen with `serve({ fetch, hostname: '127.0.0.1', port: BRIDGE_PORT })`.
 2. `/api/*` middleware order: Host allowlist → Origin / `Sec-Fetch-Site` → bearer (own check in `guard.ts`) → JSON content-type on POST → route.
    - Bearer: exact `Bearer <token>`, `crypto.timingSafeEqual` on SHA-256 digests, every failure 401. Not `hono/bearer-auth`: it answers 400 to a malformed header (Hono docs), against PROM-AC42.
-3. Args come only from pure `bridge/src/claude/args.ts:buildClaudeArgs`: `-p --output-format json --json-schema <schema> --tools ""`, `--strict-mcp-config --disallowedTools "mcp__*" --permission-mode dontAsk --max-turns <n>`, `--setting-sources project,local` (`args.ts:CLAUDE_SETTING_SOURCES`), `--resume <id>` if given.
+3. Args come only from pure `bridge/src/claude/args.ts:buildClaudeArgs`: `-p --output-format json --json-schema <schema> --tools ""`, `--strict-mcp-config --disallowedTools "mcp__*" --permission-mode dontAsk --max-turns <n>`, `--model sonnet` (`args.ts:CLAUDE_MODEL`), `--setting-sources project,local` (`args.ts:CLAUDE_SETTING_SOURCES`), `--resume <id>` if given.
    - `<n>` = `args.ts:CLAUDE_MAX_TURNS` (3) for every generator call: the spike succeeded with 1; 3 leaves margin (N6).
 4. Never `--dangerously-skip-permissions`, `bypassPermissions`, `--allowedTools`, `--add-dir`. Prompt on stdin; `spawn` with `shell: false`; `cwd` = empty bridge-owned temp dir.
 5. Timeout (`BRIDGE_CLAUDE_TIMEOUT_MS`, default 120000) and cancel (route or client disconnect) abort one `AbortController` per run → `killTree(pid)`.
@@ -59,3 +59,4 @@ Status: accepted · Date: 2026-12-02 · Item: prompt-store
 - 2026-12-10 · bridge pins `--model sonnet` (`CLAUDE_MODEL` in `args.ts`, alias not a dated id) for clarify, generate and refine · output must not depend on the host's default model; no env override · user decision (GCLR-T1)
 - 2026-12-10 · clarify step removed (story GNOCL): idea → one generate turn; the pins above now apply to generate and refine only · user decision; earlier lines keep their history
 - 2026-12-10 · `--setting-sources project,local` (`args.ts:CLAUDE_SETTING_SOURCES`) on every generator call · the user's ~/.claude/settings.json (language, outputStyle, hooks, plugins) bent the output language and ran user hooks in the child; project/local load nothing in the mkdtemp cwd (GLANG-T1)
+- 2026-12-10 · generator and refine output always Vietnamese, technical terms in English, `{{variable}}` names English snake_case ASCII (story GVIET); reverses GLANG's language-of-the-idea output rule · user decision "Cách A"; `--setting-sources project,local` stays: it still isolates the user's settings and hooks

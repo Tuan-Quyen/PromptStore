@@ -1,0 +1,51 @@
+{
+  "v": 2,
+  "key": "GVIET",
+  "slug": "generator-vietnamese-english-vars",
+  "title": "Generator: Vietnamese prompt body, English variable names",
+  "area": "GENERATOR",
+  "pipeline": "feature",
+  "status": "done",
+  "gates": [
+    "code-reviewer",
+    "qa"
+  ],
+  "skip": [
+    "security",
+    "dba"
+  ],
+  "contract": {
+    "scope": "Generated and refined prompts are always Vietnamese (summary too) whatever the idea's language; technical terms stay English; Vietnamese section names; every {{variable}} name is English snake_case ASCII, defaults included.",
+    "accept": [
+      "bridge/src/prompts/generate.test.ts::English idea still asks for a Vietnamese prompt with English technical terms",
+      "bridge/src/prompts/generate.test.ts::variable names are English snake_case ASCII",
+      "bridge/src/prompts/refine.test.ts::refine keeps Vietnamese and English variable names",
+      "Live check: an English idea and a Vietnamese idea both give a Vietnamese prompt with English terms and snake_case variables"
+    ],
+    "out": [
+      "--setting-sources project,local stays (GLANG)",
+      "Regenerating or editing saved prompts in the database",
+      "UI changes, Library, MCP"
+    ]
+  },
+  "decisions": [
+    "2026-12-10 user: \"tên biến default tiếng anh. Prompt thì áp dụng tiếng việt, keywords thuật ngữ thì tiếng anh.\" then \"Cách A\" (always Vietnamese, partly reverses GLANG's language-of-the-idea rule)"
+  ],
+  "tickets": [
+    {
+      "id": "GVIET-T1",
+      "title": "Language and variable-name rules in generator prompts",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "bridge/src/prompts/generate.ts",
+        "bridge/src/prompts/refine.ts",
+        "bridge/src/prompts/generate.test.ts",
+        "bridge/src/prompts/refine.test.ts",
+        "bridge/src/prompts/prompts.qa.test.ts"
+      ],
+      "closed": "2026-12-10"
+    }
+  ],
+  "closed": "2026-12-10"
+}
