@@ -68,7 +68,14 @@ export function CopyButton({ text, label, message = 'Copied', onCopied, children
       onClick={() => void copy()}
       {...props}
     >
-      <Icon aria-hidden="true" className={cn(!copied && variant !== 'default' && ICON_TONE.blue)} />
+      <Icon
+        key={copied ? 'check' : 'copy'}
+        aria-hidden="true"
+        className={cn(
+          !copied && variant !== 'default' && ICON_TONE.blue,
+          copied && 'animate-in fade-in-0 zoom-in-80 duration-(--motion-duration-fast) ease-out'
+        )}
+      />
       {children}
     </Button>
   )

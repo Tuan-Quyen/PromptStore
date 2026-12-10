@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import { useState } from 'react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { FavoriteToggle } from './FavoriteToggle'
@@ -54,5 +55,23 @@ describe('FavoriteToggle (PROM-AC15)', () => {
     render(<FavoriteToggle pressed={false} title="t" onToggle={onToggle} disabled />)
     await userEvent.click(screen.getByRole('button'))
     expect(onToggle).not.toHaveBeenCalled()
+  })
+
+  it('pops the heart only after the user presses it on, never on mount or a parent flip', async () => {
+    const { container, rerender, unmount } = render(<FavoriteToggle pressed title="t" onToggle={() => {}} />)
+    expect(container.querySelector('svg')).not.toHaveClass('motion-pop')
+    rerender(<FavoriteToggle pressed={false} title="t" onToggle={() => {}} />)
+    rerender(<FavoriteToggle pressed title="t" onToggle={() => {}} />)
+    expect(container.querySelector('svg')).not.toHaveClass('motion-pop')
+
+    function Harness() {
+      const [on, setOn] = useState(false)
+      return <FavoriteToggle pressed={on} title="t" onToggle={(next) => setOn(Boolean(next))} />
+    }
+    unmount()
+    const user = render(<Harness />)
+    await userEvent.click(user.getByRole('button'))
+    expect(user.getByRole('button')).toHaveAttribute('aria-pressed', 'true')
+    expect(user.container.querySelector('svg')).toHaveClass('motion-pop')
   })
 })

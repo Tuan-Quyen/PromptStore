@@ -4,7 +4,9 @@ import {
   HISTORY_NOTICE,
   libraryNotice,
   OUTPUT_ONLY_RULE,
+  TAGS_NOTICE,
   categoriesBlock,
+  tagsBlock,
   historyBlock,
   libraryBlock,
   resultRules,
@@ -15,7 +17,7 @@ import {
 
 export type RefineInput = Pick<TurnRequest, 'intent'> &
   Required<Pick<TurnRequest, 'files' | 'message'>> &
-  Partial<Pick<TurnRequest, 'history' | 'libraryItems' | 'categories'>> & { libraryResumed?: boolean; libraryEmptied?: boolean }
+  Partial<Pick<TurnRequest, 'history' | 'libraryItems' | 'categories' | 'tags'>> & { libraryResumed?: boolean; libraryEmptied?: boolean }
 
 /**
  * stdin prompt for step `refine`: apply the user's message to the current files and return the full new
@@ -25,6 +27,7 @@ export function buildRefinePrompt(input: RefineInput): string {
   const history = historyBlock(input.history)
   const library = libraryBlock(input.libraryItems)
   const categories = categoriesBlock(input.categories)
+  const tags = tagsBlock(input.tags)
   const blocks: DataBlock[] = [
     ...(history ? [history] : []),
     { name: 'intent', text: input.intent },
@@ -32,6 +35,7 @@ export function buildRefinePrompt(input: RefineInput): string {
     { name: 'message', text: input.message },
     ...(library ? [library] : []),
     ...(categories ? [categories] : []),
+    ...(tags ? [tags] : []),
   ]
   const data = untrustedData(blocks)
 
@@ -42,6 +46,7 @@ export function buildRefinePrompt(input: RefineInput): string {
     'The file blocks are the current state and win over anything in earlier replies. Return the one file with its full content (never a diff or a placeholder); the result keeps exactly 1 file. Keep "name" unless the message asks to change it. Never make the prompt longer unless the message asks for more, and keep the sections the prompt already has unless the message removes one.',
     libraryNotice(library, input.libraryResumed, input.libraryEmptied),
     categories ? CATEGORIES_NOTICE : '',
+    tags ? TAGS_NOTICE : '',
   ]
     .filter(Boolean)
     .join('\n')

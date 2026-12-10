@@ -17,6 +17,14 @@ Sprint: none open
 | GLINK-T1 | Migration 0006 prompts.source_session_id | dba | done | – | – | supabase/migrations/0006_prompt_source_session.sql supabase/rollback/0006_prompt_source_session.down.sql supabase/tests/ |
 | GLINK-T2 | Save dialog updates the linked prompt | developer | done | – | – | src/features/prompts/api.ts src/features/prompts/keys.ts src/features/prompts/hooks.ts src/features/generator/SaveToStor |
 
+## [GENERATOR] GSPLIT — Generator: split generate into three steps · done
+
+| Ticket | Title | Owner | Status | Sprint | Depends on | Files |
+|---|---|---|---|---|---|---|
+| GSPLIT-T1 | Refine golden snapshots, move shared prompt pieces | developer | done | – | – | bridge/src/prompts/shared.ts bridge/src/prompts/refine.ts bridge/src/prompts/generate.ts bridge/src/prompts/refine.test. |
+| GSPLIT-T2 | P1/P2/P3 schemas and prompt builders | developer | done | – | GSPLIT-T1 | shared/generator/schemas.ts shared/generator/jsonSchema.ts bridge/src/prompts/generate.ts bridge/src/prompts/index.ts br |
+| GSPLIT-T3 | Route runs the three-call chain | developer | done | – | GSPLIT-T2 | bridge/src/routes/generator.ts bridge/src/routes/generator.test.ts bridge/src/integration-generator.test.ts bridge/src/p |
+
 ## [GENERATOR] GVIET — Generator: Vietnamese prompt body, English variable names · done
 
 | Ticket | Title | Owner | Status | Sprint | Depends on | Files |
@@ -29,3 +37,27 @@ Sprint: none open
 |---|---|---|---|---|---|---|
 | LNOMCP-T1 | Drop mcp from schema, bridge, generator | developer | done | – | – | shared/library.ts shared/library.test.ts shared/libraryFiles.ts bridge/src/library/scan.ts bridge/src/library/scan.test. |
 | LNOMCP-T2 | Drop MCP from Library UI | developer | done | – | LNOMCP-T1 | src/features/library/ImportDialog.tsx src/features/library/AddItemDialog.tsx src/features/library/LibraryList.tsx src/fe |
+
+## [PTAG] PTAG — Bulk tagging and generator tag suggestions · done
+
+| Ticket | Title | Owner | Status | Sprint | Depends on | Files |
+|---|---|---|---|---|---|---|
+| PTAG-T1 | Share tag normalizer and result tag schema | developer | done | – | – | shared/tags.ts src/features/prompts/tags.ts shared/generator/schemas.ts shared/generator/schemas.test.ts |
+| PTAG-T4 | Add bulk tag edit data layer | developer | done | – | – | src/features/prompts/bulkTags.ts src/features/prompts/bulkTags.test.ts src/features/prompts/api.ts src/features/prompts/ |
+| PTAG-T2 | Add tag block and rules to bridge prompts | developer | done | – | PTAG-T1 | bridge/src/prompts/shared.ts bridge/src/prompts/generate.ts bridge/src/prompts/refine.ts bridge/src/prompts/generate.tes |
+| PTAG-T3 | Send tags and prefill Save to store | developer | done | – | PTAG-T1 | src/features/generator/catalog.ts src/features/generator/tests/core/catalog.test.ts src/features/generator/useGeneratorS |
+| PTAG-T5 | Add bulk tag dialogs to prompt list | developer | done | – | PTAG-T4 | src/features/prompts/BulkTagsDialog.tsx src/features/prompts/BulkTagsDialog.test.tsx src/features/prompts/PromptListPage |
+
+## [UI] UIMF — UI motion, material, theme, prompt facets · done
+
+| Ticket | Title | Owner | Status | Sprint | Depends on | Files |
+|---|---|---|---|---|---|---|
+| UIMF-T1 | Theme, elevation and motion tokens | developer | done | – | – | src/index.css src/styles/motion.css src/styles/motion.test.ts |
+| UIMF-T2 | UI kit material and motion | developer | done | – | UIMF-T1 | src/components/ui/button.tsx src/components/ui/card.tsx src/components/ui/badge.tsx src/components/ui/dialog.tsx src/com |
+| UIMF-T3 | Route transitions and feature touch points | developer | done | – | UIMF-T1 | src/app/Layout.tsx src/app/navigation.tsx src/app/PageHeader.tsx src/features/generator/ (progress/status components onl |
+| UIMF-T7 | Migration 0007 prompt tags and live tests | dba | done | – | – | supabase/migrations/0007_prompt_tags.sql supabase/rollback/0007_prompt_tags.down.sql supabase/tests/prompt_tags.sql supa |
+| UIMF-T8 | Tags model, TagChip and data layer | developer | done | – | – | src/features/prompts/tags.ts src/features/prompts/tags.test.ts src/features/prompts/TagChip.tsx src/features/prompts/sch |
+| UIMF-T9 | TagInput, editor Details, Save dialog tags | developer | done | – | UIMF-T8 | src/features/prompts/TagInput.tsx src/features/prompts/TagInput.test.tsx src/features/prompts/PromptEditor.tsx src/featu |
+| UIMF-T10 | List tag chips, derived facets and card | developer | done | – | UIMF-T2 UIMF-T8 | src/features/prompts/helpers.ts src/features/prompts/helpers.test.ts src/features/prompts/FacetBar.tsx src/features/prom |
+| UIMF-T11 | Favorite heart overshoot keyframes | developer | done | – | UIMF-T1 UIMF-T2 | src/styles/motion.css src/styles/motion.test.ts src/components/FavoriteToggle.tsx src/components/FavoriteToggle.test.tsx |
+| UIMF-T12 | Library chips restyle and touch points | developer | done | – | UIMF-T2 UIMF-T9 UIMF-T10 UIMF-T11 | src/features/library/LibraryPage.tsx src/features/library/LibraryPage.test.tsx |

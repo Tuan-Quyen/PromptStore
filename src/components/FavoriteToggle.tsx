@@ -1,5 +1,5 @@
 import { Heart } from 'lucide-react'
-import type { ComponentProps } from 'react'
+import { useState, type ComponentProps } from 'react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
@@ -14,6 +14,8 @@ type Props = Omit<ComponentProps<typeof Button>, 'onClick' | 'children' | 'aria-
 
 /** Heart button with `aria-pressed`; name "Add "<title>" to favorites" / "Remove "<title>" from favorites". */
 export function FavoriteToggle({ pressed, title, onToggle, className, ...props }: Props) {
+  // Pop only when the user presses it on, never on mount or when the parent flips `pressed` (undo, refetch).
+  const [popped, setPopped] = useState(false)
   return (
     <Button
       type="button"
@@ -21,13 +23,19 @@ export function FavoriteToggle({ pressed, title, onToggle, className, ...props }
       size="icon-sm"
       aria-pressed={pressed}
       aria-label={pressed ? `Remove "${title}" from favorites` : `Add "${title}" to favorites`}
-      onClick={() => onToggle(!pressed)}
+      onClick={() => {
+        setPopped(!pressed)
+        onToggle(!pressed)
+      }}
       className={className}
       {...props}
     >
       <Heart
         aria-hidden="true"
-        className={cn(pressed ? 'fill-current text-icon-pink' : 'text-muted-foreground hover:text-icon-pink')}
+        className={cn(
+          pressed ? 'fill-current text-icon-pink' : 'text-muted-foreground hover:text-icon-pink',
+          pressed && popped && 'motion-pop'
+        )}
       />
     </Button>
   )

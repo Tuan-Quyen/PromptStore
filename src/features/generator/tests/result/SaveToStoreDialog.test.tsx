@@ -105,6 +105,7 @@ describe('the saved row (PROM-AC38, LIB-AC23)', () => {
         is_template: false,
         content: 'Write a haiku',
         refs: [],
+        tags: [],
       },
     })
   })

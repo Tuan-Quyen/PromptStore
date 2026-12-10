@@ -2,7 +2,7 @@ import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-quer
 import { useCallback, useEffect, useReducer, useRef } from 'react'
 import type { GeneratedFile } from '@shared/generator'
 import { BridgeError, cancelTurn, runTurn } from '@/lib/bridge'
-import { loadCatalog, loadCategoryNames } from './catalog'
+import { loadCatalog, loadCategoryNames, loadTagNames } from './catalog'
 import { createLibraryDigest, type LibraryDigest } from './libraryDigest'
 import { appendMessage, getSession, setStatus, type GeneratorSession } from './api'
 import {
@@ -175,11 +175,12 @@ async function execute(
   const withLibrary = digest.needsLibrary(sessionId, turn.request.claudeSessionId, catalog)
   const libraryItems = withLibrary ? catalog : []
   const categories = await loadCategoryNames(queryClient)
+  const tags = await loadTagNames(queryClient)
   if (signal.aborted) return
 
   let reply
   try {
-    reply = await runTurn({ ...turn.request, libraryItems, libraryResumed: !withLibrary, categories }, signal)
+    reply = await runTurn({ ...turn.request, libraryItems, libraryResumed: !withLibrary, categories, tags }, signal)
   } catch (err) {
     if (signal.aborted) return // the cancel flow owns the rest
     return fail(err instanceof BridgeError ? err.code : 'unreachable')

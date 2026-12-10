@@ -171,6 +171,28 @@ describe('POST /api/generator/turn success (AC29, AC32)', () => {
     for (const c of none.calls) expect(c.input.prompt).not.toContain('name="categories"')
   })
 
+  it('PTAG: tags reach the prompt of generate (P3 only) and refine as data; none = no block; > 50 = 400', async () => {
+    const tags = ['debug', 'frontend']
+    const chain = chainRunner()
+    expect((await post(appWith(chain.runner), '/api/generator/turn', turn({ tags }))).status).toBe(200)
+    expect(chain.prompt('p3')).toContain('name="existing_tags"')
+    expect(chain.prompt('p3')).toContain('"frontend"')
+    expect(chain.prompt('p1') ?? '').not.toContain('existing_tags')
+    expect(chain.prompt('p2')).not.toContain('existing_tags')
+    const runner = vi.fn<Runner>(ok(resultOut))
+    const res = await post(appWith(runner), '/api/generator/turn', turn({ step: 'refine', tags, files: resultOut.files, message: 'm' }))
+    expect(res.status).toBe(200)
+    expect(runner.mock.calls[0]![0].prompt).toContain('name="existing_tags"')
+    expect(runner.mock.calls[0]![0].prompt).toContain('"debug"')
+    const none = chainRunner()
+    await post(appWith(none.runner), '/api/generator/turn', turn())
+    for (const c of none.calls) expect(c.input.prompt).not.toContain('name="existing_tags"')
+    const tooMany = vi.fn<Runner>(ok(resultOut))
+    const bad = await post(appWith(tooMany), '/api/generator/turn', turn({ tags: Array.from({ length: 51 }, (_, i) => `t${i}`) }))
+    expect(bad.status).toBe(400)
+    expect(tooMany).not.toHaveBeenCalled()
+  })
+
   it('a request without libraryItems is accepted (default [])', async () => {
     const chain = chainRunner()
     const noItems: Record<string, unknown> = turn()

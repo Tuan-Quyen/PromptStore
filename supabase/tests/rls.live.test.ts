@@ -1,5 +1,5 @@
 // Live RLS and trigger test against the real Supabase project (PROM-AC8, AC13, AC16, AC19, AC22, AC22a, I5;
-// LIB-AC26, AC27; LMAN-AC2, AC5, AC9, AC30, E1, E2, E3; PTE-AC18, AC24, E12, E14; GLINK AC3).
+// LIB-AC26, AC27; LMAN-AC2, AC5, AC9, AC30, E1, E2, E3; PTE-AC18, AC24, E12, E14; GLINK AC3; UIMF-AC2).
 // Collected only by the Vitest project `live` (`npm run test:live`); `npm test` never includes it.
 // Library rows are written as LIVE_TEST_USER_B; only the merge-upsert isolation case writes ONE row as A. Every
 // Library row of this run ends in `-${RUN}` (no real item can match) and both owners delete theirs in afterAll. The Library is a plain CRUD list under RLS (LMAN): no sync_library call.
@@ -7,6 +7,7 @@
 // skipped before it writes anything and the test 'schema: migration 0002 applied' fails, so the run is not green.
 // Same for 0003 (prompts.variables): without it the PTE test is skipped and 'schema: migration 0003 applied' fails.
 // Same for 0006 (prompts.source_session_id): without it the GLINK test is skipped and 'schema: migration 0006 applied' fails.
+// Same for 0007 (prompts.tags): without it the UIMF tags test is skipped and 'schema: migration 0007 applied' fails.
 // Every insert records any id it returns (track), so afterAll leaves nothing behind even if a rejection regresses.
 // Needs, in .env:
 //   VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY,
@@ -63,6 +64,7 @@ const created = { prompts: [] as string[], categories: [] as string[], sessions:
 let schema0002 = false
 let schema0003 = false
 let schema0006 = false
+let schema0007 = false
 
 // Postgres / PostgREST codes for a missing table or column (0002 not applied).
 const MISSING_SCHEMA = new Set(['42P01', '42703', 'PGRST204', 'PGRST205'])
@@ -70,6 +72,7 @@ const MISSING_SCHEMA = new Set(['42P01', '42703', 'PGRST204', 'PGRST205'])
 const NO_0002 = 'migration 0002 not applied (no library_items or prompts.refs): LIB tests skipped, nothing written'
 const NO_0003 = 'migration 0003 not applied (no prompts.variables): PTE test skipped, nothing written'
 const NO_0006 = 'migration 0006 not applied (no prompts.source_session_id): GLINK test skipped, nothing written'
+const NO_0007 = 'migration 0007 not applied (no prompts.tags): UIMF tags test skipped, nothing written'
 
 /** Records every row an insert returned, so afterAll removes it even when an expected rejection regresses. */
 function track<R extends { data: { id: string }[] | null }>(list: string[], res: R): R {
@@ -164,6 +167,8 @@ beforeAll(async () => {
   schema0003 = present(await b.from('prompts').select('variables').limit(1))
   // Read-only probe as B: 0006 adds prompts.source_session_id.
   schema0006 = present(await b.from('prompts').select('source_session_id').limit(1))
+  // Read-only probe as B: 0007 adds prompts.tags.
+  schema0007 = present(await b.from('prompts').select('tags').limit(1))
 })
 
 afterAll(async () => {
@@ -196,6 +201,10 @@ describe('rls.live', () => {
 
   it('schema: migration 0006 applied (GLINK test needs it)', () => {
     expect(schema0006, NO_0006).toBe(true)
+  })
+
+  it('schema: migration 0007 applied (UIMF tags test needs it)', () => {
+    expect(schema0007, NO_0007).toBe(true)
   })
 
   it('ensure-defaults: six defaults exactly once, concurrent and repeated calls add nothing (AC19)', async () => {
@@ -738,5 +747,78 @@ describe('rls.live', () => {
     expect(ok(await a.from('prompts').delete().eq('id', first.id).select('id'))).toHaveLength(1)
     const again = await createPrompt(a, { source_session_id: other.id })
     expect(again.source_session_id).toBe(other.id)
+  })
+
+  it('prompts.tags stored per owner, normalized, limits enforced, organising tags does not bump updated_at', async (ctx) => {
+    ctx.skip(!schema0007, NO_0007)
+    // Insert without the column (old builds, Inbox, Generator save) gets {}.
+    const plain = await createPrompt(a)
+    expect(plain.tags).toEqual([])
+
+    // Normalized tags round-trip in user order; Vietnamese (NFC, lowercase) is accepted. The same tag on
+    // B's prompt is independent: no shared vocabulary, each owner sees only its own rows.
+    const mine = `live-${RUN}`
+    const tags = ['gỡ lỗi', 'frontend', mine]
+    const tagged = await createPrompt(a, { tags })
+    expect(tagged.tags).toEqual(tags)
+    const theirs = await createPrompt(b, { tags: [mine] })
+    const visibleToA = ok(await a.from('prompts').select('id').contains('tags', [mine]))
+    expect(visibleToA.map((r) => r.id)).toEqual([tagged.id])
+
+    // Limits = src/features/prompts/tags.ts (TAGS_MAX 10, TAG_MAX_LENGTH 32); each breach is the check, 23514.
+    // 'ĐỖ' also proves the DB lower() agrees with JS toLowerCase for Vietnamese (collation); the NFD form of
+    // 'gỡ' proves normalize(NFC) runs. JSON null arrives as SQL NULL: not null (23502), not the check.
+    const eleven = Array.from({ length: 11 }, (_, i) => `t${i}`)
+    const bad: [string, unknown, string][] = [
+      ['11 tags', eleven, '23514'],
+      ['33 chars', ['x'.repeat(33)], '23514'],
+      ['empty tag', [''], '23514'],
+      ['uppercase ascii', ['Debug'], '23514'],
+      ['uppercase vietnamese', ['ĐỖ'], '23514'],
+      ['NFD form', ['gỡ'.normalize('NFD')], '23514'],
+      ['leading space', [' debug'], '23514'],
+      ['trailing space', ['debug '], '23514'],
+      ['double space', ['gỡ  lỗi'], '23514'],
+      ['tab', ['a\tb'], '23514'],
+      ['comma', ['a,b'], '23514'],
+      ['duplicate', ['debug', 'debug'], '23514'],
+      ['null element', ['debug', null], '23514'],
+      ['null array', null, '23502'],
+    ]
+    for (const [label, value, code] of bad) {
+      const ins = track(created.prompts, await a.from('prompts').insert({ title: 'x', content: 'x', tags: value }).select('id'))
+      expect(ins.error?.code, `insert tags ${label}`).toBe(code)
+    }
+    const upd = await a.from('prompts').update({ tags: eleven }).eq('id', tagged.id).select('id')
+    expect(upd.error?.code, 'update 11 tags').toBe('23514')
+
+    // Boundaries are accepted: 10 tags, a 32-char tag.
+    const ten = eleven.slice(0, 10)
+    expect((await createPrompt(a, { tags: ten })).tags).toEqual(ten)
+    const long = ['x'.repeat(32)]
+    expect((await createPrompt(a, { tags: long })).tags).toEqual(long)
+
+    // Organising: a tags-only update keeps updated_at (list order unchanged); a title edit bumps it.
+    const retagged = ok(
+      await a.from('prompts').update({ tags: ['frontend'] }).eq('id', tagged.id).select().single<Row>(),
+    )
+    expect(retagged.tags).toEqual(['frontend'])
+    expect(retagged.updated_at).toBe(tagged.updated_at)
+    const cleared = ok(await a.from('prompts').update({ tags: [] }).eq('id', tagged.id).select().single<Row>())
+    expect(cleared.updated_at).toBe(tagged.updated_at)
+    const edited = ok(
+      await a.from('prompts').update({ title: `Tagged ${RUN}` }).eq('id', tagged.id).select().single<Row>(),
+    )
+    expect(Date.parse(String(edited.updated_at))).toBeGreaterThan(Date.parse(String(tagged.updated_at)))
+
+    // Per owner through the existing prompts policies: B and anon neither read nor change A's tags.
+    for (const [who, client] of [['B', b], ['anon', anon]] as const) {
+      const read = await client.from('prompts').select('tags').eq('id', tagged.id)
+      expect(read.data ?? [], `${who} select tags`).toEqual([])
+      const write = await client.from('prompts').update({ tags: ['hacked'] }).eq('id', tagged.id).select('id')
+      expect(write.data ?? [], `${who} update tags`).toEqual([])
+    }
+    expect((await getPrompt(a, tagged.id)).tags).toEqual([])
+    expect((await getPrompt(b, theirs.id)).tags).toEqual([mine])
   })
 })

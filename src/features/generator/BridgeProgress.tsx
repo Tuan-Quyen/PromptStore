@@ -73,7 +73,10 @@ export function BridgeProgress({ label, onCancel, canceling }: BridgeProgressPro
     <div className="flex items-center justify-between gap-4 rounded-lg border bg-card p-4 shadow-xs inset-shadow-glass">
       <div role="status" aria-live="polite" className="flex items-center gap-3 text-sm">
         <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-        <span>{canceling ? 'Canceling…' : label}</span>
+        {/* Keyed by the text: a changed status crossfades in (fast); the seconds counter stays still. */}
+        <span key={canceling ? 'canceling' : label} className="animate-in fade-in-0 duration-(--motion-duration-fast)">
+          {canceling ? 'Canceling…' : label}
+        </span>
         <span className="text-muted-foreground tabular-nums">{elapsed} s</span>
       </div>
       <Button type="button" variant="outline" size="sm" disabled={canceling} onClick={onCancel}>

@@ -6,7 +6,10 @@ import {
   LIMITS,
   OUTPUT_LANGUAGE_RULE,
   OUTPUT_ONLY_RULE,
+  TAGS_NOTICE,
+  TAGS_RULE,
   categoriesBlock,
+  tagsBlock,
   historyBlock,
   libraryBlock,
   section,
@@ -156,7 +159,7 @@ export function buildSpecPrompt(input: SpecInput): string {
 // P3 dong-goi-ket-qua
 // ---------------------------------------------------------------------------------------------
 
-export type PackageInput = Partial<Pick<TurnRequest, 'categories'>> & { spec: PromptSpec; choice: LibraryChoice | null }
+export type PackageInput = Partial<Pick<TurnRequest, 'categories' | 'tags'>> & { spec: PromptSpec; choice: LibraryChoice | null }
 
 /** Mirrors `PromptResult` / `checkFiles`. */
 function packageRules(): string {
@@ -168,6 +171,7 @@ function packageRules(): string {
     `- Path: a relative POSIX path, at most ${LIMITS.path} characters, every segment only ASCII letters, digits, ".", "_" or "-". No leading "/", no backslash, no drive letter, no empty, "." or ".." segment.`,
     '- A ".json" file must be valid JSON.',
     `- ${OUTPUT_LANGUAGE_RULE}`,
+    TAGS_RULE,
   ].join('\n')
 }
 
@@ -175,17 +179,20 @@ function packageRules(): string {
 export function buildPackagePrompt(input: PackageInput): string {
   const { spec, choice } = input
   const categories = categoriesBlock(input.categories)
+  const tags = tagsBlock(input.tags)
   const blocks: DataBlock[] = [
     { name: 'prompt_body', text: spec.prompt_body },
     { name: 'assumptions', text: JSON.stringify(spec.assumptions, null, 2) },
     ...(choice ? [{ name: 'library_choice', text: JSON.stringify({ note: choice.note, missing_items: choice.missing_items }, null, 2) }] : []),
     ...(categories ? [categories] : []),
+    ...(tags ? [tags] : []),
   ]
   const task = lines([
     'Task: package the prompt_body as a GenerationResult. Never change prompt_body: it is the content of the one file, character for character.',
     // G3b, L2c, L9c
     'Mention every entry of assumptions in the summary. If library_choice has a "note", say the note in the summary. For each name in its "missing_items", say in the summary that it is not in the Library.',
     categories ? CATEGORIES_NOTICE : '',
+    tags ? TAGS_NOTICE : '',
   ])
   return frame('3 of 3: dong-goi-ket-qua', task, packageRules(), blocks, 'GenerationResult')
 }

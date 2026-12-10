@@ -6,6 +6,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Breaking (UIMF)
+
+- **Migration `0007_prompt_tags.sql`** (additive, no data change): adds `prompts.tags text[] not null default '{}'` with a check (`prompt_tags_valid`: at most 10 tags, each 1-32 chars, lowercase, no duplicates) and makes a tags-only update keep `updated_at`. Apply it BEFORE deploying this build: the build selects `tags`, so without the column every prompt list and read fails (42703). Builds before this one ignore the column, so applying early is safe. Apply through the Supabase connector's `apply_migration`, never `supabase db push` (see Database below). Rollback: `supabase/rollback/0007_prompt_tags.down.sql` (drops the column; every stored tag is lost). Already applied on the hosted project (version `20261210170005`, 2026-12-10, with the user's OK; live tests 24/24 on 2026-12-11).
+
+### Added (UIMF: prompt tags and facets)
+
+- **Tags per prompt**: free-form, lowercase, 1-32 characters, at most 10. Type in the **Tags** field of the prompt editor and of **Save to store** (Enter or `,` adds, paste `a, b, c` adds three, suggestions come from your existing tags). Update from a linked Generator session keeps and writes the tags.
+- **Tag chips on the prompt list** with counts, like the Library: selecting several tags shows prompts that have all of them (AND). Click a tag on a card to add it to the filter.
+- **Derived facets**: Template, From Generator, Uses Library, Favorites. They combine (AND) with tags, category and search; tags are not searched by the search box.
+- Filters are in the URL (`tag`, `kind`, `source`, `refs`, `fav`, plus the existing `category`, `view`, `q`), so a filtered list can be bookmarked. **Clear filters** resets tags and facets. Category stays flat.
+
+### Added (PTAG: prompt tag assist)
+
+- **Add tags / Remove tags** in the selection bar of the prompt list. Select prompts, then **Add tags** (type tags, a preview line shows how many prompts change) or **Remove tags** (tick from the tags on the selection, each with "3 of 5"). One toast reports the result.
+- Prompts that already have the tags are left alone. A prompt that would go over 10 tags is skipped whole (none of the new tags are added) and stays selected so you can trim it. If some prompts fail, the dialog stays open for the failed ones and the rest are deselected.
+- Tagging does not reorder the list and does not change `updated_at` (existing tags-only rule from `0007_prompt_tags.sql`).
+- **Generator suggests up to 3 tags** per result: it reuses your existing tags when they fit, otherwise short lowercase English tags. On a new save they prefill the **Tags** field of **Save to store** (editable, with a hint). When updating a linked prompt, the field keeps the prompt's own tags and a "Suggested" line offers **Add suggested** (up to the 10-tag limit).
+- No schema change: no new migration.
+
+### Changed (UIMF: look and motion)
+
+- **New theme**: warm neutral surfaces with an ink-teal accent, light and dark. Tokens move to a warm neutral (hue 60) with an ink-teal accent (hue 215); the translucent glass surfaces and blur stay, now on one material and one elevation scale across cards, dialogs, popovers and menus.
+- **Motion**: screen transitions and micro-interactions (buttons, chips, dialogs, toasts) from shared motion tokens. With `prefers-reduced-motion` every motion token is zero or none, so nothing animates.
+- **Library chips** (type and plugin filters) use the same chip style as the prompt list. No change to what they filter.
+- UI only: no change to other features or rules.
+
 ### Breaking
 
 - **Data wipe (migration `0002_library_catalog.sql`)**: truncates `prompts` and `generator_sessions` for ALL users (fresh start, no backup, not recoverable; `categories` are kept). Nothing applies it automatically: apply it by hand in the Supabase SQL editor (or `supabase db push`) only after an explicit decision to drop the data. Release order: stop the app, apply 0002, start the new build; the old build breaks on 0002 and the new build breaks without it. Steps and verification: `docs/runbook.md`.

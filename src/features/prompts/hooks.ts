@@ -1,6 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { create, get, getBySourceSession, list, remove, removeMany, unlinkSession, update, type PromptInput, type PromptListItem, type PromptRow } from './api'
+import { create, editTagsMany, get, getBySourceSession, list, listTags, remove, removeMany, unlinkSession, update, type PromptInput, type PromptListItem, type PromptRow } from './api'
+import type { TagEdit } from './bulkTags'
 import { promptKeys, type PromptFilters } from './keys'
+
+/** Every tag the owner uses, counted, for the tag field's suggestions. Independent of the list view. */
+export function useTagSuggestions() {
+  return useQuery({ queryKey: promptKeys.tags, queryFn: listTags, retry: false })
+}
 
 /** The list for one filter combination. `enabled` is false while a category filter is not yet validated. */
 export function usePromptList(filters: PromptFilters, enabled: boolean) {
@@ -55,6 +61,7 @@ export function useCreatePrompt() {
     onSuccess: (saved: PromptRow) => {
       queryClient.setQueryData(promptKeys.detail(saved.id), saved)
       void queryClient.invalidateQueries({ queryKey: promptKeys.lists })
+      void queryClient.invalidateQueries({ queryKey: promptKeys.tags })
     },
   })
 }
@@ -68,6 +75,7 @@ export function useUpdatePrompt() {
     onSuccess: (saved: PromptRow) => {
       queryClient.setQueryData(promptKeys.detail(saved.id), saved)
       void queryClient.invalidateQueries({ queryKey: promptKeys.lists })
+      void queryClient.invalidateQueries({ queryKey: promptKeys.tags })
     },
   })
 }
@@ -81,7 +89,8 @@ export function useDeletePrompt() {
       for (const [key, data] of queryClient.getQueriesData<PromptListItem[]>({ queryKey: promptKeys.lists })) {
         if (data) queryClient.setQueryData(key, data.filter((p) => p.id !== id))
       }
-      // No refetch: it could return a prompt whose star request is still in flight in its old state.
+      // No list refetch: it could return a prompt whose star request is still in flight in its old state.
+      void queryClient.invalidateQueries({ queryKey: promptKeys.tags })
     },
   })
 }
@@ -96,6 +105,25 @@ export function useDeletePrompts() {
       for (const [key, data] of queryClient.getQueriesData<PromptListItem[]>({ queryKey: promptKeys.lists })) {
         if (data) queryClient.setQueryData(key, data.filter((p) => !gone.has(p.id)))
       }
+      void queryClient.invalidateQueries({ queryKey: promptKeys.tags })
+    },
+  })
+}
+
+/**
+ * Adds or removes tags on many prompts. The `updated` rows get their new tags in every cached list in place (order and
+ * `updated_at` stay; no refetch, like `useDeletePrompts`), and the tag suggestions refresh.
+ */
+export function useEditTagsMany() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ ids, edit }: { ids: string[]; edit: TagEdit }) => editTagsMany(ids, edit),
+    onSuccess: ({ updated }) => {
+      const written = new Map(updated.map((u) => [u.id, u.tags]))
+      for (const [key, data] of queryClient.getQueriesData<PromptListItem[]>({ queryKey: promptKeys.lists })) {
+        if (data) queryClient.setQueryData(key, data.map((p) => (written.has(p.id) ? { ...p, tags: written.get(p.id) as string[] } : p)))
+      }
+      void queryClient.invalidateQueries({ queryKey: promptKeys.tags })
     },
   })
 }

@@ -205,6 +205,48 @@ describe('category suggestion (GCAT)', () => {
   })
 })
 
+describe('tag suggestion (PTAG)', () => {
+  const base = { sessionId: uuid, claudeSessionId: null, step: 'generate', intent: 'x' }
+  const result = { name: 'a', summary: 's', files: [{ path: 'prompt.md', content: 'x' }] }
+  const tagsOf = (tags: unknown) => GenerationResult.parse({ ...result, tags }).tags
+
+  it('a generation result may carry up to 3 normalized tags', () => {
+    expect(GenerationResult.parse(result).tags).toBeUndefined()
+    expect(tagsOf(['debug', 'frontend', 'code review'])).toEqual(['debug', 'frontend', 'code review'])
+    // normalized: NFC, lowercase, single spaces, trimmed
+    expect(tagsOf(['  Code   Review ', 'DEBUG'])).toEqual(['code review', 'debug'])
+    // invalid and duplicate tags are dropped silently, never a parse error
+    expect(tagsOf(['a,b', '', 'x'.repeat(33), 'zero​width', 3, null, 'Debug', 'debug', 'test'])).toEqual(['debug', 'test'])
+    // capped at 3, first kept
+    expect(tagsOf(['a', 'b', 'c', 'd', 'e'])).toEqual(['a', 'b', 'c'])
+    // not an array reads as no suggestion
+    expect(tagsOf('debug')).toBeUndefined()
+    expect(tagsOf([])).toEqual([])
+    // idempotent: a stored result parses to the same list
+    const once = tagsOf(['B', 'a', 'B'])
+    expect(tagsOf(once)).toEqual(once)
+    expect(ok(PromptResult, { ...result, tags: ['Debug', 3] })).toBe(true)
+  })
+
+  it('a 20-emoji tag (40 UTF-16 units, 20 code points) is a valid turn tag and a valid result tag; 33 code points is not', () => {
+    const emoji20 = '😀'.repeat(20)
+    expect(ok(TurnRequest, { ...base, tags: [emoji20] })).toBe(true)
+    expect(ok(TurnRequest, { ...base, tags: ['😀'.repeat(32)] })).toBe(true)
+    expect(ok(TurnRequest, { ...base, tags: ['😀'.repeat(33)] })).toBe(false)
+    expect(tagsOf([emoji20, '😀'.repeat(33), 'ok'])).toEqual([emoji20, 'ok'])
+    expect(ok(GenerationResult, { ...result, tags: ['😀'.repeat(33)] })).toBe(true)
+  })
+
+  it('a turn carries up to 50 existing tag names', () => {
+    expect(ok(TurnRequest, base)).toBe(true)
+    expect(ok(TurnRequest, { ...base, tags: [] })).toBe(true)
+    expect(ok(TurnRequest, { ...base, tags: Array.from({ length: 50 }, (_, i) => `t${i}`) })).toBe(true)
+    expect(ok(TurnRequest, { ...base, tags: Array.from({ length: 51 }, (_, i) => `t${i}`) })).toBe(false)
+    expect(ok(TurnRequest, { ...base, tags: [''] })).toBe(false)
+    expect(ok(TurnRequest, { ...base, tags: ['a'.repeat(33)] })).toBe(false)
+  })
+})
+
 describe('LibraryChoice (GSPLIT P1 answer)', () => {
   const pick = { reference: '/tt:feature', narrowing: 'security only', item_description: 'Run a feature' }
   const none = { items: [], missing_items: [], note: 'several fit' }

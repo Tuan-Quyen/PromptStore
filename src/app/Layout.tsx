@@ -27,7 +27,7 @@ import { CategorySidebar, categoryFilter } from '@/features/categories'
 import { SettingsMenu } from '@/features/settings'
 import { NAV_ICON_TONE } from '@/lib/iconTone'
 import { cn } from '@/lib/utils'
-import { NAV_GROUPS } from './navigation'
+import { changesRoute, NAV_GROUPS } from './navigation'
 
 const SIDEBAR_COOKIE = 'sidebar_state'
 
@@ -105,7 +105,7 @@ export function Layout() {
                         return (
                           <SidebarMenuItem key={to}>
                             <SidebarMenuButton asChild isActive={active} tooltip={label} className={cn('relative isolate', NAV_ICON_TONE[tone])}>
-                              <Link to={to} aria-current={active ? 'page' : undefined}>
+                              <Link to={to} viewTransition={changesRoute(to, pathname)} aria-current={active ? 'page' : undefined}>
                                 {!active && <RippleLayer fillClassName="text-sidebar-accent" />}
                                 <Icon aria-hidden="true" />
                                 <span>{label}</span>
@@ -141,7 +141,10 @@ export function Layout() {
         <SidebarRail />
       </Sidebar>
       <SidebarInset id="main-content" tabIndex={-1} className="outline-none md:h-[calc(100svh-1rem)] md:overflow-y-auto md:border md:border-sidebar-border">
-        <Outlet />
+        {/* The routed content is the one View Transition group (`main-view`, motion.css); the shell stays static. */}
+        <div data-view-transition="main-view" className="flex min-h-0 flex-1 flex-col [view-transition-name:main-view]">
+          <Outlet />
+        </div>
       </SidebarInset>
     </SidebarProvider>
   )

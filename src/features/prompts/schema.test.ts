@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { promptFormSchema, REFS_TOO_MANY, VARIABLE_META_TOO_LONG, type PromptFormValues } from './schema'
+import { TAGS_LIMIT } from './tags'
+import { promptFormSchema, REFS_TOO_MANY, TAGS_INVALID, VARIABLE_META_TOO_LONG, type PromptFormValues } from './schema'
 
 const base: PromptFormValues = {
   title: 'SEO brief',
@@ -9,6 +10,7 @@ const base: PromptFormValues = {
   content: 'Write a brief',
   refs: [],
   variables: [],
+  tags: [],
 }
 
 /** `path: message` of every issue, or null when the value is valid. */
@@ -96,5 +98,27 @@ describe('variable metadata (PTE-AC17, E10)', () => {
     const joined = (tail: number) => 'a'.repeat(100) + '\r\n\n' + 'b'.repeat(tail)
     expect(issues(promptFormSchema, { ...base, variables: [entry(joined(99))] })).toBeNull()
     expect(issues(promptFormSchema, { ...base, variables: [entry(joined(100))] })).toHaveLength(1)
+  })
+})
+
+describe('tags (UIMF-AC1)', () => {
+  it('accepts no tags, up to 10 normalized tags and Vietnamese text', () => {
+    expect(issues(promptFormSchema, base)).toBeNull()
+    expect(issues(promptFormSchema, { ...base, tags: ['debug', 'gỡ lỗi'] })).toBeNull()
+    expect(issues(promptFormSchema, { ...base, tags: Array.from({ length: 10 }, (_, i) => `t${i}`) })).toBeNull()
+  })
+
+  it('an 11th tag is refused with the limit message', () => {
+    expect(issues(promptFormSchema, { ...base, tags: Array.from({ length: 11 }, (_, i) => `t${i}`) })).toEqual([`tags: ${TAGS_LIMIT}`])
+  })
+
+  it('an item that is not in its normalized form is refused on its row', () => {
+    for (const bad of ['Debug', ' a', 'a  b', 'a,b', '', 'a'.repeat(33), 'x\u0000']) {
+      expect(issues(promptFormSchema, { ...base, tags: ['ok', bad] }), JSON.stringify(bad)).toEqual([`tags.1: ${TAGS_INVALID}`])
+    }
+  })
+
+  it('a duplicate is refused', () => {
+    expect(issues(promptFormSchema, { ...base, tags: ['a', 'a'] })).toEqual([`tags: ${TAGS_INVALID}`])
   })
 })

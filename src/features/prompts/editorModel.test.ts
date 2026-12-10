@@ -22,6 +22,7 @@ const values = (overrides: Partial<PromptFormValues> = {}): PromptFormValues => 
   content: 'Body',
   refs: [],
   variables: [],
+  tags: [],
   ...overrides,
 })
 
@@ -117,6 +118,7 @@ describe('toCreateInput', () => {
       content: 'Write a brief',
       refs: [github],
       variables: {},
+      tags: [],
     })
   })
 })
@@ -132,6 +134,7 @@ describe('toUpdatePatch', () => {
       content: 'New',
       refs: [feature],
       variables: {},
+      tags: [],
     })
     expect(Object.keys(patch)).not.toEqual(expect.arrayContaining(['is_favorite', 'kind', 'files']))
   })
@@ -140,6 +143,25 @@ describe('toUpdatePatch', () => {
     const patch = toUpdatePatch(values({ content: 'Run /technical-team:feature', refs: [] }))
     expect(patch.refs).toEqual([])
     expect(patch.content).toBe('Run /technical-team:feature')
+  })
+})
+
+describe('tags in the form model (UIMF-AC1)', () => {
+  it('a stored prompt gives its tags back; a new one, a row without the column and a null start empty', () => {
+    expect(toFormValues(makePrompt({ tags: ['debug', 'gỡ lỗi'] })).tags).toEqual(['debug', 'gỡ lỗi'])
+    expect(toFormValues(null).tags).toEqual([])
+    expect(toFormValues({ ...makePrompt(), tags: undefined } as unknown as ReturnType<typeof makePrompt>).tags).toEqual([])
+    expect(toFormValues({ ...makePrompt(), tags: null } as unknown as ReturnType<typeof makePrompt>).tags).toEqual([])
+  })
+
+  it('create and update send the tags, in order', () => {
+    const form = values({ tags: ['b', 'a'] })
+    expect(toCreateInput(form).tags).toEqual(['b', 'a'])
+    expect(toUpdatePatch(form).tags).toEqual(['b', 'a'])
+  })
+
+  it('removing every tag sends [] (not undefined), so the DB clears them', () => {
+    expect(toUpdatePatch(values({ tags: [] })).tags).toEqual([])
   })
 })
 

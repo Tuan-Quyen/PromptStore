@@ -1,149 +1,149 @@
 # Design system
 
-> Owner: **team-designer**. UI rules for every screen; per-item screens in `frontend-design/<slug>.md` (glass rollout + template editor: `prompts-template-editor.md`).
+> Owner: **team-designer**. UI rules for every screen; per-item screens in `frontend-design/<slug>.md` (glass + template editor: `prompts-template-editor.md`; motion, material, theme, facets: `ui-motion-material-facets.md`).
 > **Budget:** ≤ 150 lines. Tables; no per-screen detail; change → rewrite in place.
-> Basis: MVP + ui-refresh + glass (PTE-AC30–AC32). Stack: Tailwind v4 + shadcn/ui (Radix) + Lucide + Inter.
-> Style: calm, dense liquid glass — frosted translucent surfaces over a softly tinted backdrop; cool-gray (hue 264), one blue accent (hue 258), coloured icons (Icon colours); no glows or emoji; motion = state changes + the hover ripple.
+> Stack: Tailwind v4 + shadcn/ui (Radix) + tw-animate-css + Lucide + Inter. No motion library: CSS + View Transitions API (React Router `viewTransition`).
+> Style: calm, dense liquid glass on warm paper. Warm stone neutrals (hue 60), one ink-teal accent (hue 215), soft petrol / apricot / sage backdrop fields; coloured icons; no neon, glow, gradient text, purple-blue "AI" gradients, sparkles or emoji.
 
 ## Foundations
-Colors (OKLCH) live in `src/index.css` `:root` (light) and `.dark`, exposed via `@theme inline`.
-Ratios (light / dark) = worst case over the backdrop: base and each tint peak, incl. two tints overlapping; alpha composited in sRGB, WCAG 2.x. Blur ignored: it only averages toward the base, never past a peak.
+Colors (OKLCH) live in `src/index.css` `:root` (light) and `.dark`, exposed via `@theme inline`. Ratios (light / dark) = worst case over the backdrop (base and each tint peak, two tints overlapping; sRGB compositing, WCAG 2.x; blur ignored). The UIMF theme changed hue and chroma only, never L, so the ratios below hold (est. ± 0.2); qa re-measures in devtools.
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `--backdrop` | `0.975 0.008 258` | `0.165 0.012 264` | `body` background color (base of the page backdrop) |
-| `--tint-1/2/3` | `0.8 0.1 258 / .55`, `0.82 0.08 300 / .45`, `0.86 0.07 195 / .45` | `0.42 0.12 258 / .5`, `0.4 0.1 300 / .4`, `0.42 0.08 195 / .35` | Three soft color fields: `body::before` fixed radial gradients (top-left, top-right, bottom-center), each fading to transparent at 70 % |
-| `--sidebar` | `1 0 0 / .4` (veil) | `transparent` | Sidebar column, Login/404/error `main`; text on it: fg 13.8 / 10.8, muted 5.0 / 5.3, primary 5.1 / 5.9 |
-| `--glass` (new) | `1 0 0 / .62` | `0.2 0.01 264 / .62` | Level-1 surfaces with blur: inset main panel, Login card. fg 15.3 / 14.2, muted 5.5 / 6.9 |
-| `--card` | `1 0 0 / .5` | `1 0 0 / .05` | Level-2 surfaces inside a glass panel, no own blur: cards, panes, tables, Alerts, variable rows. fg 16.7 / 12.3, muted 6.0 / 6.0 |
-| `--popover` | `1 0 0 / .86` | `0.23 0.01 264 / .86` | Overlays with blur: dialogs, menus, popovers, select lists, toasts. Over `bg-black/40`: fg 15.8 / 15.2, muted 5.7 / 7.4 |
-| `--control` (new) | `1 0 0 / .55` | `0.12 0.01 264 / .35` | Input, textarea, select trigger, outline button fill. fg 16.8 / 15.8, muted (placeholder) 6.1 / 7.7 |
-| `--background` | `1 0 0` | `0.185 0.006 264` | Opaque: ring offset, skip link, switch thumb, kbd only (no longer a page or panel fill) |
-| `--foreground` (+ all `-foreground` text pairs) | `0.2 0.012 264` | `0.96 0.003 264` | Body text; ≥ 10.8 on every surface |
-| `--muted-foreground` | `0.48 0.014 264` | `0.74 0.012 264` | Hints, meta, placeholders, labels of rows. Lowest: light 4.9 on hover tint, dark 5.2 on muted fill |
-| `--muted` | `0.94 0.008 264` (used `/50`) | `1 0 0 / .1` (used `/50`) | Code/excerpt fill; muted text on it 5.7 / 5.2, warning 5.5 / 7.1 |
-| `--secondary` / `--accent` | `0.2 0.02 264 / .06` | `1 0 0 / .08` | Secondary buttons, hover rows, selected row, skeleton (tint, not a fill) |
-| `--sidebar-accent` | `1 0 0 / .7` | `1 0 0 / .07` | Nav hover, ripple fill and active (active adds `shadow-xs`, `font-medium`; icon keeps its colour); fg 15.9 / 8.8, primary 5.8 / 4.7 |
-| `--primary` / `--ring` / `--sidebar-primary` / `--sidebar-ring` | `0.48 0.15 258` | `0.77 0.12 258` | The one primary button, focus ring, selected card border, links. Text/ring ≥ 5.1 / 4.7 |
-| `--primary-foreground` (+ sidebar) | `0.99 0 0` | `0.17 0.02 264` | On primary: 6.5 / 9.2 |
-| `--sidebar-foreground` | `0.36 0.014 264` | `0.82 0.01 264` | Nav text: 8.3 / 7.0 |
-| `--border` / `--sidebar-border` | `0.2 0.02 264 / .1` / `1 0 0 / .55` | `1 0 0 / .1` / `1 0 0 / .1` | Decorative 1 px surface edges (not a control boundary) |
-| `--glass-edge` (new) | `1 0 0 / .75` | `1 0 0 / .08` | 1 px top inner highlight: `--inset-shadow-glass: inset 0 1px 0 var(--glass-edge)` in `@theme inline` → `inset-shadow-glass` |
-| `--input` | `0.58 0.012 264` | `0.58 0.01 264` | Control borders: ≥ 3.6 / 3.2 on every surface |
-| `--destructive` / `-foreground` | `0.54 0.2 27.3` / `1 0 0` | `0.7 0.18 25.3` / `0.185 0.006 264` | Delete, field errors: text ≥ 4.7 / 4.8; button 5.6 / 6.4 |
-| `--warning` / `-foreground` | `0.5 0.13 49` / `0.987 0.021 95.3` | `0.837 0.164 84.4` / `0.279 0.074 45.6` | Missing refs, unfilled vars: text ≥ 4.7 / 7.5; badge fill 6.1 / 9.0 |
-| `--success` | `0.49 0.13 150.1` | `0.8 0.182 151.7` | Health `ok`: ≥ 5.0 / 7.9 |
-| `--radius` | `0.5rem` | same | `rounded-md` controls, `rounded-lg` cards/panes, `rounded-xl` inset panel |
-| shadow | `shadow-xs` + `inset-shadow-glass` cards, controls; `shadow-sm` inset panel, Login card, card hover; `shadow-lg` overlays | same | No colored shadows |
-| font | sans Inter Variable (self-hosted) → system; mono `ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas` | same | Mono for prompt content, variable names, defaults, refs, JSON |
-| type | xs 12/16 meta · sm 14/20 UI default · base 16/24 preview · xl 20/28 semibold H1 (one per screen) | same | No size above `text-xl`; changing numbers `tabular-nums` |
+| `--backdrop` | `0.975 0.007 80` | `0.165 0.01 60` | `body` background (warm paper / warm charcoal) |
+| `--tint-1/2/3` | `0.8 0.07 215 / .55`, `0.82 0.07 65 / .45`, `0.86 0.05 150 / .45` | `0.42 0.08 215 / .5`, `0.4 0.07 60 / .4`, `0.42 0.05 150 / .35` | Petrol, apricot, sage fields: `body::before` fixed radial gradients (top-left, top-right, bottom-center), fade to transparent at 70 % |
+| `--sidebar` | `1 0 0 / .4` (veil) | `transparent` | Sidebar column, Login/404 `main`; fg 13.8 / 10.8, muted 5.0 / 5.3, primary 5.1 / 5.9 |
+| `--glass` | `1 0 0 / .62` | `0.2 0.008 60 / .62` | Level 1 (Elevation). fg 15.3 / 14.2, muted 5.5 / 6.9 |
+| `--card` | `1 0 0 / .5` | `1 0 0 / .05` | Level 2. fg 16.7 / 12.3, muted 6.0 / 6.0 |
+| `--popover` | `1 0 0 / .86` | `0.23 0.008 60 / .86` | Levels 3–4. Over `bg-black/40`: fg 15.8 / 15.2, muted 5.7 / 7.4 |
+| `--control` | `1 0 0 / .55` | `0.12 0.008 60 / .35` | Input, textarea, select trigger, outline button, chip. fg 16.8 / 15.8, placeholder 6.1 / 7.7 |
+| `--background` | `1 0 0` | `0.185 0.006 60` | Opaque: ring offset, skip link, switch thumb, kbd |
+| `--foreground` (+ `-foreground` pairs) | `0.2 0.01 60` | `0.96 0.004 80` | Body text; ≥ 10.8 everywhere |
+| `--muted-foreground` | `0.48 0.012 60` | `0.74 0.01 70` | Hints, meta, counts. Lowest: 4.9 light on hover tint, 5.2 dark on muted fill |
+| `--muted` | `0.94 0.008 75` (used `/50`) | `1 0 0 / .1` (`/50`) | Wells (excerpt, code); muted text 5.7 / 5.2, warning 5.5 / 7.1 |
+| `--secondary` / `--accent` | `0.2 0.02 60 / .06` | `1 0 0 / .08` | Secondary buttons, hover rows, selected row, skeleton |
+| `--sidebar-accent` | `1 0 0 / .7` | `1 0 0 / .07` | Nav hover, ripple, active (+ `shadow-xs`, `font-medium`); fg 15.9 / 8.8, primary 5.8 / 4.7 |
+| `--primary` / `--ring` / sidebar pair | `0.48 0.11 215` | `0.78 0.09 210` | Ink teal: the one primary button, focus ring, selected card / chip, links. ≥ 5.1 / 4.7 |
+| `--primary-foreground` | `0.99 0 0` | `0.17 0.02 215` | On primary 6.5 / 9.2 |
+| `--sidebar-foreground` | `0.36 0.012 60` | `0.82 0.008 70` | Nav text 8.3 / 7.0 |
+| `--border` / `--sidebar-border` | `0.2 0.02 60 / .1` / `1 0 0 / .55` | `1 0 0 / .1` both | Decorative 1 px edges |
+| `--glass-edge` | `1 0 0 / .75` | `1 0 0 / .08` | `inset-shadow-glass` = `inset 0 1px 0 var(--glass-edge)` |
+| `--input` | `0.58 0.012 60` | `0.58 0.01 60` | Control borders ≥ 3.6 / 3.2 |
+| `--destructive`, `--warning`, `--success` | unchanged (`src/index.css`) | unchanged | Text ≥ 4.7; status always icon + text |
+| `--elev-shadow-xs/sm/md/lg` | `oklch(0.3 0.02 60 / …)` | `oklch(0 0 0 / …)` (≈ 2.5× alpha) | Neutral-tinted, never accent. Exposed as Tailwind `shadow-xs…lg` via `@theme inline` |
+| `--radius` | `0.5rem` | same | `rounded-md` 6 px controls/wells · `rounded-lg` 8 px cards/menus · `rounded-xl` 12 px panel/dialogs |
+| font / type | Inter Variable; mono `ui-monospace…`; xs 12 · sm 14 (UI) · base 16 · xl 20 semibold H1 | same | Mono for prompt content, variables, refs; no size above `text-xl`; numbers `tabular-nums` |
 | space / size | page `p-6`, header `px-6 py-3 min-h-16`, card `p-4`, `gap-4`; sidebar `w-64`, rail `w-12`, icon `size-4`, icon button `size-8/9` | same | Targets ≥ 24 × 24 |
-| motion | 150 ms ease-out: hover colors, reveal, dialog fade/zoom, sidebar collapse; ripple 380 ms, status icon 200 ms (Patterns) | same | Off under `prefers-reduced-motion` |
+- Opaque fallback (no `backdrop-filter`, or `prefers-reduced-transparency`): one token block repeated in both conditions, `:root` and `.dark`, same L as before with hue 60: light `--tint-*` transparent, `--sidebar 0.965 0.006 60`, `--glass 0.995 0.002 60`, card/popover/control/sidebar-accent `1 0 0`; dark `--sidebar 0.165 0.01 60`, `--glass 0.195 0.008 60`, `--card 0.225 0.008 60`, popover/sidebar-accent `0.235 0.008 60`, `--control 0.18 0.008 60`. Lowest: muted 5.7 / 6.4, input 4.2 / 4.0.
+- Icon colours (unchanged, UISET): `--icon-blue/violet/pink/amber/teal/green` → `text-icon-<hue>`; blue = All prompts, Copy, Settings, command · violet = Library, plugin · pink = Favorites `Heart` · amber = category `Folder`, Edit, skill · teal = Inbox, Bridge, MCP · green = Generator `Bot`, History, Supabase. Not recoloured in filled buttons, badges' status, Alerts; Delete = destructive; More, chevrons, Sign out = muted. Non-text ≥ 3:1.
 
-## Icon colours
-Tokens in `:root` / `.dark` (unchanged in the opaque fallback), exposed as `--color-icon-*` → `text-icon-<hue>` on the `svg`. Non-text contrast ≥ 3:1 (est. Y ≈ L³, worst backdrop as above; qa confirms in devtools): light ≥ 4.3 (amber 3.8) on the veil over two tint peaks; dark ≥ 5 at rest, ≥ 3.4 on nav hover over a tint peak.
-
-| Token | Light | Dark | Icons |
+## Motion
+Tokens in `src/styles/motion.css` `:root`; Tailwind defaults point at them (`--default-transition-duration: var(--motion-duration-fast)`, `--default-transition-timing-function: var(--motion-ease-out)`, `--ease-in/out/in-out`). Components use `duration-(--motion-duration-*)`, never literal ms.
+| Token | Value | Reduced motion | Use |
 |---|---|---|---|
-| `--icon-blue` | `0.52 0.15 258` | `0.8 0.11 258` | All prompts `FileText`, Copy, Settings, command `SquareSlash` |
-| `--icon-violet` | `0.52 0.17 300` | `0.8 0.12 300` | Library, plugin `Package` |
-| `--icon-pink` | `0.52 0.17 355` | `0.8 0.12 355` | Favorites and favorite toggle `Heart` |
-| `--icon-amber` | `0.55 0.12 75` | `0.82 0.13 80` | Category `Folder`, Edit `Pencil`, skill `BookOpen` |
-| `--icon-teal` | `0.52 0.09 190` | `0.8 0.1 190` | Inbox, Bridge `Cable`, MCP `Plug` |
-| `--icon-green` | `0.52 0.13 140` | `0.8 0.13 140` | Generator `Bot`, Generator history `History`, Supabase `Database` |
-- Not recoloured: icons in filled buttons, badges, Alerts, status (success / warning / destructive); Delete `Trash2` = destructive; More, chevrons, Sign out, ThemeToggle = muted; disabled = kit opacity.
-- Heart: unpressed outline muted, hover pink; pressed `fill-current text-icon-pink` + `aria-pressed` (shape carries the state). Never `Star` for favorites.
+| `--motion-duration-instant` | 100 ms | 0ms | Press, colour hover, exits of menus/tooltips |
+| `--motion-duration-fast` | 150 ms | 0ms | Default transition; menus/popover/select enter; dialog exit; chips; copy and heart |
+| `--motion-duration-base` | 200 ms | 0ms | Dialog/sheet enter, crossfade, list item enter, selection bar, tree expand |
+| `--motion-duration-slow` | 300 ms | 0ms | Route view enter, sidebar collapse |
+| `--motion-ease-out` / `-in` / `-in-out` | `cubic-bezier(0.2,0,0,1)` / `(0.4,0,1,1)` / `(0.4,0,0.2,1)` | `linear` | Arrive / leave / move |
+| `--motion-stagger` | 30 ms, capped at 8 items | 0ms | List enter |
+| `--motion-shift` / `--motion-shift-route` | 4 px / 8 px | 0px | Enter offset: menus, list, dialog / new route view |
+| `--motion-lift` | -1 px | 0px | Interactive card hover `translateY` |
+| `--motion-press-scale` / `--motion-pop-scale` | 0.97 / 1.2 | 1 | Button `:active` / heart on user toggle |
+- Only `transform` and `opacity` animate. Elevation change = opacity of a `::before` layer that carries the next shadow; never animate `box-shadow`, width, height, top or left (one exception: shadcn sidebar width collapse, `--motion-duration-slow` in-out; if the 60-card scroll check drops a frame > 50 ms it becomes instant).
+- Exit ≈ 0.7 × enter. Never block input; a new state cancels the running one; correctness never waits for `animationend`.
+- Under `prefers-reduced-motion: reduce` every `--motion-*` token collapses (table), `::view-transition-*` get `animation: none`, ripple is off, `animate-pulse` / spin stop; the global `0.01ms !important` block stays as a backstop. Contract: `src/styles/motion.test.ts`.
 
-## Glass rules
-| Rule | Detail |
+| Touch point | Motion |
 |---|---|
-| Layers | Backdrop (body + tints) → level 1 `bg-glass backdrop-blur-xl backdrop-saturate-150` (24 px) → level 2 `bg-card`, no blur. Overlays: `bg-popover backdrop-blur-2xl backdrop-saturate-150` (40 px) |
-| Blur budget | At most one blurred layer between any text and the backdrop, plus one overlay on top. Never `backdrop-blur` on cards, rows, inputs, chips or sidebar (E17 scroll cost) |
-| Who blurs | `SidebarInset` (replace `bg-background`), Login card, `DialogContent`, `AlertDialogContent`, `PopoverContent`, `DropdownMenuContent`/`SubContent`, `SelectContent`, Sonner toast (`toastOptions.classNames.toast`) |
-| Edges | Every glass surface: `border` (token `--border`) + `inset-shadow-glass`; inset panel border `md:border-sidebar-border` |
-| Shell | `sidebar.tsx` wrapper drops `has-data-[variant=inset]:bg-sidebar` (backdrop shows once); sidebar column = `bg-sidebar` veil; nav active `data-[active=true]:bg-sidebar-accent data-[active=true]:shadow-xs` both themes |
-| Overlay scrim | `bg-black/40` (was `/50`), no blur (contrast was computed with `/40`) |
-| Controls | `Input`, `Textarea`, `SelectTrigger`: `bg-transparent dark:bg-transparent` → `bg-control`; outline Button `bg-background … dark:bg-transparent` → `bg-control` |
-| Opaque elements | Tooltip (`bg-foreground`), primary/destructive buttons, switch thumb, kbd, badges' text — unchanged |
-| Fallback (AC32) | One token block, repeated in `@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)))` and `@media (prefers-reduced-transparency: reduce)`, for `:root` and `.dark`; layout unchanged |
-| Fallback light | `--tint-*: transparent`; `--sidebar 0.965 0.006 264`; `--glass 0.995 0.002 264`; `--card`, `--popover`, `--control`, `--sidebar-accent` `1 0 0`. Lowest: muted 5.7, input 4.2 |
-| Fallback dark | `--tint-*: transparent`; `--sidebar 0.165 0.012 264`; `--glass 0.195 0.008 264`; `--card 0.225 0.008 264`; `--popover`, `--sidebar-accent` `0.235 0.008 264`; `--control 0.18 0.008 264`. Lowest: muted 6.4, input 4.0 |
-| Performance check | 1440 × 900, list with 60+ cards, scroll: no frame > 50 ms in Chrome Performance; if it fails, inset panel blur → `backdrop-blur-lg`, never lighter tokens |
+| Route change (pathname only) | View Transition: old view fades out (instant, ease-in), new view fades in + rises `--motion-shift-route` (slow, ease-out); only `view-transition-name: main-view` (the routed panel content) animates, sidebar and root static. Links get `viewTransition`; same-path search changes (category, facets, q) do not |
+| List view change | Grid keyed by view (category + facets + tags + q): cards fade in + rise `--motion-shift`, delay `min(i,8) × --motion-stagger`; not on refetch, optimistic update or favorite reorder |
+| Skeleton → content | Content fades in (base); skeleton pulse unchanged |
+| Card | Hover: lift + `shadow-md` layer (fast); ripple unchanged; no press scale on cards |
+| Buttons, chips, toggles | `:active` scale `--motion-press-scale` (instant); colours fast |
+| Favorite toggle | On user toggle to pressed: heart pops 1 → `--motion-pop-scale` → 1 (base); never on mount |
+| Copy | `Copy` → `Check` crossfade + scale 0.8 → 1 (fast) |
+| Dialog, AlertDialog | Overlay fade; content fade + zoom 0.96 + rise `--motion-shift` (enter base ease-out, exit fast ease-in) |
+| Menus, popover, select, tooltip | Fade + zoom 0.96 + slide `--motion-shift` from the trigger side (enter fast, exit instant) |
+| Tag chips | Added chip fades + scales 0.9 → 1 (fast); removal instant; "+N more" row expands with a fade (base), height snaps |
+| Selection bar | Appears: fade + slide down `--motion-shift` (base) |
+| Toasts | Sonner's own slide; reduced motion via the backstop |
+| Generator / bridge progress | Status text crossfade (fast) on change; elapsed `tabular-nums`, no motion; spinner stops under reduced motion, text stays |
+| Tabs / segmented content | Crossfade in place (fast) |
+
+## Elevation
+| Level | Surfaces | Fill + blur | Edge | Shadow | Radius |
+|---|---|---|---|---|---|
+| 0 Backdrop | `body` + tints | `--backdrop` | — | — | — |
+| 1 Panel | Inset main panel, Login card | `bg-glass backdrop-blur-xl backdrop-saturate-150` | `border` + `inset-shadow-glass` (panel `md:border-sidebar-border`) | `shadow-sm` | `xl` |
+| 2 Surface | Card, pane, table wrapper, Alert, EmptyState tile, variable rows | `bg-card`, no blur | `border` + `inset-shadow-glass` | `shadow-xs`; interactive hover `shadow-md` layer + lift | `lg` |
+| 2w Well (recessed) | Card excerpt, code, `pre`, Markdown blocks | `bg-muted/50` | `border border-border/60`, no highlight | none | `md` |
+| C Control | Input, Textarea, SelectTrigger, outline Button, facet chip | `bg-control` | `border-input` (chip `border`) + `inset-shadow-glass` | `shadow-xs` | `md` |
+| 3 Float | Dropdown, Popover, Select list, Command popover, toast, SelectionBar | `bg-popover backdrop-blur-2xl backdrop-saturate-150` | `border` + `inset-shadow-glass` | `shadow-md` | `lg` |
+| 4 Modal | Dialog, AlertDialog, Sheet | as 3, over `bg-black/40` scrim (no blur) | as 3 | `shadow-lg` | `xl` |
+| Opaque | Tooltip (`bg-foreground`), primary/destructive buttons, switch thumb, kbd | solid | none | Tooltip `shadow-md`, else none | `md` |
+- Blur budget: at most one blurred layer between text and backdrop, plus one level 3/4 on top. Never blur cards, rows, inputs, chips or the sidebar column. Shell: `sidebar.tsx` wrapper drops `bg-sidebar`; sidebar column = veil.
+- Performance check: 1440 × 900, 60+ cards, scroll and hover: no frame > 50 ms (Chrome Performance); else panel blur → `backdrop-blur-lg`, never lighter tokens.
 
 ## Components
 | Component | Source | Variants | Notes |
 |---|---|---|---|
-| Button | `ui/button.tsx` | default, secondary, outline, ghost, destructive, link; xs, sm, default, lg, icon* | One `default` per screen; repeated row/card actions `secondary`/`ghost`; loading = verb-ing label + `disabled` + `aria-busy` |
-| Input, Textarea, Select, Label | `ui/` | — | `bg-control border-input`; focus `border-ring` + `ring-[3px] ring-ring/20`; label always visible; counter from 80 % `text-xs tabular-nums` |
-| Form | `ui/form.tsx` (RHF + Zod) | — | `FormMessage` under field; `aria-invalid` + `aria-describedby` |
-| Switch, ToggleGroup | `ui/` | chip = outline | Selected chip `border-primary bg-primary/10 font-semibold`; arrow keys |
-| Checkbox | `ui/checkbox.tsx` (shadcn, Radix; new) | tri-state | Multi-select; 16 px box in a 24 px hit area; `aria-checked="mixed"` for select all |
-| Command | `ui/command.tsx` | grouped | LibraryPicker; disabled rows keep a visible reason |
-| Card | `ui/card.tsx` | — | `rounded-lg border bg-card shadow-xs inset-shadow-glass`; interactive hover `border-foreground/20 shadow-sm` |
-| Badge | `ui/badge.tsx` | secondary, outline, warning outline + icon | `rounded-md`; Template = outline + `Braces` |
-| Dialog, AlertDialog | `ui/` | destructive confirm | Glass overlay (Glass rules); focus starts on Cancel for destructive |
-| DropdownMenu, Popover, Select list, Toaster | `ui/`, `ui/sonner.tsx` | — | Glass overlay; toasts bottom-right, max 3, success 4 s, error 8 s |
-| Tooltip, Kbd | `ui/` | — | Opaque; tooltips only repeat a visible or aria label |
-| Skeleton | `ui/skeleton.tsx` | — | Final shape; `bg-accent` tint |
-| Alert | `ui/alert.tsx` | default, destructive, warning | `bg-card`, border `/40` of its color |
-| Sidebar | `ui/sidebar.tsx` | `inset`, `collapsible="icon"` | Veil column + glass inset panel; active `aria-current`; `Ctrl+B` |
-| Table | `ui/table.tsx` | — | In `rounded-lg border bg-card shadow-xs` wrapper; head `bg-muted/50 text-xs` |
+| Button | `ui/button.tsx` | default, secondary, outline, ghost, destructive, link; xs–lg, icon* | One `default` per screen; transitions list colour/border/shadow/transform, not `all`; loading = verb-ing label + `disabled` + `aria-busy` |
+| Input, Textarea, Select, Label, Form | `ui/` | — | Level C; focus `border-ring` + `ring-[3px] ring-ring/20`; label always visible; `FormMessage` under field |
+| Switch, Toggle, ToggleGroup, Checkbox | `ui/` | chip = Toggle outline sm | Pressed chip `border-primary bg-primary/10 font-semibold` + `aria-pressed`; checkbox 16 px in 24 px hit area, tri-state select all |
+| Card, Alert, Table, EmptyState tile | `ui/`, `components/` | Card `interactive` | Level 2 (Elevation) |
+| Badge | `ui/badge.tsx` | secondary, outline, warning outline + icon | `rounded-md`; Template = outline + `Braces`; Generator = outline + `Bot`; refs = outline + Library icon |
+| Dialog, AlertDialog, Sheet | `ui/` | destructive confirm | Level 4; close button = ghost icon button, `focus-visible` ring, muted icon (no opacity) |
+| DropdownMenu, Popover, Select list, Command, Toaster | `ui/`, `ui/sonner.tsx` | — | Level 3; toasts bottom-right, max 3, success 4 s, error 8 s |
+| Tooltip, Kbd, Skeleton | `ui/` | — | Opaque tooltip; skeleton = final shape, `bg-accent` |
+| Sidebar | `ui/sidebar.tsx` | `inset`, `collapsible="icon"` | Veil column + glass panel; categories flat; `Ctrl+B` |
 | PageHeader | `src/app/PageHeader.tsx` | `title`, `description?`, `leading?`, `actions?` | Every protected screen's H1 row |
-| Icons | `lucide-react` | 16 px, `aria-hidden` | Colour per Icon colours; icon-only buttons need `aria-label`; no `Sparkles`/`WandSparkles` |
-| App components | `src/components/` | EmptyState, ErrorState, CopyButton, FavoriteToggle, HealthBadge, ThemeToggle, MarkdownPreview, LibraryPicker, RefChip, RippleLayer, SelectionBar, ConnectionStatus | Split panes are layout classes |
+| Icons | `lucide-react` | 16 px, `aria-hidden` | Icon-only buttons need `aria-label`; no `Sparkles`/`WandSparkles`; no opacity-dimmed icons |
+| App components | `src/components/` | EmptyState, ErrorState, CopyButton, FavoriteToggle, HealthBadge, ThemeToggle, MarkdownPreview, LibraryPicker, RefChip, RippleLayer, SelectionBar, ConnectionStatus | Features add FacetBar, TagInput (prompts) |
 
 ## Layout
-- Desktop only, verified at 1024 × 768 and 1440 × 900; no horizontal page scroll; every grid track `minmax(0,…)`.
-- Shell: transparent wrapper over the backdrop; sidebar 256 px (rail 48 px) on the veil; main = glass inset panel `m-2 rounded-xl border shadow-sm`, height `100svh − 1rem`, scrolls inside; headers stay when the body is the `min-h-0 flex-1 overflow-y-auto` scroller.
-- Header: `PageHeader` `min-h-16 border-b px-6 py-3`; H1 + optional description left, actions right (primary last); wraps actions to a second line when narrow.
-- Editor: responsive to 375 px, no fixed heights, one scroller; Details card, then Template config split variables | content 2fr/3fr at `@2xl/editor`, stacked below; Preview below, or right `22rem` at `@5xl`, flowing (see `prompts-editor-layout.md`).
-- Two-pane screens (QuickUse dialog, Generator result, Library): equal columns, each pane scrolls, right pane `border-l`, no extra tint.
-- Card grid: `grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4` → 2 columns at 1024, 3 at 1440.
-- Reading columns (generator idea/session): `mx-auto max-w-[720px]`; Inbox `max-w-4xl`. Login, 404: centered on the veil.
-- Navigation: sidebar groups "Prompts" and "Tools"; Back restores the last list URL; route change focuses the H1; first Tab stop "Skip to content".
+- Desktop only, verified at 1024 × 768 and 1440 × 900; editor responsive to 375 px; no horizontal page scroll; grid tracks `minmax(0,…)`.
+- Shell: sidebar 256 px (rail 48 px) on the veil; main = level 1 panel `m-2 rounded-xl`, `100svh − 1rem`, scrolls inside; headers and the facet bar stay outside the scroller.
+- Card grid `grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4` (2 cols at 1024, 3 at 1440). Two-pane screens: equal columns, right `border-l`. Reading columns `max-w-[720px]`; Inbox `max-w-4xl`.
+- Editor: Details, then Template config variables | content 2fr/3fr at `@2xl/editor`; Preview below or right `22rem` at `@5xl` (`prompts-editor-layout.md`).
+- Navigation: groups "Prompts" (All, Favorites, Categories) and "Tools"; Back restores the last list URL incl. facets; route change focuses the H1; first Tab stop "Skip to content".
 
 ## Patterns
 | Pattern | Rule |
 |---|---|
-| Hierarchy | Backdrop < glass panel < card by translucency + edge highlight; one strong element per card (title semibold) |
-| Hover-revealed actions | Per-item actions show on `group-hover`/`group-focus-within` (opacity); state-bearing controls always visible; always visible on `(hover: none)` |
-| Loading | Skeleton in final shape; bridge calls `Loader2` + status + elapsed (`tabular-nums`) + Cancel; no spinner < 300 ms |
-| Empty state | `EmptyState`: 40 px bordered tile, muted icon, `text-sm` semibold title, one-line hint, one action (`outline` if the header holds the primary) |
+| Tags | Free-form, per prompt, ≤ 10, 1–32 chars, stored lowercase NFC with single spaces, no comma (`src/features/prompts/tags.ts`); `TagInput` = chips + combobox suggestions from all tags, Enter/comma add, Backspace removes last; long tags truncate, full text in the name; Generator suggestions (≤ 3) prefill a new save with a `Bot` hint, never merge into a linked prompt (`prompts-tag-assist.md`) |
+| Facets | Bar under the header: chips Template, From Generator, Uses Library, Favorites (not in Favorites view), then a Tags row (multi-select, AND, one line + "+N more"); everything AND with category and search; chip count = rows left if added, unselected 0 hidden; URL-persisted (`replace`); "Clear filters" clears all |
+| Chips | Filter chips (prompts and Library alike): outline sm; pressed `border-primary bg-primary/10 font-semibold` + `aria-pressed`; count `text-muted-foreground tabular-nums`, never opacity-dimmed |
+| Card identity | Footer: category name + at most 3 badges (Template, Generator, refs; missing refs replaces refs); tag chips ≤ 3 + "+N" (clicking a tag adds it to the filter) |
+| Hover-revealed actions | Per-item actions on `group-hover`/`group-focus-within`; state-bearing controls always visible; always visible on `(hover: none)` |
+| Loading | Skeleton in final shape; bridge calls `Loader2` + status + elapsed + Cancel; no spinner < 300 ms |
+| Empty state | `EmptyState`: tile, muted icon, `text-sm` semibold title, one-line hint, one action (`outline` if the header holds the primary) |
 | Error | Panel: Alert destructive with what failed + what to do + Retry, input kept. Action: error toast, form keeps input |
-| Validation | On submit, then on change; message under the field; focus first invalid field; submit stays enabled. Refused keystrokes keep the old value and say why (`aria-live="polite"`) |
+| Validation | On submit, then on change; message under the field; focus first invalid; submit stays enabled; refused keystrokes say why (`aria-live`) |
 | Optimistic update | Heart toggles at once; failure reverts + error toast |
-| Multi-select | Checkbox per item, hover-revealed until one is ticked; sticky `SelectionBar` (count, tri-state select all, Clear, Delete selected); one confirm with count + up to 5 names; partial failure keeps the failed items selected |
-| Ripple hosts | Prompt card, Library row, sidebar nav item (incl. categories, Settings), Settings popover row. Not buttons, inputs, menu items, active or selected items. Mouse/pen `pointerenter` only, never touch or focus |
-| Ripple motion | Circle from the entry point, scale 0 → farthest corner, 380 ms `cubic-bezier(0.2,0,0,1)`, held while hovered; `pointerleave` → opacity 0 in 200 ms ease-out; one per host; `transform`/`opacity` only |
-| Ripple layer | `RippleLayer`: `span` `aria-hidden pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]` under the content; host `relative isolate`, never `overflow-hidden` (clips the card focus ring) |
-| Ripple fill | The host's existing hover token (`--accent` cards and rows, `--sidebar-accent` nav), so text contrast is the checked hover value; `prefers-reduced-motion: reduce` → no ripple, static hover fill |
-| Connection status | `ConnectionStatus`, icon + text: Not connected `CircleDashed` muted · Connecting `Loader2` spin · Connected `CircleCheck` success (scale 0.8 → 1, 200 ms) · warning `TriangleAlert` · error `CircleX` destructive |
-| Destructive confirm | AlertDialog: title names the object, body states the consequence, Cancel (focused) + destructive verb |
-| Unsaved changes | Dirty editor or result → "Discard unsaved changes?" (Keep editing / Discard); `beforeunload` too |
+| Multi-select | Checkbox per item, hover-revealed until one is ticked; sticky `SelectionBar` (secondary bulk actions `outline sm` before Delete selected, bar wraps); destructive = one confirm with count + up to 5 names; bulk result = one toast with counts, success clears the selection, failed/skipped stay selected; cleared when search, category or a facet changes |
+| Ripple | Hosts: prompt card, Library row, sidebar nav item (incl. category rows), Settings popover row; not buttons, inputs, menu items, active/selected. Circle from the entry point, 380 ms `cubic-bezier(0.2,0,0,1)`, leave 200 ms; fill = host's hover token; `RippleLayer` `aria-hidden` under content; off under reduced motion |
+| Connection status | Icon + text: Not connected `CircleDashed` · Connecting `Loader2` · Connected `CircleCheck` success · warning `TriangleAlert` · error `CircleX` |
+| Destructive confirm | AlertDialog: title names the object, body states the consequence, Cancel focused + destructive verb |
+| Unsaved changes | "Discard unsaved changes?" (Keep editing / Discard); `beforeunload` too |
 | Copy | `CopyButton`: `Copy` → `Check` 2 s + toast "Copied"; denied → error toast |
-| Field guidance | Hint = helper line under the label (`aria-describedby`); Example = `e.g. …` placeholder only while empty; never copied |
-| Status announce | `aria-live="polite"` for counts, selection, favorite changes, bridge progress, unfilled-variable warning, health, connection status |
+| Field guidance | Hint under the label (`aria-describedby`); Example = `e.g. …` placeholder only while empty |
+| Status announce | `aria-live="polite"`: counts ("9 of 24 prompts"), selection, favorites, bridge progress, health, connection |
 | Disabled with reason | Visible reason nearby, not only a tooltip |
 
 ## Copy and accessibility
 - Voice: short, neutral, sentence case; buttons are verbs; errors say what happened and what to do; no exclamation marks, no emoji.
-- Product nouns: "prompt", "template", "variable", "default", "hint", "example", "category", "Favorites", "Generator", "bridge", "Claude CLI", "Library", "Sync", "plugin", "command", "skill", "MCP server", "reference", "Settings", "connection", "Supabase". ("Builder" is retired; favorites use the heart, never "star".)
-- WCAG 2.2 AA: text ≥ 4.5:1 and controls/focus ≥ 3:1 against the worst-case backdrop behind each surface, both themes and the fallback (values above); no opacity-reduced text; targets ≥ 24 px; focus not obscured (2.4.11).
-- Focus: `ring-2 ring-ring ring-offset-2 ring-offset-background` on buttons, toggles, links, rows; inputs `border-ring` + `ring-ring/20`.
-- Every input has a visible `Label`; repeated fields get unique names via `sr-only` suffix ("Hint for city"); icon-only buttons name the object.
-- Dialogs trap focus, close on Esc, return focus to the trigger. Menus and chip groups use arrow keys.
-- Meaning never by color alone: icon + text for warnings and health; selected chip adds weight and border; active nav adds `aria-current` + weight.
-- Keys: `/` search, `Esc` clear/close, `Ctrl+S` save, `Ctrl+Enter` submit in generator, `Ctrl+B` sidebar. Theme Light / Dark / System, persisted.
+- Nouns: prompt, template, variable, default, hint, example, category, tag, filter, Favorites, Generator, bridge, Claude CLI, Library, Sync, plugin, command, skill, MCP server, reference, Settings, connection, Supabase. Favorites use the heart, never "star".
+- WCAG 2.2 AA: text ≥ 4.5:1, controls/focus ≥ 3:1 against the worst-case backdrop, both themes and the fallback; no opacity-reduced text or icons; targets ≥ 24 px; focus not obscured by the sticky bar or facet bar (2.4.11); motion off under reduced motion (2.3.3 good practice).
+- Focus: `ring-2 ring-ring ring-offset-2 ring-offset-background` on buttons, toggles, links, rows; inputs `border-ring` + `ring-ring/20`. Dialogs trap focus, Esc closes, focus returns to the trigger.
+- Meaning never by colour alone: pressed chip adds weight + border + `aria-pressed`; active nav `aria-current` + weight; "+N more" `aria-expanded`.
+- Keys: `/` search, `Esc` clear/close, `Ctrl+S` save, `Ctrl+Enter` generator submit, `Ctrl+B` sidebar. Theme Light / Dark / System, persisted.
 
 ## Decision log
-- 2026-12-02 · cool-gray neutrals (hue 264) + one blue accent (hue 258), Inter self-hosted, shadcn inset sidebar · polished, non-generic, no new UI kit
-- 2026-12-02 · `--warning`, `--success` tokens and Alert warning variant · unfilled variables and health states
-- 2026-12-02 · shadcn Table for history, Command for the Library picker · semantics and keyboard come from the kit
-- 2026-12-02 · `--input` ≥ 3:1 and solid focus ring · faint borders and `ring-ring/50` failed 3:1
-- 2026-12-02 · liquid glass on every screen: tinted radial backdrop, translucent tokens, blur only on the inset panel, Login card and overlays · user decision (PTE S6); supersedes "no gradients/blur" (UIR-AC4) for this aspect only
-- 2026-12-02 · text tokens darkened (light) / lightened (dark) and `--input` 0.58 · keep ≥ 4.5 / 3:1 over the darkest tint peak under translucent surfaces
-- 2026-12-02 · one fallback token block for no `backdrop-filter` and `prefers-reduced-transparency` · same layout, opaque fills of the same hue (PTE-AC32)
-- 2026-12-02 · cards, rows and inputs translucent without own blur · frosted look from the parent panel, one blur layer, smooth scroll (PTE-E17)
-- 2026-12-02 · Builder page retired; templates filled from the card dialog, edited in the editor's Template config · user decision (prompts-template-editor)
-- 2026-12-09 · six hue-named icon tokens mapped per icon, active nav icon keeps its colour; favorites `Star` → `Heart` · user decisions (UISET); few tokens, meaning stays in text, weight and `aria-current`
-- 2026-12-09 · hover ripple on cards, rows, nav items only, fill = existing hover token · user decision (UISET); no new colour to check, buttons keep plain hover
+- 2026-12-02 · shadcn inset sidebar, Inter, Table, Command; `--warning`, `--success`, `--input` ≥ 3:1, solid ring · no new UI kit; faint borders failed 3:1
+- 2026-12-02 · liquid glass: tinted backdrop, translucent tokens, blur only on panel, Login card, overlays; opaque fallback block · user decision (PTE S6, AC32); one blur layer for smooth scroll (E17). Builder retired; templates filled from the card dialog
+- 2026-12-09 · six hue icon tokens; favorites `Heart`; hover ripple on cards, rows, nav items with the hover token · user decisions (UISET)
+- 2026-12-10 · warm stone neutrals (hue 60) + ink-teal primary (215) + petrol/apricot/sage fields replace cool gray + blue + violet field · user: no AI slop; skill palette "Productivity Tool" (teal focus, warm accent) fits a personal writing store; hue/chroma only, L kept, so AA ratios hold
+- 2026-12-10 · motion tokens in `src/styles/motion.css`, CSS + View Transitions, no motion library · transform/opacity only; RR `viewTransition` covers route changes; one place collapses under reduced motion
+- 2026-12-10 · one elevation scale (0, 1, 2, 2w, C, 3, 4) with neutral-tinted shadow tokens · kit drifted (menus `shadow-md rounded-md` vs dialogs, Alert and EmptyState without highlight, SelectionBar without edge)
+- 2026-12-10 · flat categories + free-form tags (AND chips) + derived facets · user decisions UIMF: multi-angle browsing; "Tags thay cây"; "Duyệt, AND" (ADR-0021)

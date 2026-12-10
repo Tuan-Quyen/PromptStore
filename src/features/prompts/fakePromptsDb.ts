@@ -12,7 +12,7 @@ import type { PromptListItem } from './api'
 
 export { networkError }
 
-export type PromptFailKey = 'list' | 'favorite' | 'delete' | 'get' | 'create' | 'save' | 'library'
+export type PromptFailKey = 'list' | 'favorite' | 'delete' | 'get' | 'create' | 'save' | 'tags' | 'library'
 
 export type PromptRow = PromptListItem & { created_at: string }
 
@@ -43,6 +43,8 @@ export function makePrompt(overrides: Partial<PromptRow> = {}): PromptRow {
     is_template: false,
     is_favorite: false,
     category_id: null,
+    tags: [],
+    source_session_id: null,
     updated_at: '2026-12-01T10:00:00+00:00',
     created_at: '2026-12-01T10:00:00+00:00',
     ...overrides,
@@ -91,6 +93,8 @@ export function createFakePromptsDb() {
     },
     /** Ids RLS keeps from delete: the row stays (a select still sees it) and a delete reports 0 rows affected, with no error. */
     protectedIds: new Set<string>(),
+    /** Ids a tags-only update finds no row for (gone or hidden between the read and the write): 0 rows, no error. */
+    dropOnWrite: new Set<string>(),
     row: (id: string) => db.rows.find((r) => r.id === id),
     fail(key: PromptFailKey, error: FakeError = networkError, times = 1) {
       failures.set(key, Array.from({ length: times }, () => error))
@@ -217,7 +221,16 @@ export function createFakePromptsDb() {
           return { data: { ...row } }
         })
       }
-      const organising = Object.keys(this.payload).every((k) => k === 'is_favorite')
+      const keys = Object.keys(this.payload)
+      if (this.op === 'update' && keys.length === 1 && keys[0] === 'tags' && this.columns === 'id, tags') {
+        // The bulk edit (`select('id, tags')`; the editor reads whole rows). `tags` is an organising column: the trigger leaves `updated_at` alone (0007, ADR-0021). Not logged in `sent` (editor saves only).
+        return run('tags', `tags:${id}`, () => {
+          const hit = this.matches().filter((r) => !db.dropOnWrite.has(r.id))
+          for (const row of hit) Object.assign(row, this.payload)
+          return { data: hit[0] ? { id: hit[0].id, tags: [...hit[0].tags] } : null }
+        })
+      }
+      const organising = keys.every((k) => k === 'is_favorite')
       if (this.op === 'update' && !organising) {
         db.sent.push({ op: 'save', payload: { ...this.payload } })
         return run('save', `save:${id}`, () => {

@@ -1,0 +1,91 @@
+/* Motion tokens: .team/frontend-design/DESIGN.md (Motion). Only transform and opacity animate.
+   Components use duration-(--motion-duration-*), never literal ms. Tailwind defaults point here via index.css @theme inline. */
+:root {
+  --motion-duration-instant: 100ms;
+  --motion-duration-fast: 150ms;
+  --motion-duration-base: 200ms;
+  --motion-duration-slow: 300ms;
+  --motion-ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --motion-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --motion-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --motion-stagger: 30ms;
+  --motion-shift: 4px;
+  --motion-shift-route: 8px;
+  --motion-lift: -1px;
+  --motion-press-scale: 0.97;
+  --motion-pop-scale: 1.2;
+}
+
+/* Route change (pathname only): the routed panel content (`view-transition-name: main-view`, set in Layout)
+   fades out fast, then fades in and rises. Root, sidebar and the rest stay static. */
+::view-transition-group(root),
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+
+::view-transition-old(main-view) {
+  animation: motion-vt-out var(--motion-duration-instant) var(--motion-ease-in) both;
+}
+
+::view-transition-new(main-view) {
+  animation: motion-vt-in var(--motion-duration-slow) var(--motion-ease-out) both;
+}
+
+@keyframes motion-vt-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes motion-vt-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-shift-route));
+  }
+}
+
+/* Favorite heart pop (FavoriteToggle, only after a user press to pressed). */
+@keyframes motion-pop {
+  50% {
+    transform: scale(var(--motion-pop-scale));
+  }
+}
+
+.motion-pop {
+  animation: motion-pop var(--motion-duration-base) var(--motion-ease-out);
+}
+
+/* One place collapses every token; index.css keeps its global 0.01ms block as a backstop. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-duration-instant: 0ms;
+    --motion-duration-fast: 0ms;
+    --motion-duration-base: 0ms;
+    --motion-duration-slow: 0ms;
+    --motion-ease-out: linear;
+    --motion-ease-in: linear;
+    --motion-ease-in-out: linear;
+    --motion-stagger: 0ms;
+    --motion-shift: 0px;
+    --motion-shift-route: 0px;
+    --motion-lift: 0px;
+    --motion-press-scale: 1;
+    --motion-pop-scale: 1;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+
+  .motion-pop {
+    animation: none;
+  }
+
+  .animate-pulse,
+  .animate-spin {
+    animation: none;
+  }
+}

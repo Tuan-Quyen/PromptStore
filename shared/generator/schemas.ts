@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { checkFiles, filesToRecord } from './files'
 import { LibraryCatalog } from '../library'
 import { SafePath } from './safePath'
+import { TAG_MAX_LENGTH, normalizeTag } from '../tags'
 
 export const MAX_FILE_CONTENT = 100_000
 export const MAX_FILES = 50
@@ -11,6 +12,20 @@ export const MAX_HISTORY = 100
 /** The user's category names sent with a turn; the name limit mirrors CATEGORY_NAME_MAX in src/features/categories/schema.ts. */
 export const MAX_CATEGORIES = 100
 export const MAX_CATEGORY_NAME = 40
+/** PTAG: the user's existing tag names sent with a turn, and the tags a result may suggest. */
+export const MAX_TURN_TAGS = 50
+export const MAX_RESULT_TAGS = 3
+
+/** A suggestion never fails a turn: tags are normalized, invalid and duplicate ones dropped, the first MAX_RESULT_TAGS kept; not a list reads as absent. Idempotent. */
+function toResultTags(v: unknown): unknown {
+  if (!Array.isArray(v)) return undefined
+  const tags: string[] = []
+  for (const raw of v) {
+    const tag = typeof raw === 'string' ? normalizeTag(raw) : null
+    if (tag !== null && !tags.includes(tag)) tags.push(tag)
+  }
+  return tags.slice(0, MAX_RESULT_TAGS)
+}
 
 /** The steps a turn request can run. */
 export const Step = z.enum(['generate', 'refine'])
@@ -35,6 +50,8 @@ export const GenerationResult = z.object({
   files: z.array(GeneratedFile).min(1).max(MAX_FILES),
   /** One of the turn's category names, or null when none fits; absent in results stored before GCAT. */
   category: z.string().max(MAX_CATEGORY_NAME).nullable().optional(),
+  /** Up to 3 suggested tags in normal form (PTAG); absent in results stored before PTAG. */
+  tags: z.preprocess(toResultTags, z.array(z.string().min(1).max(TAG_MAX_LENGTH)).max(MAX_RESULT_TAGS).optional()),
 })
 export type GenerationResult = z.infer<typeof GenerationResult>
 
@@ -99,6 +116,8 @@ export const TurnRequest = z.object({
   /** True when the browser left the Library out because the resumed Claude session already holds it; false when an empty list means the Library is empty. */
   libraryResumed: z.boolean().optional(),
   categories: z.array(z.string().min(1).max(MAX_CATEGORY_NAME)).max(MAX_CATEGORIES).optional(),
+  /** The user's existing tag names, most used first (PTAG). */
+  tags: z.array(z.string().min(1).max(TAG_MAX_LENGTH)).max(MAX_TURN_TAGS).optional(),
   intent: z.string().min(1).max(MAX_INTENT),
   files: z.array(GeneratedFile).min(1).max(MAX_FILES).optional(),
   message: z.string().min(1).max(MAX_MESSAGE).optional(),

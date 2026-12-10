@@ -132,3 +132,14 @@ describe('LibraryList: collapsible sections', () => {
     expect(screen.getByRole('button', { name: /^sql-review/ })).toBeInTheDocument()
   })
 })
+
+describe('LibraryList enter motion (UIMF-T3)', () => {
+  it('rows fade in with a stagger by position, capped at 8, on transform and opacity only', () => {
+    renderList()
+    const items = screen.getAllByRole('listitem')
+    expect(items[0].className).toContain('animate-in')
+    expect(items[0].style.animationDelay).toBe('calc(0 * var(--motion-stagger))')
+    expect(items[1].style.animationDelay).toBe('calc(0 * var(--motion-stagger))') // first row of the Skills section
+    expect(items[2].style.animationDelay).toBe('calc(1 * var(--motion-stagger))')
+  })
+})

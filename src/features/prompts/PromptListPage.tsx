@@ -1,4 +1,4 @@
-import { Bot, FolderX, Heart, Inbox, Plus, SearchX } from 'lucide-react'
+import { Bot, FilterX, FolderX, Heart, Inbox, Plus, SearchX } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { EmptyState } from '@/components/EmptyState'
@@ -10,8 +10,22 @@ import { PageHeader } from '@/app/PageHeader'
 import { useCategories } from '@/features/categories'
 import type { PromptListItem } from './api'
 import { DeletePromptDialog } from './DeletePromptDialog'
+import { BulkTagsDialog, type BulkTagsMode } from './BulkTagsDialog'
 import { DeletePromptsDialog } from './DeletePromptsDialog'
-import { isUuid, parseListFilters, promptCountLabel, withSearchText } from './helpers'
+import { FacetBar } from './FacetBar'
+import {
+  applyFacets,
+  facetCount,
+  isUuid,
+  KIND_CHIPS,
+  NO_FACETS,
+  parseFacets,
+  parseListFilters,
+  promptCountLabel,
+  withFacets,
+  withSearchText,
+  type Facets,
+} from './helpers'
 import { usePromptList } from './hooks'
 import { PromptCard } from './PromptCard'
 import { PromptSearch } from './PromptSearch'
@@ -24,6 +38,7 @@ const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4'
 
 type FocusTarget = { star: string } | 'heading'
 type BulkDelete = { opener: HTMLElement | null } | null
+type BulkTags = { mode: BulkTagsMode; opener: HTMLElement | null } | null
 type DeleteState = { prompt: PromptListItem; opener: HTMLElement | null } | null
 
 const focusHeading = () => document.querySelector<HTMLElement>('#main-content h1')?.focus()
@@ -33,22 +48,39 @@ function isTypingTarget(target: EventTarget | null) {
   return target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
 }
 
+/** "a", "a and b", "a, b and c". */
+function joinWords(words: readonly string[]) {
+  return words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`
+}
+
+/** What the facets switch on, for the "no match" hint: "Tags debug and frontend · Template". */
+function describeFacets(facets: Facets) {
+  const parts: string[] = []
+  if (facets.tags.length) parts.push(`${facets.tags.length === 1 ? 'Tag' : 'Tags'} ${joinWords(facets.tags)}`)
+  for (const { key, label } of KIND_CHIPS) if (facets[key]) parts.push(label)
+  return parts.join(' · ')
+}
+
 /**
  * Prompt list (S-List, `/prompts`): filters live in the URL (PROM-D1, D20), cards sorted starred first, search
  * debounced 300 ms, star updates optimistic (PROM-AC15), delete behind a confirm (PROM-AC12). Ticked cards can be
  * deleted together behind one confirm (UISET-AC1); the selection is cleared when the search or a filter changes.
+ * Tag and derived facets (UIMF) narrow the loaded rows in the browser, AND with category, favorites and search.
  */
 export function PromptListPage() {
   const { search } = useLocation()
   const navigate = useNavigate()
   const filters = parseListFilters(search)
   const { favorites, categoryId, q } = filters
+  const facets = parseFacets(search)
+  const filtersOn = facetCount(facets)
   const categories = useCategories()
   const toggleFavorite = useToggleFavorite()
   const [deleting, setDeleting] = useState<DeleteState>(null)
   const [announcement, setAnnouncement] = useState('')
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const [bulkDeleting, setBulkDeleting] = useState<BulkDelete>(null)
+  const [bulkTags, setBulkTags] = useState<BulkTags>(null)
   const [anchorId, setAnchorId] = useState<string | null>(null)
   // The text in the field. The URL only gets it after the debounce; a different filter starts from its own `q`.
   const [searchText, setSearchText] = useState(q)
@@ -59,7 +91,9 @@ export function PromptListPage() {
     setSearchText(q)
   }
   // The selection is ids of the cards in view: a new search or filter drops it.
-  const selectionKey = `${filterKey}|${q}`
+  const facetKey = withFacets('', facets)
+  const selectionKey = `${filterKey}|${q}|${facetKey}`
+  const [focusTag, setFocusTag] = useState<string | null>(null)
   const [seenSelectionKey, setSeenSelectionKey] = useState(selectionKey)
   if (seenSelectionKey !== selectionKey) {
     setSeenSelectionKey(selectionKey)
@@ -110,7 +144,9 @@ export function PromptListPage() {
   }
 
   const query = usePromptList(filters, gate === 'ok')
-  const prompts = query.data
+  const viewPrompts = query.data
+  // Facets only narrow what the server returned for the view, so a chip toggle makes no request.
+  const prompts = useMemo(() => viewPrompts && applyFacets(viewPrompts, parseFacets(search)), [viewPrompts, search])
 
   // D2: keep the keyboard position after a star moved or removed a card (runs after the list re-rendered).
   useEffect(() => {
@@ -168,10 +204,18 @@ export function PromptListPage() {
     else focusHeading()
   }
 
+  /** Tags dialog closed: cancel returns to its button; after a full apply the bar is gone, so the heading. */
+  function returnTagsFocus(event: Event) {
+    event.preventDefault()
+    const opener = bulkTags?.opener
+    if (opener?.isConnected) opener.focus()
+    else focusHeading()
+  }
+
   const categoryNames = useMemo(() => new Map(categories.categories.map((c) => [c.id, c.name])), [categories.categories])
 
   function onToggleFavorite(prompt: PromptListItem, next: boolean) {
-    if (favorites && !next) {
+    if ((favorites || facets.favorites) && !next) {
       // The card leaves Favorites: focus goes to the next card's star, else the heading.
       const index = prompts?.findIndex((p) => p.id === prompt.id) ?? -1
       const following = index >= 0 ? prompts?.[index + 1] : undefined
@@ -199,6 +243,31 @@ export function PromptListPage() {
     clearTimeout(searchTimer.current)
     setSearchText('')
     commitSearch('')
+  }
+
+  function setFacets(next: Facets) {
+    const target = withFacets(latestSearch.current, next)
+    if (target === (latestSearch.current || '')) return
+    void navigate({ pathname: '/prompts', search: target }, { replace: true })
+  }
+
+  /** A tag chip on a card or in the detail: adds it to the filter; already on = nothing to do. */
+  function addTagFilter(tag: string) {
+    if (facets.tags.includes(tag)) return
+    // The grid remounts for the new view and drops focus: the facet bar gives it to the tag's chip.
+    setFocusTag(tag)
+    setFacets({ ...facets, tags: [...facets.tags, tag] })
+  }
+
+  function clearFacets() {
+    setFacets(NO_FACETS)
+  }
+
+  function clearSearchAndFacets() {
+    clearTimeout(searchTimer.current)
+    setSearchText('')
+    const target = withFacets(withSearchText(latestSearch.current, ''), NO_FACETS)
+    void navigate({ pathname: '/prompts', search: target }, { replace: true })
   }
 
   /** Dialog closed: cancel returns to the menu button; after a delete the opener is gone, so the heading (FL4). */
@@ -263,6 +332,30 @@ export function PromptListPage() {
         retrying={query.isFetching}
       />
     )
+  } else if (prompts.length === 0 && filtersOn > 0) {
+    body = q ? (
+      <EmptyState
+        icon={SearchX}
+        title={`No prompts match "${q}"`}
+        hint={filtersOn === 1 ? '1 filter is on.' : `${filtersOn} filters are on.`}
+        action={
+          <Button type="button" variant="outline" onClick={clearSearchAndFacets}>
+            Clear search and filters
+          </Button>
+        }
+      />
+    ) : (
+      <EmptyState
+        icon={FilterX}
+        title="No prompts match these filters"
+        hint={describeFacets(facets)}
+        action={
+          <Button type="button" variant="outline" onClick={clearFacets}>
+            Clear filters
+          </Button>
+        }
+      />
+    )
   } else if (prompts.length === 0) {
     body = q ? (
       <EmptyState
@@ -316,16 +409,21 @@ export function PromptListPage() {
             onToggleAll={toggleAll}
             onClear={clearSelection}
             onDelete={(opener) => setBulkDeleting({ opener })}
+            onAddTags={(opener) => setBulkTags({ mode: 'add', opener })}
+            onRemoveTags={(opener) => setBulkTags({ mode: 'remove', opener })}
           />
         ) : (
           <p role="status" className="mb-4 text-sm text-muted-foreground tabular-nums">
-            {promptCountLabel(prompts.length)}
+            {filtersOn > 0 ? `${prompts.length} of ${promptCountLabel(viewPrompts?.length ?? prompts.length)}` : promptCountLabel(prompts.length)}
           </p>
         )}
-        <div className={GRID}>
-          {prompts.map((prompt) => (
+        {/* Keyed by the view: a new category, search or facet fades the cards in again; a refetch or a star does not. */}
+        <div key={`${selectionKey}`} className={GRID}>
+          {prompts.map((prompt, index) => (
             <PromptCard
               key={prompt.id}
+              enterIndex={index}
+              onSelectTag={addTagFilter}
               prompt={prompt}
               selection={{ selected: selected.has(prompt.id), anySelected: selectedPrompts.length > 0, onSelect: onSelectCard }}
               categoryName={prompt.category_id ? categoryNames.get(prompt.category_id) : undefined}
@@ -341,6 +439,9 @@ export function PromptListPage() {
   return (
     <>
       {header}
+      {gate === 'ok' && (
+        <FacetBar rows={viewPrompts} facets={facets} favoritesView={favorites} onChange={setFacets} onClear={clearFacets} focusTag={focusTag} onFocusDone={() => setFocusTag(null)} />
+      )}
       <div className="min-h-0 flex-1 overflow-y-auto p-6" onKeyDown={onGridKeyDown}>
         {body}
       </div>
@@ -356,6 +457,19 @@ export function PromptListPage() {
           }}
           onClose={() => setBulkDeleting(null)}
           onCloseAutoFocus={returnBulkFocus}
+        />
+      )}
+      {bulkTags && selectedPrompts.length > 0 && (
+        <BulkTagsDialog
+          mode={bulkTags.mode}
+          prompts={selectedPrompts}
+          onApplied={(remaining, message) => {
+            setSelected(new Set(remaining))
+            setAnchorId(null)
+            setAnnouncement(message)
+          }}
+          onClose={() => setBulkTags(null)}
+          onCloseAutoFocus={returnTagsFocus}
         />
       )}
       {deleting && (

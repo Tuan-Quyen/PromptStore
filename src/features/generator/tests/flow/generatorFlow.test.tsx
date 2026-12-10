@@ -531,6 +531,24 @@ describe('routes', () => {
   })
 })
 
+describe("the user's tags travel with the turn (PTAG)", () => {
+  it("generate and refine turns carry the user's existing tag names, most used first", async () => {
+    const u = userEvent.setup()
+    prompts.add({ tags: ['api', 'debug'] })
+    prompts.add({ tags: ['debug'] })
+    bridge.enqueue(replyOk(generated()), replyOk(generated()))
+    const row = sessions.add({ intent: 'My idea text', claude_session_id: null })
+    renderApp(`/generator/${row.id}`)
+    await u.click(await screen.findByRole('button', { name: 'Retry' }, SLOW))
+    expect(await screen.findByLabelText('Refine message', {}, SLOW)).toBeInTheDocument()
+    await u.type(screen.getByLabelText('Refine message'), 'more')
+    await u.click(button('Send'))
+    await waitFor(() => expect(bridge.turns).toHaveLength(2))
+    expect(bridge.turns[0]).toMatchObject({ step: 'generate', tags: ['debug', 'api'] })
+    expect(bridge.turns[1]).toMatchObject({ step: 'refine', tags: ['debug', 'api'] })
+  }, 20000)
+})
+
 describe('Library only when the Claude session needs it (GLEAN-AC1)', () => {
   /** A fresh session whose first turn (Retry, no Claude id yet) answers with the result; the next turn is a refine. */
   async function firstTurn(u: ReturnType<typeof userEvent.setup>) {

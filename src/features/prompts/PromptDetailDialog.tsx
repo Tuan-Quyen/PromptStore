@@ -19,6 +19,7 @@ import { copiedMessage } from '@/features/library'
 import { ICON_TONE } from '@/lib/iconTone'
 import { parseTemplate } from '@/features/prompts/template/template'
 import type { PromptListItem } from './api'
+import { TagChip } from './TagChip'
 
 type Props = {
   prompt: PromptListItem
@@ -26,6 +27,8 @@ type Props = {
   missing: number
   /** Shown beside the Template badge; absent while categories load or when the prompt has none. */
   categoryName?: string
+  /** A click on a tag adds it to the list filter (the parent also closes this dialog). Absent = plain labels. */
+  onSelectTag?: (tag: string) => void
   onOpenChange: (open: boolean) => void
   onToggleFavorite: (prompt: PromptListItem, next: boolean) => void
   /** The parent closes this dialog and opens the delete confirm. */
@@ -45,6 +48,7 @@ export function PromptDetailDialog({
   prompt,
   missing,
   categoryName,
+  onSelectTag,
   onOpenChange,
   onToggleFavorite,
   onDelete,
@@ -59,6 +63,7 @@ export function PromptDetailDialog({
   )
   const hasVariables = variableCount > 0
   const description = prompt.description?.trim() ? prompt.description : null
+  const tags = prompt.tags ?? []
 
   return (
     <Dialog open onOpenChange={onOpenChange}>
@@ -95,6 +100,13 @@ export function PromptDetailDialog({
                 </Badge>
               )}
               {hasVariables && <span>{variableCount === 1 ? '1 variable' : `${variableCount} variables`}</span>}
+            </div>
+          )}
+          {tags.length > 0 && (
+            <div role="group" aria-label="Tags" className="flex flex-wrap items-center gap-1.5">
+              {tags.map((tag) => (
+                <TagChip key={tag} tag={tag} size="compact" onSelect={onSelectTag} />
+              ))}
             </div>
           )}
         </DialogHeader>

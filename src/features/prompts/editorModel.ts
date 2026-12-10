@@ -7,7 +7,7 @@ import { readVariableMeta, toStoredVariables } from './template/variableMeta'
 /** Form values of a stored prompt, or of an empty new one (`categoryId` = the default category, PROM-D20). */
 export function toFormValues(row: PromptRow | null, defaultCategoryId: string | null = null): PromptFormValues {
   if (!row) {
-    return { title: '', description: '', categoryId: defaultCategoryId, isTemplate: false, content: '', refs: [], variables: [] }
+    return { title: '', description: '', categoryId: defaultCategoryId, isTemplate: false, content: '', refs: [], variables: [], tags: [] }
   }
   return {
     title: row.title,
@@ -17,10 +17,11 @@ export function toFormValues(row: PromptRow | null, defaultCategoryId: string | 
     content: row.content,
     refs: row.refs ?? [],
     variables: readVariableMeta(row.variables),
+    tags: row.tags ?? [],
   }
 }
 
-/** Columns of a new prompt: text, refs and variable metadata are saved together (LIB-AC16, PTE-AC18); metadata for names not in the text is dropped here (PTE-E2). Kind is the DB default `prompt`. */
+/** Columns of a new prompt: text, refs, tags and variable metadata are saved together (LIB-AC16, PTE-AC18); metadata for names not in the text is dropped here (PTE-E2). Kind is the DB default `prompt`. */
 export function toCreateInput(values: PromptFormValues) {
   return {
     title: values.title,
@@ -30,10 +31,11 @@ export function toCreateInput(values: PromptFormValues) {
     content: values.content,
     refs: values.refs,
     variables: toStoredVariables(values.variables, values.content),
+    tags: values.tags,
   }
 }
 
-/** Columns an edit sends: only title, description, category_id, is_template, content, refs and variables; never `is_favorite`. */
+/** Columns an edit sends: only title, description, category_id, is_template, content, refs, variables and tags; never `is_favorite`. */
 export function toUpdatePatch(values: PromptFormValues) {
   return {
     title: values.title,
@@ -43,6 +45,7 @@ export function toUpdatePatch(values: PromptFormValues) {
     content: values.content,
     refs: values.refs,
     variables: toStoredVariables(values.variables, values.content),
+    tags: values.tags,
   }
 }
 

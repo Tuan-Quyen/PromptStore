@@ -46,6 +46,15 @@ describe('category suggestion (GCAT)', () => {
   })
 })
 
+describe('tag suggestion (PTAG)', () => {
+  it('generation schema allows an optional array of strings for tags', () => {
+    const props = generationJsonSchema.properties as Props
+    expect(props.tags.type).toBe('array')
+    expect(props.tags.items.type).toBe('string')
+    expect(generationJsonSchema.required as string[]).not.toContain('tags')
+  })
+})
+
 describe('P1 and P2 schemas (GSPLIT)', () => {
   it('libraryChoice: items, missing_items and note required; items an array of at most 20 picks of reference, narrowing, item_description', () => {
     const props = libraryChoiceJsonSchema.properties as Props

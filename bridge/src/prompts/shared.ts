@@ -126,6 +126,23 @@ export function categoriesBlock(categories: TurnRequest['categories']): DataBloc
 export const CATEGORIES_NOTICE =
   'The categories block is the list of the user\'s category names. Set "category" in the result to exactly one name from that list, character for character, the best fit for the prompt\'s purpose. Set "category" to null if none fits. Never invent a category or change a name.'
 
+// ---------------------------------------------------------------------------------------------
+// Tags (PTAG)
+// ---------------------------------------------------------------------------------------------
+
+/** The user's existing tag names (most used first), as data: the vocabulary to reuse for the result's "tags". */
+export function tagsBlock(tags: TurnRequest['tags']): DataBlock | null {
+  if (!tags || tags.length === 0) return null
+  return { name: 'existing_tags', text: JSON.stringify(tags, null, 2) }
+}
+
+export const TAGS_NOTICE =
+  'The existing_tags block is the list of the tags the user already uses. Set "tags" in the result to 0-3 tags for the prompt\'s topic. When an existing tag fits, use it exactly as written, character for character; add a new tag only for a main aspect of the prompt that no existing tag covers. Set "tags" to [] when nothing fits.'
+
+/** The result's "tags" rule, in every prompt that returns a whole result (also with no tag block: a user with no tags gets suggestions too). */
+export const TAGS_RULE =
+  '- "tags": 0-3 tags, each lowercase, 1-3 words, at most 32 characters, no comma. A new tag is a short lowercase English technical term (for example debug, frontend, code review), an explicit exception to the Vietnamese rule above.'
+
 /** GSPEC: a prompt is a compact spec (what, why, done, limits), never a rewritten process. */
 export const FOCUS_RULE =
   'Shape: the prompt is a compact spec with short `##` sections named exactly Mục tiêu, Bối cảnh, Yêu cầu, Ràng buộc, Đầu ra; no other section names. The first line is the Library reference with its arguments (per argument_hint) when an item covers the job; a multi-stage idea gets one block per stage, headed "## Giai đoạn N: <tên>", with the same sections inside (inline labels are fine). Then: Mục tiêu: one sentence, the outcome and why. Bối cảnh: the inputs ({{variables}}) and the facts the idea gives. Yêu cầu: up to 5 bullets that define "done": what the idea states, plus additions with a clear basis in the idea\'s goal, its domain or the chosen Library item\'s description; no generic quality criteria, ordering, grouping, severity ranking, formats or extra deliverables the idea did not ask for. Fewer bullets are fine. Ràng buộc: the limits the idea states plus the obvious scope limit of the task; stop or approval points go here; no invented stop points, failure branches or approval gates. Đầu ra: the form of the deliverable. Omit a section the idea gives nothing for; never fill one with invented content. Specify what, why, done and limits; never how-to steps, checklists, report templates or tool tips when a Library item owns the process. When the prompt opens with a Library item, the sections carry only what the idea adds; never restate what the item itself does (its steps, checks, report format). Typically 400-1000 characters (a multi-stage idea up to about 1500). At most 4 {{variables}}, only for values that change per use; each {{name}} appears once in the prompt (if line 1 has it, Bối cảnh does not list it again), and add "|default" only when the idea gives that value. The summary is at most 3 short sentences. Assumptions go in the summary only, and only when they change the output; never write them into the prompt body as requirements, constraints or stop points.'
@@ -141,6 +158,7 @@ export function resultRules(): string {
     '- A ".json" file must be valid JSON.',
     '- Use {{variable}} placeholders (optionally {{variable|default}}) for the parts the user will fill in later.',
     `- ${OUTPUT_LANGUAGE_RULE}`,
+    TAGS_RULE,
     `- ${FOCUS_RULE}`,
   ].join('\n')
 }

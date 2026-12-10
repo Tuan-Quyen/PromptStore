@@ -60,3 +60,9 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
 ]
+
+/**
+ * True when following `to` from `pathname` changes the route; only then does a link ask for a View Transition.
+ * A same-path link (Favorites from All prompts, a category filter) only changes the query and stays still.
+ */
+export const changesRoute = (to: string, pathname: string) => to.split('?')[0] !== pathname

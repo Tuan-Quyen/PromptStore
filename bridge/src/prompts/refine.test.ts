@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Message } from '@shared/generator'
 import { buildRefinePrompt } from './refine'
-import { LIBRARY_EMPTIED_NOTICE, LIBRARY_RESUMED_NOTICE } from './shared'
+import { LIBRARY_EMPTIED_NOTICE, LIBRARY_RESUMED_NOTICE, TAGS_NOTICE } from './shared'
 
 const files = [{ path: 'prompt.md', content: 'FILE-ONE-BODY $& $1' }]
 
@@ -100,6 +100,24 @@ describe('refine golden snapshots', () => {
   it('refine prompt is byte-identical to the golden snapshots taken before GSPLIT', async () => {
     for (const [name, input] of cases) {
       await expect(buildRefinePrompt(input)).toMatchFileSnapshot(`__snapshots__/refine-${name}.txt`)
+    }
+  })
+})
+
+describe('buildRefinePrompt tags (PTAG)', () => {
+  it('lists the existing tags as data with the reuse notice', () => {
+    const out = buildRefinePrompt({ intent: 'x', files, message: 'm', tags: ['debug', 'frontend'] })
+    expect(out).toContain('name="existing_tags"')
+    expect(out).toContain('"frontend"')
+    expect(out).toContain(TAGS_NOTICE)
+  })
+  it('no tags: no block and no notice, the rule stays', () => {
+    for (const tags of [undefined, []]) {
+      const out = buildRefinePrompt({ intent: 'x', files, message: 'm', tags })
+      expect(out).not.toContain('existing_tags')
+      expect(out).not.toContain(TAGS_NOTICE)
+      expect(out).toContain('- "tags": 0-3 tags')
+      expect(out).toContain('exception to the Vietnamese rule')
     }
   })
 })

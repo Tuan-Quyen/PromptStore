@@ -1,4 +1,4 @@
-import { Trash2 } from 'lucide-react'
+import { Minus, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 
@@ -10,14 +10,17 @@ type Props = {
   onToggleAll: () => void
   onClear: () => void
   onDelete: (opener: HTMLElement) => void
+  /** Shown with `onRemoveTags` before Delete selected; the button is the opener, so focus can return to it. */
+  onAddTags?: (opener: HTMLElement) => void
+  onRemoveTags?: (opener: HTMLElement) => void
   /** Why Delete selected is off right now; shown beside the button. */
   disabledReason?: string
 }
 
-/** Sticky bar over a list while rows are ticked: count, select-all tri-state, Clear selection, Delete selected. */
-export function SelectionBar({ count, total, allSelected = count === total, onToggleAll, onClear, onDelete, disabledReason }: Props) {
+/** Sticky bar over a list while rows are ticked: count, select-all tri-state, Clear selection, Delete selected. Optional Add tags and Remove tags come first; the bar wraps when narrow. */
+export function SelectionBar({ count, total, allSelected = count === total, onToggleAll, onClear, onDelete, onAddTags, onRemoveTags, disabledReason }: Props) {
   return (
-    <div className="sticky top-0 z-20 mb-4 flex items-center gap-3 rounded-lg border bg-popover px-3 py-2 shadow-xs backdrop-blur-2xl">
+    <div className="sticky top-0 z-20 mb-4 flex animate-in flex-wrap items-center gap-3 rounded-lg border bg-popover px-3 py-2 shadow-md inset-shadow-glass backdrop-blur-2xl backdrop-saturate-150 duration-(--motion-duration-base) ease-out fade-in-0 slide-in-from-top-(--motion-shift)">
       <Checkbox
         checked={allSelected ? true : 'indeterminate'}
         aria-label={`Select all ${total}`}
@@ -34,18 +37,32 @@ export function SelectionBar({ count, total, allSelected = count === total, onTo
       <Button type="button" variant="ghost" size="sm" onClick={onClear}>
         Clear selection
       </Button>
-      {disabledReason && <span className="ml-auto text-xs text-muted-foreground">{disabledReason}</span>}
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        disabled={disabledReason !== undefined}
-        className={`border-destructive text-destructive ${disabledReason ? '' : 'ml-auto'}`}
-        onClick={(event) => onDelete(event.currentTarget)}
-      >
-        <Trash2 aria-hidden="true" />
-        Delete selected
-      </Button>
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+        {disabledReason && <span className="text-xs text-muted-foreground">{disabledReason}</span>}
+        {onAddTags && (
+          <Button type="button" variant="outline" size="sm" onClick={(event) => onAddTags(event.currentTarget)}>
+            <Plus aria-hidden="true" />
+            Add tags
+          </Button>
+        )}
+        {onRemoveTags && (
+          <Button type="button" variant="outline" size="sm" onClick={(event) => onRemoveTags(event.currentTarget)}>
+            <Minus aria-hidden="true" />
+            Remove tags
+          </Button>
+        )}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={disabledReason !== undefined}
+          className="border-destructive text-destructive"
+          onClick={(event) => onDelete(event.currentTarget)}
+        >
+          <Trash2 aria-hidden="true" />
+          Delete selected
+        </Button>
+      </div>
     </div>
   )
 }

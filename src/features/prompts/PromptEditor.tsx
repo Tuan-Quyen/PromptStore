@@ -38,6 +38,8 @@ import {
   toUpdatePatch,
 } from './editorModel'
 import { useCreatePrompt, useUpdatePrompt } from './hooks'
+import { isTagsRefused, TAGS_SAVE_REFUSED } from './tags'
+import { TagInput, type TagInputHandle } from './TagInput'
 import { CONTENT_MAX, DESCRIPTION_MAX, promptFormSchema, TITLE_MAX, type PromptFormValues } from './schema'
 import { isValidName, parseTemplate, placeholder, setDefault } from './template/template'
 import { setVariableMeta, VARIABLE_META_MAX, type VariableMeta, type VariableMetaEntry } from './template/variableMeta'
@@ -98,7 +100,11 @@ export function PromptEditor({ row, defaultCategoryId = null }: Props) {
     resolver,
     defaultValues: toFormValues(row, defaultCategoryId),
   })
-  const { isDirty, isSubmitting } = form.formState
+  const { isDirty: formDirty, isSubmitting } = form.formState
+  // Text typed in Tags and not yet a chip counts as a change (FL1a).
+  const tagsField = useRef<TagInputHandle | null>(null)
+  const [pendingTag, setPendingTag] = useState(false)
+  const isDirty = formDirty || pendingTag
   const [deleting, setDeleting] = useState(false)
   const [picking, setPicking] = useState(false)
   // The Content field, whether it was ever focused (never focused: insert at the end), the selection the next insert
@@ -239,7 +245,7 @@ export function PromptEditor({ row, defaultCategoryId = null }: Props) {
    * focus the first one after the errors have rendered (FL4).
    */
   function onInvalid(errors: FieldErrors<PromptFormValues>) {
-    const other = errors.title || errors.description || errors.categoryId || errors.content || errors.refs
+    const other = errors.title || errors.description || errors.categoryId || errors.tags || errors.content || errors.refs
     focusMetaError.current = !other && !!errors.variables
   }
 
@@ -263,11 +269,18 @@ export function PromptEditor({ row, defaultCategoryId = null }: Props) {
         leaving.current = false
       }
     } catch (err) {
-      toast.error(saveErrorMessage(err)) // the form keeps what the user typed
+      toast.error(isTagsRefused(err) ? TAGS_SAVE_REFUSED : saveErrorMessage(err)) // the form keeps what the user typed
     }
   }
 
-  const submit = (event?: BaseSyntheticEvent) => form.handleSubmit(onSubmit, onInvalid)(event)
+  const submit = (event?: BaseSyntheticEvent) => {
+    // Pending tag text is committed first; text that cannot be a tag stops the save with its error under the field (FL1a).
+    if (tagsField.current && !tagsField.current.flush().ok) {
+      event?.preventDefault()
+      return Promise.resolve()
+    }
+    return form.handleSubmit(onSubmit, onInvalid)(event)
+  }
   const busy = isSubmitting || createPrompt.isPending || updatePrompt.isPending
 
   // Ctrl+S / Cmd+S saves instead of opening the browser's save dialog.
@@ -375,6 +388,19 @@ export function PromptEditor({ row, defaultCategoryId = null }: Props) {
                           ))}
                         </SelectContent>
                       </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="tags"
+                  render={({ field }) => (
+                    <FormItem className="col-span-full">
+                      <FormLabel>Tags</FormLabel>
+                      <FormControl>
+                        <TagInput value={field.value} onChange={field.onChange} handleRef={tagsField} onPendingChange={setPendingTag} />
+                      </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}

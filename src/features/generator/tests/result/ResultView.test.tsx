@@ -177,6 +177,7 @@ describe('save entry', () => {
       is_template: false,
       content: 'Run /technical-team:feature edit',
       refs: [{ type: 'command', plugin: 'technical-team', name: 'feature' }],
+      tags: [],
     })
   })
 })

@@ -1,0 +1,148 @@
+{
+  "v": 2,
+  "key": "PTAG",
+  "slug": "prompts-tag-assist",
+  "title": "Bulk tagging and generator tag suggestions",
+  "pipeline": "feature",
+  "status": "done",
+  "gates": [
+    "code-reviewer",
+    "security",
+    "dba",
+    "qa"
+  ],
+  "contract": {
+    "scope": "Select prompts and add or remove tags in one action; the generator suggests up to 3 tags (preferring the user's existing tags) that prefill the Save to store Tags field, editable. Plus a real OS reduced-motion check of UIMF.",
+    "accept": [
+      "src/features/prompts/PromptListPage.test.tsx::bulk add tags applies to every selected prompt and keeps the list order",
+      "src/features/prompts/PromptListPage.test.tsx::bulk remove tags removes only the chosen tags from the selected prompts",
+      "src/features/generator/SaveToStoreDialog.test.tsx::suggested tags prefill the Tags field on a new save and stay editable",
+      "shared/generator/schemas.test.ts::a generation result may carry up to 3 normalized tags",
+      "Live check (qa): bulk-tag 2 prompts, generate and save with suggested tags; with macOS Reduce motion on, no animation runs"
+    ],
+    "out": [
+      "Auto-tagging existing prompts without the user selecting them",
+      "Tag rename/merge across prompts",
+      "DB-side zero-width character check (later migration)",
+      "Schema changes (tags column already exists, 0007)"
+    ]
+  },
+  "decisions": [
+    "2026-12-11 user chose: \"Gắn tag hàng loạt (Recommended),Generator gợi ý tag,Kiểm reduced-motion thật\"",
+    "2026-12-11 user approved the architect plan: \"Duyệt, tag tiếng Anh (Recommended)\""
+  ],
+  "tickets": [
+    {
+      "id": "PTAG-T1",
+      "title": "Share tag normalizer and result tag schema",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "shared/tags.ts",
+        "src/features/prompts/tags.ts",
+        "shared/generator/schemas.ts",
+        "shared/generator/schemas.test.ts"
+      ],
+      "depends": [],
+      "acs": [
+        "PTAG-AC4"
+      ],
+      "group": 1,
+      "closed": "2026-12-10"
+    },
+    {
+      "id": "PTAG-T4",
+      "title": "Add bulk tag edit data layer",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "src/features/prompts/bulkTags.ts",
+        "src/features/prompts/bulkTags.test.ts",
+        "src/features/prompts/api.ts",
+        "src/features/prompts/api.test.ts",
+        "src/features/prompts/hooks.ts",
+        "src/features/prompts/fakePromptsDb.ts"
+      ],
+      "depends": [],
+      "acs": [
+        "PTAG-AC1",
+        "PTAG-AC2"
+      ],
+      "group": 1,
+      "closed": "2026-12-10"
+    },
+    {
+      "id": "PTAG-T2",
+      "title": "Add tag block and rules to bridge prompts",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "bridge/src/prompts/shared.ts",
+        "bridge/src/prompts/generate.ts",
+        "bridge/src/prompts/refine.ts",
+        "bridge/src/prompts/generate.test.ts",
+        "bridge/src/prompts/refine.test.ts",
+        "bridge/src/routes/generator.ts",
+        "bridge/src/routes/generator.test.ts"
+      ],
+      "depends": [
+        "PTAG-T1"
+      ],
+      "acs": [
+        "PTAG-AC3"
+      ],
+      "group": 2,
+      "closed": "2026-12-10"
+    },
+    {
+      "id": "PTAG-T3",
+      "title": "Send tags and prefill Save to store",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "src/features/generator/catalog.ts",
+        "src/features/generator/tests/core/catalog.test.ts",
+        "src/features/generator/useGeneratorSession.ts",
+        "src/features/generator/ResultView.tsx",
+        "src/features/generator/SaveToStoreDialog.tsx",
+        "src/features/generator/SaveToStoreDialog.test.tsx",
+        "src/features/generator/tests/result/SaveToStoreDialog.test.tsx"
+      ],
+      "depends": [
+        "PTAG-T1"
+      ],
+      "acs": [
+        "PTAG-AC3"
+      ],
+      "group": 2,
+      "closed": "2026-12-10"
+    },
+    {
+      "id": "PTAG-T5",
+      "title": "Add bulk tag dialogs to prompt list",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "src/features/prompts/BulkTagsDialog.tsx",
+        "src/features/prompts/BulkTagsDialog.test.tsx",
+        "src/features/prompts/PromptListPage.tsx",
+        "src/features/prompts/PromptListPage.test.tsx",
+        "src/components/SelectionBar.tsx",
+        "src/components/SelectionBar.test.tsx"
+      ],
+      "depends": [
+        "PTAG-T4"
+      ],
+      "acs": [
+        "PTAG-AC1",
+        "PTAG-AC2"
+      ],
+      "group": 2,
+      "closed": "2026-12-10"
+    }
+  ],
+  "suggest": [
+    "writer"
+  ],
+  "closed": "2026-12-10"
+}

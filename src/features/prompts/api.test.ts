@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeSupabase } from '@/features/auth/fakeSupabase'
-import { create, get, list, PromptNotFoundError, remove, removeMany, setFavorite, update } from './api'
+import { create, editTagsMany, get, list, listTags, PromptNotFoundError, remove, removeMany, setFavorite, update } from './api'
 import { createFakePromptsDb, networkError, type FakePromptsDb } from './fakePromptsDb'
 
 vi.mock('@/lib/supabase', async () => ({ supabase: (await import('@/features/auth/fakeSupabase')).fakeSupabase }))
@@ -215,6 +215,147 @@ describe('prompts api: removeMany (UISET-AC1)', () => {
 
   it('no ids sends nothing', async () => {
     expect(await removeMany([])).toEqual({ deleted: [], failed: [] })
+    expect(db.calls).toEqual([])
+  })
+})
+
+describe('prompts api: tags (UIMF-AC1)', () => {
+  it('list and get return the tags column; a new row reads []', async () => {
+    db.add({ id: 'a', tags: ['debug', 'frontend'] })
+    db.add({ id: 'b' })
+    const rows = await list(empty)
+    expect(rows.find((r) => r.id === 'a')?.tags).toEqual(['debug', 'frontend'])
+    expect(rows.find((r) => r.id === 'b')?.tags).toEqual([])
+    expect((await get('a'))?.tags).toEqual(['debug', 'frontend'])
+  })
+
+  it('create and update carry the tags and read them back', async () => {
+    const input = { title: 'T', description: '', category_id: null, is_template: false, content: 'C', tags: ['b', 'a'] }
+    const saved = await create(input)
+    expect(db.sent[0].payload).toMatchObject({ tags: ['b', 'a'] })
+    expect(saved.tags).toEqual(['b', 'a'])
+    expect((await update(saved.id, { tags: ['c'] })).tags).toEqual(['c'])
+    expect(db.sent[1].payload).toEqual({ tags: ['c'] })
+  })
+
+  it('create without tags sends none, so the DB default {} applies', async () => {
+    await create({ title: 'T', description: '', category_id: null, is_template: false, content: 'C' })
+    expect(db.sent[0].payload).not.toHaveProperty('tags')
+  })
+
+  it('listTags counts every tag of the owner, count desc then A-Z', async () => {
+    db.add({ tags: ['b', 'a'] })
+    db.add({ tags: ['b'] })
+    db.add({ tags: [] })
+    expect(await listTags()).toEqual([
+      { tag: 'b', count: 2 },
+      { tag: 'a', count: 1 },
+    ])
+  })
+
+  it('listTags surfaces a request error', async () => {
+    db.fail('list', networkError)
+    await expect(listTags()).rejects.toMatchObject({ message: networkError.message })
+  })
+})
+
+describe('prompts api: editTagsMany (PTAG-AC1, AC2)', () => {
+  const ids = (n: number) => Array.from({ length: n }, (_, i) => `p${i}`)
+
+  it('adds tags to every selected prompt, writes only `tags` and keeps updated_at', async () => {
+    db.add({ id: 'a', tags: ['x'], updated_at: '2026-01-01T00:00:00+00:00' })
+    db.add({ id: 'b', tags: [] })
+    db.add({ id: 'other', tags: [] })
+    const result = await editTagsMany(['a', 'b'], { add: ['new'], remove: [] })
+    expect(result).toEqual({
+      updated: [{ id: 'a', tags: ['x', 'new'] }, { id: 'b', tags: ['new'] }],
+      unchanged: [],
+      overLimit: [],
+      failed: [],
+    })
+    expect(db.row('a')?.tags).toEqual(['x', 'new'])
+    expect(db.row('a')?.updated_at).toBe('2026-01-01T00:00:00+00:00')
+    expect(db.row('other')?.tags).toEqual([])
+    expect(db.sent).toEqual([])
+  })
+
+  it('removes only the chosen tags', async () => {
+    db.add({ id: 'a', tags: ['x', 'y'] })
+    db.add({ id: 'b', tags: ['y'] })
+    const result = await editTagsMany(['a', 'b'], { add: [], remove: ['y'] })
+    expect(result.updated).toEqual([{ id: 'a', tags: ['x'] }, { id: 'b', tags: [] }])
+    expect(db.row('b')?.tags).toEqual([])
+  })
+
+  it('reads tags fresh from the DB, not from what the list showed', async () => {
+    db.add({ id: 'a', tags: ['list-view'] })
+    db.row('a')!.tags = ['changed-elsewhere']
+    await editTagsMany(['a'], { add: ['n'], remove: [] })
+    expect(db.row('a')?.tags).toEqual(['changed-elsewhere', 'n'])
+  })
+
+  it('sends no request for a prompt whose tags do not change', async () => {
+    db.add({ id: 'a', tags: ['x'] })
+    db.add({ id: 'b', tags: [] })
+    const result = await editTagsMany(['a', 'b'], { add: ['x'], remove: [] })
+    expect(result.unchanged).toEqual(['a'])
+    expect(result.updated).toEqual([{ id: 'b', tags: ['x'] }])
+    expect(db.calls.filter((c) => c.startsWith('tags:'))).toEqual(['tags:b'])
+  })
+
+  it('skips a prompt that would exceed 10 tags and still updates the others', async () => {
+    const full = Array.from({ length: 10 }, (_, i) => `t${i}`)
+    db.add({ id: 'full', tags: full })
+    db.add({ id: 'ok', tags: [] })
+    const result = await editTagsMany(['full', 'ok'], { add: ['x'], remove: [] })
+    expect(result.overLimit).toEqual(['full'])
+    expect(result.updated).toEqual([{ id: 'ok', tags: ['x'] }])
+    expect(db.row('full')?.tags).toEqual(full)
+  })
+
+  it('an id the read does not return is failed', async () => {
+    db.add({ id: 'a' })
+    const result = await editTagsMany(['a', 'ghost'], { add: ['x'], remove: [] })
+    expect(result.failed).toEqual(['ghost'])
+    expect(result.updated).toEqual([{ id: 'a', tags: ['x'] }])
+  })
+
+  it('a write error fails that prompt only; the others still go', async () => {
+    db.add({ id: 'a' })
+    db.add({ id: 'b' })
+    db.fail('tags', { ...networkError, code: '23514' })
+    const result = await editTagsMany(['a', 'b'], { add: ['x'], remove: [] })
+    expect(result.failed).toEqual(['a'])
+    expect(result.updated).toEqual([{ id: 'b', tags: ['x'] }])
+    expect(db.row('a')?.tags).toEqual([])
+  })
+
+  it('a write that touches no row (gone or hidden) is failed', async () => {
+    db.add({ id: 'a' })
+    db.dropOnWrite = new Set(['a'])
+    const result = await editTagsMany(['a'], { add: ['x'], remove: [] })
+    expect(result).toEqual({ updated: [], unchanged: [], overLimit: [], failed: ['a'] })
+  })
+
+  it('a read error fails the ids of that chunk without throwing', async () => {
+    db.add({ id: 'a' })
+    db.fail('list', networkError)
+    const result = await editTagsMany(['a'], { add: ['x'], remove: [] })
+    expect(result).toEqual({ updated: [], unchanged: [], overLimit: [], failed: ['a'] })
+    expect(db.row('a')?.tags).toEqual([])
+  })
+
+  it('reads in chunks of 100 ids; a failed chunk does not stop the next', async () => {
+    for (const id of ids(150)) db.add({ id })
+    db.fail('list', networkError)
+    const result = await editTagsMany(ids(150), { add: ['x'], remove: [] })
+    expect(db.calls.filter((c) => c === 'list')).toHaveLength(2)
+    expect(result.failed).toEqual(ids(100))
+    expect(result.updated.map((u) => u.id)).toEqual(ids(150).slice(100))
+  })
+
+  it('with no ids it makes no request', async () => {
+    expect(await editTagsMany([], { add: ['x'], remove: [] })).toEqual({ updated: [], unchanged: [], overLimit: [], failed: [] })
     expect(db.calls).toEqual([])
   })
 })

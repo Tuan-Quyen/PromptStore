@@ -94,6 +94,7 @@ describe('create (PROM-AC9, AC10, E5)', () => {
         content: 'Write a brief',
         refs: [],
         variables: {},
+        tags: [],
       },
     ])
     const row = db.rows[0]
@@ -280,7 +281,7 @@ describe('edit (PROM-AC11, E7, E8)', () => {
     await user.type(field('Title'), '!')
     await user.click(save())
     await waitFor(() => expect(db.sent).toHaveLength(1))
-    expect(Object.keys(db.sent[0].payload).sort()).toEqual(['category_id', 'content', 'description', 'is_template', 'refs', 'title', 'variables'])
+    expect(Object.keys(db.sent[0].payload).sort()).toEqual(['category_id', 'content', 'description', 'is_template', 'refs', 'tags', 'title', 'variables'])
     expect(db.row(ID)?.is_favorite).toBe(true)
   })
 
@@ -900,5 +901,123 @@ describe('keyboard and labels (PROM-AC49)', () => {
     await user.tab()
     await user.tab()
     expect(dialog).toContainElement(document.activeElement as HTMLElement)
+  })
+})
+
+describe('Tags field (UIMF-AC1)', () => {
+  const tagsBox = () => screen.getByRole('combobox', { name: 'Tags' })
+
+  it('a new prompt starts with no tags and saves the ones typed, in the order given', async () => {
+    const user = userEvent.setup()
+    const { where } = renderEditor()
+    await user.type(await screen.findByLabelText('Title'), 'T')
+    await user.type(field('Content'), 'body')
+    expect(tagsBox()).toHaveAttribute('placeholder', 'Add a tag')
+    await user.type(tagsBox(), 'Frontend{Enter}debug,')
+    await user.click(save())
+    await waitFor(() => expect(where()).toMatch(UUID_PATH))
+    expect(db.sent[0].payload.tags).toEqual(['frontend', 'debug'])
+    expect(db.rows[0].tags).toEqual(['frontend', 'debug'])
+  })
+
+  it('Enter in the field adds a tag and does not save the prompt', async () => {
+    const user = userEvent.setup()
+    renderEditor()
+    await user.type(await screen.findByLabelText('Title'), 'T')
+    await user.type(field('Content'), 'body')
+    await user.type(tagsBox(), 'debug{Enter}')
+    expect(db.sent).toEqual([])
+  })
+
+  it('an existing prompt shows its tags; removing one and saving sends the rest', async () => {
+    const user = userEvent.setup()
+    addPrompt({ tags: ['debug', 'test'] })
+    renderEditor([`/prompts/${ID}`])
+    await editHeading()
+    expect(screen.getByRole('button', { name: 'Remove tag debug' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove tag test' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Remove tag debug' }))
+    await user.click(save())
+    await waitFor(() => expect(db.sent).toHaveLength(1))
+    expect(db.sent[0].payload.tags).toEqual(['test'])
+    expect(db.row(ID)?.tags).toEqual(['test'])
+  })
+
+  it('a tag change is an unsaved change: leaving asks first', async () => {
+    const user = userEvent.setup()
+    addPrompt()
+    renderEditor([`/prompts/${ID}`])
+    await editHeading()
+    await user.type(tagsBox(), 'debug{Enter}')
+    await user.click(screen.getByRole('link', { name: 'Back' }))
+    expect(await screen.findByText('Discard unsaved changes?')).toBeInTheDocument()
+  })
+
+  it('the database refusing the tags (23514) shows the tags toast and keeps the form', async () => {
+    const user = userEvent.setup()
+    addPrompt()
+    renderEditor([`/prompts/${ID}`])
+    await editHeading()
+    await user.type(tagsBox(), 'debug{Enter}')
+    db.fail('save', { code: '23514', message: 'prompt_tags_valid', details: '', hint: '' })
+    await user.click(save())
+    await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith("Couldn't save the tags. Check them and try again."))
+    expect(screen.getByRole('button', { name: 'Remove tag debug' })).toBeInTheDocument()
+  })
+
+  it('a typed tag without Enter is saved (FL1a)', async () => {
+    const user = userEvent.setup()
+    const { where } = renderEditor()
+    await user.type(await screen.findByLabelText('Title'), 'T')
+    await user.type(field('Content'), 'body')
+    await user.type(tagsBox(), 'debug')
+    await user.click(save())
+    await waitFor(() => expect(where()).toMatch(UUID_PATH))
+    expect(db.sent[0].payload.tags).toEqual(['debug'])
+  })
+
+  it('Ctrl+S commits pending text too', async () => {
+    const user = userEvent.setup()
+    renderEditor()
+    await user.type(await screen.findByLabelText('Title'), 'T')
+    await user.type(field('Content'), 'body')
+    await user.type(tagsBox(), 'debug')
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true, cancelable: true }))
+    await waitFor(() => expect(db.sent).toHaveLength(1))
+    expect(db.sent[0].payload.tags).toEqual(['debug'])
+  })
+
+  it('a duplicate pending tag is dropped and the save goes on', async () => {
+    const user = userEvent.setup()
+    addPrompt({ tags: ['debug'] })
+    renderEditor([`/prompts/${ID}`])
+    await editHeading()
+    await user.type(tagsBox(), 'debug')
+    await user.click(save())
+    await waitFor(() => expect(db.sent).toHaveLength(1))
+    expect(db.sent[0].payload.tags).toEqual(['debug'])
+  })
+
+  it('an invalid pending tag blocks save and focuses the field (FL1a)', async () => {
+    const user = userEvent.setup()
+    renderEditor()
+    await user.type(await screen.findByLabelText('Title'), 'T')
+    await user.type(field('Content'), 'body')
+    await user.click(tagsBox())
+    await user.paste('a'.repeat(33))
+    await user.click(save())
+    expect(await screen.findByText('Use 32 characters or fewer for a tag.')).toBeInTheDocument()
+    expect(db.sent).toEqual([])
+    expect(tagsBox()).toHaveFocus()
+    expect(tagsBox()).toHaveValue('a'.repeat(33))
+  })
+
+  it('pending text makes the form dirty: leaving asks first', async () => {
+    const user = userEvent.setup()
+    renderEditor()
+    await screen.findByLabelText('Title')
+    await user.type(tagsBox(), 'deb')
+    await user.click(screen.getByRole('link', { name: 'Back' }))
+    expect(await screen.findByText('Discard unsaved changes?')).toBeInTheDocument()
   })
 })

@@ -989,3 +989,352 @@ describe('prompt detail dialog (UISET-AC3)', () => {
     expect(db.row('a')).toBeTruthy()
   })
 })
+
+describe('tag chips and facets (UIMF-AC1, AC3)', () => {
+  const tagGroup = () => screen.getByRole('group', { name: 'Filter by tags (all selected must match)' })
+  const facetGroup = () => screen.getByRole('group', { name: 'Filter prompts' })
+  const tagChip = (tag: string) => within(tagGroup()).getByRole('button', { name: `Filter by tag ${tag}` })
+  const facetChip = (name: string) => within(facetGroup()).getByRole('button', { name: new RegExp(`^${name}`) })
+  const gone = { type: 'skill', plugin: '', name: 'removed' } as const
+  /** A prompt saved from a Generator session that is still linked. */
+  const addGenerated = (overrides: Parameters<FakePromptsDb['add']>[0]) => db.add({ ...overrides, source_session_id: 'session-1' })
+
+  it('tag chips show counts and selecting tags narrows the list', async () => {
+    const user = userEvent.setup()
+    db.add({ id: 'a', title: 'Alpha', tags: ['debug', 'frontend'] })
+    db.add({ id: 'b', title: 'Beta', tags: ['debug'], updated_at: '2026-11-01T00:00:00+00:00' })
+    db.add({ id: 'c', title: 'Gamma', tags: ['debug', 'test'], updated_at: '2026-10-01T00:00:00+00:00' })
+    db.add({ id: 'd', title: 'Delta', tags: ['frontend'], updated_at: '2026-09-01T00:00:00+00:00' })
+    db.add({ id: 'e', title: 'Epsilon', updated_at: '2026-08-01T00:00:00+00:00' })
+    const { where } = renderList()
+    await screen.findByRole('heading', { level: 2, name: 'Alpha' })
+    // Counts = prompts left if the chip is added; most used first, then A-Z.
+    expect(tagChip('debug')).toHaveTextContent('3')
+    expect(tagChip('frontend')).toHaveTextContent('2')
+    expect(tagChip('test')).toHaveTextContent('1')
+    expect(within(tagGroup()).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Filter by tag debug',
+      'Filter by tag frontend',
+      'Filter by tag test',
+    ])
+    expect(screen.getByText('5 prompts')).toHaveAttribute('role', 'status')
+
+    await user.click(tagChip('debug'))
+    expect(where()).toBe('/prompts?tag=debug')
+    expect(titles()).toEqual(['Alpha', 'Beta', 'Gamma'])
+    expect(tagChip('debug')).toHaveAttribute('aria-pressed', 'true')
+    expect(tagChip('debug')).toHaveTextContent('3')
+    expect(tagChip('frontend')).toHaveTextContent('1')
+    expect(screen.getByText('3 of 5 prompts')).toBeInTheDocument()
+
+    // AND: both tags on the same prompt.
+    await user.click(tagChip('frontend'))
+    expect(where()).toBe('/prompts?tag=debug&tag=frontend')
+    expect(titles()).toEqual(['Alpha'])
+    // A chip that would leave nothing is hidden; the pressed ones stay with the current size.
+    expect(within(tagGroup()).queryByRole('button', { name: 'Filter by tag test' })).not.toBeInTheDocument()
+    expect(tagChip('frontend')).toHaveTextContent('1')
+    expect(screen.getByText('1 of 5 prompts')).toBeInTheDocument()
+
+    await user.click(tagChip('debug'))
+    expect(where()).toBe('/prompts?tag=frontend')
+    expect(titles()).toEqual(['Alpha', 'Delta'])
+
+  })
+
+  it('F1: un-pressing a tag chip by keyboard keeps focus on that chip although the chips reorder', async () => {
+    const user = userEvent.setup()
+    db.add({ id: 'a', title: 'Alpha', tags: ['debug', 'frontend'] })
+    db.add({ id: 'b', title: 'Beta', tags: ['debug'], updated_at: '2026-11-01T00:00:00+00:00' })
+    db.add({ id: 'c', title: 'Gamma', tags: ['debug', 'test'], updated_at: '2026-10-01T00:00:00+00:00' })
+    db.add({ id: 'd', title: 'Delta', tags: ['frontend'], updated_at: '2026-09-01T00:00:00+00:00' })
+    const { where } = renderList('/prompts?tag=frontend')
+    await screen.findByRole('heading', { level: 2, name: 'Alpha' })
+    tagChip('frontend').focus()
+    // jsdom keeps focus when a node is moved, a browser does not: so assert focus is given back to the chip after the re-render.
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(where()).toBe('/prompts'))
+    await waitFor(() => expect(tagChip('frontend')).toHaveAttribute('aria-pressed', 'false'))
+    expect(focus.mock.contexts.at(-1)).toBe(tagChip('frontend'))
+    expect(tagChip('frontend')).toHaveFocus()
+    focus.mockRestore()
+  })
+
+  it('F2: a tag clicked on a card moves focus to that tag chip in the facet bar', async () => {
+    const user = userEvent.setup()
+    db.add({ id: 'a', title: 'Alpha', tags: ['one', 'two'] })
+    db.add({ id: 'b', title: 'Beta', tags: ['two'], updated_at: '2026-01-01T00:00:00+00:00' })
+    const { where } = renderList()
+    await user.click((await card('Alpha')).getByRole('button', { name: 'Filter by tag two' }))
+    await waitFor(() => expect(where()).toBe('/prompts?tag=two'))
+    await waitFor(() => expect(tagChip('two')).toHaveFocus())
+  })
+
+  it('a tag on a card adds it to the filter, "+N" and the detail list every tag', async () => {
+    const user = userEvent.setup()
+    db.add({ id: 'a', title: 'Alpha', tags: ['one', 'two', 'three', 'four', 'five'] })
+    db.add({ id: 'b', title: 'Beta', tags: ['two'], updated_at: '2026-01-01T00:00:00+00:00' })
+    const { where } = renderList()
+    const a = await card('Alpha')
+    expect(a.getAllByRole('button', { name: /^Filter by tag / }).map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Filter by tag one',
+      'Filter by tag two',
+      'Filter by tag three',
+    ])
+    await user.click(a.getByRole('button', { name: 'Show all 5 tags' }))
+    const d = await screen.findByRole('dialog', { name: 'Alpha' })
+    expect(within(d).getAllByRole('button', { name: /^Filter by tag / })).toHaveLength(5)
+    await user.click(within(d).getByRole('button', { name: 'Filter by tag one' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(where()).toBe('/prompts?tag=one')
+    expect(titles()).toEqual(['Alpha'])
+
+    // Clicking a tag that is already on changes nothing.
+    await user.click((await card('Alpha')).getByRole('button', { name: 'Filter by tag one' }))
+    expect(where()).toBe('/prompts?tag=one')
+  })
+
+  it('a valid tag no prompt has stays as a pressed chip with 0; Clear filters removes it', async () => {
+    const user = userEvent.setup()
+    db.add({ id: 'a', title: 'Alpha', tags: ['debug'] })
+    const { where } = renderList('/prompts?tag=ghost&tag=GHOST&tag=%2C&tag=debug')
+    expect(await screen.findByRole('heading', { name: 'No prompts match these filters' })).toBeInTheDocument()
+    expect(screen.getByText('Tags ghost and debug')).toBeInTheDocument()
+    expect(tagChip('ghost')).toHaveAttribute('aria-pressed', 'true')
+    expect(tagChip('ghost')).toHaveTextContent('0')
+    // Pressed chips come first; invalid and duplicate values are dropped.
+    expect(within(tagGroup()).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Filter by tag ghost',
+      'Filter by tag debug',
+    ])
+    await user.click(tagChip('ghost'))
+    expect(where()).toBe('/prompts?tag=debug')
+    await user.click(screen.getAllByRole('button', { name: 'Clear filters' })[0]!)
+    expect(where()).toBe('/prompts')
+    expect(await screen.findByRole('heading', { level: 2, name: 'Alpha' })).toBeInTheDocument()
+  })
+
+  it('the tags row is hidden when no prompt has tags', async () => {
+    db.add({ id: 'a', title: 'Alpha' })
+    renderList()
+    await screen.findByRole('heading', { level: 2, name: 'Alpha' })
+    expect(screen.queryByRole('group', { name: 'Filter by tags (all selected must match)' })).not.toBeInTheDocument()
+  })
+
+  it('a sidebar link (a plain /prompts URL) drops the tags, as it drops the search', async () => {
+    db.add({ id: 'a', title: 'Alpha' })
+    db.add({ id: 'b', title: 'Beta', tags: ['x'], updated_at: '2026-01-01T00:00:00+00:00' })
+    const { router } = renderList('/prompts?tag=x')
+    await screen.findByRole('heading', { level: 2, name: 'Beta' })
+    expect(titles()).toEqual(['Beta'])
+    await act(() => router.navigate('/prompts'))
+    await waitFor(() => expect(titles()).toEqual(['Alpha', 'Beta']))
+    expect(tagChip('x')).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('shows the first tags and "+N more" for the rest, selected tags always visible', async () => {
+    const user = userEvent.setup()
+    const names = Array.from({ length: 12 }, (_, i) => `tag${String(i).padStart(2, '0')}`)
+    db.add({ id: 'a', title: 'Alpha', tags: names.slice(0, 10) })
+    db.add({ id: 'b', title: 'Beta', tags: names.slice(10) })
+    renderList()
+    await screen.findByRole('heading', { level: 2, name: 'Alpha' })
+    const more = screen.getByRole('button', { name: /^\+\d+ more$/ })
+    expect(more).toHaveAttribute('aria-expanded', 'false')
+    const before = within(tagGroup()).getAllByRole('button', { name: /^Filter by tag/ }).length
+    expect(before).toBeLessThan(12)
+    await user.click(more)
+    expect(within(tagGroup()).getAllByRole('button', { name: /^Filter by tag/ })).toHaveLength(12)
+    await user.click(screen.getByRole('button', { name: 'Show fewer' }))
+    expect(within(tagGroup()).getAllByRole('button', { name: /^Filter by tag/ })).toHaveLength(before)
+  })
+
+  it('facet filters narrow the list and combine with category and search', async () => {
+    const user = userEvent.setup()
+    addMarketing()
+    db.add({ id: 'a', title: 'Alpha brief', is_template: true, category_id: MARKETING, tags: ['seo'] })
+    addGenerated({ id: 'b', title: 'Beta brief', is_template: true, category_id: MARKETING, updated_at: '2026-11-01T00:00:00+00:00' })
+    addGenerated({ id: 'c', title: 'Gamma note', category_id: MARKETING, refs: [gone], updated_at: '2026-10-01T00:00:00+00:00' })
+    db.add({ id: 'd', title: 'Delta brief', is_template: true, is_favorite: true, updated_at: '2026-09-01T00:00:00+00:00' })
+    const { where } = renderList(`/prompts?category=${MARKETING}`)
+    await screen.findByRole('heading', { level: 2, name: 'Alpha brief' })
+    expect(titles()).toEqual(['Alpha brief', 'Beta brief', 'Gamma note'])
+    expect(facetChip('Template')).toHaveTextContent('2')
+    expect(facetChip('From Generator')).toHaveTextContent('2')
+    expect(facetChip('Uses Library')).toHaveTextContent('1')
+    // Delta is outside the category: no Favorites chip count for it.
+    expect(within(facetGroup()).queryByRole('button', { name: /^Favorites/ })).not.toBeInTheDocument()
+
+    await user.click(facetChip('Template'))
+    expect(where()).toBe(`/prompts?category=${MARKETING}&kind=template`)
+    expect(titles()).toEqual(['Alpha brief', 'Beta brief'])
+    expect(facetChip('Template')).toHaveAttribute('aria-pressed', 'true')
+    expect(facetChip('From Generator')).toHaveTextContent('1')
+    expect(within(facetGroup()).queryByRole('button', { name: /^Uses Library/ })).not.toBeInTheDocument()
+    expect(screen.getByText('2 of 3 prompts')).toBeInTheDocument()
+
+    await user.click(facetChip('From Generator'))
+    expect(where()).toBe(`/prompts?category=${MARKETING}&kind=template&source=generator`)
+    expect(titles()).toEqual(['Beta brief'])
+
+    // Search narrows further, from the server; the facets stay.
+    await user.type(searchBox(), 'zzz')
+    expect(await screen.findByRole('heading', { name: 'No prompts match "zzz"' }, { timeout: 2000 })).toBeInTheDocument()
+    expect(screen.getByText('2 filters are on.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Clear search and filters' }))
+    await waitFor(() => expect(where()).toBe(`/prompts?category=${MARKETING}`))
+    expect(await screen.findByRole('heading', { level: 2, name: 'Gamma note' })).toBeInTheDocument()
+  })
+
+  it('Uses Library and Favorites facets; Favorites is not offered in the Favorites view, which still beats category (PROM-D20)', async () => {
+    const user = userEvent.setup()
+    db.add({ id: 'a', title: 'Alpha', refs: [gone], is_favorite: true })
+    db.add({ id: 'b', title: 'Beta', is_favorite: true, updated_at: '2026-11-01T00:00:00+00:00' })
+    db.add({ id: 'c', title: 'Gamma', refs: [gone], updated_at: '2026-10-01T00:00:00+00:00' })
+    const { where } = renderList()
+    await screen.findByRole('heading', { level: 2, name: 'Alpha' })
+    await user.click(facetChip('Uses Library'))
+    expect(where()).toBe('/prompts?refs=1')
+    expect(titles()).toEqual(['Alpha', 'Gamma'])
+    await user.click(facetChip('Favorites'))
+    expect(where()).toBe('/prompts?refs=1&fav=1')
+    expect(titles()).toEqual(['Alpha'])
+    // Unstarring in the facet removes the card at once, as in the Favorites view, and the count follows.
+    await user.click(star('Alpha', true))
+    await waitFor(() => expect(screen.queryByRole('heading', { level: 2, name: 'Alpha' })).not.toBeInTheDocument())
+    expect(await screen.findByRole('heading', { name: 'No prompts match these filters' })).toBeInTheDocument()
+    expect(db.row('a')?.is_favorite).toBe(false)
+    await user.click(screen.getAllByRole('button', { name: 'Clear filters' })[0]!)
+    expect(where()).toBe('/prompts')
+  })
+
+  it('in the Favorites view the Favorites chip is hidden, the other facets work and category is still dropped', async () => {
+    const user = userEvent.setup()
+    addMarketing()
+    db.add({ id: 'a', title: 'Alpha', is_favorite: true, is_template: true, category_id: MARKETING })
+    db.add({ id: 'b', title: 'Beta', is_favorite: true, updated_at: '2026-11-01T00:00:00+00:00' })
+    const { where } = renderList(`/prompts?view=favorites&category=${MARKETING}&fav=1`)
+    await screen.findByRole('heading', { level: 2, name: 'Alpha' })
+    expect(where()).toBe('/prompts?view=favorites&fav=1')
+    expect(within(facetGroup()).queryByRole('button', { name: /^Favorites/ })).not.toBeInTheDocument()
+    expect(titles()).toEqual(['Alpha', 'Beta'])
+    await user.click(facetChip('Template'))
+    expect(titles()).toEqual(['Alpha'])
+  })
+
+  it('changing a facet clears the card selection', async () => {
+    const user = userEvent.setup()
+    db.add({ id: 'a', title: 'Alpha', tags: ['x'] })
+    db.add({ id: 'b', title: 'Beta', updated_at: '2026-01-01T00:00:00+00:00' })
+    renderList()
+    await screen.findByRole('heading', { level: 2, name: 'Alpha' })
+    await user.click(screen.getByRole('checkbox', { name: 'Select "Alpha"' }))
+    expect(screen.getByText('1 selected')).toBeInTheDocument()
+    await user.click(tagChip('x'))
+    expect(screen.queryByText('1 selected')).not.toBeInTheDocument()
+  })
+
+  it('a card shows its kind, source and refs badges', async () => {
+    db.add({ id: 'a', title: 'Alpha', is_template: true })
+    addGenerated({ id: 'b', title: 'Beta', refs: [gone, gone], updated_at: '2026-01-01T00:00:00+00:00' })
+    db.addLibrary({ type: 'skill', name: 'here' })
+    db.add({ id: 'c', title: 'Gamma', refs: [{ type: 'skill', plugin: '', name: 'here' }], updated_at: '2025-01-01T00:00:00+00:00' })
+    renderList()
+    const a = await card('Alpha')
+    expect(a.getByText('Template')).toBeInTheDocument()
+    expect(a.queryByText('Generator')).not.toBeInTheDocument()
+    const b = await card('Beta')
+    expect(b.getByText('Generator')).toBeInTheDocument()
+    expect(await b.findByText('2 missing')).toBeInTheDocument()
+    expect((await card('Gamma')).getByText('1 ref')).toBeInTheDocument()
+  })
+
+  it('while loading the bar stays: every chip enabled and the selected ones pressed, no counts', async () => {
+    const release = db.hold('list')
+    db.add({ id: 'a', title: 'Alpha', tags: ['x'] })
+    renderList('/prompts?tag=x&kind=template')
+    await screen.findByText('Loading prompts…')
+    expect(facetChip('Template')).toHaveAttribute('aria-pressed', 'true')
+    expect(facetChip('Template')).toBeEnabled()
+    expect(facetChip('Template')).not.toHaveTextContent(/\d/)
+    expect(facetChip('Uses Library')).toHaveAttribute('aria-pressed', 'false')
+    expect(tagChip('x')).toHaveAttribute('aria-pressed', 'true')
+    expect(tagChip('x')).not.toHaveTextContent(/\d/)
+    release()
+    expect(await screen.findByRole('heading', { name: 'No prompts match these filters' })).toBeInTheDocument()
+  })
+
+  it('a failed list keeps the bar and the error state with Retry', async () => {
+    const user = userEvent.setup()
+    db.add({ id: 'a', title: 'Alpha', tags: ['x'] })
+    db.fail('list')
+    const { where } = renderList('/prompts?tag=x')
+    expect(await screen.findByText("Couldn't load prompts")).toBeInTheDocument()
+    expect(tagChip('x')).toHaveAttribute('aria-pressed', 'true')
+    await user.click(facetChip('Template'))
+    expect(where()).toBe('/prompts?tag=x&kind=template')
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByRole('heading', { name: 'No prompts match these filters' })).toBeInTheDocument()
+  })
+})
+
+describe('bulk tags (PTAG-AC1, PTAG-AC2)', () => {
+  const box = (title: string) => screen.getByRole('checkbox', { name: `Select "${title}"` })
+  const tagsOf = (id: string) => db.row(id)?.tags
+
+  async function pick(user: ReturnType<typeof userEvent.setup>, ...names: string[]) {
+    await screen.findByRole('heading', { level: 2, name: names[0] })
+    for (const name of names) await user.click(box(name))
+  }
+
+  it('bulk add tags applies to every selected prompt and keeps the list order', async () => {
+    const user = userEvent.setup()
+    db.add({ id: 'a', title: 'Alpha', tags: ['debug'], updated_at: '2026-03-01T00:00:00+00:00' })
+    db.add({ id: 'b', title: 'Beta', tags: [], updated_at: '2026-02-01T00:00:00+00:00' })
+    db.add({ id: 'c', title: 'Gamma', tags: [], updated_at: '2026-01-01T00:00:00+00:00' })
+    renderList()
+    await pick(user, 'Alpha', 'Beta')
+    await user.click(screen.getByRole('button', { name: 'Add tags' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Add tags to 2 prompts' })
+    const field = within(dialog).getByRole('combobox')
+    expect(field).toHaveFocus()
+    await user.type(field, 'api{Enter}')
+    await user.click(within(dialog).getByRole('button', { name: 'Add tags' }))
+    await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith('Added 1 tag to 2 prompts'))
+    expect(tagsOf('a')).toEqual(['debug', 'api'])
+    expect(tagsOf('b')).toEqual(['api'])
+    expect(tagsOf('c')).toEqual([])
+    expect(db.row('a')?.updated_at).toBe('2026-03-01T00:00:00+00:00')
+    expect(titles()).toEqual(['Alpha', 'Beta', 'Gamma'])
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.queryByText(/selected/)).not.toBeInTheDocument()
+    await waitFor(() => expect(h1()).toHaveFocus())
+  })
+
+  it('bulk remove tags removes only the chosen tags from the selected prompts', async () => {
+    const user = userEvent.setup()
+    db.add({ id: 'a', title: 'Alpha', tags: ['x', 'y'], updated_at: '2026-03-01T00:00:00+00:00' })
+    db.add({ id: 'b', title: 'Beta', tags: ['x', 'z'], updated_at: '2026-02-01T00:00:00+00:00' })
+    db.add({ id: 'c', title: 'Gamma', tags: ['x', 'y'], updated_at: '2026-01-01T00:00:00+00:00' })
+    renderList()
+    await pick(user, 'Alpha', 'Beta')
+    await user.click(screen.getByRole('button', { name: 'Remove tags' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Remove tags from 2 prompts' })
+    const rows = within(dialog).getAllByRole('checkbox')
+    expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual(['x, on 2 of 2 prompts', 'y, on 1 of 2 prompts', 'z, on 1 of 2 prompts'])
+    expect(rows[0]).toHaveFocus()
+    expect(rows.some((r) => (r as HTMLInputElement).getAttribute('aria-checked') === 'true')).toBe(false)
+    await user.click(within(dialog).getByRole('button', { name: 'Remove tag' }))
+    expect(await within(dialog).findByText('Choose at least one tag.')).toBeInTheDocument()
+    await user.click(rows[0])
+    await user.click(rows[1])
+    await user.click(within(dialog).getByRole('button', { name: 'Remove 2 tags' }))
+    await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith('Removed 2 tags from 2 prompts'))
+    expect(tagsOf('a')).toEqual([])
+    expect(tagsOf('b')).toEqual(['z'])
+    expect(tagsOf('c')).toEqual(['x', 'y'])
+    expect(titles()).toEqual(['Alpha', 'Beta', 'Gamma'])
+    await waitFor(() => expect(h1()).toHaveFocus())
+  })
+})

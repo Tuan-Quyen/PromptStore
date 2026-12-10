@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Kbd } from '@/components/ui/kbd'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Toggle } from '@/components/ui/toggle'
 import { useLibrary } from './hooks'
 import { AddItemDialog } from './AddItemDialog'
 import { DeleteLibraryItemsDialog } from './DeleteLibraryItemsDialog'
@@ -16,6 +17,7 @@ import { ImportDialog } from './ImportDialog'
 import { LibraryDetail } from './LibraryDetail'
 import { LibraryList } from './LibraryList'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { CHIP_CLASS, CHIP_COUNT_CLASS } from '@/lib/chip'
 import { buildLibraryView, pluginCounts, type LibraryRow, type TypeFilter } from './model'
 
 const SKELETON_SECTIONS = 3
@@ -268,26 +270,26 @@ export function LibraryPage() {
                 value={type}
                 onValueChange={(value) => value && setType(value as TypeFilter)}
               >
-                <ToggleGroupItem value="all">All</ToggleGroupItem>
-                <ToggleGroupItem value="command">Commands</ToggleGroupItem>
-                <ToggleGroupItem value="skill">Skills</ToggleGroupItem>
+                <ToggleGroupItem value="all" className={CHIP_CLASS}>All</ToggleGroupItem>
+                <ToggleGroupItem value="command" className={CHIP_CLASS}>Commands</ToggleGroupItem>
+                <ToggleGroupItem value="skill" className={CHIP_CLASS}>Skills</ToggleGroupItem>
               </ToggleGroup>
               {chips.length > 0 && (
                 <div role="group" aria-label="Plugins" className="flex flex-wrap gap-1.5">
                   {chips.map(({ plugin, count }) => {
                     const on = plugins.includes(plugin)
                     return (
-                      <Button
+                      <Toggle
                         key={plugin}
-                        type="button"
+                        variant="outline"
                         size="sm"
-                        variant={on ? 'default' : 'outline'}
-                        aria-pressed={on}
-                        onClick={() => setPlugins(on ? plugins.filter((p) => p !== plugin) : [...plugins, plugin])}
+                        pressed={on}
+                        onPressedChange={() => setPlugins(on ? plugins.filter((p) => p !== plugin) : [...plugins, plugin])}
+                        className={CHIP_CLASS}
                       >
                         {plugin}
-                        <span className="tabular-nums opacity-70">{count}</span>
-                      </Button>
+                        <span className={CHIP_COUNT_CLASS}>{count}</span>
+                      </Toggle>
                     )
                   })}
                 </div>

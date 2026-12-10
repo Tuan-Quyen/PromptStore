@@ -24,7 +24,7 @@ function renderApp(url: string, { email = ADMIN_EMAIL as string | null, strict =
     </Providers>
   )
   render(strict ? <StrictMode>{ui}</StrictMode> : ui)
-  return { where: () => `${router.state.location.pathname}${router.state.location.search}` }
+  return { router, where: () => `${router.state.location.pathname}${router.state.location.search}` }
 }
 
 const nav = () => screen.getByRole('navigation', { name: 'Main' })
@@ -183,5 +183,37 @@ describe('Shell icons and hover ripple (UISET-AC4, AC5, AC6)', () => {
     await userEvent.hover(inbox)
     expect(inbox.querySelectorAll('[data-ripple-circle]')).toHaveLength(0)
     vi.unstubAllGlobals()
+  })
+})
+
+describe('Route transitions (UIMF-T3)', () => {
+  it('wraps the routed page in the one `main-view` transition group, inside the focusable main', async () => {
+    renderApp('/library')
+    await screen.findByRole('link', { name: 'Engineer' })
+    const wrapper = document.querySelector('[data-view-transition="main-view"]') as HTMLElement
+    expect(wrapper.className).toContain('[view-transition-name:main-view]')
+    expect(wrapper.parentElement).toBe(document.getElementById('main-content'))
+    expect(nav().contains(wrapper)).toBe(false)
+  })
+
+  it('asks for a View Transition only when a link changes the path, not the query', async () => {
+    const { router } = renderApp('/prompts')
+    await screen.findByRole('link', { name: 'Engineer' })
+    const navigate = vi.spyOn(router, 'navigate')
+
+    await userEvent.click(within(nav()).getByRole('link', { name: 'Favorites' }))
+    expect(navigate).toHaveBeenLastCalledWith('/prompts?view=favorites', expect.objectContaining({ viewTransition: false }))
+    await userEvent.click(within(nav()).getByRole('link', { name: 'Engineer' }))
+    expect(navigate.mock.lastCall?.[1]).not.toMatchObject({ viewTransition: true }) // category link: same path
+
+    await userEvent.click(within(nav()).getByRole('link', { name: 'Library' }))
+    expect(navigate).toHaveBeenLastCalledWith('/library', expect.objectContaining({ viewTransition: true }))
+  })
+
+  it('still moves focus to the new page H1 after a route change', async () => {
+    renderApp('/prompts')
+    await screen.findByRole('link', { name: 'Engineer' })
+    await userEvent.click(within(nav()).getByRole('link', { name: 'Library' }))
+    await waitFor(() => expect(document.activeElement).toBe(document.querySelector('#main-content h1')))
   })
 })

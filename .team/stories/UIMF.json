@@ -1,0 +1,259 @@
+{
+  "v": 2,
+  "key": "UIMF",
+  "slug": "ui-motion-material-facets",
+  "title": "UI motion, material, theme, prompt facets",
+  "area": "UI",
+  "pipeline": "feature",
+  "status": "done",
+  "gates": [
+    "code-reviewer",
+    "qa",
+    "dba",
+    "security"
+  ],
+  "contract": {
+    "scope": "UI refresh (motion, transitions, one material, one theme, reduced motion) plus prompt tags: free-form tags per prompt, chip filter with counts like Library, combined with category, derived facets and search. Category stays flat.",
+    "accept": [
+      "src/features/prompts/PromptListPage.test.tsx::tag chips show counts and selecting tags narrows the list",
+      "supabase/tests/rls.live.test.ts::prompts.tags stored per owner, normalized, limits enforced, organising tags does not bump updated_at",
+      "src/features/prompts/PromptListPage.test.tsx::facet filters narrow the list and combine with category and search",
+      "src/styles/motion.test.ts::every motion token is zero or none under prefers-reduced-motion",
+      "Live check (qa E2E): list, editor, generator, library at 1440x900 light and dark show the new theme, material and transitions; reduced motion stops animation"
+    ],
+    "out": [
+      "Category tree / subcategories and cascade rename (replaced by tags)",
+      "Generator prompts and bridge suggesting tags (GSPLIT area; follow-up)",
+      "Auto-tagging existing prompts by content heuristics or AI",
+      "Applying migration 0007 to the hosted database without the user's OK",
+      "Neon, cyberpunk, glow or gradient-text styles"
+    ]
+  },
+  "decisions": [
+    "2026-12-10 user: \"Chỉ thay đổi UI/UX; giữ nguyên tính năng và logic nghiệp vụ hiện có.\"",
+    "2026-12-10 user: \"Không dùng phong cách neon, cyberpunk hay thiết kế rập khuôn kiểu 'AI slop'.\"",
+    "2026-12-10 user: \"Cải thiện được cách phân loại prompt một cách trực quan, dễ dùng nhất theo đa góc nhìn\"",
+    "2026-12-10 user: \"có thể thêm tags và có danh sách tags chip như phần library\"",
+    "2026-12-10 user chose \"Tags thay cây (Recommended)\": category stays flat, tags for sub-types; no tree, no cascade rename",
+    "2026-12-10 user approved architect tags plan: \"Duyệt, AND (Recommended)\" — prompts.tags text[] in 0007, ≤10 tags, lowercase, 1–32 chars; multiple tag chips filter with AND; drop T4 and T6",
+    "2026-12-10 user: \"Áp lên DB hosted (Recommended)\" — dba runs the read-only preflight, then applies 0007 to the hosted DB via Supabase MCP; user adds LIVE_TEST_USER_A/B to .env themselves",
+    "2026-12-11 user: not-run checks \"Tôi sẽ thêm env rồi chạy\" — user adds LIVE_TEST_USER_A/B, dba runs test:live before close",
+    "2026-12-11 user: \"Sửa F1–F8 phần client (Recommended)\" — fix round 1 for F1–F8 client side; F8 DB part to a later migration"
+  ],
+  "tickets": [
+    {
+      "id": "UIMF-T1",
+      "title": "Theme, elevation and motion tokens",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "src/index.css",
+        "src/styles/motion.css",
+        "src/styles/motion.test.ts"
+      ],
+      "depends": [],
+      "acs": [
+        "UIMF-AC4"
+      ],
+      "priority": "P1",
+      "group": "G1",
+      "closed": "2026-12-10"
+    },
+    {
+      "id": "UIMF-T2",
+      "title": "UI kit material and motion",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "src/components/ui/button.tsx",
+        "src/components/ui/card.tsx",
+        "src/components/ui/badge.tsx",
+        "src/components/ui/dialog.tsx",
+        "src/components/ui/alert-dialog.tsx",
+        "src/components/ui/dropdown-menu.tsx",
+        "src/components/ui/popover.tsx",
+        "src/components/ui/select.tsx",
+        "src/components/ui/alert.tsx",
+        "src/components/ui/sonner.tsx",
+        "src/components/ui/tooltip.tsx",
+        "src/components/ui/skeleton.tsx",
+        "src/components/ui/toggle.tsx",
+        "src/components/SelectionBar.tsx",
+        "src/components/EmptyState.tsx",
+        "src/components/FavoriteToggle.tsx",
+        "src/components/CopyButton.tsx",
+        "src/components/MarkdownPreview.tsx"
+      ],
+      "depends": [
+        "UIMF-T1"
+      ],
+      "acs": [
+        "UIMF-AC4"
+      ],
+      "priority": "P2",
+      "group": "G2",
+      "closed": "2026-12-10"
+    },
+    {
+      "id": "UIMF-T3",
+      "title": "Route transitions and feature touch points",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "src/app/Layout.tsx",
+        "src/app/navigation.tsx",
+        "src/app/PageHeader.tsx",
+        "src/features/generator/ (progress/status components only, not SaveToStoreDialog.tsx)",
+        "src/features/library/ (row list components)"
+      ],
+      "depends": [
+        "UIMF-T1"
+      ],
+      "acs": [
+        "UIMF-AC4"
+      ],
+      "priority": "P2",
+      "group": "G2",
+      "closed": "2026-12-10"
+    },
+    {
+      "id": "UIMF-T7",
+      "title": "Migration 0007 prompt tags and live tests",
+      "owner": "dba",
+      "status": "done",
+      "files": [
+        "supabase/migrations/0007_prompt_tags.sql",
+        "supabase/rollback/0007_prompt_tags.down.sql",
+        "supabase/tests/prompt_tags.sql",
+        "supabase/tests/rls.live.test.ts"
+      ],
+      "depends": [],
+      "acs": [
+        "UIMF-AC2"
+      ],
+      "priority": "P1",
+      "group": "G4",
+      "closed": "2026-12-10"
+    },
+    {
+      "id": "UIMF-T8",
+      "title": "Tags model, TagChip and data layer",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "src/features/prompts/tags.ts",
+        "src/features/prompts/tags.test.ts",
+        "src/features/prompts/TagChip.tsx",
+        "src/features/prompts/schema.ts",
+        "src/features/prompts/api.ts",
+        "src/features/prompts/api.test.ts",
+        "src/features/prompts/keys.ts",
+        "src/features/prompts/hooks.ts",
+        "src/features/prompts/editorModel.ts",
+        "src/features/prompts/editorModel.test.ts"
+      ],
+      "depends": [],
+      "acs": [
+        "UIMF-AC1"
+      ],
+      "priority": "P1",
+      "group": "G4",
+      "closed": "2026-12-10"
+    },
+    {
+      "id": "UIMF-T9",
+      "title": "TagInput, editor Details, Save dialog tags",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "src/features/prompts/TagInput.tsx",
+        "src/features/prompts/TagInput.test.tsx",
+        "src/features/prompts/PromptEditor.tsx",
+        "src/features/prompts/PromptEditorPage.test.tsx",
+        "src/features/generator/SaveToStoreDialog.tsx",
+        "src/features/generator/SaveToStoreDialog.test.tsx"
+      ],
+      "depends": [
+        "UIMF-T8"
+      ],
+      "acs": [
+        "UIMF-AC1"
+      ],
+      "priority": "P1",
+      "group": "G5",
+      "closed": "2026-12-10"
+    },
+    {
+      "id": "UIMF-T10",
+      "title": "List tag chips, derived facets and card",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "src/features/prompts/helpers.ts",
+        "src/features/prompts/helpers.test.ts",
+        "src/features/prompts/FacetBar.tsx",
+        "src/features/prompts/PromptListPage.tsx",
+        "src/features/prompts/PromptListPage.test.tsx",
+        "src/features/prompts/PromptCard.tsx",
+        "src/features/prompts/PromptDetailDialog.tsx",
+        "src/features/prompts/useToggleFavorite.ts"
+      ],
+      "depends": [
+        "UIMF-T2",
+        "UIMF-T8"
+      ],
+      "acs": [
+        "UIMF-AC1",
+        "UIMF-AC3"
+      ],
+      "priority": "P1",
+      "group": "G5",
+      "closed": "2026-12-10"
+    },
+    {
+      "id": "UIMF-T11",
+      "title": "Favorite heart overshoot keyframes",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "src/styles/motion.css",
+        "src/styles/motion.test.ts",
+        "src/components/FavoriteToggle.tsx",
+        "src/components/FavoriteToggle.test.tsx"
+      ],
+      "depends": [
+        "UIMF-T1",
+        "UIMF-T2"
+      ],
+      "acs": [
+        "UIMF-AC4"
+      ],
+      "priority": "P3",
+      "group": "G4",
+      "closed": "2026-12-10"
+    },
+    {
+      "id": "UIMF-T12",
+      "title": "Library chips restyle and touch points",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "src/features/library/LibraryPage.tsx",
+        "src/features/library/LibraryPage.test.tsx"
+      ],
+      "depends": [
+        "UIMF-T2",
+        "UIMF-T9",
+        "UIMF-T10",
+        "UIMF-T11"
+      ],
+      "acs": [
+        "UIMF-AC5"
+      ],
+      "priority": "P2",
+      "group": "G6",
+      "closed": "2026-12-10"
+    }
+  ],
+  "closed": "2026-12-10"
+}

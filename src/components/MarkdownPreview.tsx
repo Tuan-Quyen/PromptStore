@@ -27,10 +27,10 @@ const components: Components = {
     </a>
   ),
   img: ({ alt }) => <span className="text-muted-foreground">[image{alt ? `: ${alt}` : ''}]</span>,
-  pre: (p) => <pre className="my-3 overflow-x-auto rounded-md bg-muted p-3 font-mono text-sm" {...strip(p)} />,
+  pre: (p) => <pre className="my-3 overflow-x-auto rounded-md border border-border/60 bg-muted/50 p-3 font-mono text-sm" {...strip(p)} />,
   code: ({ className, children }) => (
     <code
-      className={cn('font-mono text-[0.9em] [:not(pre)>&]:rounded [:not(pre)>&]:bg-muted [:not(pre)>&]:px-1', className)}
+      className={cn('font-mono text-[0.9em] [:not(pre)>&]:rounded [:not(pre)>&]:bg-muted/50 [:not(pre)>&]:px-1', className)}
     >
       {children}
     </code>

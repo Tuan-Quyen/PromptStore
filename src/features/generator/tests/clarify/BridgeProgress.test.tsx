@@ -34,6 +34,17 @@ describe('BridgeProgress (PROM-AC40)', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Canceling…')
   })
 
+  it('crossfades the status text when the label changes, not the seconds counter (UIMF-T3)', () => {
+    const { rerender } = render(<BridgeProgress label="Generating files…" onCancel={() => {}} canceling={false} />)
+    const first = screen.getByText('Generating files…')
+    expect(first.className).toContain('animate-in')
+    rerender(<BridgeProgress label="Applying your changes…" onCancel={() => {}} canceling={false} />)
+    const next = screen.getByText('Applying your changes…')
+    expect(next).not.toBe(first)
+    expect(next.className).toContain('duration-(--motion-duration-fast)')
+    expect(screen.getByText('0 s').className).not.toContain('animate-in')
+  })
+
   it('stops its timer on unmount', () => {
     const { unmount } = render(<BridgeProgress label="x" onCancel={() => {}} canceling={false} />)
     unmount()

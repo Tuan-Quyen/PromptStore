@@ -155,6 +155,7 @@ export function ResultView({
           files={current}
           libraryItems={used}
           category={result.category}
+          tags={result.tags}
           sessionId={sessionId}
           onClose={() => setSaving(false)}
         />

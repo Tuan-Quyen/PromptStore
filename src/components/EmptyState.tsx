@@ -17,7 +17,7 @@ type Props = {
 export function EmptyState({ icon: Icon, title, hint, action, className }: Props) {
   return (
     <div className={cn('flex flex-col items-center gap-3 px-4 py-16 text-center', className)}>
-      <div className="grid size-10 place-items-center rounded-lg border bg-card shadow-xs">
+      <div className="grid size-10 place-items-center rounded-lg border bg-card shadow-xs inset-shadow-glass">
         <Icon aria-hidden="true" className="size-5 text-muted-foreground" />
       </div>
       <h2 className="text-sm font-semibold">{title}</h2>

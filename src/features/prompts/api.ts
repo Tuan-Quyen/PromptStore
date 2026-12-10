@@ -1,8 +1,10 @@
 import type { PromptRef } from '@shared/library'
-import { deleteInChunks, type DeleteManyResult } from '@/lib/chunkedDelete'
+import { DELETE_CHUNK, deleteInChunks, type DeleteManyResult } from '@/lib/chunkedDelete'
 import { supabase } from '@/lib/supabase'
 import type { PromptFilters } from './keys'
 import { toIlike } from './searchPattern'
+import { applyTagEdit, type TagEdit } from './bulkTags'
+import { tagCounts } from './tags'
 import type { VariableMeta } from './template/variableMeta'
 
 /** What a list card needs. `refs` is the Library reference list (LIB-AC16); the card counts the missing ones (LIB-AC17). */
@@ -17,10 +19,14 @@ export type PromptListItem = {
   is_template: boolean
   is_favorite: boolean
   category_id: string | null
+  /** Normalized tags in the order the user gave them (UIMF, ADR-0021); `{}` in the DB reads as `[]`. */
+  tags: string[]
+  /** The Generator session this prompt was saved from and is still linked to (GLINK); null when unlinked (From Generator facet). */
+  source_session_id?: string | null
   updated_at: string
 }
 
-const LIST_COLUMNS = 'id, title, description, content, refs, variables, is_template, is_favorite, category_id, updated_at'
+const LIST_COLUMNS = 'id, title, description, content, refs, variables, is_template, is_favorite, category_id, tags, source_session_id, updated_at'
 
 /**
  * Prompts for the list, starred first then newest edit (PROM-AC16). `q` matches title or content,
@@ -37,6 +43,13 @@ export async function list(filters: Partial<PromptFilters> = {}): Promise<Prompt
     .order('updated_at', { ascending: false })
   if (error) throw error
   return (data ?? []) as PromptListItem[]
+}
+
+/** Every tag of the owner's prompts with how many prompts carry it (suggestions in the tag field). One select of the column; counted here. */
+export async function listTags(): Promise<{ tag: string; count: number }[]> {
+  const { data, error } = await supabase.from('prompts').select('tags')
+  if (error) throw error
+  return tagCounts(((data ?? []) as { tags: string[] | null }[]).map((row) => ({ tags: row.tags ?? [] })))
 }
 
 /**
@@ -82,6 +95,8 @@ export type PromptInput = {
   refs?: PromptRef[]
   /** Hint and Example per name still in the text. Omitted = the DB default `{}` (PTE-E12). */
   variables?: Record<string, VariableMeta>
+  /** Normalized tags (`tags.ts`). Omitted = the DB default `{}`. */
+  tags?: string[]
   /** The generator session this prompt was saved from (GLINK); one prompt per session, same user (DB: 23505 / 23503). */
   source_session_id?: string
 }
@@ -134,4 +149,47 @@ export function removeMany(ids: string[]): Promise<RemoveManyResult> {
     (chunk) => supabase.from('prompts').delete().in('id', chunk).select('id'),
     (missing) => supabase.from('prompts').select('id').in('id', missing),
   )
+}
+
+/** Per-prompt outcome of a bulk tag edit. `updated` carries the tags as written, for the cache patch. */
+export type EditTagsResult = { updated: { id: string; tags: string[] }[]; unchanged: string[]; overLimit: string[]; failed: string[] }
+
+/**
+ * Adds and removes tags on many prompts (PTAG). Not atomic: reads `id, tags` fresh (chunks of `DELETE_CHUNK`), then
+ * writes only `tags` per prompt that changes, so `updated_at` and the list order stay (ADR-0021). A prompt that would
+ * pass the tag limit is skipped whole. A read or write error, or a prompt that is gone, is `failed`; never throws.
+ */
+export async function editTagsMany(ids: string[], edit: TagEdit): Promise<EditTagsResult> {
+  const result: EditTagsResult = { updated: [], unchanged: [], overLimit: [], failed: [] }
+  for (let i = 0; i < ids.length; i += DELETE_CHUNK) {
+    const chunk = ids.slice(i, i + DELETE_CHUNK)
+    const read = await supabase.from('prompts').select('id, tags').in('id', chunk).then(
+      (r) => r,
+      () => ({ data: null, error: true }),
+    )
+    if (read.error) {
+      result.failed.push(...chunk)
+      continue
+    }
+    const current = new Map(((read.data ?? []) as { id: string; tags: string[] | null }[]).map((r) => [r.id, r.tags ?? []]))
+    for (const id of chunk) {
+      const rowTags = current.get(id)
+      if (!rowTags) {
+        result.failed.push(id)
+        continue
+      }
+      const next = applyTagEdit(rowTags, edit)
+      if (next.overLimit) result.overLimit.push(id)
+      else if (!next.changed) result.unchanged.push(id)
+      else {
+        const write = await supabase.from('prompts').update({ tags: next.tags }).eq('id', id).select('id, tags').maybeSingle().then(
+          (r) => r,
+          () => ({ data: null, error: true }),
+        )
+        if (write.error || !write.data) result.failed.push(id)
+        else result.updated.push({ id, tags: (write.data as { tags: string[] | null }).tags ?? next.tags })
+      }
+    }
+  }
+  return result
 }

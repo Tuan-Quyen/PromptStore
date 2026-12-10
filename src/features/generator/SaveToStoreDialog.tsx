@@ -1,11 +1,13 @@
-import { useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
+import { Bot } from "lucide-react";
 import { toast } from "sonner";
 import {
   checkFiles,
   filesToRecord,
   mainContent,
+  MAX_RESULT_TAGS,
   type GeneratedFile,
 } from "@shared/generator";
 import { refKey, type LibraryItemInput, type PromptRef } from "@shared/library";
@@ -40,6 +42,15 @@ import {
   useUpdatePrompt,
 } from "@/features/prompts/hooks";
 import { promptKeys } from "@/features/prompts/keys";
+import { TagChip } from "@/features/prompts/TagChip";
+import { TagInput, type TagInputHandle } from "@/features/prompts/TagInput";
+import {
+  addTags,
+  isTagsRefused,
+  normalizeTag,
+  TAGS_MAX,
+  TAGS_SAVE_REFUSED,
+} from "@/features/prompts/tags";
 import { parseTemplate } from "@/features/prompts/template/template";
 import {
   TITLE_MAX,
@@ -47,6 +58,20 @@ import {
   TITLE_TOO_LONG,
 } from "@/features/prompts/schema";
 import { toUserMessage } from "@/lib/errors";
+
+const TAGS_HINT = "Suggested by the Generator. Edit as you like.";
+const TAGS_FULL = "A prompt can have up to 10 tags.";
+
+/** The result's tags as the field takes them: normalized, no duplicates, at most MAX_RESULT_TAGS (a caller may have bypassed the schema). */
+function toSuggestedTags(tags: readonly string[] | null | undefined): string[] {
+  const out: string[] = [];
+  for (const raw of tags ?? []) {
+    const tag = typeof raw === "string" ? normalizeTag(raw) : null;
+    if (tag !== null && !out.includes(tag)) out.push(tag);
+    if (out.length === MAX_RESULT_TAGS) break;
+  }
+  return out;
+}
 
 /** Select value for "No category" (Radix items cannot be empty); only offered when "Other" is not in the list. */
 const NO_CATEGORY = "__none__";
@@ -60,6 +85,8 @@ type Props = {
   libraryItems: readonly LibraryItemInput[];
   /** The category Claude suggested (a name, or null/absent for none); preselected when the user has it. */
   category?: string | null;
+  /** The tags Claude suggested (the result's); prefill a new save, offered with "Add suggested" on a linked prompt. */
+  tags?: readonly string[] | null;
   /**
    * The generator session (GLINK). With it, the prompt is created linked to the session, or the already linked
    * prompt is updated. Without it the dialog only creates.
@@ -74,13 +101,14 @@ type Props = {
  * selected items whose reference text the CURRENT text uses. Unused items are listed, not stored; mentions of
  * unselected items stay plain text. The create path is the editor's, so the row is the same.
  * From a session (GLINK): the first Save links the new prompt; later Saves update the linked prompt (title, category,
- * template, content, refs only), or "Save as new prompt" unlinks it and creates another.
+ * template, content, refs, tags only), or "Save as new prompt" unlinks it and creates another.
  */
 export function SaveToStoreDialog({
   name,
   files,
   libraryItems,
   category,
+  tags: suggestedInput,
   sessionId,
   onClose,
 }: Props) {
@@ -114,6 +142,18 @@ export function SaveToStoreDialog({
     (linked
       ? (linked.category_id ?? NO_CATEGORY)
       : (suggested?.id ?? other?.id ?? NO_CATEGORY));
+  // Like the title: untouched (null) follows the linked prompt's tags; a new save starts from the generator's suggestion
+  // (none while the lookup is pending, so a linked prompt's tags never flash the suggestion). Suggestions are never merged into a linked prompt.
+  const [editedTags, setEditedTags] = useState<string[] | null>(null);
+  const suggestedTags = useMemo(() => toSuggestedTags(suggestedInput), [suggestedInput]);
+  const prefill = linked || lookupLoading ? [] : suggestedTags;
+  const tags = editedTags ?? linked?.tags ?? prefill;
+  const tagsField = useRef<TagInputHandle | null>(null);
+  const hintId = useId();
+  const showHint = !linked && tags.some((t) => suggestedTags.includes(t));
+  const missingTags = linked ? suggestedTags.filter((t) => !tags.includes(t)) : [];
+  const [addError, setAddError] = useState<string | null>(null);
+  const tagsFull = tags.length >= TAGS_MAX;
   const [working, setWorking] = useState(false);
   const pending = working;
   const loadingCategories = status === "seeding" || status === "loading";
@@ -144,6 +184,10 @@ export function SaveToStoreDialog({
     if (busy.current) return;
     setShowTitleError(true);
     if (titleError) return;
+    // Pending tag text is committed first; text that cannot be a tag stops the save (FL1a).
+    const flushed = tagsField.current?.flush();
+    if (flushed && !flushed.ok) return;
+    const savedTags = flushed?.tags ?? tags;
     const record = filesToRecord(files);
     const check = checkFiles(record);
     if (!check.ok) {
@@ -171,6 +215,7 @@ export function SaveToStoreDialog({
       is_template: isTemplate,
       content,
       refs,
+      tags: savedTags,
       ...(sessionId ? { source_session_id: sessionId } : {}),
     };
     const open = (id: string) => ({
@@ -184,7 +229,7 @@ export function SaveToStoreDialog({
           const saved = await update.mutateAsync({
             id: linked.id,
             sourceSessionId: sessionId,
-            patch: { title: trimmed, category_id, is_template: isTemplate, content, refs },
+            patch: { title: trimmed, category_id, is_template: isTemplate, content, refs, tags: savedTags },
           });
           toast.success("Prompt updated", { action: open(saved.id) });
         } catch (err) {
@@ -219,6 +264,8 @@ export function SaveToStoreDialog({
         await queryClient.invalidateQueries({
           queryKey: promptKeys.bySession(sessionId),
         });
+      } else if (isTagsRefused(err)) {
+        toast.error(TAGS_SAVE_REFUSED); // dialog stays, tags kept
       } else {
         toast.error(toUserMessage(err, "Couldn't save to store. Try again.")); // dialog stays, button back
       }
@@ -230,7 +277,15 @@ export function SaveToStoreDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && !pending && onClose()}>
-      <DialogContent>
+      <DialogContent
+        onEscapeKeyDown={(event) => {
+          // Esc belongs to the tag field first: it closes its suggestions, then clears its text.
+          const target = event.target;
+          if (target instanceof HTMLElement && target.dataset.engaged) {
+            event.preventDefault();
+          }
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{linked ? "Update saved prompt" : "Save to store"}</DialogTitle>
           <DialogDescription>
@@ -287,6 +342,55 @@ export function SaveToStoreDialog({
                 ))}
               </SelectContent>
             </Select>
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="save-tags">Tags</Label>
+            {showHint && (
+              <p
+                id={hintId}
+                className="flex items-center gap-1.5 text-sm text-muted-foreground"
+              >
+                <Bot aria-hidden className="size-4 shrink-0 text-icon-green" />
+                {TAGS_HINT}
+              </p>
+            )}
+            <TagInput
+              id="save-tags"
+              value={tags}
+              handleRef={tagsField}
+              disabled={pending}
+              aria-describedby={showHint ? hintId : undefined}
+              onChange={(next) => {
+                setAddError(null);
+                setEditedTags(next);
+              }}
+            />
+            {missingTags.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <span className="text-muted-foreground">Suggested:</span>
+                {missingTags.map((t) => (
+                  <TagChip key={t} tag={t} size="compact" />
+                ))}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  disabled={pending || tagsFull}
+                  onClick={() => {
+                    const next = addTags(tags, missingTags.join(","));
+                    setAddError(next.error ?? null);
+                    setEditedTags(next.tags);
+                  }}
+                >
+                  Add suggested
+                </Button>
+                {(tagsFull || addError) && (
+                  <span className="text-muted-foreground">
+                    {tagsFull ? TAGS_FULL : addError}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
           <div className="flex flex-col gap-1">
             <div className="flex items-center gap-2">

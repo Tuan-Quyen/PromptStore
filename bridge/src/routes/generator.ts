@@ -53,7 +53,7 @@ type Outcome = { claudeSessionId: string; data: PromptResult } | null
  * session (it alone needs the Library block a resumed session holds), so the session id returned is P1's, else P2's.
  */
 async function runGenerate(req: TurnRequest, libraryResumed: boolean, call: Call): Promise<Outcome> {
-  const { libraryItems, categories, intent, history } = req
+  const { libraryItems, categories, tags, intent, history } = req
 
   let choice: LibraryChoice | null = null
   let claudeSessionId: string | undefined
@@ -75,7 +75,7 @@ async function runGenerate(req: TurnRequest, libraryResumed: boolean, call: Call
   if (!spec.success) return null
   claudeSessionId ??= p2.claudeSessionId
 
-  const p3 = await call({ prompt: buildPackagePrompt({ spec: spec.data, choice, categories }), schema: generationJsonSchema })
+  const p3 = await call({ prompt: buildPackagePrompt({ spec: spec.data, choice, categories, tags }), schema: generationJsonSchema })
   const data = PromptResult.safeParse(p3.structuredOutput)
   if (!data.success) return null
   return { claudeSessionId, data: data.data }
@@ -83,7 +83,7 @@ async function runGenerate(req: TurnRequest, libraryResumed: boolean, call: Call
 
 /** The turn to run by step; null when a refine request lacks its files or message. */
 function plan(req: TurnRequest): ((call: Call) => Promise<Outcome>) | null {
-  const { libraryItems, categories, intent, history } = req
+  const { libraryItems, categories, tags, intent, history } = req
   // GLEAN-AC9: an empty list on a resumed turn means "unchanged" only when the browser says so (libraryResumed true);
   // an explicit false means the user emptied the Library; no flag (older client) means neither notice.
   const libraryResumed = libraryItems.length === 0 && req.libraryResumed === true
@@ -94,7 +94,7 @@ function plan(req: TurnRequest): ((call: Call) => Promise<Outcome>) | null {
     case 'refine': {
       const { files, message } = req
       if (!files || !message) return null
-      const prompt = buildRefinePrompt({ libraryItems, libraryResumed, libraryEmptied, categories, intent, files, message, history })
+      const prompt = buildRefinePrompt({ libraryItems, libraryResumed, libraryEmptied, categories, tags, intent, files, message, history })
       return async (call) => {
         const result = await call({ prompt, schema: generationJsonSchema, resumeId: req.claudeSessionId ?? undefined })
         const data = PromptResult.safeParse(result.structuredOutput)

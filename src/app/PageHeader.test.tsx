@@ -12,3 +12,12 @@ describe('PageHeader', () => {
     expect(actions.className).not.toContain('shrink-0')
   })
 })
+
+describe('PageHeader enter motion (UIMF-T3)', () => {
+  it('fades in with a motion token duration', () => {
+    render(<PageHeader title="Prompts" />)
+    const header = screen.getByRole('banner')
+    expect(header.className).toContain('animate-in')
+    expect(header.className).toContain('duration-(--motion-duration-base)')
+  })
+})

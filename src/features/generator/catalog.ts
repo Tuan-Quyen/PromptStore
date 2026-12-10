@@ -1,5 +1,9 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { MAX_CATEGORIES, MAX_CATEGORY_NAME } from "@shared/generator";
+import {
+  MAX_CATEGORIES,
+  MAX_CATEGORY_NAME,
+  MAX_TURN_TAGS,
+} from "@shared/generator";
 import {
   LIBRARY_MAX_ITEMS,
   refKey,
@@ -11,6 +15,9 @@ import {
 } from "@/features/categories/api";
 import { categoryKeys } from "@/features/categories/keys";
 import { list } from "@/features/library/api";
+import { listTags } from "@/features/prompts/api";
+import { promptKeys } from "@/features/prompts/keys";
+import { normalizeTag } from "@/features/prompts/tags";
 import type { LibraryRow } from "@/features/library";
 import { queryKeys } from "@/lib/queryKeys";
 
@@ -88,6 +95,37 @@ export async function loadCategoryNames(
       await client.fetchQuery({
         queryKey: categoryKeys.list,
         queryFn: listCategories,
+        staleTime: 30_000,
+      }),
+    );
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The user's existing tag names for a turn (PTAG), most used first (`listTags` order): names that are not in normal form
+ * (the bridge would refuse them) are skipped, one entry per name, at most MAX_TURN_TAGS.
+ */
+export function toTagNames(
+  rows: readonly { tag: string }[] | undefined,
+): string[] {
+  const out: string[] = [];
+  for (const { tag } of rows ?? []) {
+    if (normalizeTag(tag) !== tag || out.includes(tag)) continue;
+    out.push(tag);
+    if (out.length === MAX_TURN_TAGS) break;
+  }
+  return out;
+}
+
+/** The user's tag names for a turn: `[]` when they cannot be loaded (the turn still runs; Claude may still suggest new tags). */
+export async function loadTagNames(client: QueryClient): Promise<string[]> {
+  try {
+    return toTagNames(
+      await client.fetchQuery({
+        queryKey: promptKeys.tags,
+        queryFn: listTags,
         staleTime: 30_000,
       }),
     );

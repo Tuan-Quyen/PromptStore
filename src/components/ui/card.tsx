@@ -1,12 +1,22 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
 
-function Card({ className, ...props }: React.ComponentProps<"div">) {
+// `interactive`: hover/focus lift (transform) and a shadow-md layer that fades in (opacity), so no shadow is animated.
+const INTERACTIVE =
+  "relative isolate transition-transform duration-(--motion-duration-fast) hover:translate-y-(--motion-lift) before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:rounded-[inherit] before:opacity-0 before:shadow-md before:transition-opacity before:duration-(--motion-duration-fast) hover:before:opacity-100 focus-within:before:opacity-100"
+
+function Card({
+  className,
+  interactive = false,
+  ...props
+}: React.ComponentProps<"div"> & { interactive?: boolean }) {
   return (
     <div
       data-slot="card"
+      data-interactive={interactive || undefined}
       className={cn(
         "flex flex-col gap-6 rounded-lg border bg-card py-6 text-card-foreground shadow-xs inset-shadow-glass",
+        interactive && INTERACTIVE,
         className
       )}
       {...props}

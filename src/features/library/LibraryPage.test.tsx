@@ -313,6 +313,28 @@ describe('type filter, plugin chips and plugin tag (LMAN-AC47, AC48, AC49)', () 
     expect(screen.getByRole('heading', { level: 2, name: 'Skills (5)' })).toBeInTheDocument()
   })
 
+  it('plugin chips use the shared chip pattern: selected classes, aria-pressed, count text not faded (UIMF-T12)', async () => {
+    db = pluginLibrary()
+    const user = userEvent.setup()
+    renderPage()
+    const chips = await screen.findByRole('group', { name: 'Plugins' })
+    const alpha = within(chips).getByRole('button', { name: /^alpha/ })
+    for (const cls of ['data-[state=on]:border-primary', 'data-[state=on]:bg-primary/10', 'data-[state=on]:font-semibold', 'bg-control']) {
+      expect(alpha.className).toContain(cls)
+    }
+    expect(alpha).toHaveAttribute('aria-pressed', 'false')
+    await user.click(alpha)
+    expect(alpha).toHaveAttribute('aria-pressed', 'true')
+    expect(alpha).toHaveAttribute('data-state', 'on')
+    const count = within(alpha).getByText('2')
+    expect(count).toBeVisible()
+    expect(count.className).toContain('text-muted-foreground')
+    expect(count.className).not.toContain('opacity')
+    const skills = screen.getByRole('radio', { name: 'Skills' })
+    expect(skills.className).toContain('data-[state=on]:border-primary')
+    expect(skills.className).toContain('data-[state=on]:font-semibold')
+  })
+
   it('a filter that matches nothing offers Clear filters (LMAN-AC48)', async () => {
     db = pluginLibrary()
     const user = userEvent.setup()

@@ -1,4 +1,4 @@
-import { AlertTriangle, Braces, Folder, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
+import { AlertTriangle, Bot, Braces, Folder, Library, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { CopyButton } from '@/components/CopyButton'
@@ -16,10 +16,15 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { copiedMessage } from '@/features/library'
 import { ICON_TONE } from '@/lib/iconTone'
+import { cn } from '@/lib/utils'
 import type { PromptListItem } from './api'
 import { PromptDetailDialog } from './PromptDetailDialog'
 import { QuickUseDialog } from './QuickUseDialog'
+import { TagChip } from './TagChip'
 import { useMissingRefs } from './useMissingRefs'
+
+/** Tag chips on a card; the rest are behind "+N" (the detail dialog lists them all). */
+export const CARD_TAGS_VISIBLE = 3
 
 /** The card shows a short excerpt; a 100,000-character prompt must not become 100,000 characters of DOM. */
 const EXCERPT_CHARS = 400
@@ -40,6 +45,10 @@ type Props = {
   onToggleFavorite: (prompt: PromptListItem, next: boolean) => void
   /** `opener` is the menu button, where focus returns if the dialog is cancelled. */
   onDelete: (prompt: PromptListItem, opener: HTMLElement | null) => void
+  /** A click on a tag chip adds that tag to the list filter. Absent = the chips are plain labels. */
+  onSelectTag?: (tag: string) => void
+  /** Position in a freshly shown list: the card fades in and rises after `min(index, 8)` stagger steps. Absent = no enter motion. */
+  enterIndex?: number
 }
 
 /**
@@ -48,7 +57,7 @@ type Props = {
  * dialog for a template with variables (PQU-AC2). Edit lives in the More menu. Copy puts the stored `content` on the clipboard (PROM-AC14); a prompt with missing
  * Library references says so in a badge and in the Copy toast, and still copies in full (LIB-AC17).
  */
-export function PromptCard({ prompt, selection, categoryName, onToggleFavorite, onDelete }: Props) {
+export function PromptCard({ prompt, selection, categoryName, onToggleFavorite, onDelete, onSelectTag, enterIndex }: Props) {
   const triggerRef = useRef<HTMLButtonElement>(null)
   const missing = useMissingRefs(prompt.refs ?? [])
   // Set when a menu item opened the dialog: the dialog, not the menu, then decides where focus goes.
@@ -58,9 +67,19 @@ export function PromptCard({ prompt, selection, categoryName, onToggleFavorite, 
   const [quickUse, setQuickUse] = useState(false)
   // Set when the detail hands over to another dialog: that dialog, not the card, then decides where focus goes.
   const handedOver = useRef(false)
+  const tags = prompt.tags ?? []
+  const extraTags = tags.length - CARD_TAGS_VISIBLE
+  const refCount = prompt.refs?.length ?? 0
   return (
     <Card
-      className={`group/card relative isolate min-w-0 cursor-pointer gap-3 p-4 transition-[border-color,box-shadow] hover:border-foreground/20 hover:shadow-sm ${selection?.selected ? 'border-primary hover:border-primary' : ''}`}
+      interactive
+      className={cn(
+        'group/card min-w-0 cursor-pointer gap-3 p-4',
+        selection?.selected && 'border-primary',
+        enterIndex !== undefined &&
+          'animate-in fill-mode-backwards duration-(--motion-duration-base) ease-out fade-in-0 slide-in-from-bottom-(--motion-shift)',
+      )}
+      style={enterIndex === undefined ? undefined : { animationDelay: `calc(${Math.min(enterIndex, 8)} * var(--motion-stagger))` }}
     >
       {!selection?.selected && <RippleLayer fillClassName="text-accent" />}
       <div className="flex items-start justify-between gap-2">
@@ -170,12 +189,51 @@ export function PromptCard({ prompt, selection, categoryName, onToggleFavorite, 
             Template
           </Badge>
         )}
+        {prompt.source_session_id && (
+          <Badge variant="outline">
+            <Bot aria-hidden="true" />
+            Generator
+          </Badge>
+        )}
+        {refCount > 0 && missing === 0 && (
+          <Badge variant="outline">
+            <Library aria-hidden="true" />
+            {refCount === 1 ? '1 ref' : `${refCount} refs`}
+          </Badge>
+        )}
       </div>
+      {tags.length > 0 && (
+        // Above the title button's full-card hit area.
+        <div className="relative z-10 flex flex-wrap items-center gap-1.5">
+          {tags.slice(0, CARD_TAGS_VISIBLE).map((tag) => (
+            <TagChip key={tag} tag={tag} size="compact" onSelect={onSelectTag} />
+          ))}
+          {extraTags > 0 && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              aria-label={`Show all ${tags.length} tags`}
+              aria-haspopup="dialog"
+              onClick={() => setDetail(true)}
+            >
+              +{extraTags}
+            </Button>
+          )}
+        </div>
+      )}
       {detail && (
         <PromptDetailDialog
           prompt={prompt}
           missing={missing}
           categoryName={categoryName}
+          onSelectTag={
+            onSelectTag &&
+            ((tag) => {
+              setDetail(false)
+              onSelectTag(tag)
+            })
+          }
           onOpenChange={setDetail}
           onToggleFavorite={onToggleFavorite}
           onDelete={(p) => {

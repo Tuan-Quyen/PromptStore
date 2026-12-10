@@ -15,7 +15,7 @@ type Props = {
  */
 export function PageHeader({ title, description, leading, actions }: Props) {
   return (
-    <header className="flex min-h-16 shrink-0 flex-wrap items-center justify-between gap-4 border-b px-6 py-3">
+    <header className="animate-in fade-in-0 duration-(--motion-duration-base) flex min-h-16 shrink-0 flex-wrap items-center justify-between gap-4 border-b px-6 py-3">
       <div className="flex min-w-0 flex-1 basis-48 items-center gap-3">
         {leading}
         <div className="min-w-0">

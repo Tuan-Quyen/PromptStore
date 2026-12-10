@@ -11,6 +11,8 @@ const REVEAL =
   'opacity-0 transition-opacity group-hover/row:opacity-100 group-focus-within/row:opacity-100 [@media(hover:none)]:opacity-100'
 
 type EntryProps = {
+  /** Position in its section; sets the enter stagger (capped at 8). */
+  index: number
   row: LibraryRow
   selected: boolean
   /** Ticked row ids. */
@@ -21,10 +23,13 @@ type EntryProps = {
 }
 
 /** One list row: checkbox, the row button, and Delete. Box and trash show on hover or focus. */
-function Entry({ row, selected, ticked, onSelect, onToggle, onDelete }: EntryProps) {
+function Entry({ index, row, selected, ticked, onSelect, onToggle, onDelete }: EntryProps) {
   const checked = ticked.has(row.id)
   return (
-    <li className="flex">
+    <li
+      className="flex animate-in fade-in-0 fill-mode-backwards duration-(--motion-duration-base) [--tw-enter-translate-y:var(--motion-shift)]"
+      style={{ animationDelay: `calc(${Math.min(index, 8)} * var(--motion-stagger))` }}
+    >
       <div className="group/row flex min-w-0 flex-1 items-start gap-1">
         <Checkbox
           checked={checked}
@@ -118,8 +123,9 @@ export function LibraryList({ view, type = 'all', selectedId, onSelect, ticked, 
               </button>
             </h2>
             <ul id={`${id}-rows`} hidden={!open} className="space-y-1">
-              {rows.map((row) => (
+              {rows.map((row, index) => (
                 <Entry
+                  index={index}
                   key={row.id}
                   row={row}
                   selected={selectedId === row.id}

@@ -73,3 +73,10 @@ Rules:
 
 - The 0002 up, down, up sequence was not run on a scratch Postgres, and `npm run test:live` has not run against 0002 (ISSUES I66).
 - Scan on the real `~/.claude` and Claude desktop folders not checked live (I68).
+
+## Migration 0007 (prompt tags)
+
+- Additive: `prompts.tags text[] not null default '{}'` plus a check. Apply BEFORE deploying the build that selects `tags`; without it every prompt list and read fails (42703).
+- Apply: Supabase connector `apply_migration` with `supabase/migrations/0007_prompt_tags.sql` (never `supabase db push`, see 0004's header). Hosted: applied 2026-12-10 as `20261210170005`.
+- Verify: `npm run test:live` (case `schema: migration 0007 applied`).
+- Rollback: `supabase/rollback/0007_prompt_tags.down.sql` (drops the column; every stored tag is lost). Roll back only after the build that reads `tags` is replaced.
