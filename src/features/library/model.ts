@@ -9,6 +9,8 @@ export type LibraryRow = {
   plugin: string
   name: string
   description: string | null
+  /** Optional only so fixtures that predate the column still type; the table always returns it (null = none). */
+  argument_hint?: string | null
   transport: Transport | null
 }
 
@@ -117,8 +119,8 @@ export type Classified =
 
 /**
  * Each candidate against the loaded rows; identity = `refKey` (type + plugin + name). Update = a non-empty new
- * description that differs, or another transport. A null or empty incoming description or transport never overwrites a
- * stored one. A repeated `refKey` keeps the first and shows the rest as Invalid. Order kept.
+ * description or argument_hint that differs, or another transport. A null or empty incoming description, argument_hint
+ * or transport never overwrites a stored one. A repeated `refKey` keeps the first and shows the rest as Invalid. Order kept.
  */
 export function classify(candidates: readonly Built[], rows: readonly LibraryRow[]): Classified[] {
   const byKey = new Map(rows.map((row) => [refKey(row), row]))
@@ -142,12 +144,14 @@ export function classify(candidates: readonly Built[], rows: readonly LibraryRow
     }
     const incoming = c.item.description || null
     const descriptionChanged = incoming !== null && incoming !== existing.description
+    const incomingHint = c.item.argument_hint || null
+    const hintChanged = incomingHint !== null && incomingHint !== (existing.argument_hint ?? null)
     const transport = c.item.transport ?? existing.transport
-    if (!descriptionChanged && transport === existing.transport) {
+    if (!descriptionChanged && !hintChanged && transport === existing.transport) {
       out.push({ status: 'unchanged', item: c.item, note: c.note })
       continue
     }
-    const item = { ...c.item, description: incoming ?? existing.description, transport }
+    const item = { ...c.item, description: incoming ?? existing.description, argument_hint: incomingHint ?? existing.argument_hint ?? null, transport }
     out.push({ status: 'update', id: existing.id, item, note: c.note })
   }
   return out

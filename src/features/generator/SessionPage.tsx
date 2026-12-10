@@ -12,7 +12,6 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { healthQueryOptions, toHealthState } from '@/lib/bridge'
 import { BridgeProgress, healthCopy, TurnErrorAlert } from './BridgeProgress'
-import { ClarifyStep } from './ClarifyStep'
 import type { MachineState, TurnErrorCode } from './machine'
 import { refineTurns } from './RefineChat'
 import { ResultView } from './ResultView'
@@ -52,7 +51,7 @@ function Session({ sessionId }: { sessionId: string }) {
   const library = useLibrary()
   const catalog = useMemo(() => toCatalog(library.data), [library.data])
 
-  // Coming from the idea page: start the first clarify turn once, then drop the flag so a reload does not repeat it.
+  // Coming from the idea page: start the first generate turn once, then drop the flag so a reload does not repeat it.
   const autostarted = useRef(false)
   const autostart = (location.state as { autostart?: boolean } | null)?.autostart === true
   useEffect(() => {
@@ -148,7 +147,7 @@ function Session({ sessionId }: { sessionId: string }) {
             <p className="text-sm whitespace-pre-wrap">{row.intent}</p>
             {turn.kind === 'idle' && (
               <Button type="button" disabled={blockedReason !== null} onClick={submitIdea}>
-                Analyze idea
+                Generate
               </Button>
             )}
             {turn.kind === 'idle' && blockedReason && (
@@ -160,23 +159,12 @@ function Session({ sessionId }: { sessionId: string }) {
           </section>
         )}
       </div>
-      {state.base.kind === 'clarify' && state.base.response.questions.length > 0 && (
-        <ClarifyStep
-          round={state.base.round}
-          response={state.base.response}
-          busy={busy}
-          blockedReason={blockedReason}
-          onContinue={session.submitAnswers}
-          onGenerateNow={session.generateNow}
-        />
-      )}
     </>
   )
 }
 
 function progressLabel(state: MachineState): string {
-  const { turn, base } = state
+  const { turn } = state
   if (turn.kind !== 'running' && turn.kind !== 'canceling') return ''
-  if (turn.step === 'clarify') return base.kind === 'idea' ? 'Analyzing your idea…' : 'Thinking about your answers…'
   return turn.step === 'refine' ? 'Applying your changes…' : 'Generating files…'
 }

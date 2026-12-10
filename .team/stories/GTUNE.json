@@ -1,0 +1,60 @@
+{
+  "v": 2,
+  "key": "GTUNE",
+  "slug": "generator-prompt-rule-tuning",
+  "area": "GENERATOR",
+  "title": "Tune prompt rules from the 10-case eval",
+  "status": "done",
+  "pipeline": "feature",
+  "gates": [
+    "code-reviewer",
+    "qa"
+  ],
+  "skip": [
+    "security",
+    "dba"
+  ],
+  "contract": {
+    "scope": "Tune generate/refine rule text from the 2026-12-10 eval: additions must be grounded, no repeating a Library item's process, variables once, fixed headings, assumptions in summary only.",
+    "accept": [
+      "bridge/src/prompts/generate.test.ts::rules require grounded additions, single variable mention and fixed section headings",
+      "live check::qa re-runs the 10 eval cases; average score at least 4.0 of 5 (0.8), refine stays 5",
+      "npm run check passes"
+    ],
+    "out": [
+      "Schema, routes, UI changes",
+      "An absolute ban on additions (user: not required)"
+    ]
+  },
+  "tickets": [
+    {
+      "id": "GTUNE-T1",
+      "title": "Grounded additions and fixed headings",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "bridge/src/prompts/generate.ts",
+        "bridge/src/prompts/generate.test.ts",
+        "bridge/src/prompts/refine.ts",
+        "bridge/src/prompts/prompts.qa.test.ts"
+      ],
+      "acs": [
+        "GTUNE-AC1",
+        "GTUNE-AC2",
+        "GTUNE-AC3"
+      ],
+      "closed": "2026-12-10"
+    }
+  ],
+  "decisions": [
+    {
+      "date": "2026-12-10",
+      "by": "user",
+      "text": "đồng ý sinh, không cần tuyệt đối cấm sinh thêm, nhưng phải có cơ sở đúng score 0.8~0.9 là được vì tôi biết AI prompt sinh không phải là tuyệt đối"
+    }
+  ],
+  "suggest": [
+    "writer"
+  ],
+  "closed": "2026-12-10"
+}

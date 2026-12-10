@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  cleanArgumentHint,
   cleanDescription,
   commandItem,
   mcpItems,
@@ -135,12 +136,82 @@ describe('transportOf and serversOf', () => {
   })
 })
 
+describe('cleanDescription invisible Unicode (AC4)', () => {
+  const invisible = [
+    '\u200B', '\u200C', '\u200D', '\u200E', '\u200F', '\u2060', '\u2064', '\uFEFF',
+    '\u202A', '\u202B', '\u202C', '\u202D', '\u202E', '\u2066', '\u2067', '\u2068', '\u2069',
+    '\u{E0000}', '\u{E0041}', '\u{E007F}',
+  ]
+  it.each(invisible)('strips U+%#x', (ch) => {
+    expect(cleanDescription(`a${ch}b`).text).toBe('ab')
+    expect(cleanArgumentHint(`a${ch}b`)).toBe('ab')
+  })
+  it('cleaner strips U+061C, variation selectors and other Cf characters', () => {
+    const more = [
+      '\u061C', '\uFE00', '\uFE0F', '\u{E0100}', '\u{E01EF}', '\u00AD', '\u180E', '\u206A', '\u206F',
+      '\uFFF9', '\uFFFB', '\u{1D173}', '\u{1BCA0}', '\u115F', '\u1160', '\u3164', '\uFFA0', '\u034F',
+    ]
+    for (const ch of more) {
+      expect(cleanDescription(`a${ch}b`).text, `U+${ch.codePointAt(0)!.toString(16)}`).toBe('ab')
+      expect(cleanArgumentHint(`a${ch}b`), `U+${ch.codePointAt(0)!.toString(16)}`).toBe('ab')
+    }
+  })
+  it('keeps newline, tab and visible text next to the stripped ones', () => {
+    expect(cleanDescription('a\u202Eb\nc\td\u{E0041}').text).toBe('ab\nc\td')
+  })
+  it('returns null when only invisible text remains', () => {
+    expect(cleanDescription('\u200B\u202E\u{E0041}')).toEqual({ text: null, cut: false })
+  })
+  it('does not strip neighbours of the ranges', () => {
+    expect(cleanDescription('a\u2029b\u2065c\u2000d').text).toContain('a')
+    expect(cleanDescription('\u2065').text).toBe('\u2065')
+  })
+})
+
+describe('cleanArgumentHint (AC3)', () => {
+  it('null for non-string or empty, cleaned and capped at 200 with an ellipsis', () => {
+    expect(cleanArgumentHint(undefined)).toBeNull()
+    expect(cleanArgumentHint(' ')).toBeNull()
+    expect(cleanArgumentHint('  [file]\u0000 ')).toBe('[file]')
+    const long = cleanArgumentHint('x'.repeat(300))
+    expect(long).toHaveLength(200)
+    expect(long?.endsWith('…')).toBe(true)
+  })
+})
+
+describe('argument-hint frontmatter (AC3)', () => {
+  it('parseFrontmatter reads top-level argument-hint, quoted or plain', () => {
+    expect(parseFrontmatter('---\nargument-hint: [issue-number]\n---\n')['argument-hint']).toBe('[issue-number]')
+    expect(parseFrontmatter('---\nargument-hint: "[a] [b]"\n---\n')['argument-hint']).toBe('[a] [b]')
+    expect(parseFrontmatter('---\nmeta:\n  argument-hint: nested\n---\n')['argument-hint']).toBeUndefined()
+  })
+  it('commandItem and skillItem set argument_hint, cleaned and capped', () => {
+    const c = commandItem({ path: 'commands/go.md', text: '---\nargument-hint: "[x]\u200B\u202E"\n---\n' }, 'p')
+    expect(c).toMatchObject({ ok: true, item: { argument_hint: '[x]' } })
+    const s = skillItem({ path: 's/SKILL.md', text: `---\nname: s\nargument-hint: ${'h'.repeat(300)}\n---\n` }, '')
+    expect(s.ok && s.item.argument_hint).toHaveLength(200)
+    expect(s.ok && s.item.argument_hint?.endsWith('…')).toBe(true)
+  })
+  it('argument_hint is null when absent', () => {
+    expect(commandItem({ path: 'commands/go.md', text: '---\ndescription: d\n---\n' }, 'p')).toMatchObject({
+      ok: true,
+      item: { argument_hint: null },
+    })
+    expect(skillItem({ path: 's/SKILL.md', text: 'body' }, '')).toMatchObject({ ok: true, item: { argument_hint: null } })
+  })
+  it('mcp items carry no argument_hint', () => {
+    const r = mcpItems({ mcpServers: { db: { command: 'x' } } }, '')
+    expect(r?.[0]).toMatchObject({ ok: true })
+    expect(r?.[0]?.ok && 'argument_hint' in r[0].item && r[0].item.argument_hint).toBeFalsy()
+  })
+})
+
 describe('skillItem (AC26, AC28, AC29, AC31)', () => {
   const file = (path: string, text: string) => ({ path, text })
   it('uses the frontmatter name and description', () => {
     expect(skillItem(file('sql-review/SKILL.md', '---\nname: sql-review\ndescription: Review SQL\n---\n'), '')).toEqual({
       ok: true,
-      item: { type: 'skill', plugin: '', name: 'sql-review', description: 'Review SQL', transport: null },
+      item: { type: 'skill', plugin: '', name: 'sql-review', description: 'Review SQL', argument_hint: null, transport: null },
       note: null,
     })
   })

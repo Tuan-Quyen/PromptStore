@@ -24,7 +24,7 @@ const SKELETON_ROWS = 6
 const EXCERPT_CHARS = 100
 
 const STATUS_LABELS: Record<SessionStatus, string> = {
-  clarifying: 'Clarifying',
+  clarifying: 'Clarifying', // only rows saved before the clarify step was removed
   generating: 'Generating',
   ready: 'Ready',
   error: 'Error',
@@ -192,7 +192,7 @@ export function HistoryPage() {
       <EmptyState
         icon={History}
         title="No sessions yet"
-        hint="Sessions appear here after you analyze an idea."
+        hint="Sessions appear here after you generate a prompt."
         action={newSession}
       />
     )

@@ -19,7 +19,7 @@ import {
 let seq = 0
 function row(over: Partial<LibraryRow> & Pick<LibraryRow, 'type' | 'name'>): LibraryRow {
   seq += 1
-  return { id: `id-${seq}`, plugin: '', description: null, transport: null, ...over }
+  return { id: `id-${seq}`, plugin: '', description: null, argument_hint: null, transport: null, ...over }
 }
 
 const ref = (type: PromptRef['type'], name: string, plugin = ''): PromptRef => ({ type, plugin, name })
@@ -265,6 +265,28 @@ describe('classify (LMAN-AC30, AC34, E1: merge by type + plugin + name)', () => 
     const existing = row({ type: 'mcp', name: 'gh', description: 'Kept', transport: 'stdio' })
     const [c] = classify([ok({ type: 'mcp', name: 'gh', description: null, transport: 'http' })], [existing])
     expect(c).toMatchObject({ status: 'update', item: { description: 'Kept', transport: 'http' } })
+  })
+
+  it('a changed non-null argument_hint is an Update that carries it (AC7)', () => {
+    const existing = row({ type: 'skill', name: 'pdf', description: 'Read PDFs', argument_hint: '<old>' })
+    expect(classify([ok({ argument_hint: '<new>' })], [existing])[0]).toMatchObject({ status: 'update', id: existing.id, item: { argument_hint: '<new>' } })
+  })
+
+  it('the same argument_hint is Unchanged; a null one never overwrites a stored one', () => {
+    const existing = row({ type: 'skill', name: 'pdf', description: 'Read PDFs', argument_hint: '<kept>' })
+    expect(classify([ok({ argument_hint: '<kept>' })], [existing])[0].status).toBe('unchanged')
+    expect(classify([ok({ argument_hint: null })], [existing])[0].status).toBe('unchanged')
+    expect(classify([ok()], [existing])[0].status).toBe('unchanged')
+  })
+
+  it('an Update for another reason keeps the stored argument_hint when the incoming one is null', () => {
+    const existing = row({ type: 'skill', name: 'pdf', description: 'Old', argument_hint: '<kept>' })
+    const [c] = classify([ok({ argument_hint: null })], [existing])
+    expect(c).toMatchObject({ status: 'update', item: { description: 'Read PDFs', argument_hint: '<kept>' } })
+  })
+
+  it('a new item carries its argument_hint', () => {
+    expect(classify([ok({ argument_hint: '<x>' })], [])[0]).toMatchObject({ status: 'new', item: { argument_hint: '<x>' } })
   })
 
   it('an invalid candidate is Invalid with its name and reason, whatever the Library holds', () => {

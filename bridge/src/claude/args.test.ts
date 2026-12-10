@@ -22,6 +22,8 @@ describe('buildClaudeArgs (AC44)', () => {
       '3',
       '--model',
       'sonnet',
+      '--setting-sources',
+      'project,local',
     ])
   })
 
@@ -42,6 +44,13 @@ describe('buildClaudeArgs (AC44)', () => {
     expect(CLAUDE_MODEL).toBe('sonnet')
     const args = buildClaudeArgs({ schema, maxTurns: 3 })
     expect(args[args.indexOf('--model') + 1]).toBe('sonnet')
+  })
+
+  it('generator args exclude user setting sources', () => {
+    const args = buildClaudeArgs({ schema, maxTurns: 3 })
+    const sources = args[args.indexOf('--setting-sources') + 1]
+    expect(args).toContain('--setting-sources')
+    expect(sources?.split(',')).not.toContain('user')
   })
 
   it('keeps max turns at 3', () => {

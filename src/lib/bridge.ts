@@ -2,7 +2,6 @@ import { queryOptions } from '@tanstack/react-query'
 import { z } from 'zod'
 import {
   CancelRequest,
-  ClarifyResponse,
   PromptResult,
   TurnRequest,
 } from '@shared/generator'
@@ -95,14 +94,14 @@ export async function getHealth(signal?: AbortSignal): Promise<Health> {
 const turnEnvelopeSchema = z.object({ claudeSessionId: z.uuid(), data: z.unknown() })
 const cancelResponseSchema = z.object({ canceled: z.boolean() })
 
-/** `data` is a `ClarifyResponse` for step `clarify`, else a one-file `PromptResult` (ARCHITECTURE § Bridge API). */
-export type TurnResponse = { claudeSessionId: string; data: ClarifyResponse | PromptResult }
+/** `data` is a one-file `PromptResult` (ARCHITECTURE § Bridge API). */
+export type TurnResponse = { claudeSessionId: string; data: PromptResult }
 
 const POST_HEADERS = { 'Content-Type': 'application/json', Accept: 'application/json' }
 
 /**
  * POST /api/generator/turn. The request is checked with the shared schema before it is sent (no call on a
- * bad request); the response `data` is re-validated for the step (a clarify reply or a one-file `PromptResult`, PROM-AC35, D4) even though the
+ * bad request); the response `data` is re-validated for the step (a one-file `PromptResult`, PROM-AC35, D4) even though the
  * bridge validated it too. Throws `BridgeError`: bridge codes (`session_busy` 409, `session_expired` 410,
  * `schema_violation` 422, `canceled` 499, `claude_failed` 502, `claude_unavailable` 503, `timeout` 504), or
  * `unreachable`, `aborted`, `forbidden`, `unauthorized`, `invalid_request` (client-side), `schema_violation`
@@ -119,8 +118,7 @@ export async function runTurn(req: TurnRequest, signal?: AbortSignal): Promise<T
   if (!res.ok) throw await toBridgeError(res)
   const envelope = turnEnvelopeSchema.safeParse(await readJson(res, signal))
   if (!envelope.success) throw new BridgeError('unreachable', res.status, 'Bridge unreachable')
-  const schema = request.data.step === 'clarify' ? ClarifyResponse : PromptResult
-  const data = schema.safeParse(envelope.data.data)
+  const data = PromptResult.safeParse(envelope.data.data)
   if (!data.success) throw new BridgeError('schema_violation', res.status, 'Unexpected response from Claude')
   return { claudeSessionId: envelope.data.claudeSessionId, data: data.data }
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Message } from '@shared/generator'
 import { buildRefinePrompt } from './refine'
+import { LIBRARY_EMPTIED_NOTICE, LIBRARY_RESUMED_NOTICE } from './generate'
 
 const files = [{ path: 'prompt.md', content: 'FILE-ONE-BODY $& $1' }]
 
@@ -73,5 +74,18 @@ describe('buildRefinePrompt categories (GCAT)', () => {
   })
   it('no categories: no block', () => {
     expect(buildRefinePrompt({ intent: 'x', files, message: 'm' })).not.toContain('categories')
+  })
+
+  it('libraryEmptied adds the now-empty notice, not the resumed reminder', () => {
+    const out = buildRefinePrompt({ intent: 'x', files, message: 'm', libraryItems: [], libraryEmptied: true })
+    expect(out).toContain(LIBRARY_EMPTIED_NOTICE)
+    expect(out).not.toContain(LIBRARY_RESUMED_NOTICE)
+  })
+
+  it('GLEAN-AC9: libraryResumed adds the reminder, not the block; without it none', () => {
+    const out = buildRefinePrompt({ intent: 'x', files, message: 'm', libraryItems: [], libraryResumed: true })
+    expect(out).toContain(LIBRARY_RESUMED_NOTICE)
+    expect(out).not.toContain('name="library_items"')
+    expect(buildRefinePrompt({ intent: 'x', files, message: 'm', libraryItems: [] })).not.toContain(LIBRARY_RESUMED_NOTICE)
   })
 })

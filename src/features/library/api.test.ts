@@ -12,7 +12,7 @@ vi.mock('@/lib/supabase', async () => ({ supabase: (await import('@/features/aut
 type Result = { data: unknown; error: unknown }
 const pgError = { code: '23505', message: 'duplicate key value', details: '', hint: '' }
 
-const COLUMNS = 'id, type, plugin, name, description, transport'
+const COLUMNS = 'id, type, plugin, name, description, argument_hint, transport'
 
 /** A thenable PostgREST-like builder that records every call made on it. */
 function builder(result: Result, calls: string[]) {
@@ -36,12 +36,13 @@ function patchFrom(result: Result) {
   })
 }
 
-const stored = { id: 'a', type: 'skill', plugin: '', name: 'sql-review', description: 'Review SQL', transport: null }
+const stored = { id: 'a', type: 'skill', plugin: '', name: 'sql-review', description: 'Review SQL', argument_hint: '<query>', transport: null }
 const draft = (over: Partial<LibraryItemDraft> = {}): LibraryItemDraft => ({
   type: 'skill',
   plugin: '',
   name: 'sql-review',
   description: 'Review SQL',
+  argument_hint: '<query>',
   transport: null,
   ...over,
 })
@@ -73,7 +74,7 @@ describe('importItems (LMAN-AC9)', () => {
     await expect(importItems(two)).resolves.toEqual(inserted)
     expect(calls).toHaveLength(3)
     expect(calls[0]).toBe('from("library_items")')
-    const rows = two.map((d) => ({ type: d.type, plugin: d.plugin, name: d.name, description: d.description, transport: d.transport, marketplace: '' }))
+    const rows = two.map((d) => ({ type: d.type, plugin: d.plugin, name: d.name, description: d.description, argument_hint: d.argument_hint ?? null, transport: d.transport, marketplace: '' }))
     expect(calls[1]).toBe(`upsert(${JSON.stringify(rows)}, ${JSON.stringify({ onConflict: 'user_id,marketplace,plugin,type,name', ignoreDuplicates: true })})`)
     expect(calls[2]).toBe(`select("${COLUMNS}")`)
   })
@@ -104,11 +105,18 @@ describe('saveItems (LMAN-AC30, E1: merge upsert)', () => {
     await expect(saveItems(two)).resolves.toEqual(saved)
     expect(calls).toHaveLength(3)
     expect(calls[0]).toBe('from("library_items")')
-    const rows = two.map((d) => ({ type: d.type, plugin: d.plugin, name: d.name, description: d.description, transport: d.transport, marketplace: '' }))
+    const rows = two.map((d) => ({ type: d.type, plugin: d.plugin, name: d.name, description: d.description, argument_hint: d.argument_hint ?? null, transport: d.transport, marketplace: '' }))
     expect(calls[1]).toBe(`upsert(${JSON.stringify(rows)}, ${JSON.stringify({ onConflict: 'user_id,marketplace,plugin,type,name' })})`)
     expect(calls[1]).not.toContain('ignoreDuplicates')
     expect(calls[1]).not.toContain('user_id":')
     expect(calls[2]).toBe(`select("${COLUMNS}")`)
+  })
+
+  it('writes argument_hint, null when the draft has none (AC7)', async () => {
+    patchFrom({ data: [], error: null })
+    await saveItems([draft({ argument_hint: '<a> [b]' }), { ...draft({ name: 'x' }), argument_hint: undefined }])
+    const sent = JSON.parse(/^upsert\((\[.*\]), \{/.exec(calls[1] ?? '')?.[1] ?? '[]') as { argument_hint: string | null }[]
+    expect(sent.map((r) => r.argument_hint)).toEqual(['<a> [b]', null])
   })
 
   it('sends only the table columns of a draft', async () => {

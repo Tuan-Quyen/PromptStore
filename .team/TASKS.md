@@ -8,15 +8,12 @@ Sprint: none open
 
 | Story | Title | Status | Step | Round | Open blockers | Next |
 |---|---|---|---|---|---|---|
-| [GENERATOR] GCLR | Clarify checklist and pinned Sonnet model | doing | – | 0 of 3 | – | – |
-| [GENERATOR] GMCP | Generator reads Library through bridge MCP | todo | 2 — design | 0 of 3 | – | architect: system-design + ADR amending ADR-0003 (bridge-only prompt-store MCP, 2 read-only tools); spike json-schema with tool calls; user OK. |
+| [GENERATOR] GMCP | Generator reads Library through bridge MCP | todo | 2 — design (redefined) | 0 of 3 | – | PAUSED (user 2026-12-10: "Làm M1+M2+Unicode" first, story GLEAN). Resume only after an eval of ~20 intents with vs without file content, or Library > ~150 items. Design/ADR-0017 drafts stale. |
 | [LIBRARY] LPROJ | Library reads chosen projects and marketplace roots | todo | 2 — design, paused | 0 of 3 | – | PAUSED, waiting for the user: they are rethinking the Library (no sync from the machine, or user scope only). Start no new step. |
 
 ## Waiting on the user
 
-- GMCP: Item detail source: re-read local files vs. new capped column for drop/GitHub items (architect + dba)
-- GMCP: Keep inline library_items block or replace with library_list
-- GMCP: --max-turns value
+- GMCP: Refresh detail source per origin: GitHub item needs its repo/path kept; dropped item has no source to re-read (re-drop?) — architect
 
 ## [DEPLOY] DEPLOY — Deploy SPA to Vercel · done
 
@@ -31,11 +28,29 @@ Sprint: none open
 |---|---|---|---|---|---|---|
 | GCAT-T1 | Category suggestion in generator turns | developer | done | – | – | shared/generator/schemas.ts shared/generator/schemas.test.ts shared/generator/jsonSchema.ts shared/generator/jsonSchema. |
 
-## [GENERATOR] GCLR — Clarify checklist and pinned Sonnet model · doing
+## [GENERATOR] GCLR — Clarify checklist and pinned Sonnet model · done
 
 | Ticket | Title | Owner | Status | Sprint | Depends on | Files |
 |---|---|---|---|---|---|---|
-| GCLR-T1 | Clarify checklist + --model sonnet | developer | doing | – | – | bridge/src/prompts/clarify.ts bridge/src/prompts/clarify.test.ts bridge/src/claude/args.ts bridge/src/claude/args.test.t |
+| GCLR-T1 | Clarify checklist + --model sonnet | developer | done | – | – | bridge/src/prompts/clarify.ts bridge/src/prompts/clarify.test.ts bridge/src/claude/args.ts bridge/src/claude/args.test.t |
+
+## [GENERATOR] GLANG — Generator ignores user Claude settings · done
+
+| Ticket | Title | Owner | Status | Sprint | Depends on | Files |
+|---|---|---|---|---|---|---|
+| GLANG-T1 | Stop claude child loading user settings | developer | done | – | – | bridge/src/claude/args.ts bridge/src/claude/args.test.ts |
+
+## [GENERATOR] GLEAN — Lean Library context with argument hints · done
+
+| Ticket | Title | Owner | Status | Sprint | Depends on | Files |
+|---|---|---|---|---|---|---|
+| GLEAN-T1 | Add library_items.argument_hint column migration | dba | done | – | – | supabase/migrations/0005_library_argument_hint.sql supabase/rollback/0005_library_argument_hint.down.sql supabase/tests/ |
+| GLEAN-T2 | Read argument-hint and strip invisible Unicode | developer | done | – | – | shared/library.ts shared/libraryFiles.ts shared/library.test.ts shared/libraryFiles.test.ts |
+| GLEAN-T6 | Send Library only when new or changed | developer | done | – | – | src/features/generator/useGeneratorSession.ts src/features/generator/libraryDigest.ts src/features/generator/tests/flow |
+| GLEAN-T3 | Add argument_hint to the bridge library block | developer | done | – | GLEAN-T2 | bridge/src/prompts/generate.ts bridge/src/prompts/generate.test.ts bridge/src/prompts/clarify.ts bridge/src/prompts/refi |
+| GLEAN-T4 | Store argument_hint on add and import | developer | done | – | GLEAN-T1 GLEAN-T2 | src/features/library/api.ts src/features/library/model.ts src/features/library/ImportDialog.tsx src/features/library/api |
+| GLEAN-T5 | Send argument_hint in the turn catalog | developer | done | – | GLEAN-T4 | src/features/generator/catalog.ts src/features/generator/tests/core/catalog.test.ts |
+| GLEAN-T7 | Library digest includes argument_hint | developer | done | – | GLEAN-T5 GLEAN-T6 | src/features/generator/libraryDigest.ts src/features/generator/tests/flow/generatorFlow.test.tsx |
 
 ## [GENERATOR] GLIB — Generator uses the whole Library itself · done
 
@@ -49,6 +64,25 @@ Sprint: none open
 | Ticket | Title | Owner | Status | Sprint | Depends on | Files |
 |---|---|---|---|---|---|---|
 | – | no tickets | | | | | |
+
+## [GENERATOR] GNOCL — Generator skips clarify, generates first · done
+
+| Ticket | Title | Owner | Status | Sprint | Depends on | Files |
+|---|---|---|---|---|---|---|
+| GNOCL-T1 | Remove clarify step end to end | developer | done | – | – | shared/generator/schemas.ts shared/generator/jsonSchema.ts bridge/src/prompts/clarify.ts bridge/src/prompts/index.ts bri |
+| GNOCL-T2 | Lean, focused generated prompts | developer | done | – | – | bridge/src/prompts/generate.ts bridge/src/prompts/generate.test.ts bridge/src/prompts/refine.ts bridge/src/prompts/refin |
+
+## [GENERATOR] GSPEC — Generated prompts specify goal and constraints · done
+
+| Ticket | Title | Owner | Status | Sprint | Depends on | Files |
+|---|---|---|---|---|---|---|
+| GSPEC-T1 | Spec-shaped prompt rules | developer | done | – | – | bridge/src/prompts/generate.ts bridge/src/prompts/generate.test.ts bridge/src/prompts/refine.ts bridge/src/prompts/promp |
+
+## [GENERATOR] GTUNE — Tune prompt rules from the 10-case eval · done
+
+| Ticket | Title | Owner | Status | Sprint | Depends on | Files |
+|---|---|---|---|---|---|---|
+| GTUNE-T1 | Grounded additions and fixed headings | developer | done | – | – | bridge/src/prompts/generate.ts bridge/src/prompts/generate.test.ts bridge/src/prompts/refine.ts bridge/src/prompts/promp |
 
 ## [LIBRARY] LFOLD — Extra plugin folder picker and dedupe · done
 

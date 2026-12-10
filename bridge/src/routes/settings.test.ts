@@ -121,7 +121,7 @@ describe('PUT /api/settings writes the file and applies live (UISET-AC7)', () =>
       body: JSON.stringify({
         sessionId: '11111111-1111-4111-8111-111111111111',
         claudeSessionId: null,
-        step: 'clarify',
+        step: 'generate',
         libraryItems: [],
         intent: 'make a reviewer',
       }),

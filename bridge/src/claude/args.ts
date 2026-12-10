@@ -4,6 +4,9 @@ export const CLAUDE_MAX_TURNS = 3
 /** `--model` for every generator call: the alias, so output does not depend on the host's default model (ADR-0003). */
 export const CLAUDE_MODEL = 'sonnet'
 
+/** `--setting-sources` for every generator call: everything except `user`, so host settings cannot leak in. */
+export const CLAUDE_SETTING_SOURCES = 'project,local'
+
 export type ClaudeArgsInput = {
   /** JSON Schema object for `--json-schema` (see shared/generator/jsonSchema.ts). */
   schema: Record<string, unknown>
@@ -34,6 +37,10 @@ export function buildClaudeArgs({ schema, maxTurns, resumeId }: ClaudeArgsInput)
     String(maxTurns),
     '--model',
     CLAUDE_MODEL,
+    // Never load the user's ~/.claude/settings.json (language, outputStyle, hooks, plugins): they
+    // bend the output language. run.ts uses an empty temp cwd, so project/local load nothing.
+    '--setting-sources',
+    CLAUDE_SETTING_SOURCES,
     ...(resumeId ? ['--resume', resumeId] : []),
   ]
 }

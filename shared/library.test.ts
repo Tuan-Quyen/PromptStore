@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   LIBRARY_MAX_DROP_ENTRIES,
+  LIBRARY_MAX_ARGUMENT_HINT,
   LIBRARY_MAX_ITEMS,
   LIBRARY_MAX_ITEMS_PER_TURN,
   LIBRARY_MAX_REFS,
@@ -251,6 +252,28 @@ describe('PromptRef and LibraryItemInput', () => {
       details: { origin: 'x' },
     })
     expect(Object.keys(out).sort()).toEqual(['description', 'name', 'plugin', 'type'])
+  })
+})
+
+describe('argument_hint (AC3)', () => {
+  it('limit is 200', () => expect(LIBRARY_MAX_ARGUMENT_HINT).toBe(200))
+  it('draft, scanned item and catalog item accept null, absent and <= 200', () => {
+    for (const schema of [LibraryItemDraft, ScannedItem, LibraryItemInput]) {
+      const ok = (extra: object) => schema.safeParse({ ...skillItem, ...extra }).success
+      expect(ok({ argument_hint: null })).toBe(true)
+      expect(ok({ argument_hint: '[file]' })).toBe(true)
+      expect(ok({ argument_hint: 'x'.repeat(200) })).toBe(true)
+      expect(ok({})).toBe(true)
+      expect(ok({ argument_hint: 'x'.repeat(201) })).toBe(false)
+      expect(ok({ argument_hint: 5 })).toBe(false)
+    }
+  })
+  it('ScannedItem stays strict', () => {
+    expect(ScannedItem.safeParse({ ...skillItem, argument_hint: null, url: 'https://x' }).success).toBe(false)
+  })
+  it('LibraryItemInput keeps argument_hint when parsed', () => {
+    const out = LibraryItemInput.parse({ type: 'command', plugin: 'p', name: 'n', description: null, argument_hint: '[a]' })
+    expect(out.argument_hint).toBe('[a]')
   })
 })
 

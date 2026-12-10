@@ -42,11 +42,11 @@ function asSession(row: unknown): GeneratorSession {
   }
 }
 
-/** Inserts the row; the DB defaults `status` to `clarifying`, `output_type` to `prompt` and `user_id` to `auth.uid()` (PROM-AC29). */
+/** Inserts the row with status `generating` (the first turn starts at once); the DB defaults `output_type` to `prompt` and `user_id` to `auth.uid()` (PROM-AC29). */
 export async function createSession(input: { intent: string }): Promise<GeneratorSession> {
   const { data, error } = await supabase
     .from('generator_sessions')
-    .insert({ intent: input.intent, library_items: [] })
+    .insert({ intent: input.intent, library_items: [], status: 'generating' satisfies SessionStatus })
     .select(COLUMNS)
     .single()
   if (error) throw error

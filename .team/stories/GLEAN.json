@@ -1,0 +1,212 @@
+{
+  "v": 2,
+  "key": "GLEAN",
+  "slug": "generator-library-lean",
+  "area": "GENERATOR",
+  "title": "Lean Library context with argument hints",
+  "status": "done",
+  "pipeline": "feature",
+  "gates": [
+    "code-reviewer",
+    "security",
+    "dba",
+    "qa"
+  ],
+  "contract": {
+    "scope": "A generator session sends the Library on the first turn of a Claude session (and after a restart) and again only if it changed; Library items carry argument_hint inline; invisible Unicode is stripped from Library text.",
+    "accept": [
+      "generator flow test::a resumed turn with an unchanged Library sends no libraryItems; the first turn, a restart (no claudeSessionId) and a changed Library send them",
+      "bridge/src/prompts/generate.test.ts::library_items rows include argument_hint when present",
+      "shared/libraryFiles.test.ts::commandItem and skillItem read argument-hint from frontmatter, cleaned and capped",
+      "shared/libraryFiles.test.ts::cleanDescription strips zero-width, bidi controls (U+202A-202E, U+2066-2069) and tag characters (U+E0000-E007F)",
+      "bridge/src/prompts/generate.test.ts::libraryBlock strips invisible Unicode from stored description and argument_hint (rows saved before the fix)",
+      "migration test::library_items.argument_hint is null or a bounded plain text; existing rows unchanged",
+      "add/import test::drop, GitHub add and scan import store argument_hint; re-drop updates it",
+      "npm run check passes",
+      "bridge/src/prompts/*.test.ts::a turn without libraryItems that resumes a session (claudeSessionId set) keeps a one-line reminder that the earlier library_items block and rules still apply"
+    ],
+    "out": [
+      "GMCP (bridge MCP, file content storage, update checks) — paused",
+      "Dropping sync_library or dead columns (details, missing, last_seen_at)",
+      "Backfilling argument_hint for existing rows (re-drop or re-import fills it)",
+      "Hosted (Vercel) build changes"
+    ]
+  },
+  "tickets": [
+    {
+      "id": "GLEAN-T1",
+      "title": "Add library_items.argument_hint column migration",
+      "owner": "dba",
+      "status": "done",
+      "files": [
+        "supabase/migrations/0005_library_argument_hint.sql",
+        "supabase/rollback/0005_library_argument_hint.down.sql",
+        "supabase/tests/library_argument_hint.sql"
+      ],
+      "depends": [],
+      "acs": [
+        "GLEAN-AC6"
+      ],
+      "group": 1,
+      "closed": "2026-12-10"
+    },
+    {
+      "id": "GLEAN-T2",
+      "title": "Read argument-hint and strip invisible Unicode",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "shared/library.ts",
+        "shared/libraryFiles.ts",
+        "shared/library.test.ts",
+        "shared/libraryFiles.test.ts"
+      ],
+      "depends": [],
+      "acs": [
+        "GLEAN-AC3",
+        "GLEAN-AC4",
+        "GLEAN-AC8"
+      ],
+      "group": 1,
+      "closed": "2026-12-10"
+    },
+    {
+      "id": "GLEAN-T6",
+      "title": "Send Library only when new or changed",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "src/features/generator/useGeneratorSession.ts",
+        "src/features/generator/libraryDigest.ts",
+        "src/features/generator/tests/flow"
+      ],
+      "depends": [],
+      "acs": [
+        "GLEAN-AC1",
+        "GLEAN-AC8"
+      ],
+      "group": 1,
+      "closed": "2026-12-10"
+    },
+    {
+      "id": "GLEAN-T3",
+      "title": "Add argument_hint to the bridge library block",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "bridge/src/prompts/generate.ts",
+        "bridge/src/prompts/generate.test.ts",
+        "bridge/src/prompts/clarify.ts",
+        "bridge/src/prompts/refine.ts",
+        "bridge/src/prompts/clarify.test.ts",
+        "bridge/src/prompts/refine.test.ts",
+        "bridge/src/library/scan.test.ts",
+        "bridge/src/routes/generator.ts",
+        "bridge/src/routes/generator.test.ts"
+      ],
+      "depends": [
+        "GLEAN-T2"
+      ],
+      "acs": [
+        "GLEAN-AC2",
+        "GLEAN-AC5",
+        "GLEAN-AC7",
+        "GLEAN-AC8",
+        "GLEAN-AC9"
+      ],
+      "group": 2,
+      "closed": "2026-12-10"
+    },
+    {
+      "id": "GLEAN-T4",
+      "title": "Store argument_hint on add and import",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "src/features/library/api.ts",
+        "src/features/library/model.ts",
+        "src/features/library/ImportDialog.tsx",
+        "src/features/library/api.test.ts",
+        "src/features/library/model.test.ts",
+        "src/features/library/ImportDialog.test.tsx",
+        "src/features/library/AddItemDialog.test.tsx",
+        "src/features/library/LibraryPage.test.tsx"
+      ],
+      "depends": [
+        "GLEAN-T1",
+        "GLEAN-T2"
+      ],
+      "acs": [
+        "GLEAN-AC7",
+        "GLEAN-AC8"
+      ],
+      "group": 2,
+      "closed": "2026-12-10"
+    },
+    {
+      "id": "GLEAN-T5",
+      "title": "Send argument_hint in the turn catalog",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "src/features/generator/catalog.ts",
+        "src/features/generator/tests/core/catalog.test.ts"
+      ],
+      "depends": [
+        "GLEAN-T4"
+      ],
+      "acs": [
+        "GLEAN-AC2",
+        "GLEAN-AC8"
+      ],
+      "group": 3,
+      "closed": "2026-12-10"
+    },
+    {
+      "id": "GLEAN-T7",
+      "title": "Library digest includes argument_hint",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "src/features/generator/libraryDigest.ts",
+        "src/features/generator/tests/flow/generatorFlow.test.tsx"
+      ],
+      "depends": [
+        "GLEAN-T5",
+        "GLEAN-T6"
+      ],
+      "acs": [
+        "GLEAN-AC1",
+        "GLEAN-AC8"
+      ],
+      "group": 4,
+      "closed": "2026-12-10"
+    }
+  ],
+  "decisions": [
+    {
+      "date": "2026-12-10",
+      "by": "user",
+      "text": "Làm M1+M2+Unicode"
+    },
+    {
+      "date": "2026-12-10",
+      "by": "user",
+      "text": "Chạy thẳng DB thật (migration 0005 applied to prompt-store, version 20261210063214)"
+    },
+    {
+      "date": "2026-12-10",
+      "by": "user",
+      "text": "Gate dba rollback not run: Chấp nhận (team-state accept GLEAN dba)"
+    },
+    {
+      "date": "2026-12-10",
+      "by": "user",
+      "text": "Sửa A–D ngay, E vào backlog (A=F1 security, B=F2, C=F3, D=F4; E = dba F1 removed frontmatter hint never cleared, model.ts:154)"
+    }
+  ],
+  "suggest": [
+    "writer"
+  ],
+  "closed": "2026-12-10"
+}

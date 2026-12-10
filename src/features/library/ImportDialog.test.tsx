@@ -20,6 +20,7 @@ type Scanned = ScanResponse['items'][number]
 const item = (over: Partial<Scanned> & Pick<Scanned, 'type' | 'name'>): Scanned => ({
   plugin: '',
   description: null,
+  argument_hint: null,
   transport: null,
   ...over,
 })
@@ -34,7 +35,7 @@ const scan = (items: Scanned[], extra: Partial<ScanResponse> = {}): ScanResponse
 const feature = item({ type: 'command', plugin: 'technical-team', name: 'feature', description: 'Build a feature' })
 const review = item({ type: 'command', plugin: 'technical-team', name: 'review', description: 'Review a diff' })
 const reviewSkill = item({ type: 'skill', plugin: 'technical-team', name: 'review' })
-const pdf = item({ type: 'skill', name: 'pdf', description: 'Read PDFs' })
+const pdf = item({ type: 'skill', name: 'pdf', description: 'Read PDFs', argument_hint: '<file>' })
 const github = item({ type: 'mcp', name: 'github', transport: 'http' })
 const FULL = scan([feature, review, reviewSkill, pdf, github])
 
@@ -144,8 +145,8 @@ describe('ImportDialog import (LMAN-AC9, AC10, AC11, E3)', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
     expect(importMock).toHaveBeenCalledTimes(1)
     expect(importMock).toHaveBeenCalledWith([
-      { type: 'skill', plugin: '', name: 'pdf', description: 'Read PDFs', transport: null },
-      { type: 'mcp', plugin: '', name: 'github', description: null, transport: 'http' },
+      { type: 'skill', plugin: '', name: 'pdf', description: 'Read PDFs', argument_hint: '<file>', transport: null },
+      { type: 'mcp', plugin: '', name: 'github', description: null, argument_hint: null, transport: 'http' },
     ])
     expect(toastMock.success).toHaveBeenCalledWith('Imported 2 items')
   })
@@ -169,7 +170,7 @@ describe('ImportDialog import (LMAN-AC9, AC10, AC11, E3)', () => {
     await userEvent.click(within(d).getByRole('button', { name: 'Import' }))
     await waitFor(() => expect(importMock).toHaveBeenCalled())
     expect(importMock).toHaveBeenCalledWith([
-      { type: 'command', plugin: 'technical-team', name: 'feature', description: 'Build a feature', transport: null },
+      { type: 'command', plugin: 'technical-team', name: 'feature', description: 'Build a feature', argument_hint: null, transport: null },
     ])
   })
 

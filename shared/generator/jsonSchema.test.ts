@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { clarifyJsonSchema, generationJsonSchema } from './jsonSchema'
+import { generationJsonSchema } from './jsonSchema'
 
 describe.each([
-  ['clarifyJsonSchema', clarifyJsonSchema],
   ['generationJsonSchema', generationJsonSchema],
 ])('%s', (_name, schema) => {
   it('is a plain object schema', () => {
@@ -26,14 +25,6 @@ describe.each([
 type Props = Record<string, any>
 
 describe('schema content', () => {
-  it('clarify: questions maxItems 4 with 2..6 options', () => {
-    const props = clarifyJsonSchema.properties as Props
-    expect(props.questions.maxItems).toBe(4)
-    expect(props.questions.items.properties.options.minItems).toBe(2)
-    expect(props.questions.items.properties.options.maxItems).toBe(6)
-    expect(props.questions.items.required).toContain('recommendedOptionId')
-    expect(clarifyJsonSchema.required).toEqual(expect.arrayContaining(['summary', 'assumptions', 'questions']))
-  })
   it('generation: files exactly 1, content maxLength 100000, kebab name pattern', () => {
     const props = generationJsonSchema.properties as Props
     expect(props.files.minItems).toBe(1)

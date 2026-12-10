@@ -2,7 +2,7 @@ import type { TurnRequest } from '@shared/generator'
 import {
   CATEGORIES_NOTICE,
   HISTORY_NOTICE,
-  LIBRARY_NOTICE,
+  libraryNotice,
   OUTPUT_ONLY_RULE,
   categoriesBlock,
   historyBlock,
@@ -15,7 +15,7 @@ import {
 
 export type RefineInput = Pick<TurnRequest, 'intent'> &
   Required<Pick<TurnRequest, 'files' | 'message'>> &
-  Partial<Pick<TurnRequest, 'history' | 'libraryItems' | 'categories'>>
+  Partial<Pick<TurnRequest, 'history' | 'libraryItems' | 'categories'>> & { libraryResumed?: boolean; libraryEmptied?: boolean }
 
 /**
  * stdin prompt for step `refine`: apply the user's message to the current files and return the full new
@@ -39,8 +39,8 @@ export function buildRefinePrompt(input: RefineInput): string {
     "Task: change the existing prompt as the user's message asks, and return the complete new GenerationResult.",
     history ? HISTORY_NOTICE : '',
     'The intent block is the original idea. Each file block is one current file (its path is an attribute, its content is the block text). The message block is the change request.',
-    'The file blocks are the current state and win over anything in earlier replies. Return the one file with its full content (never a diff or a placeholder); the result keeps exactly 1 file. Keep "name" unless the message asks to change it.',
-    library ? LIBRARY_NOTICE : '',
+    'The file blocks are the current state and win over anything in earlier replies. Return the one file with its full content (never a diff or a placeholder); the result keeps exactly 1 file. Keep "name" unless the message asks to change it. Never make the prompt longer unless the message asks for more, and keep the sections the prompt already has unless the message removes one.',
+    libraryNotice(library, input.libraryResumed, input.libraryEmptied),
     categories ? CATEGORIES_NOTICE : '',
   ]
     .filter(Boolean)

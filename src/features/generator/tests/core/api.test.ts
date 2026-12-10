@@ -52,17 +52,12 @@ const userMsg = (step: Message['step'], payload: Message['payload'], at = 't1'):
   payload,
   at,
 })
-const question = {
-  id: 'q1',
-  text: 'Dialect?',
-  options: [
-    { id: 'a', label: 'Postgres' },
-    { id: 'b', label: 'MySQL' },
-  ],
-  recommendedOptionId: 'a',
-}
-const clarify = { summary: 's', assumptions: [], questions: [question] }
-const assistantClarify = (at = 't2'): Message => ({ role: 'assistant', step: 'clarify', payload: clarify, at })
+const FILES = [{ path: 'prompt.md', content: 'Review this.' }]
+const generated = { name: 'reviewer', summary: 's', files: FILES }
+const assistantGenerate = (at = 't2'): Message => ({ role: 'assistant', step: 'generate', payload: generated, at })
+const refineMsg = (message: string, at: string): Message => userMsg('refine', { message, files: FILES }, at)
+/** A pre-GNOCL clarify reply: any payload, only ever read back. */
+const assistantClarify = (at = 't2'): Message => ({ role: 'assistant', step: 'clarify', payload: { summary: 's', assumptions: [], questions: [] }, at })
 
 beforeEach(() => {
   fake.queries.length = 0
@@ -70,15 +65,21 @@ beforeEach(() => {
 })
 
 describe('createSession', () => {
-  it('inserts the intent and an empty library_items (the Library is sent live per turn; user_id and status come from the DB) and returns the row', async () => {
-    const row = { id, intent: 'x', library_items: [], status: 'clarifying', messages: [], claude_session_id: null }
+  it('inserts the intent and an empty library_items (the Library is sent live per turn; user_id comes from the DB) and returns the row', async () => {
+    const row = { id, intent: 'x', library_items: [], status: 'generating', messages: [], claude_session_id: null }
     reply({ data: row })
     await expect(createSession({ intent: 'x' })).resolves.toEqual(row)
     const q = fake.queries[0]
     expect(q.table).toBe('generator_sessions')
-    expect(call(q, 'insert')).toEqual([{ intent: 'x', library_items: [] }])
+    expect(call(q, 'insert')).toEqual([{ intent: 'x', library_items: [], status: 'generating' }])
     expect(call(q, 'select')).toEqual([expect.not.stringContaining('output_type')])
     expect(call(q, 'single')).toBeDefined()
+  })
+
+  it('inserts the new session with status generating, not clarifying (GNOCL)', async () => {
+    reply({ data: { id, intent: 'x', library_items: [], status: 'generating', messages: [], claude_session_id: null } })
+    await createSession({ intent: 'x' })
+    expect(call(fake.queries[0], 'insert')).toEqual([{ intent: 'x', library_items: [], status: 'generating' }])
   })
 
   it('throws the Postgrest error', async () => {
@@ -125,61 +126,67 @@ describe('getSession', () => {
 
 describe('appendMessage', () => {
   it('appends to the stored array and writes the whole array with the patch in one update', async () => {
-    const first = userMsg('clarify', {})
-    const second = assistantClarify()
+    const first = userMsg('generate', {})
+    const second = assistantGenerate()
     reply({ data: { messages: [first] } })
-    const written = await appendMessage(id, second, { status: 'clarifying', claude_session_id: 'abc' })
+    const written = await appendMessage(id, second, { status: 'ready', claude_session_id: 'abc' })
     expect(written).toEqual([first, second])
     const [read, write] = fake.queries
     expect(read.table).toBe('generator_sessions')
     expect(call(read, 'maybeSingle')).toBeDefined()
-    expect(call(write, 'update')).toEqual([{ messages: [first, second], status: 'clarifying', claude_session_id: 'abc' }])
+    expect(call(write, 'update')).toEqual([{ messages: [first, second], status: 'ready', claude_session_id: 'abc' }])
     expect(call(write, 'eq')).toEqual(['id', id])
   })
 
   it('appends to an empty or non-array messages value', async () => {
     reply({ data: { messages: null } })
-    const msg = userMsg('clarify', {})
+    const msg = userMsg('generate', {})
     await expect(appendMessage(id, msg)).resolves.toEqual([msg])
     expect(call(fake.queries[1], 'update')).toEqual([{ messages: [msg] }])
   })
 
   it('replaces a trailing user message with a new user message (a retried turn, D3)', async () => {
-    const first = userMsg('clarify', {})
-    const answered = assistantClarify()
-    const stale = userMsg('clarify', { answers: [{ questionId: 'q1', optionId: 'a', freeText: null }] }, 't3')
-    reply({ data: { messages: [first, answered, stale] } })
-    const fresh = userMsg('generate', { answers: [] }, 't4')
+    const first = userMsg('generate', {})
+    const answered = assistantGenerate()
+    reply({ data: { messages: [first, answered, refineMsg('old', 't3')] } })
+    const fresh = refineMsg('new', 't4')
     await expect(appendMessage(id, fresh, { status: 'generating' })).resolves.toEqual([first, answered, fresh])
   })
 
   it('appends an assistant message after a trailing user message (does not replace it)', async () => {
-    const first = userMsg('clarify', {})
+    const first = userMsg('generate', {})
     reply({ data: { messages: [first] } })
-    const reply1 = assistantClarify()
+    const reply1 = assistantGenerate()
     await expect(appendMessage(id, reply1)).resolves.toEqual([first, reply1])
   })
 
   it('drops everything after the first invalid stored message before appending', async () => {
-    const first = userMsg('clarify', {})
-    const answered = assistantClarify()
-    reply({ data: { messages: [first, answered, { junk: true }, userMsg('clarify', {})] } })
-    const next = userMsg('generate', { answers: [] }, 't9')
+    const first = userMsg('generate', {})
+    const answered = assistantGenerate()
+    reply({ data: { messages: [first, answered, { junk: true }, refineMsg('x', 't8')] } })
+    const next = refineMsg('next', 't9')
     await expect(appendMessage(id, next)).resolves.toEqual([first, answered, next])
+  })
+
+  it('keeps the clarify messages of a session saved before GNOCL', async () => {
+    const legacy = [userMsg('clarify', {}), assistantClarify()]
+    reply({ data: { messages: legacy } })
+    const next = userMsg('generate', {}, 't9')
+    await expect(appendMessage(id, next)).resolves.toEqual([...legacy, next])
   })
 
   it('throws when the session is gone and writes nothing', async () => {
     reply({ data: null })
-    await expect(appendMessage(id, userMsg('clarify', {}))).rejects.toThrow('Session not found')
+    await expect(appendMessage(id, userMsg('generate', {}))).rejects.toThrow('Session not found')
     expect(fake.queries).toHaveLength(1)
   })
 
   it('throws the read error and the write error', async () => {
     reply({ error: dbError })
-    await expect(appendMessage(id, userMsg('clarify', {}))).rejects.toBe(dbError)
+    await expect(appendMessage(id, userMsg('generate', {}))).rejects.toBe(dbError)
     reply({ data: { messages: [] } })
     reply({ error: dbError })
-    await expect(appendMessage(id, userMsg('clarify', {}))).rejects.toBe(dbError)
+    await expect(appendMessage(id, userMsg('generate', {}))).rejects.toBe(dbError)
   })
 })
 

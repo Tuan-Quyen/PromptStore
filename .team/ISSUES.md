@@ -2,7 +2,7 @@
 
 > Generated from `.team/stories/*.json` and `.team/backlog.json` by the plugin — do not edit; the hooks move statuses.
 
-Next ID: I81
+Next ID: I84
 
 | ID | Title | Type | Severity | Priority | Area | Status | Story | Source |
 |---|---|---|---|---|---|---|---|---|
@@ -76,4 +76,7 @@ Next ID: I81
 | I78 | Hosted bundle still ships library scan sync mutation | debt | minor | – | LIBRARY | new | – | DEPLOY#F1 |
 | I79 | CSP connect-src hardcodes Supabase origin | debt | minor | – | CI | new | – | DEPLOY#F4 |
 | I80 | verifyDist tests skip secret-key and CSP hash checks | debt | minor | – | TEST | new | – | DEPLOY#F8 |
+| I81 | Removed frontmatter argument-hint is never cleared | bug | minor | – | LIBRARY | new | escaped GLEAN | GLEAN dba gate, user 2026-12-10 |
+| I82 | Second empty-Library turn gets stale reminder | bug | minor | – | GENERATOR | new | escaped GLEAN | GLEAN code-reviewer F5, user 2026-12-10 |
+| I83 | Khmer default-ignorable chars survive cleaner | bug | minor | – | LIBRARY | new | escaped GLEAN | GLEAN security round 1, user 2026-12-10 |
 | I20 | Template regex quadratic on unclosed "{{a\ | bug | – | – | P3 | open | – | open |

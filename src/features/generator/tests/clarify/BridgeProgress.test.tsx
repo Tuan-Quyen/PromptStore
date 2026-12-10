@@ -9,10 +9,10 @@ describe('BridgeProgress (PROM-AC40)', () => {
 
   it('shows the label as a polite status, counts seconds from mount and calls onCancel', () => {
     const onCancel = vi.fn()
-    render(<BridgeProgress label="Analyzing your idea…" onCancel={onCancel} canceling={false} />)
+    render(<BridgeProgress label="Generating files…" onCancel={onCancel} canceling={false} />)
     const status = screen.getByRole('status')
     expect(status).toHaveAttribute('aria-live', 'polite')
-    expect(status).toHaveTextContent('Analyzing your idea…')
+    expect(status).toHaveTextContent('Generating files…')
     expect(status).toHaveTextContent('0 s')
 
     act(() => void vi.advanceTimersByTime(3000))

@@ -1,8 +1,9 @@
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useReducer, useRef } from 'react'
-import type { Answer, GeneratedFile } from '@shared/generator'
+import type { GeneratedFile } from '@shared/generator'
 import { BridgeError, cancelTurn, runTurn } from '@/lib/bridge'
 import { loadCatalog, loadCategoryNames } from './catalog'
+import { createLibraryDigest, type LibraryDigest } from './libraryDigest'
 import { appendMessage, getSession, setStatus, type GeneratorSession } from './api'
 import {
   initialState,
@@ -41,7 +42,7 @@ const sessionKey = (id: string) => ['generator', 'session', id] as const
  * object, so a re-render or a StrictMode double effect never repeats it):
  * 1. write the user message and the status (D3), 2. call the bridge, 3. persist the assistant message and
  * `claude_session_id` only when the reducer accepts the reply, then `TURN_OK`; or `setStatus`, then `TURN_FAILED`.
- * A turn that chains another one (0 questions, E12) is picked up by the same effect. Cancel (D5) aborts the
+ * Cancel (D5) aborts the
  * fetch, asks the bridge to stop the child (failure ignored), writes `canceled` and returns to the step before.
  * Nothing is written when the row is loaded.
  */
@@ -73,6 +74,7 @@ export function useGeneratorSession(sessionId: string) {
   const controller = useRef<AbortController | null>(null)
   const running = useRef<Promise<void>>(Promise.resolve())
   const started = useRef<RunningTurn | null>(null)
+  const digest = useRef<LibraryDigest>(createLibraryDigest())
 
   const turn = machine?.turn
   useEffect(() => {
@@ -80,7 +82,7 @@ export function useGeneratorSession(sessionId: string) {
     started.current = turn
     const ctrl = new AbortController()
     controller.current = ctrl
-    running.current = execute(sessionId, turn, ctrl.signal, () => latest.current, dispatch, queryClient)
+    running.current = execute(sessionId, turn, ctrl.signal, () => latest.current, dispatch, queryClient, digest.current)
   }, [turn, sessionId, queryClient])
 
   // Leaving the page aborts the call in flight; the stored user message is then an "interrupted" turn (AC61).
@@ -94,8 +96,6 @@ export function useGeneratorSession(sessionId: string) {
     if (!row) return
     send({ type: 'SUBMIT_IDEA', session: { id: row.id, intent: row.intent, libraryItems: row.library_items }, at: now() })
   }, [row, send])
-  const submitAnswers = useCallback((answers: Answer[]) => send({ type: 'SUBMIT_ANSWERS', answers, at: now() }), [send])
-  const generateNow = useCallback((answers: Answer[]) => send({ type: 'GENERATE_NOW', answers, at: now() }), [send])
   const refine = useCallback(
     (message: string, files: GeneratedFile[]) => send({ type: 'REFINE', message, files, at: now() }),
     [send],
@@ -136,8 +136,6 @@ export function useGeneratorSession(sessionId: string) {
     loading: query.isPending,
     refetch: query.refetch,
     submitIdea,
-    submitAnswers,
-    generateNow,
     refine,
     cancel,
     retry,
@@ -153,6 +151,7 @@ async function execute(
   current: () => MachineState | null,
   dispatch: (event: HookEvent) => void,
   queryClient: QueryClient,
+  digest: LibraryDigest,
 ): Promise<void> {
   const fail = async (code: TurnErrorCode) => {
     try {
@@ -164,25 +163,31 @@ async function execute(
   }
 
   try {
-    await appendMessage(sessionId, turn.userMessage, { status: statusBeforeTurn(turn.step) })
+    await appendMessage(sessionId, turn.userMessage, { status: statusBeforeTurn() })
   } catch {
     return fail('persist_failed')
   }
   if (signal.aborted) return // canceled (or left) before the call started
 
-  // Every turn (also a retry, or a session stored before) carries the user's whole Library as it is now.
-  const libraryItems = await loadCatalog(queryClient)
+  // The whole Library as it is now goes out only when the Claude session needs it (first turn, no session to
+  // resume, or the Library changed since it was sent); otherwise the schema default `[]` means "no block".
+  const catalog = await loadCatalog(queryClient)
+  const withLibrary = digest.needsLibrary(sessionId, turn.request.claudeSessionId, catalog)
+  const libraryItems = withLibrary ? catalog : []
   const categories = await loadCategoryNames(queryClient)
   if (signal.aborted) return
 
   let reply
   try {
-    reply = await runTurn({ ...turn.request, libraryItems, categories }, signal)
+    reply = await runTurn({ ...turn.request, libraryItems, libraryResumed: !withLibrary, categories }, signal)
   } catch (err) {
     if (signal.aborted) return // the cancel flow owns the rest
     return fail(err instanceof BridgeError ? err.code : 'unreachable')
   }
   if (signal.aborted) return
+
+  if (withLibrary) digest.markSent(sessionId, reply.claudeSessionId, catalog)
+  else if (turn.request.claudeSessionId !== reply.claudeSessionId) digest.forget(sessionId)
 
   const ok: MachineEvent = { type: 'TURN_OK', claudeSessionId: reply.claudeSessionId, data: reply.data, at: now() }
   const state = current()
@@ -192,7 +197,7 @@ async function execute(
   if (accepted?.role === 'assistant') {
     try {
       await appendMessage(sessionId, accepted, {
-        status: statusAfterOk(turn.step),
+        status: statusAfterOk(),
         claude_session_id: reply.claudeSessionId,
       })
     } catch {

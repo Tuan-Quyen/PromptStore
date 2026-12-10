@@ -179,6 +179,8 @@ The admin's own list of Commands, Skills and MCP servers in Supabase `library_it
 | 0013 | Library plugin identity by name; Sync prunes superseded twins | superseded by 0015 |
 | 0014 | Library rows of unchosen projects removed by Sync | superseded by 0015 |
 | 0015 | Library is a hand-kept list with a one-shot user-scope import; no sync | accepted |
+| 0016 | The bridge runs a confirmed stdio MCP server once to read its tool names | rejected |
+| 0017 | Generator turns read the Library only through the bridge-hosted prompt-store MCP, authorised by the user's JWT per turn (amends 0003, 0004, 0006) | proposed |
 
 ## Decision log
 - 2026-12-02 · Stack recorded from the user request · ADR-0001

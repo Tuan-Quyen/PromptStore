@@ -5,6 +5,8 @@ import { z } from 'zod'
 export const LIBRARY_MAX_ITEMS = 500
 export const LIBRARY_MAX_SKIPPED = 100
 export const LIBRARY_MAX_DESCRIPTION = 500
+/** `library_items.argument_hint` (supabase/migrations/0005_library_argument_hint.sql mirrors it). */
+export const LIBRARY_MAX_ARGUMENT_HINT = 200
 export const LIBRARY_MAX_CONFIG_BYTES = 5 * 1024 * 1024
 export const LIBRARY_MAX_FILE_BYTES = 100 * 1024
 export const LIBRARY_MAX_FILES_READ = 2000
@@ -22,6 +24,8 @@ const Name = z.string().regex(LIBRARY_NAME)
 /** '' = none. */
 const OptionalName = z.union([z.literal(''), Name])
 const Description = z.string().max(LIBRARY_MAX_DESCRIPTION).nullable()
+/** Absent in rows and sessions saved before argument_hint existed; null = none. */
+const ArgumentHint = z.string().max(LIBRARY_MAX_ARGUMENT_HINT).nullable().optional()
 
 /** What a Library item is. A plugin is not an item: it is a field of one. */
 export const LibraryType = z.enum(['command', 'skill', 'mcp'])
@@ -35,6 +39,7 @@ const itemFields = {
   plugin: OptionalName,
   name: Name,
   description: Description,
+  argument_hint: ArgumentHint,
   transport: Transport.nullable(),
 }
 
@@ -94,7 +99,7 @@ export const PromptRef = z.object({
 export type PromptRef = z.infer<typeof PromptRef>
 
 /** A Library item snapshot sent to the generator and stored on its session. */
-export const LibraryItemInput = PromptRef.extend({ description: Description })
+export const LibraryItemInput = PromptRef.extend({ description: Description, argument_hint: ArgumentHint })
 export type LibraryItemInput = z.infer<typeof LibraryItemInput>
 
 /** Identity of a reference: type + plugin + name. The separator cannot occur in a LIBRARY_NAME. */

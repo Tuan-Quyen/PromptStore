@@ -4,6 +4,7 @@
  * Nothing here ever copies a command, args, env, url or headers out of an `.mcp.json` (AC37).
  */
 import {
+  LIBRARY_MAX_ARGUMENT_HINT,
   LIBRARY_MAX_DESCRIPTION,
   LIBRARY_NAME,
   LibraryItemDraft,
@@ -11,13 +12,13 @@ import {
 } from './library'
 
 /**
- * Minimal frontmatter reader for command and SKILL.md files: only the top-level `name` and
- * `description` keys. No YAML dependency, so no tags or anchors are ever interpreted.
+ * Minimal frontmatter reader for command and SKILL.md files: only the top-level `name`,
+ * `description` and `argument-hint` keys. No YAML dependency, so no tags or anchors are ever interpreted.
  * Supported values: plain, 'single' and "double" quoted, block scalars (`|`, `>`, with `-`/`+`), and
  * indented continuation lines of a plain or quoted scalar. Anything else yields no value for that key.
  * `broken: true` = the block never closes or a quoted value never ends.
  */
-export type Frontmatter = { name?: string; description?: string; broken?: true }
+export type Frontmatter = { name?: string; description?: string; 'argument-hint'?: string; broken?: true }
 
 const KEY_LINE = /^([A-Za-z_][A-Za-z0-9_-]*)[ \t]*:(?:[ \t]+(.*)|[ \t]*)$/
 const BLOCK_HEADER = /^([|>])[+-]?[0-9]?[+-]?[ \t]*(?:#.*)?$/
@@ -97,7 +98,7 @@ export function parseFrontmatter(text: string): Frontmatter {
     const rest: string[] = []
     while (i + 1 < end && isIndented(lines[i + 1] ?? '')) rest.push(lines[++i] ?? '')
     const key = m[1]
-    if (key !== 'name' && key !== 'description') continue
+    if (key !== 'name' && key !== 'description' && key !== 'argument-hint') continue
     if (out[key] !== undefined) continue
     const value = scalar(m[2] ?? '', rest)
     if (value === null) out.broken = true
@@ -109,24 +110,42 @@ export function parseFrontmatter(text: string): Frontmatter {
 export type Description = { text: string | null; cut: boolean }
 
 /**
- * Trim, drop control characters (newline and tab stay), cut to `LIBRARY_MAX_DESCRIPTION` with a closing
- * "…" without splitting a surrogate pair; empty -> null.
+ * Format characters (\p{Cf}: zero-width, bidi marks and controls, soft hyphen, U+061C, U+180E, invisible operators,
+ * interlinear annotation, tag characters ...), variation selectors, tag block U+E0000-E007F, the Hangul fillers
+ * and U+034F: all render as nothing and can hide text from a reader.
  */
-export function cleanDescription(value: unknown): Description {
+const INVISIBLE = /[\p{Cf}\p{Variation_Selector}\u{E0000}-\u{E007F}\u115F\u1160\u3164\uFFA0]|\u034F/u
+
+function cleanText(value: unknown, max: number): Description {
   if (typeof value !== 'string') return { text: null, cut: false }
   let s = ''
   for (const ch of value) {
     const c = ch.charCodeAt(0)
+    if (INVISIBLE.test(ch)) continue
     if (c === 9 || c === 10 || (c >= 32 && c !== 127 && !(c >= 128 && c < 160))) s += ch
     else if (c === 13) s += '\n'
   }
   s = s.trim()
   if (s === '') return { text: null, cut: false }
-  if (s.length <= LIBRARY_MAX_DESCRIPTION) return { text: s, cut: false }
-  let head = s.slice(0, LIBRARY_MAX_DESCRIPTION - 1)
+  if (s.length <= max) return { text: s, cut: false }
+  let head = s.slice(0, max - 1)
   const last = head.charCodeAt(head.length - 1)
   if (last >= 0xd800 && last <= 0xdbff) head = head.slice(0, -1)
   return { text: `${head.trimEnd()}…`, cut: true }
+}
+
+/**
+ * Trim, drop control characters and invisible Unicode (format characters, variation selectors, Hangul fillers; newline and tab stay),
+ * cut to `LIBRARY_MAX_DESCRIPTION` with a closing "…" without splitting a surrogate pair; empty -> null.
+ * Exported so the bridge can clean text stored before this existed.
+ */
+export function cleanDescription(value: unknown): Description {
+  return cleanText(value, LIBRARY_MAX_DESCRIPTION)
+}
+
+/** Same cleaning as `cleanDescription`, cut to `LIBRARY_MAX_ARGUMENT_HINT`; empty or not a string -> null. */
+export function cleanArgumentHint(value: unknown): string | null {
+  return cleanText(value, LIBRARY_MAX_ARGUMENT_HINT).text
 }
 
 type Obj = Record<string, unknown>
@@ -207,7 +226,11 @@ export function skillItem(file: VFile, plugin: string): Built {
     return { ok: false, name: cutLabel(fileName), reason: 'Needs a name: add `name:` to the frontmatter' }
   }
   const d = cleanDescription(fm.description)
-  return built({ type: 'skill', plugin, name, description: d.text, transport: null }, name, d.cut ? CUT_NOTE : null)
+  return built(
+    { type: 'skill', plugin, name, description: d.text, argument_hint: cleanArgumentHint(fm['argument-hint']), transport: null },
+    name,
+    d.cut ? CUT_NOTE : null,
+  )
 }
 
 /** Command name = file name without `.md`; a command needs a plugin. */
@@ -216,7 +239,11 @@ export function commandItem(file: VFile, plugin: string): Built {
   const fm = parseFrontmatter(file.text)
   if (fm.broken) return { ok: false, name: cutLabel(name), reason: "Can't read the frontmatter" }
   const d = cleanDescription(fm.description)
-  return built({ type: 'command', plugin, name, description: d.text, transport: null }, name, d.cut ? CUT_NOTE : null)
+  return built(
+    { type: 'command', plugin, name, description: d.text, argument_hint: cleanArgumentHint(fm['argument-hint']), transport: null },
+    name,
+    d.cut ? CUT_NOTE : null,
+  )
 }
 
 /** Servers of a parsed `.mcp.json`: name + transport only, description null. `null` = not an `.mcp.json` file. */

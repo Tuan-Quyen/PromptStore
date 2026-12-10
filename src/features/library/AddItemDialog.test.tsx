@@ -54,11 +54,12 @@ const dropOf = (...nodes: Node[]) => ({
   dataTransfer: { types: ['Files'], files: [], items: nodes.map((n) => ({ kind: 'file', webkitGetAsEntry: () => entryOf(n, '') })) },
 })
 
-const md = (name: string, description: string) => `---\nname: ${name}\ndescription: ${description}\n---\nBody`
+const md = (name: string, description: string, hint?: string) =>
+  `---\nname: ${name}\ndescription: ${description}\n${hint ? `argument-hint: ${hint}\n` : ''}---\nBody`
 
 const ACME = dir(
   'acme',
-  dir('commands', file('ship.md', md('ship', 'Ship it'))),
+  dir('commands', file('ship.md', md('ship', 'Ship it', '[env] [--dry-run]'))),
   dir('skills', dir('lint', file('SKILL.md', md('lint', 'Lint code')))),
   file('.mcp.json', JSON.stringify({ mcpServers: { gh: { type: 'http', url: 'https://secret.example' } } })),
 )
@@ -66,6 +67,7 @@ const ACME = dir(
 const row = (over: Partial<LibraryRow> & Pick<LibraryRow, 'id' | 'type' | 'name'>): LibraryRow => ({
   plugin: '',
   description: null,
+  argument_hint: null,
   transport: null,
   ...over,
 })
@@ -113,8 +115,8 @@ describe('acceptance (LMAN-AC25, AC26, AC42)', () => {
     await user.click(within(d).getByRole('button', { name: 'Add 3 items' }))
     await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1))
     expect(saveMock.mock.calls[0]?.[0]).toEqual<LibraryItemDraft[]>([
-      { type: 'command', plugin: 'acme', name: 'ship', description: 'Ship it', transport: null },
-      { type: 'skill', plugin: 'acme', name: 'lint', description: 'Lint code', transport: null },
+      { type: 'command', plugin: 'acme', name: 'ship', description: 'Ship it', argument_hint: '[env] [--dry-run]', transport: null },
+      { type: 'skill', plugin: 'acme', name: 'lint', description: 'Lint code', argument_hint: null, transport: null },
       { type: 'mcp', plugin: 'acme', name: 'gh', description: null, transport: 'http' },
     ])
     expect(toastMock.success).toHaveBeenCalledWith('Added 3, updated 0')
@@ -158,8 +160,20 @@ describe('AddItemDialog preview', () => {
     await user.click(within(d).getByRole('checkbox', { name: 'Skill fresh' }))
     await user.click(within(d).getByRole('button', { name: 'Add 1 item' }))
     await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1))
-    expect(saveMock).toHaveBeenCalledWith([{ type: 'skill', plugin: '', name: 'older', description: 'New text', transport: null }])
+    expect(saveMock).toHaveBeenCalledWith([{ type: 'skill', plugin: '', name: 'older', description: 'New text', argument_hint: null, transport: null }])
     expect(toastMock.success).toHaveBeenCalledWith('Added 0, updated 1')
+  })
+
+  it('a re-drop with only a new argument-hint is an Update that saves the hint (AC7)', async () => {
+    const user = userEvent.setup()
+    renderDialog([row({ id: 'a', type: 'skill', name: 'same', description: 'Same text', argument_hint: '<old>' })])
+    await pick('Skill')
+    fireEvent.drop(zone(), dropOf(file('same.md', md('same', 'Same text', '<new>'))))
+    const d = await dialog()
+    expect(await within(d).findByText('Update')).toBeInTheDocument()
+    await user.click(within(d).getByRole('button', { name: 'Add 1 item' }))
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1))
+    expect(saveMock).toHaveBeenCalledWith([{ type: 'skill', plugin: '', name: 'same', description: 'Same text', argument_hint: '<new>', transport: null }])
   })
 
   it('an Invalid row shows its reason and no tick; a bad drop alone leaves Add disabled', async () => {
@@ -251,7 +265,7 @@ describe('AddItemDialog preview', () => {
 describe('AddItemDialog GitHub (LMAN-AC44)', () => {
   const plugin = (name: string) => ({
     name,
-    files: [{ path: 'commands/go.md', text: md('go', `Go from ${name}`) }],
+    files: [{ path: 'commands/go.md', text: md('go', `Go from ${name}`, '<task>') }],
   })
   const read = (...names: string[]) => ({ plugins: names.map(plugin), invalid: [], note: null })
 
@@ -288,7 +302,7 @@ describe('AddItemDialog GitHub (LMAN-AC44)', () => {
     await user.click(within(d).getByRole('checkbox', { name: 'beta' }))
     await user.click(within(d).getByRole('button', { name: 'Add 1 item' }))
     await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1))
-    expect(saveMock).toHaveBeenCalledWith([{ type: 'command', plugin: 'beta', name: 'go', description: 'Go from beta', transport: null }])
+    expect(saveMock).toHaveBeenCalledWith([{ type: 'command', plugin: 'beta', name: 'go', description: 'Go from beta', argument_hint: '<task>', transport: null }])
   })
 
   it('shows the repo note and invalid entries', async () => {

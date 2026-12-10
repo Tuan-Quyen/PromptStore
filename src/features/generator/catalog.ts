@@ -23,9 +23,10 @@ export function toCatalog(
 ): LibraryItemInput[] {
   const seen = new Set<string>();
   const out: LibraryItemInput[] = [];
-  for (const { type, plugin, name, description } of rows ?? []) {
+  for (const { type, plugin, name, description, argument_hint } of rows ?? []) {
     if (type !== "command" && type !== "skill" && type !== "mcp") continue;
-    const item = { type, plugin, name, description };
+    const item: LibraryItemInput = { type, plugin, name, description };
+    if (argument_hint) item.argument_hint = argument_hint;
     const key = refKey(item);
     if (seen.has(key)) continue;
     seen.add(key);

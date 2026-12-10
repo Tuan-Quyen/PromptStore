@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { ClarifyResponse, PromptResultShape } from './schemas'
+import { PromptResultShape } from './schemas'
 
 // Plain, self-contained JSON Schema for `claude --json-schema`: draft-7, no `$ref`, no `$schema` key
 // (the CLI's validator may not know the 2020-12 URI). Refines are not representable: the bridge re-validates with Zod.
@@ -9,5 +9,4 @@ function toPlain(schema: z.ZodType): Record<string, unknown> {
   return json
 }
 
-export const clarifyJsonSchema = toPlain(ClarifyResponse)
 export const generationJsonSchema = toPlain(PromptResultShape)

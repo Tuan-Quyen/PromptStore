@@ -1,6 +1,6 @@
 {
   "v": 2,
-  "nextIssue": 81,
+  "nextIssue": 84,
   "sprint": {
     "current": null,
     "next": null
@@ -710,6 +710,39 @@
       "severity": "minor",
       "area": "TEST",
       "source": "DEPLOY#F8"
+    },
+    {
+      "id": "I81",
+      "title": "Removed frontmatter argument-hint is never cleared",
+      "type": "bug",
+      "status": "new",
+      "severity": "minor",
+      "area": "LIBRARY",
+      "source": "GLEAN dba gate, user 2026-12-10",
+      "escaped": "GLEAN",
+      "desc": "model.ts:154 classify keeps old hint when file drops argument-hint (same for description). Repro: add, delete hint line, re-drop; row keeps hint."
+    },
+    {
+      "id": "I82",
+      "title": "Second empty-Library turn gets stale reminder",
+      "type": "bug",
+      "status": "new",
+      "severity": "minor",
+      "area": "GENERATOR",
+      "source": "GLEAN code-reviewer F5, user 2026-12-10",
+      "escaped": "GLEAN",
+      "desc": "libraryDigest.ts:23: turn k empties Library, turn k+1 still empty matches digest, bridge adds LIBRARY_RESUMED_NOTICE contradicting EMPTIED. Repro: 3-turn, emptied turn 2."
+    },
+    {
+      "id": "I83",
+      "title": "Khmer default-ignorable chars survive cleaner",
+      "type": "bug",
+      "status": "new",
+      "severity": "minor",
+      "area": "LIBRARY",
+      "source": "GLEAN security round 1, user 2026-12-10",
+      "escaped": "GLEAN",
+      "desc": "libraryFiles.ts:117 INVISIBLE misses U+17B4/17B5, U+2065, U+FFF0-FFF8, U+E0080-E0FFF. Add \\p{Default_Ignorable_Code_Point}. Repro: cleanDescription(a+U+17B4+b) !== ab."
     }
   ]
 }

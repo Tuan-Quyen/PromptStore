@@ -5,7 +5,7 @@ import type { GeneratorSession, SessionStatus } from '../../api'
 // In-memory stand-in for `public.generator_sessions`, patched at the `supabase.from` boundary (the `fakeSupabase`
 // double), in the style of `fakePromptsDb`. Other tables go to whatever `from` implementation was installed before
 // (the prompts and categories fake), so the app shell and the save dialog keep working in the same test.
-// It models what the generator api relies on: DB defaults (`status` = clarifying, `messages` = [], uuid ids),
+// It models what the generator api relies on: DB defaults (`messages` = [], uuid ids; `status` comes from the insert),
 // `insert ... select ... single`, `select ... eq(id) maybeSingle`, `update ... eq(id)` returning no row.
 
 export type FakeSessionRow = GeneratorSession
@@ -26,7 +26,7 @@ export function createFakeSessionsDb() {
         id: crypto.randomUUID(),
         intent: 'A reviewer for pull requests',
         library_items: [],
-        status: 'clarifying' as SessionStatus,
+        status: 'generating' as SessionStatus,
         messages: [],
         claude_session_id: null,
         created_at: now,

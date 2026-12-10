@@ -1,8 +1,5 @@
 import {
-  Answer,
-  ClarifyResponse,
   GeneratedFile,
-  MAX_ANSWERS,
   MAX_FILES,
   MAX_HISTORY,
   MAX_MESSAGE,
@@ -23,24 +20,19 @@ import type { BridgeErrorCode } from '@/lib/bridge'
  * and ids come in on events.
  *
  * State = base x turn:
- * - `base` is derived only from the committed `messages` (idea | clarify(round) | result) and advances
- *   only on `TURN_OK`.
+ * - `base` is derived only from the committed `messages` (idea | result) and advances only on `TURN_OK`.
+ *   An `idea` base with committed messages is a session saved before GNOCL whose last reply was a clarify
+ *   response: it offers Generate, which resumes its Claude session.
  * - `turn` is `idle | running | canceling | error`; the view "generating" is a running or canceling
  *   generate/refine turn. After `CANCEL_DONE` or `TURN_FAILED` the base is unchanged (previous step).
  * - `status` of the DB row is a badge only and is never an input.
  */
-
-export const MAX_CLARIFY_ROUNDS = 3
-
-export type Round = 1 | 2 | 3
 
 /** Bridge codes (`BridgeError.code`) plus `interrupted` (a user message with no reply, found on load). */
 export type TurnErrorCode = BridgeErrorCode | 'interrupted'
 
 export type Base =
   | { kind: 'idea' }
-  /** `answers` = everything answered in earlier rounds (display only); `response.questions` may be empty (E12). */
-  | { kind: 'clarify'; round: Round; response: ClarifyResponse; answers: Answer[] }
   | { kind: 'result'; result: GenerationResult }
 
 /** The turn about to run or that ran: what the hook sends and what it wrote before sending (D3). */
@@ -65,14 +57,12 @@ export type SessionCtx = {
 
 export type MachineState = { session: SessionCtx | null; base: Base; turn: Turn }
 
-export type View = 'idea' | 'clarify' | 'generating' | 'result'
+export type View = 'idea' | 'generating' | 'result'
 
 export type MachineEvent =
   | { type: 'SUBMIT_IDEA'; session: { id: string; intent: string; libraryItems: LibraryItemInput[] }; at: string }
-  | { type: 'SUBMIT_ANSWERS'; answers: Answer[]; at: string }
-  | { type: 'GENERATE_NOW'; answers: Answer[]; at: string }
   | { type: 'REFINE'; message: string; files: GeneratedFile[]; at: string }
-  | { type: 'TURN_OK'; claudeSessionId: string; data: ClarifyResponse | GenerationResult; at: string }
+  | { type: 'TURN_OK'; claudeSessionId: string; data: GenerationResult; at: string }
   | { type: 'TURN_FAILED'; code: TurnErrorCode }
   | { type: 'CANCEL' }
   | { type: 'CANCEL_DONE' }
@@ -95,7 +85,6 @@ export type SessionStatus = 'clarifying' | 'generating' | 'ready' | 'error' | 'c
 // ---------------------------------------------------------------------------------------------------
 
 const UserPayload = z.object({
-  answers: z.array(Answer).max(MAX_ANSWERS).optional(),
   message: z.string().min(1).max(MAX_MESSAGE).optional(),
   files: z.array(GeneratedFile).min(1).max(MAX_FILES).optional(),
 })
@@ -105,7 +94,6 @@ function userPayload(msg: Message): UserPayload | null {
   const parsed = UserPayload.safeParse(msg.payload)
   if (!parsed.success) return null
   const p = parsed.data
-  if (msg.step === 'generate' && !p.answers) return null
   if (msg.step === 'refine' && (p.message === undefined || !p.files)) return null
   return p
 }
@@ -114,16 +102,14 @@ type Replay = { messages: Message[]; base: Base; trailingUser: Message | null }
 
 /**
  * Longest valid prefix of `raw`: each item a well-formed `Message`, roles alternating from `user`, steps in
- * order (clarify x1..3 -> generate -> refine*), user payloads and assistant payloads valid for their step
- * (a generate or refine reply is a `PromptResult`: exactly one non-blank file). Never throws. `messages` ends with a trailing user message when a turn had no reply.
+ * order (clarify* -> generate -> refine*; `clarify` only in sessions saved before GNOCL, read leniently and
+ * never sent), user payloads valid for their step and a generate or refine reply a `PromptResult` (exactly one
+ * non-blank file). Never throws. `messages` ends with a trailing user message when a turn had no reply.
  */
 function replay(raw: unknown): Replay {
   const messages: Message[] = []
   let base: Base = { kind: 'idea' }
-  let rounds = 0
-  let phase: 'clarify' | 'result' = 'clarify'
-  const answers: Answer[] = []
-  let pendingAnswers: Answer[] = []
+  let phase: 'start' | 'result' = 'start'
 
   const items: unknown[] = Array.isArray(raw) ? raw : []
   for (const [i, item] of items.entries()) {
@@ -133,31 +119,17 @@ function replay(raw: unknown): Replay {
     if (msg.role !== (i % 2 === 0 ? 'user' : 'assistant')) break
 
     if (msg.role === 'user') {
-      const stepOk =
-        msg.step === 'clarify'
-          ? phase === 'clarify' && rounds < MAX_CLARIFY_ROUNDS
-          : msg.step === 'generate'
-            ? phase === 'clarify' && rounds >= 1
-            : phase === 'result'
-      const payload = stepOk ? userPayload(msg) : null
-      if (!payload) break
-      pendingAnswers = payload.answers ?? []
+      const stepOk = msg.step === 'refine' ? phase === 'result' : phase === 'start'
+      if (!stepOk || !userPayload(msg)) break
     } else {
       const asked = messages[i - 1]
       if (msg.step !== asked.step) break
-      if (msg.step === 'clarify') {
-        const data = ClarifyResponse.safeParse(msg.payload)
-        if (!data.success) break
-        rounds += 1
-        answers.push(...pendingAnswers)
-        base = { kind: 'clarify', round: Math.min(rounds, MAX_CLARIFY_ROUNDS) as Round, response: data.data, answers: [...answers] }
-      } else {
+      if (msg.step !== 'clarify') {
         const data = PromptResult.safeParse(msg.payload)
         if (!data.success) break
         phase = 'result'
         base = { kind: 'result', result: data.data }
       }
-      pendingAnswers = []
     }
     messages.push(msg)
   }
@@ -180,7 +152,7 @@ export function parseMessages(raw: unknown): Message[] {
 // Requests
 // ---------------------------------------------------------------------------------------------------
 
-function pending(ctx: SessionCtx, step: Step, at: string, extra: { answers?: Answer[]; message?: string; files?: GeneratedFile[] }): PendingTurn {
+function pending(ctx: SessionCtx, step: Step, at: string, extra: { message?: string; files?: GeneratedFile[] }): PendingTurn {
   const request: TurnRequest = {
     sessionId: ctx.id,
     claudeSessionId: ctx.claudeSessionId,
@@ -196,27 +168,16 @@ function pending(ctx: SessionCtx, step: Step, at: string, extra: { answers?: Ans
 /** Rebuilds the pending turn from a stored user message (load found it unanswered: `interrupted`). */
 function rebuild(ctx: SessionCtx, userMessage: Message): PendingTurn {
   const p = UserPayload.parse(userMessage.payload)
-  const extra: { answers?: Answer[]; message?: string; files?: GeneratedFile[] } = {}
-  if (p.answers) extra.answers = p.answers
+  const extra: { message?: string; files?: GeneratedFile[] } = {}
   if (p.message !== undefined) extra.message = p.message
   if (p.files) extra.files = p.files
-  const built = pending(ctx, userMessage.step, userMessage.at, extra)
+  // Only a refine is rebuilt as a refine; a stored generate (or a pre-GNOCL clarify) turn becomes a generate turn.
+  const built = pending(ctx, userMessage.step === 'refine' ? 'refine' : 'generate', userMessage.at, extra)
   // A session that lost its Claude id but has history restarts with that history (as RESTART_WITH_HISTORY).
   if (ctx.claudeSessionId === null && ctx.messages.length > 0) {
     built.request = { ...built.request, history: ctx.messages.slice(-MAX_HISTORY) }
   }
   return { ...built, userMessage }
-}
-
-/** One answer per question: the given one, else the recommended option (PROM-AC34). Unknown ids dropped. */
-function normalizeAnswers(response: ClarifyResponse, given: Answer[]): Answer[] {
-  return response.questions.map((q) => {
-    const a = given.find((x) => x.questionId === q.id)
-    const freeText = a?.freeText?.trim() ? a.freeText : null
-    const optionId = a?.optionId && q.options.some((o) => o.id === a.optionId) ? a.optionId : null
-    if (optionId === null && freeText === null) return { questionId: q.id, optionId: q.recommendedOptionId, freeText: null }
-    return { questionId: q.id, optionId, freeText }
-  })
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -237,9 +198,11 @@ const claudeId = z.uuid()
 
 /**
  * Initial state of a loaded session, a function of `messages` only (PROM-AC61, E18): the base comes from the
- * last valid assistant message; a trailing user message (a turn that never got its reply) or a clarify reply
- * with 0 questions (E12) gives `error('interrupted')` with the request rebuilt, so Retry resumes it; a session
- * with no valid message is `idea` with `interrupted` for its first clarify turn. `null` = a new session.
+ * last valid assistant message; a trailing user message (a turn that never got its reply) gives
+ * `error('interrupted')` with the request rebuilt, so Retry resumes it; a session with no valid message is
+ * `idea` with `interrupted` for its first generate turn. A session saved before GNOCL whose last reply is a
+ * clarify response is `idea` and idle with its messages kept: Generate resumes its Claude session. A trailing
+ * clarify user message is dropped and interrupts a generate turn instead. `null` = a new session.
  * `at` stamps the user message of a turn that has to be rebuilt without one (pure: the caller owns the clock).
  */
 export function initialState(loaded: LoadedSession | null, at: string): MachineState {
@@ -257,17 +220,14 @@ export function initialState(loaded: LoadedSession | null, at: string): MachineS
     base: r.base,
     turn: { kind: 'error', code: 'interrupted', ...p },
   })
-  if (r.trailingUser) return interrupted(rebuild(ctx, r.trailingUser))
-  if (r.base.kind === 'idea') return interrupted(pending(ctx, 'clarify', at, {}))
-  if (r.base.kind === 'clarify' && r.base.response.questions.length === 0) {
-    return interrupted(pending(ctx, 'generate', at, { answers: [] }))
-  }
+  if (r.trailingUser && r.trailingUser.step !== 'clarify') return interrupted(rebuild(ctx, r.trailingUser))
+  if (r.trailingUser || (r.base.kind === 'idea' && r.messages.length === 0)) return interrupted(pending(ctx, 'generate', at, {}))
   return { session: ctx, base: r.base, turn: IDLE }
 }
 
 export function viewOf(state: MachineState): View {
   const { turn } = state
-  if ((turn.kind === 'running' || turn.kind === 'canceling') && turn.step !== 'clarify') return 'generating'
+  if (turn.kind === 'running' || turn.kind === 'canceling') return 'generating'
   return state.base.kind
 }
 
@@ -282,13 +242,13 @@ export function recoveryFor(code: TurnErrorCode): 'restart_with_history' | 'retr
 }
 
 /** `status` to write together with the user message before a turn starts (D3). */
-export function statusBeforeTurn(step: Step): SessionStatus {
-  return step === 'clarify' ? 'clarifying' : 'generating'
+export function statusBeforeTurn(): SessionStatus {
+  return 'generating'
 }
 
 /** `status` to write with the assistant message after a 200 (D3). */
-export function statusAfterOk(step: Step): SessionStatus {
-  return step === 'clarify' ? 'clarifying' : 'ready'
+export function statusAfterOk(): SessionStatus {
+  return 'ready'
 }
 
 /** `status` to write after a failure: only `error` or `canceled` (D3). A user cancel (CANCEL_DONE) passes `canceled`. */
@@ -307,8 +267,7 @@ function start(state: MachineState, session: SessionCtx, p: PendingTurn): Machin
 function turnOk(state: MachineState, turn: PendingTurn & { kind: 'running' }, claudeSessionId: string, data: unknown, at: string): MachineState {
   const ctx = state.session
   if (!ctx) return state
-  const parsed =
-    turn.step === 'clarify' ? ClarifyResponse.safeParse(data) : PromptResult.safeParse(data)
+  const parsed = PromptResult.safeParse(data)
   if (!parsed.success) {
     const p = pendingOf(turn)
     return { ...state, turn: { kind: 'error', code: 'schema_violation', ...p } }
@@ -318,13 +277,7 @@ function turnOk(state: MachineState, turn: PendingTurn & { kind: 'running' }, cl
   const next: SessionCtx = { ...ctx, claudeSessionId, messages: [...ctx.messages, turn.userMessage, assistant] }
   const r = replay(next.messages)
   const committed: SessionCtx = { ...next, messages: r.messages }
-  const nextState: MachineState = { session: committed, base: r.base, turn: IDLE }
-
-  // 0 questions: skip the clarify step and generate straight away (PROM-E12).
-  if (r.base.kind === 'clarify' && r.base.response.questions.length === 0) {
-    return start(nextState, committed, pending(committed, 'generate', at, { answers: [] }))
-  }
-  return nextState
+  return { session: committed, base: r.base, turn: IDLE }
 }
 
 export function reduce(state: MachineState, event: MachineEvent): MachineState {
@@ -334,20 +287,10 @@ export function reduce(state: MachineState, event: MachineEvent): MachineState {
   switch (event.type) {
     case 'SUBMIT_IDEA': {
       if (busy || base.kind !== 'idea') return state
-      const ctx: SessionCtx = { ...event.session, claudeSessionId: null, messages: [] }
-      return start(state, ctx, pending(ctx, 'clarify', event.at, {}))
-    }
-    case 'SUBMIT_ANSWERS': {
-      if (busy || !session || base.kind !== 'clarify') return state
-      const answers = normalizeAnswers(base.response, event.answers)
-      // Round 3 answered: no more questions, generate (PROM-AC33).
-      const step: Step = base.round >= MAX_CLARIFY_ROUNDS ? 'generate' : 'clarify'
-      return start(state, session, pending(session, step, event.at, { answers }))
-    }
-    case 'GENERATE_NOW': {
-      if (busy || !session || base.kind !== 'clarify') return state
-      const answers = normalizeAnswers(base.response, event.answers)
-      return start(state, session, pending(session, 'generate', event.at, { answers }))
+      // A session saved with clarify messages keeps them and its Claude session: the turn resumes it.
+      const resumed = session && session.messages.length > 0 ? session : null
+      const ctx: SessionCtx = resumed ?? { ...event.session, claudeSessionId: null, messages: [] }
+      return start(state, ctx, pending(ctx, 'generate', event.at, {}))
     }
     case 'REFINE': {
       if (busy || !session || base.kind !== 'result') return state

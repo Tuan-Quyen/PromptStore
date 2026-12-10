@@ -3,7 +3,7 @@ import { deleteInChunks, type DeleteManyResult } from '@/lib/chunkedDelete'
 import { supabase } from '@/lib/supabase'
 import type { LibraryRow } from './model'
 
-const COLUMNS = 'id, type, plugin, name, description, transport'
+const COLUMNS = 'id, type, plugin, name, description, argument_hint, transport'
 
 /** The identity of a row as the schema defines it (`library_items_identity_key`, supabase/migrations/0002). */
 const IDENTITY = 'user_id,marketplace,plugin,type,name'
@@ -14,6 +14,7 @@ const fields = (d: LibraryItemDraft) => ({
   plugin: d.plugin,
   name: d.name,
   description: d.description,
+  argument_hint: d.argument_hint ?? null,
   transport: d.transport,
 })
 
@@ -49,7 +50,7 @@ export async function importItems(drafts: readonly LibraryItemDraft[]): Promise<
 /**
  * Saves items as a merge in ONE statement (`insert ... on conflict do update` on the identity columns, no
  * ignoreDuplicates): a new item is inserted, an existing one gets the sent columns, its `id` kept so prompt refs
- * keep working. The caller never sends a null description for an item that has one (`classify`). Atomic;
+ * keep working. The caller never sends a null description or argument_hint for an item that has one (`classify`). Atomic;
  * resolves with every row written. `user_id` is the DB default.
  */
 export async function saveItems(drafts: readonly LibraryItemDraft[]): Promise<LibraryRow[]> {

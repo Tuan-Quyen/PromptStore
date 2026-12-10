@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { parseAllowedOrigin } from '@shared/allowedOrigin'
-import { clarifyJsonSchema, generationJsonSchema } from '@shared/generator'
+import { generationJsonSchema } from '@shared/generator'
 import { createApp } from './app'
 import { buildClaudeArgs, CLAUDE_MAX_TURNS } from './claude/args'
 import { killTree } from './claude/killTree'
@@ -51,14 +51,7 @@ class FakeChild extends EventEmitter {
   }
 }
 
-const clarifyOut = {
-  summary: 'Tóm tắt',
-  assumptions: [],
-  questions: [
-    { id: 'q1', text: 'Which?', options: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }], recommendedOptionId: 'a' },
-  ],
-}
-const resultOut = { name: 'my-prompt', summary: 'S', files: [{ path: 'prompt.md', content: 'Hello' }] }
+const resultOut = { name: 'my-prompt', summary: 'Tóm tắt', files: [{ path: 'prompt.md', content: 'Hello' }] }
 const envelope = (structured: unknown, extra: Record<string, unknown> = {}) =>
   JSON.stringify({ stop_reason: 'tool_use', session_id: CSID, is_error: false, subtype: 'success', structured_output: structured, ...extra })
 
@@ -105,7 +98,7 @@ const post = (app: ReturnType<typeof makeApp>, path: string, body: unknown, head
 const turn = (over: Record<string, unknown> = {}) => ({
   sessionId: SID,
   claudeSessionId: null,
-  step: 'clarify',
+  step: 'generate',
   libraryItems: [],
   intent: 'make a code reviewer',
   ...over,
@@ -119,14 +112,14 @@ const until = async (cond: () => boolean, ms = 2000) => {
 }
 
 describe('QA generator e2e through createApp (AC29, AC35, AC44)', () => {
-  it('clarify: argv is the locked-down list with the clarify schema, prompt on stdin, 200 envelope', async () => {
-    spawnBehavior = (c) => c.finish(0, envelope(clarifyOut))
+  it('generate: argv is the locked-down list with the generation schema, prompt on stdin, 200 envelope', async () => {
+    spawnBehavior = (c) => c.finish(0, envelope(resultOut))
     const res = await post(makeApp(), '/api/generator/turn', turn())
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ claudeSessionId: CSID, data: clarifyOut })
+    expect(await res.json()).toEqual({ claudeSessionId: CSID, data: resultOut })
     const [bin, args, opts] = spawnMock.mock.calls[0]! as [string, string[], { shell: boolean; cwd: string; env: NodeJS.ProcessEnv }]
     expect(bin).toBe('fake-claude')
-    expect(args).toEqual(buildClaudeArgs({ schema: clarifyJsonSchema, maxTurns: CLAUDE_MAX_TURNS }))
+    expect(args).toEqual(buildClaudeArgs({ schema: generationJsonSchema, maxTurns: CLAUDE_MAX_TURNS }))
     expect(opts.shell).toBe(false)
     expect(opts.cwd.startsWith(tmpRoot)).toBe(true)
     expect(Object.keys(opts.env).some((k) => /^(BRIDGE_|VITE_)/.test(k))).toBe(false)
@@ -168,7 +161,7 @@ describe('QA generator e2e through createApp (AC29, AC35, AC44)', () => {
       expect((await res.json()).error.code).toBe('invalid_request')
     }
     expect(spawnMock).not.toHaveBeenCalled()
-    spawnBehavior = (c) => c.finish(0, envelope(clarifyOut))
+    spawnBehavior = (c) => c.finish(0, envelope(resultOut))
     expect((await post(app, '/api/generator/turn', turn())).status).toBe(200)
   })
 
@@ -187,12 +180,12 @@ describe('QA generator e2e through createApp (AC29, AC35, AC44)', () => {
     const a = await post(app, '/api/generator/turn', turn())
     expect(a.status).toBe(502)
     expect((await a.json()).error.code).toBe('claude_failed')
-    spawnBehavior = (c) => c.finish(0, envelope({ ...clarifyOut, questions: Array(5).fill(clarifyOut.questions[0]) }))
+    spawnBehavior = (c) => c.finish(0, envelope({ ...resultOut, files: [] }))
     const b = await post(app, '/api/generator/turn', turn())
     expect(b.status).toBe(422)
     expect(await b.json()).toEqual({ error: { code: 'schema_violation', message: 'Unexpected response from Claude' } })
     spawnBehavior = (c) => c.finish(0, envelope({ name: 'p', summary: 's', files: [{ path: 'p.md', content: '  ' }] }))
-    const c = await post(app, '/api/generator/turn', turn({ step: 'generate', answers: [] }))
+    const c = await post(app, '/api/generator/turn', turn())
     expect(c.status).toBe(422)
   })
 
@@ -202,10 +195,10 @@ describe('QA generator e2e through createApp (AC29, AC35, AC44)', () => {
     const a = await post(app, '/api/generator/turn', turn({ claudeSessionId: CSID }))
     expect(a.status).toBe(410)
     expect((await a.json()).error.code).toBe('session_expired')
-    spawnBehavior = (c) => c.finish(0, envelope(clarifyOut))
+    spawnBehavior = (c) => c.finish(0, envelope(resultOut))
     const history = [
       { role: 'user', step: 'clarify', payload: {}, at: '2026-12-02T00:00:00Z' },
-      { role: 'assistant', step: 'clarify', payload: clarifyOut, at: '2026-12-02T00:00:01Z' },
+      { role: 'assistant', step: 'clarify', payload: resultOut, at: '2026-12-02T00:00:01Z' },
     ]
     const b = await post(app, '/api/generator/turn', turn({ claudeSessionId: null, history }))
     expect(b.status).toBe(200)
@@ -220,7 +213,7 @@ describe('QA generator e2e through createApp (AC29, AC35, AC44)', () => {
       [() => (spawnBehavior = (c) => c.finish(1, '', `boom ${secret}`)), 502, 'claude_failed'],
       [() => (spawnBehavior = (c) => c.finish(0, `not json ${secret}`)), 502, 'claude_failed'],
       [() => (spawnBehavior = (c) => c.finish(0, '')), 502, 'claude_failed'],
-      [() => (spawnBehavior = (c) => c.finish(0, envelope(clarifyOut, { is_error: true, result: secret }))), 502, 'claude_failed'],
+      [() => (spawnBehavior = (c) => c.finish(0, envelope(resultOut, { is_error: true, result: secret }))), 502, 'claude_failed'],
     ]
     for (const [setup, status, code] of cases) {
       setup()
@@ -240,7 +233,7 @@ describe('QA generator e2e through createApp (AC29, AC35, AC44)', () => {
     const a = await post(app, '/api/generator/turn', turn())
     expect(a.status).toBe(503)
     expect((await a.json()).error.code).toBe('claude_unavailable')
-    spawnBehavior = (c) => c.finish(0, envelope(clarifyOut))
+    spawnBehavior = (c) => c.finish(0, envelope(resultOut))
     expect((await post(app, '/api/generator/turn', turn())).status).toBe(200)
   })
 
@@ -255,7 +248,7 @@ describe('QA generator e2e through createApp (AC29, AC35, AC44)', () => {
   })
 
   it('multi-byte characters split across stdout chunks stay intact; exit then late data then close', async () => {
-    const out = { ...clarifyOut, summary: 'Đánh giá mã nguồn 😀 tiếng Việt' }
+    const out = { ...resultOut, summary: 'Đánh giá mã nguồn 😀 tiếng Việt' }
     const bytes = Buffer.from(envelope(out), 'utf8')
     const cut = bytes.indexOf(Buffer.from('Đ')) + 1 // inside the 2-byte "Đ"
     const cut2 = bytes.indexOf(Buffer.from('😀')) + 2 // inside the 4-byte emoji
@@ -277,9 +270,9 @@ describe('QA generator e2e through createApp (AC29, AC35, AC44)', () => {
     expect((await second.json()).error.code).toBe('session_busy')
     const other = post(app, '/api/generator/turn', turn({ sessionId: SID2 }))
     await until(() => children.length === 2)
-    children[1]!.finish(0, envelope(clarifyOut))
+    children[1]!.finish(0, envelope(resultOut))
     expect((await other).status).toBe(200)
-    children[0]!.finish(0, envelope(clarifyOut))
+    children[0]!.finish(0, envelope(resultOut))
     expect((await first).status).toBe(200)
     expect(spawnMock).toHaveBeenCalledTimes(2)
   })
@@ -298,7 +291,7 @@ describe('QA cancel and timeout end to end (AC40, AC45, D5, D6)', () => {
     const t = await first
     expect(t.status).toBe(499)
     expect((await t.json()).error.code).toBe('canceled')
-    spawnBehavior = (c) => c.finish(0, envelope(clarifyOut))
+    spawnBehavior = (c) => c.finish(0, envelope(resultOut))
     expect((await post(app, '/api/generator/turn', turn())).status).toBe(200)
   })
 
@@ -325,7 +318,7 @@ describe('QA cancel and timeout end to end (AC40, AC45, D5, D6)', () => {
     expect(await cancel.json()).toEqual({ canceled: true })
     expect(Date.now() - t).toBeLessThan(2000)
     expect((await first).status).toBe(499)
-    spawnBehavior = (c) => c.finish(0, envelope(clarifyOut))
+    spawnBehavior = (c) => c.finish(0, envelope(resultOut))
     expect((await post(app, '/api/generator/turn', turn())).status).toBe(200)
   })
 
@@ -338,7 +331,7 @@ describe('QA cancel and timeout end to end (AC40, AC45, D5, D6)', () => {
     expect((await res.json()).error.code).toBe('timeout')
     expect(Date.now() - t).toBeLessThan(2000)
     expect(killMock).toHaveBeenCalledTimes(1)
-    spawnBehavior = (c) => c.finish(0, envelope(clarifyOut))
+    spawnBehavior = (c) => c.finish(0, envelope(resultOut))
     expect((await post(app, '/api/generator/turn', turn())).status).toBe(200)
   })
 
@@ -346,7 +339,7 @@ describe('QA cancel and timeout end to end (AC40, AC45, D5, D6)', () => {
     const seen: number[] = []
     const probe = async (input: ClaudeRunInput) => {
       seen.push(input.timeoutMs)
-      return { claudeSessionId: CSID, structuredOutput: clarifyOut }
+      return { claudeSessionId: CSID, structuredOutput: resultOut }
     }
     await post(makeApp({ runner: probe }), '/api/generator/turn', turn())
     await post(makeApp({ runner: probe, claudeTimeoutMs: 777 }), '/api/generator/turn', turn())
@@ -354,7 +347,7 @@ describe('QA cancel and timeout end to end (AC40, AC45, D5, D6)', () => {
   })
 
   it('timeout does not turn a later success into an error (timer cleared)', async () => {
-    spawnBehavior = (c) => c.finish(0, envelope(clarifyOut))
+    spawnBehavior = (c) => c.finish(0, envelope(resultOut))
     const app = makeApp({ claudeTimeoutMs: 30 })
     expect((await post(app, '/api/generator/turn', turn())).status).toBe(200)
     await new Promise((r) => setTimeout(r, 80))
@@ -381,7 +374,7 @@ describe('QA real socket (AC40: client disconnect, AC41 loopback)', () => {
       expect(killMock).toHaveBeenCalledWith(children[0]!.pid)
       // the run settles and the key is free again
       await new Promise((r) => setTimeout(r, 50))
-      spawnBehavior = (c) => c.finish(0, envelope(clarifyOut))
+      spawnBehavior = (c) => c.finish(0, envelope(resultOut))
       const res = await post(app, '/api/generator/turn', turn())
       expect(res.status).toBe(200)
     } finally {
@@ -404,7 +397,7 @@ describe('QA argv through a real process (AC29, AC44)', () => {
     })
 
   it('both real JSON schemas and the empty --tools value arrive byte-exact (no shell quoting loss)', async () => {
-    for (const schema of [clarifyJsonSchema, generationJsonSchema]) {
+    for (const schema of [generationJsonSchema]) {
       const args = buildClaudeArgs({ schema, maxTurns: CLAUDE_MAX_TURNS, resumeId: CSID })
       expect(await run(args)).toEqual(args)
       const tools = args.indexOf('--tools')

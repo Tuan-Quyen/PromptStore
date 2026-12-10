@@ -7,52 +7,18 @@ export const MAX_FILE_CONTENT = 100_000
 export const MAX_FILES = 50
 export const MAX_INTENT = 4000
 export const MAX_MESSAGE = 4000
-export const MAX_FREE_TEXT = 2000
-export const MAX_ANSWERS = 4
-export const MAX_QUESTIONS = 4
 export const MAX_HISTORY = 100
 /** The user's category names sent with a turn; the name limit mirrors CATEGORY_NAME_MAX in src/features/categories/schema.ts. */
 export const MAX_CATEGORIES = 100
 export const MAX_CATEGORY_NAME = 40
 
-export const Step = z.enum(['clarify', 'generate', 'refine'])
+/** The steps a turn request can run. */
+export const Step = z.enum(['generate', 'refine'])
 export type Step = z.infer<typeof Step>
 
-const shortId = z.string().min(1).max(64)
-
-export const Option = z.object({ id: shortId, label: z.string().min(1).max(200) })
-
-export const Question = z
-  .object({
-    id: shortId,
-    text: z.string().min(1).max(1000),
-    options: z.array(Option).min(2).max(6),
-    recommendedOptionId: shortId,
-  })
-  .refine((q) => q.options.some((o) => o.id === q.recommendedOptionId), {
-    message: 'recommendedOptionId must be one of the option ids',
-    path: ['recommendedOptionId'],
-  })
-  .refine((q) => new Set(q.options.map((o) => o.id)).size === q.options.length, {
-    message: 'option ids must be unique',
-    path: ['options'],
-  })
-export type Question = z.infer<typeof Question>
-
-export const ClarifyResponse = z.object({
-  summary: z.string().min(1).max(2000),
-  assumptions: z.array(z.string().max(500)).max(10),
-  questions: z.array(Question).max(MAX_QUESTIONS),
-})
-export type ClarifyResponse = z.infer<typeof ClarifyResponse>
-
-/** Free-text answers are UI-only: they travel to the bridge in `freeText`. */
-export const Answer = z.object({
-  questionId: shortId,
-  optionId: shortId.nullable(),
-  freeText: z.string().max(MAX_FREE_TEXT).nullable(),
-})
-export type Answer = z.infer<typeof Answer>
+/** Steps a stored message can carry: sessions saved before GNOCL hold `clarify` messages, which are only ever read. */
+export const StoredStep = z.enum(['clarify', 'generate', 'refine'])
+export type StoredStep = z.infer<typeof StoredStep>
 
 export const GeneratedFile = z.object({
   path: SafePath,
@@ -86,7 +52,7 @@ export type PromptResult = z.infer<typeof PromptResult>
 
 export const Message = z.object({
   role: z.enum(['user', 'assistant']),
-  step: Step,
+  step: StoredStep,
   payload: z.json(),
   at: z.string().min(1),
 })
@@ -97,9 +63,10 @@ export const TurnRequest = z.object({
   claudeSessionId: z.uuid().nullable(),
   step: Step,
   libraryItems: LibraryCatalog.default([]),
+  /** True when the browser left the Library out because the resumed Claude session already holds it; false when an empty list means the Library is empty. */
+  libraryResumed: z.boolean().optional(),
   categories: z.array(z.string().min(1).max(MAX_CATEGORY_NAME)).max(MAX_CATEGORIES).optional(),
   intent: z.string().min(1).max(MAX_INTENT),
-  answers: z.array(Answer).max(MAX_ANSWERS).optional(),
   files: z.array(GeneratedFile).min(1).max(MAX_FILES).optional(),
   message: z.string().min(1).max(MAX_MESSAGE).optional(),
   history: z.array(Message).max(MAX_HISTORY).optional(),

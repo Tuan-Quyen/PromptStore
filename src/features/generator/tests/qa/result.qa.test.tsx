@@ -27,19 +27,10 @@ vi.setConfig({ testTimeout: 20000 })
 const FEATURE: LibraryItemInput = { type: 'command', plugin: 'technical-team', name: 'feature', description: null }
 const GITHUB: LibraryItemInput = { type: 'mcp', plugin: '', name: 'github', description: null }
 
-const question = {
-  id: 'q1',
-  text: 'Which one?',
-  options: [
-    { id: 'a', label: 'Option A' },
-    { id: 'b', label: 'Option B' },
-  ],
-  recommendedOptionId: 'a',
-}
 const ready = (content: string): Message[] => [
   { role: 'user', step: 'clarify', payload: {}, at: AT },
-  { role: 'assistant', step: 'clarify', payload: { summary: 'Sum', assumptions: [], questions: [question] } as never, at: AT },
-  { role: 'user', step: 'generate', payload: { answers: [{ questionId: 'q1', optionId: 'a', freeText: null }] }, at: AT },
+  { role: 'assistant', step: 'clarify', payload: { summary: 'Sum', assumptions: [], questions: [] } as never, at: AT },
+  { role: 'user', step: 'generate', payload: {}, at: AT },
   { role: 'assistant', step: 'generate', payload: { name: 'my-prompt', summary: 's', files: [{ path: 'prompt.md', content }] } as never, at: AT },
 ]
 

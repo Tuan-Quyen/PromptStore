@@ -229,24 +229,13 @@ describe('healthQueryOptions (spec-11)', () => {
 describe('runTurn / cancelTurn', () => {
   const sessionId = crypto.randomUUID()
   const claudeSessionId = crypto.randomUUID()
-  const clarifyReq: TurnRequest = {
+  const generateReq: TurnRequest = {
     sessionId,
     claudeSessionId: null,
-    step: 'clarify',
+    step: 'generate',
     libraryItems: [],
     intent: 'A prompt that reviews SQL',
   }
-  const generateReq: TurnRequest = { ...clarifyReq, claudeSessionId, step: 'generate', answers: [] }
-  const question = {
-    id: 'q1',
-    text: 'Which dialect?',
-    options: [
-      { id: 'a', label: 'Postgres' },
-      { id: 'b', label: 'MySQL' },
-    ],
-    recommendedOptionId: 'a',
-  }
-  const clarifyData = { summary: 'Reviews SQL', assumptions: [], questions: [question] }
   const promptResult = {
     name: 'sql-review',
     summary: 'Reviews SQL',
@@ -254,7 +243,7 @@ describe('runTurn / cancelTurn', () => {
   }
   const turnOk = (data: unknown) => json({ claudeSessionId, data })
 
-  async function turnFailure(req: TurnRequest = clarifyReq, signal?: AbortSignal): Promise<BridgeError> {
+  async function turnFailure(req: TurnRequest = generateReq, signal?: AbortSignal): Promise<BridgeError> {
     const err = await runTurn(req, signal).then(
       () => null,
       (e: unknown) => e,
@@ -264,15 +253,15 @@ describe('runTurn / cancelTurn', () => {
   }
 
   describe('runTurn success', () => {
-    it('POSTs the JSON request to /api/generator/turn with the signal and returns a validated clarify reply', async () => {
-      const fetchMock = stubFetch(async () => turnOk(clarifyData))
+    it('POSTs the JSON request to /api/generator/turn with the signal and returns a validated result', async () => {
+      const fetchMock = stubFetch(async () => turnOk(promptResult))
       const controller = new AbortController()
-      await expect(runTurn(clarifyReq, controller.signal)).resolves.toEqual({ claudeSessionId, data: clarifyData })
+      await expect(runTurn(generateReq, controller.signal)).resolves.toEqual({ claudeSessionId, data: promptResult })
       const [url, init] = fetchMock.mock.calls[0] ?? []
       expect(url).toBe(`${BASE}/api/generator/turn`)
       expect(init).toMatchObject({ method: 'POST', signal: controller.signal })
       expect((init?.headers as Record<string, string>)['Content-Type']).toBe('application/json')
-      expect(JSON.parse(init?.body as string)).toEqual(clarifyReq)
+      expect(JSON.parse(init?.body as string)).toEqual(generateReq)
     })
 
     it('validates generate and refine replies as a one-file PromptResult', async () => {
@@ -284,10 +273,10 @@ describe('runTurn / cancelTurn', () => {
 
     it('sends the selected Library items to the bridge and defaults to none', async () => {
       const item = { type: 'skill' as const, plugin: '', name: 'sql-review', description: 'Review SQL' }
-      const fetchMock = stubFetch(async () => turnOk(clarifyData))
-      await runTurn({ ...clarifyReq, libraryItems: [item] })
+      const fetchMock = stubFetch(async () => turnOk(promptResult))
+      await runTurn({ ...generateReq, libraryItems: [item] })
       expect(JSON.parse(fetchMock.mock.calls[0]?.[1]?.body as string).libraryItems).toEqual([item])
-      const withoutItems = { ...clarifyReq } as Partial<TurnRequest>
+      const withoutItems = { ...generateReq } as Partial<TurnRequest>
       delete withoutItems.libraryItems
       await runTurn(withoutItems as TurnRequest)
       expect(JSON.parse(fetchMock.mock.calls[1]?.[1]?.body as string).libraryItems).toEqual([])
@@ -340,7 +329,7 @@ describe('runTurn / cancelTurn', () => {
         controller.abort()
         throw new DOMException('aborted', 'AbortError')
       })
-      expect(await turnFailure(clarifyReq, controller.signal)).toMatchObject({ code: 'aborted' })
+      expect(await turnFailure(generateReq, controller.signal)).toMatchObject({ code: 'aborted' })
     })
 
     it('maps an already aborted signal to aborted', async () => {
@@ -349,7 +338,7 @@ describe('runTurn / cancelTurn', () => {
       stubFetch(async () => {
         throw new DOMException('aborted', 'AbortError')
       })
-      expect(await turnFailure(clarifyReq, controller.signal)).toMatchObject({ code: 'aborted' })
+      expect(await turnFailure(generateReq, controller.signal)).toMatchObject({ code: 'aborted' })
     })
 
     it('maps an abort while the body is being read to aborted', async () => {
@@ -360,7 +349,7 @@ describe('runTurn / cancelTurn', () => {
         throw new DOMException('aborted', 'AbortError')
       })
       stubFetch(async () => res)
-      expect(await turnFailure(clarifyReq, controller.signal)).toMatchObject({ code: 'aborted' })
+      expect(await turnFailure(generateReq, controller.signal)).toMatchObject({ code: 'aborted' })
     })
 
     it('treats a 200 that is not our envelope (SPA fallback, wrong shape) as unreachable', async () => {
@@ -368,41 +357,29 @@ describe('runTurn / cancelTurn', () => {
       expect(await turnFailure()).toMatchObject({ code: 'unreachable', status: 200 })
       stubFetch(async () => json({ hello: 'world' }))
       expect(await turnFailure()).toMatchObject({ code: 'unreachable' })
-      stubFetch(async () => json({ claudeSessionId: 'not-a-uuid', data: clarifyData }))
+      stubFetch(async () => json({ claudeSessionId: 'not-a-uuid', data: promptResult }))
       expect(await turnFailure()).toMatchObject({ code: 'unreachable' })
     })
 
     it('rejects a request that breaks the shared schema without calling the bridge', async () => {
-      const fetchMock = stubFetch(async () => turnOk(clarifyData))
-      const bad = { ...clarifyReq, claudeSessionId: 'abc' } as TurnRequest
+      const fetchMock = stubFetch(async () => turnOk(promptResult))
+      const bad = { ...generateReq, claudeSessionId: 'abc' } as TurnRequest
       expect(await turnFailure(bad)).toMatchObject({ code: 'invalid_request' })
       expect(fetchMock).not.toHaveBeenCalled()
     })
 
     it('rejects 501 Library items without calling the bridge', async () => {
-      const fetchMock = stubFetch(async () => turnOk(clarifyData))
+      const fetchMock = stubFetch(async () => turnOk(promptResult))
       const items = Array.from({ length: 501 }, (_, i) => ({ type: 'skill' as const, plugin: '', name: `s${i}`, description: null }))
-      expect(await turnFailure({ ...clarifyReq, libraryItems: items })).toMatchObject({ code: 'invalid_request' })
+      expect(await turnFailure({ ...generateReq, libraryItems: items })).toMatchObject({ code: 'invalid_request' })
       expect(fetchMock).not.toHaveBeenCalled()
     })
   })
 
   describe('runTurn re-validates the 200 data (PROM-AC35, D4)', () => {
-    it('5 questions -> schema_violation "Unexpected response from Claude"', async () => {
-      const five = { ...clarifyData, questions: Array.from({ length: 5 }, (_, i) => ({ ...question, id: `q${i}` })) }
-      stubFetch(async () => turnOk(five))
+    it('a reply that is not a PromptResult -> schema_violation "Unexpected response from Claude"', async () => {
+      stubFetch(async () => turnOk({ summary: 'only a summary', assumptions: [], questions: [] }))
       expect(await turnFailure()).toMatchObject({ code: 'schema_violation', message: 'Unexpected response from Claude' })
-    })
-
-    it('a question whose recommended option is not among its options -> schema_violation', async () => {
-      const noRec = { ...clarifyData, questions: [{ ...question, recommendedOptionId: 'zzz' }] }
-      stubFetch(async () => turnOk(noRec))
-      expect(await turnFailure()).toMatchObject({ code: 'schema_violation' })
-    })
-
-    it('a clarify-shaped reply to a generate step -> schema_violation', async () => {
-      stubFetch(async () => turnOk(clarifyData))
-      expect(await turnFailure(generateReq)).toMatchObject({ code: 'schema_violation' })
     })
 
     it('a blank main file is rejected (D4)', async () => {

@@ -54,7 +54,7 @@ export function turnErrorMessage(code: TurnErrorCode): string {
 }
 
 type BridgeProgressProps = {
-  /** e.g. "Analyzing your idea…", "Thinking about your answers…", "Generating files…" */
+  /** e.g. "Generating files…", "Applying your changes…" */
   label: string
   onCancel: () => void
   canceling: boolean

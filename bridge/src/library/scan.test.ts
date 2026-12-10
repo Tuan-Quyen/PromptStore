@@ -96,7 +96,7 @@ describe('user scope only (AC8, AC14, AC15)', () => {
     for (const secret of ['SECRET', 'mcp.example.com', 'Bearer', 'node', 'npx', 'Authorization', 'TOKEN']) {
       expect(text).not.toContain(secret)
     }
-    for (const item of r.items) expect(Object.keys(item).sort()).toEqual(['description', 'name', 'plugin', 'transport', 'type'])
+    for (const item of r.items) expect(Object.keys(item).filter((k) => k !== 'argument_hint').sort()).toEqual(['description', 'name', 'plugin', 'transport', 'type'])
   })
 
   it('an installed but disabled user plugin is still offered: the user ticks, no enabled filter', async () => {
@@ -147,6 +147,20 @@ describe('plugin content', () => {
     const r = await f.scan()
     expect(ids(r)).toEqual(['command:p:Run', 'skill:p:by-folder', 'skill:p:real-name'])
     expect(r.items.find((i) => i.name === 'Run')?.description).toBe('Run it')
+  })
+
+  it('GLEAN-AC7: a command with argument-hint frontmatter carries it; one without has null', async () => {
+    const f = get()
+    const dir = await pluginDir(f, 'mk/p/1.0.0', {
+      commands: {
+        Hinted: '---\ndescription: With hint\nargument-hint: <ticket> [--fast]\n---\nbody',
+        Plain: fm('No hint'),
+      },
+    })
+    await installed(f, { 'p@mk': [{ scope: 'user', installPath: dir }] })
+    const r = await f.scan()
+    expect(r.items.find((i) => i.name === 'Hinted')?.argument_hint).toBe('<ticket> [--fast]')
+    expect(r.items.find((i) => i.name === 'Plain')?.argument_hint).toBeNull()
   })
 
   it('reads a top-level server map when .mcp.json has no mcpServers key, with transport inference', async () => {
@@ -222,7 +236,7 @@ describe('standalone skills and ~/.claude.json', () => {
     await f.write(f.claude('skills', 'a', 'SKILL.md'), fm('Alpha'))
     await f.write(f.claude('skills', 'synced', 's', 'SKILL.md'), fm('Hidden', 's'))
     const r = await f.scan()
-    expect(r.items).toEqual([{ type: 'skill', plugin: '', name: 'a', description: 'Alpha', transport: null }])
+    expect(r.items).toEqual([{ type: 'skill', plugin: '', name: 'a', description: 'Alpha', argument_hint: null, transport: null }])
   })
 
   it('a malformed ~/.claude.json skips only claude_json; plugins and skills still come', async () => {

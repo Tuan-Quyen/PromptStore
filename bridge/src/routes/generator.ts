@@ -3,16 +3,14 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import { z } from 'zod'
 import {
   CancelRequest,
-  ClarifyResponse,
   TurnRequest,
-  clarifyJsonSchema,
   generationJsonSchema,
   PromptResult,
 } from '@shared/generator'
 import { CLAUDE_MAX_TURNS } from '../claude/args'
 import { ClaudeError, type ClaudeRunInput, type ClaudeRunResult } from '../claude/run'
 import { errorBody } from '../guard'
-import { buildClarifyPrompt, buildGeneratePrompt, buildRefinePrompt } from '../prompts'
+import { buildGeneratePrompt, buildRefinePrompt } from '../prompts'
 import type { RunRegistry } from '../runs'
 
 export type ClaudeRunner = (input: ClaudeRunInput) => Promise<ClaudeRunResult>
@@ -41,16 +39,18 @@ async function parseBody<T extends z.ZodType>(c: Context, schema: T): Promise<z.
 
 /** Prompt + JSON schema by step; null when a refine request lacks its files or message. */
 function plan(req: TurnRequest): { prompt: string; schema: Record<string, unknown> } | null {
-  const { libraryItems, categories, intent, answers, history } = req
+  const { libraryItems, categories, intent, history } = req
+  // GLEAN-AC9: an empty list on a resumed turn means "unchanged" only when the browser says so (libraryResumed true);
+  // an explicit false means the user emptied the Library; no flag (older client) means neither notice.
+  const libraryResumed = libraryItems.length === 0 && req.libraryResumed === true
+  const libraryEmptied = libraryItems.length === 0 && req.libraryResumed === false && req.claudeSessionId != null
   switch (req.step) {
-    case 'clarify':
-      return { prompt: buildClarifyPrompt({ libraryItems, intent, answers, history }), schema: clarifyJsonSchema }
     case 'generate':
-      return { prompt: buildGeneratePrompt({ libraryItems, categories, intent, answers, history }), schema: generationJsonSchema }
+      return { prompt: buildGeneratePrompt({ libraryItems, libraryResumed, libraryEmptied, categories, intent, history }), schema: generationJsonSchema }
     case 'refine': {
       const { files, message } = req
       if (!files || !message) return null
-      return { prompt: buildRefinePrompt({ libraryItems, categories, intent, files, message, history }), schema: generationJsonSchema }
+      return { prompt: buildRefinePrompt({ libraryItems, libraryResumed, libraryEmptied, categories, intent, files, message, history }), schema: generationJsonSchema }
     }
   }
 }
@@ -83,8 +83,7 @@ export function generatorRoute({ runner, runs, bin, getTimeoutMs }: GeneratorRou
         timeoutMs: getTimeoutMs(),
         signal: run.controller.signal,
       })
-      const schema = req.step === 'clarify' ? ClarifyResponse : PromptResult
-      const data = schema.safeParse(result.structuredOutput)
+      const data = PromptResult.safeParse(result.structuredOutput)
       if (!data.success) return c.json(errorBody('schema_violation', 'Unexpected response from Claude'), 422)
       return c.json({ claudeSessionId: result.claudeSessionId, data: data.data })
     } catch (err) {

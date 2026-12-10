@@ -112,7 +112,7 @@ describe('states (PROM-AC62)', () => {
   it('empty: "No sessions yet" with one New generator session link', async () => {
     renderApp('/generator/history')
     expect(await screen.findByText('No sessions yet', {}, SLOW)).toBeInTheDocument()
-    expect(screen.getByText('Sessions appear here after you analyze an idea.')).toBeInTheDocument()
+    expect(screen.getByText('Sessions appear here after you generate a prompt.')).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: 'New generator session' })).toHaveLength(1)
   })
 
@@ -132,35 +132,18 @@ describe('open (PROM-AC61, AC64)', () => {
     const user = userEvent.setup()
     const row = db.add({
       intent: 'Open me',
+      // A session saved before the clarify step was removed: its last reply is a clarify response.
       messages: [
         { role: 'user', step: 'clarify', payload: {}, at: AT },
-        {
-          role: 'assistant',
-          step: 'clarify',
-          payload: {
-            summary: 'Summary of round 1',
-            assumptions: [],
-            questions: [
-              {
-                id: 'r1q1',
-                text: 'Question r1q1?',
-                options: [
-                  { id: 'a', label: 'Option A' },
-                  { id: 'b', label: 'Option B' },
-                ],
-                recommendedOptionId: 'a',
-              },
-            ],
-          },
-          at: AT,
-        },
+        { role: 'assistant', step: 'clarify', payload: { summary: 'Summary of round 1', assumptions: [], questions: [] }, at: AT },
       ],
     })
     const { where } = renderApp('/generator/history')
     const [link] = await rowLinks()
     expect(link).toHaveAttribute('href', `/generator/${row.id}`)
     await user.click(link)
-    expect(await screen.findByText('Round 1 of 3', {}, SLOW)).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Generate' }, SLOW)).toBeInTheDocument()
+    expect(screen.getByText('Open me')).toBeInTheDocument()
     expect(where()).toBe(`/generator/${row.id}`)
   })
 

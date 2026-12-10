@@ -13,21 +13,6 @@ const SID2 = '22222222-2222-4222-8222-222222222222'
 const CSID = '33333333-3333-4333-8333-333333333333'
 
 type Runner = (input: ClaudeRunInput) => Promise<ClaudeRunResult>
-const clarifyOut = {
-  summary: 'A summary',
-  assumptions: [],
-  questions: [
-    {
-      id: 'q1',
-      text: 'Which?',
-      options: [
-        { id: 'a', label: 'A' },
-        { id: 'b', label: 'B' },
-      ],
-      recommendedOptionId: 'a',
-    },
-  ],
-}
 const resultOut = { name: 'my-prompt', summary: 'S', files: [{ path: 'prompt.md', content: 'Hello' }] }
 const ok =
   (structuredOutput: unknown, claudeSessionId = CSID): Runner =>
@@ -42,7 +27,7 @@ const item = (name: string) => ({ type: 'command', plugin: 'tt', name, descripti
 const turn = (over: Record<string, unknown> = {}) => ({
   sessionId: SID,
   claudeSessionId: null,
-  step: 'clarify',
+  step: 'generate',
   libraryItems: [],
   intent: 'make a code reviewer',
   ...over,
@@ -95,39 +80,39 @@ describe('POST /api/generator/turn validation', () => {
   })
 })
 
+describe('POST /api/generator/turn without a clarify step (GNOCL)', () => {
+  it('a clarify step request gets 400 invalid_request and no spawn', async () => {
+    const runner = vi.fn<Runner>(ok(resultOut))
+    const res = await post(appWith(runner), '/api/generator/turn', turn({ step: 'clarify' }))
+    expect(res.status).toBe(400)
+    expect((await res.json()).error.code).toBe('invalid_request')
+    expect(runner).not.toHaveBeenCalled()
+  })
+})
+
 describe('POST /api/generator/turn success (AC29, AC32)', () => {
-  it('clarify: 200 with data; runner gets bin, timeout, resume and the clarify schema', async () => {
-    const runner = vi.fn<Runner>(ok(clarifyOut))
+  it('generate: 200 with data; runner gets bin, timeout, resume and the generation schema, and no answers', async () => {
+    const runner = vi.fn<Runner>(ok(resultOut))
     const app = appWith(runner, { claudeBin: 'my-claude', claudeTimeoutMs: 50 })
     const res = await post(app, '/api/generator/turn', turn({ claudeSessionId: CSID }))
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ claudeSessionId: CSID, data: clarifyOut })
+    expect(await res.json()).toEqual({ claudeSessionId: CSID, data: resultOut })
     const input = runner.mock.calls[0]![0]
     expect(input).toMatchObject({ bin: 'my-claude', timeoutMs: 50, resumeId: CSID, maxTurns: 3 })
     expect(input.prompt).toContain('make a code reviewer')
-    expect(input.schema).toHaveProperty('properties.questions')
+    expect(input.schema).toHaveProperty('properties.files')
     expect(input.signal).toBeInstanceOf(AbortSignal)
   })
 
   it('defaults the timeout to 120000 and resume to undefined', async () => {
-    const runner = vi.fn<Runner>(ok(clarifyOut))
+    const runner = vi.fn<Runner>(ok(resultOut))
     await post(appWith(runner), '/api/generator/turn', turn())
     expect(runner.mock.calls[0]![0]).toMatchObject({ timeoutMs: 120_000, resumeId: undefined })
-  })
-
-  it('generate: 200 with a GenerationResult and the generation schema', async () => {
-    const runner = vi.fn<Runner>(ok(resultOut))
-    const answers = [{ questionId: 'q1', optionId: 'a', freeText: null }]
-    const res = await post(appWith(runner), '/api/generator/turn', turn({ step: 'generate', answers }))
-    expect(res.status).toBe(200)
-    expect((await res.json()).data).toEqual(resultOut)
-    expect(runner.mock.calls[0]![0].schema).toHaveProperty('properties.files')
   })
 
   it('AC22: libraryItems reach the prompt of every step as data with their reference text; none = no block', async () => {
     const libraryItems = [item('feature'), { type: 'mcp', plugin: '', name: 'github', description: null }]
     for (const [step, out, extra] of [
-      ['clarify', clarifyOut, {}],
       ['generate', resultOut, {}],
       ['refine', resultOut, { files: resultOut.files, message: 'm' }],
     ] as const) {
@@ -139,12 +124,12 @@ describe('POST /api/generator/turn success (AC29, AC32)', () => {
       expect(prompt).toContain('/tt:feature')
       expect(prompt).toContain('Use the \\"github\\" MCP server.')
     }
-    const runner = vi.fn<Runner>(ok(clarifyOut))
+    const runner = vi.fn<Runner>(ok(resultOut))
     await post(appWith(runner), '/api/generator/turn', turn())
     expect(runner.mock.calls[0]![0].prompt).not.toContain('library_items')
   })
 
-  it('GCAT: categories reach the generate and refine prompt as data; clarify and none = no block', async () => {
+  it('GCAT: categories reach the generate and refine prompt as data; none = no block', async () => {
     const categories = ['Writing', 'Coding']
     for (const [step, extra] of [
       ['generate', {}],
@@ -163,7 +148,7 @@ describe('POST /api/generator/turn success (AC29, AC32)', () => {
   })
 
   it('a request without libraryItems is accepted (default [])', async () => {
-    const runner = vi.fn<Runner>(ok(clarifyOut))
+    const runner = vi.fn<Runner>(ok(resultOut))
     const noItems: Record<string, unknown> = turn()
     delete noItems.libraryItems
     expect((await post(appWith(runner), '/api/generator/turn', noItems)).status).toBe(200)
@@ -185,13 +170,64 @@ describe('POST /api/generator/turn success (AC29, AC32)', () => {
   })
 
   it('E14: restart with history and no claudeSessionId spawns without resume and carries the history', async () => {
-    const runner = vi.fn<Runner>(ok(clarifyOut))
+    const runner = vi.fn<Runner>(ok(resultOut))
     const history = [{ role: 'user', step: 'clarify', payload: { message: 'earlier-turn-marker' }, at: '2026-01-01T00:00:00Z' }]
     const res = await post(appWith(runner), '/api/generator/turn', turn({ history }))
     expect(res.status).toBe(200)
     const input = runner.mock.calls[0]![0]
     expect(input.resumeId).toBeUndefined()
     expect(input.prompt).toContain('earlier-turn-marker')
+  })
+})
+
+describe('GLEAN-AC9: Library reminder on a resumed turn', () => {
+  const reminder = 'If a library_items block was sent earlier in this session'
+  it.each(['generate', 'refine'])('%s: empty items + claudeSessionId -> reminder, no block', async (step) => {
+    const runner = vi.fn<Runner>(ok(resultOut))
+    const extra = step === 'refine' ? { files: resultOut.files, message: 'm' } : {}
+    const res = await post(appWith(runner), '/api/generator/turn', turn({ step, claudeSessionId: CSID, libraryResumed: true, ...extra }))
+    expect(res.status).toBe(200)
+    const { prompt } = runner.mock.calls[0]![0]
+    expect(prompt).toContain(reminder)
+    expect(prompt).not.toContain('name="library_items"')
+  })
+
+  it('an emptied Library on a resumed turn says the Library is now empty, not that the earlier block applies', async () => {
+    const runner = vi.fn<Runner>(ok(resultOut))
+    await post(appWith(runner), '/api/generator/turn', turn({ claudeSessionId: CSID, libraryResumed: false }))
+    const { prompt } = runner.mock.calls[0]![0]
+    expect(prompt).toContain('now empty')
+    expect(prompt).not.toContain(reminder)
+    expect(prompt).not.toContain('name="library_items"')
+  })
+
+  it('a request without the flag gets neither notice (backward compatible)', async () => {
+    const runner = vi.fn<Runner>(ok(resultOut))
+    await post(appWith(runner), '/api/generator/turn', turn({ claudeSessionId: CSID }))
+    const { prompt } = runner.mock.calls[0]![0]
+    expect(prompt).not.toContain(reminder)
+    expect(prompt).not.toContain('now empty')
+  })
+
+  it('a non-boolean libraryResumed is rejected', async () => {
+    const runner = vi.fn<Runner>(ok(resultOut))
+    const res = await post(appWith(runner), '/api/generator/turn', turn({ libraryResumed: 'yes' }))
+    expect(res.status).toBe(400)
+    expect(runner).not.toHaveBeenCalled()
+  })
+
+  it('first turn (no claudeSessionId) with an empty Library: no reminder', async () => {
+    const runner = vi.fn<Runner>(ok(resultOut))
+    await post(appWith(runner), '/api/generator/turn', turn())
+    expect(runner.mock.calls[0]![0].prompt).not.toContain(reminder)
+  })
+
+  it('items sent on a resumed turn: block, no reminder', async () => {
+    const runner = vi.fn<Runner>(ok(resultOut))
+    await post(appWith(runner), '/api/generator/turn', turn({ claudeSessionId: CSID, libraryItems: [item('feature')] }))
+    const { prompt } = runner.mock.calls[0]![0]
+    expect(prompt).toContain('name="library_items"')
+    expect(prompt).not.toContain(reminder)
   })
 })
 
@@ -249,7 +285,7 @@ describe('POST /api/generator/turn errors (AC35, AC45, E13)', () => {
         first = false
         throw new ClaudeError('claude_failed')
       }
-      return { claudeSessionId: CSID, structuredOutput: clarifyOut }
+      return { claudeSessionId: CSID, structuredOutput: resultOut }
     }
     const app = appWith(runner)
     expect((await post(app, '/api/generator/turn', turn())).status).toBe(502)
@@ -290,9 +326,9 @@ describe('concurrency and cancel (E15, D5)', () => {
     expect((await second.json()).error.code).toBe('session_busy')
     const other = post(app, '/api/generator/turn', turn({ sessionId: SID2 }))
     await h.nextStart()
-    h.calls[1]!.finish({ claudeSessionId: CSID, structuredOutput: clarifyOut })
+    h.calls[1]!.finish({ claudeSessionId: CSID, structuredOutput: resultOut })
     expect((await other).status).toBe(200)
-    h.calls[0]!.finish({ claudeSessionId: CSID, structuredOutput: clarifyOut })
+    h.calls[0]!.finish({ claudeSessionId: CSID, structuredOutput: resultOut })
     expect((await first).status).toBe(200)
   })
 
@@ -307,18 +343,18 @@ describe('concurrency and cancel (E15, D5)', () => {
     expect((await first).status).toBe(499)
     const resubmit = post(app, '/api/generator/turn', turn())
     await h.nextStart()
-    h.calls[1]!.finish({ claudeSessionId: CSID, structuredOutput: clarifyOut })
+    h.calls[1]!.finish({ claudeSessionId: CSID, structuredOutput: resultOut })
     expect((await resubmit).status).toBe(200)
   })
 
   it('cancel with nothing running -> { canceled: false }', async () => {
-    const res = await post(appWith(ok(clarifyOut)), '/api/generator/cancel', { sessionId: SID })
+    const res = await post(appWith(ok(resultOut)), '/api/generator/cancel', { sessionId: SID })
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ canceled: false })
   })
 
   it('cancel with an invalid body -> 400 invalid_request', async () => {
-    const app = appWith(ok(clarifyOut))
+    const app = appWith(ok(resultOut))
     for (const body of ['{x', {}, { sessionId: 'nope' }]) {
       const res = await post(app, '/api/generator/cancel', body)
       expect(res.status).toBe(400)
@@ -343,7 +379,7 @@ describe('concurrency and cancel (E15, D5)', () => {
     await new Promise((r) => setTimeout(r, 30))
     const next = post(app, '/api/generator/turn', turn())
     await h.nextStart()
-    h.calls[1]!.finish({ claudeSessionId: CSID, structuredOutput: clarifyOut })
+    h.calls[1]!.finish({ claudeSessionId: CSID, structuredOutput: resultOut })
     expect((await next).status).toBe(200)
   })
 })

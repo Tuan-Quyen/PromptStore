@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Answer, Message } from '@shared/generator'
+import type { Message } from '@shared/generator'
 import type { LibraryItemInput } from '@shared/library'
 import { Providers } from '@/app/providers'
 import { routes } from '@/app/router'
@@ -28,23 +28,6 @@ const SLOW = { timeout: 8000 } // the session page is a lazy chunk: the first re
 // Fixtures
 // ---------------------------------------------------------------------------------------------------
 
-const question = (id: string) => ({
-  id,
-  text: `Question ${id}?`,
-  options: [
-    { id: 'a', label: 'Option A' },
-    { id: 'b', label: 'Option B' },
-  ],
-  recommendedOptionId: 'a',
-})
-const clarify = (round: number, count = 2) => ({
-  summary: `Summary of round ${round}`,
-  assumptions: [],
-  questions: Array.from({ length: count }, (_, i) => question(`r${round}q${i + 1}`)),
-})
-const answersFor = (round: number, count = 2): Answer[] =>
-  Array.from({ length: count }, (_, i) => ({ questionId: `r${round}q${i + 1}`, optionId: 'a', freeText: null }))
-
 const PROMPT_TEXT = 'Review the diff with /technical-team:feature.'
 const PROMPT_FILES = [{ path: 'prompt.md', content: PROMPT_TEXT }]
 const generated = (name = 'pr-reviewer', files = PROMPT_FILES) => ({ name, summary: 'Reviews pull requests', files })
@@ -56,19 +39,29 @@ const assistant = (step: Message['step'], payload: unknown): Message => ({
   payload: payload as Message['payload'],
   at: AT,
 })
-/** Stored history after clarify round `n` was answered by Claude (and the answers of the rounds before it). */
+/** A clarify reply as stored before GNOCL removed the step: the app only reads it back. */
+const clarifyReply = (round: number) => ({
+  summary: `Summary of round ${round}`,
+  assumptions: [],
+  questions: [
+    {
+      id: `r${round}q1`,
+      text: `Question r${round}q1?`,
+      options: [
+        { id: 'a', label: 'Option A' },
+        { id: 'b', label: 'Option B' },
+      ],
+      recommendedOptionId: 'a',
+    },
+  ],
+})
+/** Stored history of a session saved with `n` clarify rounds and no result yet. */
 function clarified(n: number): Message[] {
   const out: Message[] = []
-  for (let round = 1; round <= n; round++) {
-    out.push(user('clarify', round === 1 ? {} : { answers: answersFor(round - 1) }), assistant('clarify', clarify(round)))
-  }
+  for (let round = 1; round <= n; round++) out.push(user('clarify', round === 1 ? {} : { answers: [] }), assistant('clarify', clarifyReply(round)))
   return out
 }
-const withResult = (): Message[] => [
-  ...clarified(1),
-  user('generate', { answers: answersFor(1) }),
-  assistant('generate', generated()),
-]
+const withResult = (): Message[] => [user('generate', {}), assistant('generate', generated())]
 
 // ---------------------------------------------------------------------------------------------------
 // Harness
@@ -123,19 +116,19 @@ function openStored(messages: Message[], extra: Parameters<typeof sessions.add>[
   return { row, ...renderApp(`/generator/${row.id}`) }
 }
 
-describe('idea to clarify (PROM-AC29, AC31, AC32, AC33, AC34, E12, LIB-AC21, AC22)', () => {
-  it('Analyze creates the row, shows progress with Cancel, calls the bridge with the turn request, then shows round 1 (AC29)', async () => {
+describe('idea to result (GNOCL, PROM-AC29, E15, LIB-AC21, AC22)', () => {
+  it('submitting an idea sends one turn with step generate, no claudeSessionId and the Library; the result view shows', async () => {
     const u = userEvent.setup()
     const turn = gate()
     bridge.enqueue(turn.script)
     const { router } = renderApp('/generator', { strict: true })
 
     await u.type(await screen.findByLabelText('Your idea'), 'A reviewer for pull requests')
-    const analyze = screen.getByRole('button', { name: 'Analyze idea' })
-    await waitFor(() => expect(analyze).toBeEnabled())
-    await u.click(analyze)
+    const submit = screen.getByRole('button', { name: 'Generate' })
+    await waitFor(() => expect(submit).toBeEnabled())
+    await u.click(submit)
 
-    expect(await progress('Analyzing your idea…')).toBeInTheDocument()
+    expect(await progress('Generating files…')).toBeInTheDocument()
     expect(button('Cancel')).toBeEnabled()
     const [row] = sessions.rows
     expect(sessions.rows).toHaveLength(1)
@@ -145,169 +138,162 @@ describe('idea to clarify (PROM-AC29, AC31, AC32, AC33, AC34, E12, LIB-AC21, AC2
     expect(bridge.turns[0]).toMatchObject({
       sessionId: row.id,
       claudeSessionId: null,
-      step: 'clarify',
+      step: 'generate',
       libraryItems: [FEATURE, GITHUB],
       intent: 'A reviewer for pull requests',
     })
+    expect(bridge.turns[0]).not.toHaveProperty('answers')
     expect(bridge.turns[0]).not.toHaveProperty('outputType')
     expect(sessions.row(row.id)?.library_items).toEqual([]) // nothing is picked or stored: the Library is sent live
-    // The user message is stored before the call (D3).
-    expect(sessions.messages(row.id)).toHaveLength(1)
-    expect(sessions.row(row.id)?.status).toBe('clarifying')
-
-    turn.open(clarify(1))
-    expect(await screen.findByText('Round 1 of 3')).toBeInTheDocument()
-    await waitFor(() => expect(sessions.messages(row.id)).toHaveLength(2))
-    expect(sessions.row(row.id)?.claude_session_id).toBe(CLAUDE_ID)
-    expect(bridge.turns).toHaveLength(1) // exactly one call: no double start
-  }, 15_000)
-
-  it('round 1 answered: round 2 resumes the Claude session and both pairs are stored; round counter advances (AC32)', async () => {
-    const u = userEvent.setup()
-    bridge.enqueue(replyOk(clarify(2), CLAUDE_ID_2))
-    const { row } = openStored(clarified(1))
-
-    expect(await screen.findByText('Round 1 of 3', {}, SLOW)).toBeInTheDocument()
-    await u.click(button('Continue'))
-
-    expect(await screen.findByText('Round 2 of 3')).toBeInTheDocument()
-    expect(bridge.turns).toHaveLength(1)
-    expect(bridge.turns[0]).toMatchObject({ step: 'clarify', claudeSessionId: CLAUDE_ID, answers: answersFor(1) })
-    await waitFor(() => expect(sessions.messages(row.id)).toHaveLength(4))
-    expect(sessions.row(row.id)?.claude_session_id).toBe(CLAUDE_ID_2)
-    expect(sessions.row(row.id)?.status).toBe('clarifying')
-  })
-
-  it('round 3 answered starts generation, labeled Generate (AC33)', async () => {
-    const u = userEvent.setup()
-    const turn = gate()
-    bridge.enqueue(turn.script)
-    const { row } = openStored(clarified(3))
-
-    expect(await screen.findByText('Round 3 of 3', {}, SLOW)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument()
-    await u.click(button('Generate'))
-
-    expect(await progress('Generating files…')).toBeInTheDocument()
-    expect(bridge.turns[0]).toMatchObject({ step: 'generate', claudeSessionId: CLAUDE_ID, answers: answersFor(3) })
+    expect(sessions.messages(row.id)).toHaveLength(1) // the user message is stored before the call (D3)
     expect(sessions.row(row.id)?.status).toBe('generating')
 
     turn.open(generated())
     expect(await screen.findByRole('heading', { level: 1, name: 'pr-reviewer' })).toBeInTheDocument()
-    expect(sessions.row(row.id)?.status).toBe('ready')
-  })
+    await waitFor(() => expect(sessions.row(row.id)?.status).toBe('ready'))
+    expect(sessions.row(row.id)?.claude_session_id).toBe(CLAUDE_ID)
+    expect(sessions.messages(row.id).map((m) => `${m.role}:${m.step}`)).toEqual(['user:generate', 'assistant:generate'])
+    expect(bridge.turns).toHaveLength(1) // exactly one call: no clarify, no double start
+  }, 15_000)
 
-  it('Generate now skips the remaining rounds (AC34)', async () => {
+  it('a stored session without messages is an interrupted first turn: Retry runs one generate turn', async () => {
     const u = userEvent.setup()
     bridge.enqueue(replyOk(generated()))
-    openStored(clarified(1))
-
-    await u.click(await screen.findByRole('button', { name: 'Generate now' }, SLOW))
-
-    expect(await screen.findByRole('heading', { level: 1, name: 'pr-reviewer' })).toBeInTheDocument()
-    expect(bridge.turns).toHaveLength(1)
-    expect(bridge.turns[0]).toMatchObject({ step: 'generate', answers: answersFor(1) })
-  })
-
-  it('a clarify reply with 0 questions chains the generate turn by itself (E12)', async () => {
-    const u = userEvent.setup()
-    const second = gate()
-    bridge.enqueue(replyOk(clarify(1, 0)), second.script)
-    const { row } = openStored([])
-    // A stored session without messages is an interrupted first turn: Retry starts it.
+    const { row } = openStored([], { claude_session_id: null })
     await u.click(await screen.findByRole('button', { name: 'Retry' }, SLOW))
 
-    expect(await progress('Generating files…')).toBeInTheDocument()
-    await waitFor(() => expect(bridge.turns).toHaveLength(2))
-    expect(bridge.turns[0].step).toBe('clarify')
-    expect(bridge.turns[1]).toMatchObject({ step: 'generate', answers: [], claudeSessionId: CLAUDE_ID })
-    expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument()
-
-    second.open(generated())
     expect(await screen.findByRole('heading', { level: 1, name: 'pr-reviewer' })).toBeInTheDocument()
-    expect(sessions.messages(row.id)).toHaveLength(4)
-    expect(bridge.turns).toHaveLength(2)
-  })
-
-  it('under StrictMode a turn still runs exactly once (double effects do not repeat it)', async () => {
-    const u = userEvent.setup()
-    bridge.enqueue(replyOk(clarify(2)))
-    const row = sessions.add({ messages: clarified(1), claude_session_id: CLAUDE_ID })
-    renderApp(`/generator/${row.id}`, { strict: true })
-    await u.click(await screen.findByRole('button', { name: 'Continue' }, SLOW))
-    expect(await screen.findByText('Round 2 of 3')).toBeInTheDocument()
     expect(bridge.turns).toHaveLength(1)
-    expect(sessions.messages(row.id)).toHaveLength(4)
+    expect(bridge.turns[0]).toMatchObject({ step: 'generate', claudeSessionId: null })
+    await waitFor(() => expect(sessions.messages(row.id)).toHaveLength(2))
   })
 
-  it('Continue and Generate now are disabled while a call runs (E15)', async () => {
+  it('Cancel on the first turn aborts the call, tells the bridge, returns to the idea with Generate; row = canceled (AC40)', async () => {
     const u = userEvent.setup()
-    const turn = gate()
-    bridge.enqueue(turn.script)
-    openStored(clarified(1))
+    bridge.enqueue(hang)
+    const row = sessions.add({ intent: 'My idea text', claude_session_id: null })
+    renderApp(`/generator/${row.id}`)
+    await u.click(await screen.findByRole('button', { name: 'Retry' }, SLOW)) // interrupted first turn
+    await progress('Generating files…')
+    await waitFor(() => expect(bridge.turns).toHaveLength(1))
 
-    await u.click(await screen.findByRole('button', { name: 'Continue' }, SLOW))
-    expect(await progress('Thinking about your answers…')).toBeInTheDocument()
-    expect(button('Continue')).toBeDisabled()
-    expect(button('Generate now')).toBeDisabled()
-    turn.open(clarify(2))
-    expect(await screen.findByText('Round 2 of 3')).toBeInTheDocument()
-    expect(button('Continue')).toBeEnabled()
+    await u.click(button('Cancel'))
+
+    await waitFor(() => expect(sessions.row(row.id)?.status).toBe('canceled'))
+    expect(bridge.signals[0]?.aborted).toBe(true)
+    expect(bridge.cancels).toEqual([row.id])
+    expect(screen.queryByText('Generating files…')).not.toBeInTheDocument()
+    expect(await screen.findByText('My idea text')).toBeInTheDocument()
+    expect(button('Generate')).toBeEnabled()
+  })
+})
+
+describe('sessions saved before GNOCL (clarify messages)', () => {
+  it('a saved session whose last reply is a clarify response loads without error and offers Generate, which sends a resumed generate turn', async () => {
+    const u = userEvent.setup()
+    bridge.enqueue(replyOk(generated()))
+    const { row } = openStored(clarified(1), { status: 'clarifying' })
+
+    const generate = await screen.findByRole('button', { name: 'Generate' }, SLOW)
+    expect(screen.queryByText(/Round \d of 3/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(bridge.generatorCalls()).toBe(0)
+    expect(sessions.calls).toEqual([`get:${row.id}`]) // no write on load
+    await u.click(generate)
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'pr-reviewer' })).toBeInTheDocument()
+    expect(bridge.turns).toHaveLength(1)
+    expect(bridge.turns[0]).toMatchObject({ step: 'generate', claudeSessionId: CLAUDE_ID })
+    expect(bridge.turns[0]).not.toHaveProperty('answers')
+    await waitFor(() => expect(sessions.row(row.id)?.status).toBe('ready'))
+    expect(sessions.messages(row.id).map((m) => `${m.role}:${m.step}`)).toEqual([
+      'user:clarify',
+      'assistant:clarify',
+      'user:generate',
+      'assistant:generate',
+    ])
+  })
+
+  it('a saved session with clarify messages before its result loads the result and refine works', async () => {
+    const u = userEvent.setup()
+    bridge.enqueue(replyOk(generated('pr-reviewer', [{ path: 'prompt.md', content: 'v2' }])))
+    const stored = [...clarified(2), user('generate', { answers: [] }), assistant('generate', generated())]
+    const { row } = openStored(stored, { status: 'ready' })
+
+    expect(await screen.findByLabelText('prompt.md', {}, SLOW)).toHaveValue(PROMPT_TEXT)
+    expect(bridge.generatorCalls()).toBe(0)
+    await u.type(screen.getByLabelText('Refine message'), 'shorter')
+    await u.click(button('Send'))
+
+    await waitFor(() => expect(screen.getByLabelText('prompt.md')).toHaveValue('v2'))
+    expect(bridge.turns[0]).toMatchObject({ step: 'refine', message: 'shorter', claudeSessionId: CLAUDE_ID })
+    await waitFor(() => expect(sessions.messages(row.id)).toHaveLength(8))
+  })
+
+  it('an unanswered clarify user message is dropped: Retry sends a generate turn, not a clarify one', async () => {
+    const u = userEvent.setup()
+    bridge.enqueue(replyOk(generated()))
+    const { row } = openStored([...clarified(1), user('clarify', { answers: [] })], { status: 'clarifying' })
+
+    expect(await screen.findByText('The last request did not finish.', {}, SLOW)).toBeInTheDocument()
+    await u.click(button('Retry'))
+    expect(await screen.findByRole('heading', { level: 1, name: 'pr-reviewer' })).toBeInTheDocument()
+    expect(bridge.turns[0]).toMatchObject({ step: 'generate', claudeSessionId: CLAUDE_ID })
+    await waitFor(() => expect(sessions.messages(row.id)).toHaveLength(4))
+  })
+
+  it('Cancel on Generate returns to the Generate offer with the saved messages intact (AC40)', async () => {
+    const u = userEvent.setup()
+    bridge.enqueue(hang)
+    const { row } = openStored(clarified(1))
+
+    await u.click(await screen.findByRole('button', { name: 'Generate' }, SLOW))
+    await progress('Generating files…')
+    await waitFor(() => expect(bridge.turns).toHaveLength(1))
+    await u.click(button('Cancel'))
+
+    await waitFor(() => expect(screen.queryByText('Generating files…')).not.toBeInTheDocument())
+    expect(bridge.cancels).toEqual([row.id])
+    expect(button('Generate')).toBeEnabled()
+    expect(sessions.row(row.id)?.status).toBe('canceled')
+    expect(sessions.messages(row.id).slice(0, 2)).toEqual(clarified(1))
+  })
+
+  it('Generate is disabled with the reason while the bridge is not OK (D7)', async () => {
+    bridge.health = { bridge: 'ok', claude: { available: false, version: null } }
+    openStored(clarified(1))
+    await screen.findByRole('button', { name: 'Generate' }, SLOW)
+    await waitFor(() => expect(screen.getByText('Install the Claude CLI (see README), then check again.')).toBeInTheDocument())
+    expect(button('Generate')).toBeDisabled()
   })
 })
 
 describe('failures and recovery (PROM-AC35, AC40, E14)', () => {
   it('a response that fails the schema shows "Unexpected response from Claude." and Retry works, session kept (AC35)', async () => {
     const u = userEvent.setup()
-    bridge.enqueue(replyOk({ summary: 'only a summary' }), replyOk(clarify(2)))
-    const { row } = openStored(clarified(1))
+    bridge.enqueue(replyOk({ summary: 'only a summary' }), replyOk(generated()))
+    const { row } = openStored([], { claude_session_id: null })
 
-    await u.click(await screen.findByRole('button', { name: 'Continue' }, SLOW))
+    await u.click(await screen.findByRole('button', { name: 'Retry' }, SLOW))
     expect(await screen.findByText('Unexpected response from Claude.')).toBeInTheDocument()
-    expect(screen.getByText('Round 1 of 3')).toBeInTheDocument() // the step before the call is still there
     expect(sessions.row(row.id)?.status).toBe('error')
-    expect(sessions.messages(row.id)).toHaveLength(3) // the valid prefix plus the unanswered user message
+    expect(sessions.messages(row.id)).toHaveLength(1) // only the unanswered user message
 
     await u.click(button('Retry'))
-    expect(await screen.findByText('Round 2 of 3')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'pr-reviewer' })).toBeInTheDocument()
     expect(bridge.turns).toHaveLength(2)
     expect(bridge.turns[1]).toEqual(bridge.turns[0]) // the same request
-    await waitFor(() => expect(sessions.messages(row.id)).toHaveLength(4)) // the user message was replaced, not doubled
-    expect(sessions.row(row.id)?.status).toBe('clarifying')
-    expect(screen.queryByText('Unexpected response from Claude.')).not.toBeInTheDocument()
-  })
-
-  it('Cancel aborts the call, tells the bridge, returns to the previous step with the answers kept, row = canceled (AC40)', async () => {
-    const u = userEvent.setup()
-    bridge.enqueue(hang)
-    const { row } = openStored(clarified(1))
-
-    const group = await screen.findByRole('group', { name: 'Question r1q1?' }, SLOW)
-    await u.click(within(group).getByRole('radio', { name: /Option B/ }))
-    await u.click(button('Continue'))
-    await progress('Thinking about your answers…')
-    await waitFor(() => expect(bridge.turns).toHaveLength(1))
-    expect(bridge.turns[0].answers?.[0]).toMatchObject({ questionId: 'r1q1', optionId: 'b' })
-
-    await u.click(button('Cancel'))
-
-    await waitFor(() => expect(screen.queryByText('Thinking about your answers…')).not.toBeInTheDocument())
-    expect(bridge.signals[0]?.aborted).toBe(true)
-    expect(bridge.cancels).toEqual([row.id])
-    expect(screen.getByText('Round 1 of 3')).toBeInTheDocument()
-    expect(button('Continue')).toBeEnabled()
-    expect(within(screen.getByRole('group', { name: 'Question r1q1?' })).getByRole('radio', { name: /Option B/ })).toBeChecked()
-    expect(sessions.row(row.id)?.status).toBe('canceled')
-    expect(sessions.messages(row.id).slice(0, 2)).toEqual(clarified(1)) // the earlier messages are intact
-    expect(screen.queryByText('Unexpected response from Claude.')).not.toBeInTheDocument()
+    await waitFor(() => expect(sessions.messages(row.id)).toHaveLength(2)) // the user message was replaced, not doubled
+    expect(sessions.row(row.id)?.status).toBe('ready')
   })
 
   it('an expired Claude session offers a restart with the saved conversation: no resume id, history sent (E14)', async () => {
     const u = userEvent.setup()
-    bridge.enqueue(replyError(410, 'session_expired'), replyOk(clarify(2), CLAUDE_ID_2))
-    const { row } = openStored(clarified(1))
+    bridge.enqueue(replyError(410, 'session_expired'), replyOk(generated('pr-reviewer', [{ path: 'prompt.md', content: 'v2' }]), CLAUDE_ID_2))
+    const { row } = openStored(withResult(), { status: 'ready' })
 
-    await u.click(await screen.findByRole('button', { name: 'Continue' }, SLOW))
+    await u.type(await screen.findByLabelText('Refine message', {}, SLOW), 'shorter')
+    await u.click(button('Send'))
     expect(await screen.findByText('This Claude session has expired.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
     expect(sessions.row(row.id)?.status).toBe('error')
@@ -315,48 +301,39 @@ describe('failures and recovery (PROM-AC35, AC40, E14)', () => {
 
     await u.click(button('Start new session with the saved conversation as context'))
 
-    expect(await screen.findByText('Round 2 of 3')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByLabelText('prompt.md')).toHaveValue('v2'))
     expect(bridge.turns[1].claudeSessionId).toBeNull()
-    expect(bridge.turns[1].history).toEqual(clarified(1))
-    expect(bridge.turns[1].answers).toEqual(answersFor(1))
+    expect(bridge.turns[1].history).toEqual(withResult())
     await waitFor(() => expect(sessions.row(row.id)?.claude_session_id).toBe(CLAUDE_ID_2))
   })
 
   it('a timeout is retryable', async () => {
     const u = userEvent.setup()
-    bridge.enqueue(replyError(504, 'timeout'), replyOk(clarify(2)))
-    openStored(clarified(1))
-    await u.click(await screen.findByRole('button', { name: 'Continue' }, SLOW))
+    bridge.enqueue(replyError(504, 'timeout'), replyOk(generated()))
+    openStored([], { claude_session_id: null })
+    await u.click(await screen.findByRole('button', { name: 'Retry' }, SLOW))
     expect(await screen.findByText('Claude took longer than 120 s and was stopped.')).toBeInTheDocument()
     await u.click(button('Retry'))
-    expect(await screen.findByText('Round 2 of 3')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'pr-reviewer' })).toBeInTheDocument()
   })
 
   it('a failed database write before the call shows an error with Retry and does not call the bridge', async () => {
     const u = userEvent.setup()
-    bridge.enqueue(replyOk(clarify(2)))
+    bridge.enqueue(replyOk(generated()))
     openStored(clarified(1))
-    await screen.findByText('Round 1 of 3', {}, SLOW)
+    const generate = await screen.findByRole('button', { name: 'Generate' }, SLOW)
     sessions.fail('update') // the write of the user message
-    await u.click(button('Continue'))
+    await u.click(generate)
     expect(await screen.findByText("Couldn't save the session. Try again.")).toBeInTheDocument()
     expect(bridge.turns).toHaveLength(0)
 
     await u.click(button('Retry'))
-    expect(await screen.findByText('Round 2 of 3')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'pr-reviewer' })).toBeInTheDocument()
     expect(bridge.turns).toHaveLength(1)
   })
 })
 
 describe('reload of a stored session (PROM-AC61, E18)', () => {
-  it('clarify with answers so far: round 2 with its questions, no bridge call, no write on load', async () => {
-    const { row } = openStored(clarified(2))
-    expect(await screen.findByText('Round 2 of 3', {}, SLOW)).toBeInTheDocument()
-    expect(screen.getByText('Summary of round 2')).toBeInTheDocument()
-    expect(bridge.generatorCalls()).toBe(0)
-    expect(sessions.calls).toEqual([`get:${row.id}`])
-  })
-
   it('ready: the result view, no bridge call, no write on load', async () => {
     const { row } = openStored(withResult(), { status: 'ready' })
     expect(await screen.findByRole('heading', { level: 1, name: 'pr-reviewer' }, SLOW)).toBeInTheDocument()
@@ -365,70 +342,47 @@ describe('reload of a stored session (PROM-AC61, E18)', () => {
     expect(sessions.calls).toEqual([`get:${row.id}`])
   })
 
-  it('an unanswered user message (bridge restarted mid-turn) shows the last step with an Alert and Retry that resumes it', async () => {
+  it('an unanswered refine message (bridge restarted mid-turn) shows the result with an Alert and Retry that resumes it', async () => {
     const u = userEvent.setup()
-    bridge.enqueue(replyOk(clarify(2)))
-    const stored = [...clarified(1), user('clarify', { answers: answersFor(1) })]
+    bridge.enqueue(replyOk(generated('pr-reviewer', [{ path: 'prompt.md', content: 'v2' }])))
+    const stored = [...withResult(), user('refine', { message: 'shorter', files: PROMPT_FILES })]
     const { row } = openStored(stored, { status: 'generating' })
 
-    expect(await screen.findByText('Round 1 of 3', {}, SLOW)).toBeInTheDocument()
-    expect(screen.getByText('The last request did not finish.')).toBeInTheDocument()
+    expect(await screen.findByText('The last request did not finish.', {}, SLOW)).toBeInTheDocument()
+    expect(screen.getByLabelText('prompt.md')).toHaveValue(PROMPT_TEXT)
     expect(bridge.generatorCalls()).toBe(0)
 
     await u.click(button('Retry'))
-    expect(await screen.findByText('Round 2 of 3')).toBeInTheDocument()
-    expect(bridge.turns[0]).toMatchObject({ step: 'clarify', claudeSessionId: CLAUDE_ID, answers: answersFor(1) })
+    await waitFor(() => expect(screen.getByLabelText('prompt.md')).toHaveValue('v2'))
+    expect(bridge.turns[0]).toMatchObject({ step: 'refine', claudeSessionId: CLAUDE_ID, message: 'shorter', files: PROMPT_FILES })
     await waitFor(() => expect(sessions.messages(row.id)).toHaveLength(4))
   })
 
   it('the idea panel no longer lists Library items', async () => {
-    const row = sessions.add({ intent: 'Plain idea', library_items: [FEATURE], claude_session_id: null })
+    const row = sessions.add({ intent: 'Plain idea', library_items: [FEATURE], claude_session_id: null, messages: clarified(1) })
     renderApp(`/generator/${row.id}`)
     expect(await screen.findByText('Plain idea', {}, SLOW)).toBeInTheDocument()
     expect(screen.queryByText('Library items:')).not.toBeInTheDocument()
     expect(screen.queryByText(/names your Library items/)).not.toBeInTheDocument()
   })
-
-  it('a canceled idea (no valid reply yet) offers Analyze idea with the intent', async () => {
-    const u = userEvent.setup()
-    const turn = gate()
-    bridge.enqueue(turn.script, replyOk(clarify(1)))
-    const row = sessions.add({ intent: 'My idea text', library_items: [FEATURE, GITHUB], claude_session_id: null })
-    renderApp(`/generator/${row.id}`)
-
-    await u.click(await screen.findByRole('button', { name: 'Retry' }, SLOW)) // interrupted first turn
-    await progress('Analyzing your idea…')
-    await u.click(button('Cancel'))
-    await waitFor(() => expect(sessions.row(row.id)?.status).toBe('canceled'))
-
-    expect(await screen.findByText('My idea text')).toBeInTheDocument()
-    expect(screen.queryByRole('list', { name: 'Library items' })).not.toBeInTheDocument()
-    await u.click(button('Analyze idea'))
-    expect(await screen.findByText('Round 1 of 3')).toBeInTheDocument()
-    expect(bridge.turns).toHaveLength(2)
-    expect(bridge.turns[1]).toMatchObject({ libraryItems: [FEATURE, GITHUB] })
-  })
 })
 
 describe('whole Library on every turn (GLIB)', () => {
-  it("every turn sends the user's whole Library, also for a session created before", async () => {
+  it("the first turn sends the user's whole Library, also for a session created before", async () => {
     const u = userEvent.setup()
-    bridge.enqueue(replyOk(clarify(1, 1)), replyOk(generated()))
+    bridge.enqueue(replyOk(generated()))
     // Retry of an interrupted first turn; a session stored with one old pick: the stored snapshot is ignored, the live Library is sent.
     const row = sessions.add({ intent: 'My idea text', library_items: [FEATURE], claude_session_id: null })
     renderApp(`/generator/${row.id}`)
 
     await u.click(await screen.findByRole('button', { name: 'Retry' }, SLOW))
-    expect(await screen.findByText('Round 1 of 3')).toBeInTheDocument()
-    await u.click(button('Generate now'))
-    await waitFor(() => expect(bridge.turns).toHaveLength(2))
-    expect(bridge.turns[0]).toMatchObject({ step: 'clarify', libraryItems: [FEATURE, GITHUB] })
-    expect(bridge.turns[1]).toMatchObject({ libraryItems: [FEATURE, GITHUB] })
+    expect(await screen.findByRole('heading', { level: 1, name: 'pr-reviewer' })).toBeInTheDocument()
+    expect(bridge.turns[0]).toMatchObject({ step: 'generate', libraryItems: [FEATURE, GITHUB] })
   }, 20000)
 
   it('a stray plugin row never reaches the request', async () => {
     const u = userEvent.setup()
-    bridge.enqueue(replyOk(clarify(1, 1)))
+    bridge.enqueue(replyOk(generated()))
     library.rows.push(libraryRow({ type: 'plugin' as never, name: 'technical-team' }))
     const row = sessions.add({ intent: 'My idea text', claude_session_id: null })
     renderApp(`/generator/${row.id}`)
@@ -439,7 +393,7 @@ describe('whole Library on every turn (GLIB)', () => {
 
   it('an empty or failing Library still runs the turn with []', async () => {
     const u = userEvent.setup()
-    bridge.enqueue(replyOk(clarify(1, 1)))
+    bridge.enqueue(replyOk(generated()))
     library.rows.length = 0
     const row = sessions.add({ intent: 'My idea text', claude_session_id: null })
     renderApp(`/generator/${row.id}`)
@@ -465,20 +419,11 @@ describe('session states (PROM-AC48, AC64)', () => {
   it('a load failure shows an error state with Retry, which loads the session (AC48)', async () => {
     const u = userEvent.setup()
     sessions.fail('get')
-    openStored(clarified(1))
+    openStored(withResult(), { status: 'ready' })
     expect(await screen.findByText("Couldn't load the session", {}, SLOW)).toBeInTheDocument()
     await u.click(button('Retry'))
-    expect(await screen.findByText('Round 1 of 3')).toBeInTheDocument()
+    expect(await screen.findByLabelText('prompt.md')).toHaveValue(PROMPT_TEXT)
     expect(bridge.generatorCalls()).toBe(0)
-  })
-
-  it('Continue is disabled with the reason while the bridge is not OK (D7)', async () => {
-    bridge.health = { bridge: 'ok', claude: { available: false, version: null } }
-    openStored(clarified(1))
-    expect(await screen.findByText('Round 1 of 3', {}, SLOW)).toBeInTheDocument()
-    await waitFor(() => expect(screen.getByText('Install the Claude CLI (see README), then check again.')).toBeInTheDocument())
-    expect(button('Continue')).toBeDisabled()
-    expect(button('Generate now')).toBeDisabled()
   })
 })
 
@@ -510,7 +455,7 @@ describe('result hand-over: refine, cancel, new idea (PROM-AC36, AC37, LIB-AC22)
     await waitFor(() => expect(screen.getByLabelText('prompt.md')).toHaveValue('Short version'))
     expect(screen.getByText('make it shorter')).toBeInTheDocument()
     await waitFor(() => expect(sessions.row(row.id)?.status).toBe('ready'))
-    expect(sessions.messages(row.id)).toHaveLength(6)
+    expect(sessions.messages(row.id)).toHaveLength(4)
   })
 
   it('hands the whole Library to the result screen', async () => {
@@ -529,7 +474,7 @@ describe('result hand-over: refine, cancel, new idea (PROM-AC36, AC37, LIB-AC22)
     expect(await screen.findByText('Unexpected response from Claude.')).toBeInTheDocument()
     expect(screen.getByLabelText('prompt.md')).toHaveValue(PROMPT_TEXT)
     expect(sessions.row(row.id)?.status).toBe('error')
-    expect(sessions.messages(row.id)).toHaveLength(5) // the valid prefix plus the unanswered refine message
+    expect(sessions.messages(row.id)).toHaveLength(3) // the valid prefix plus the unanswered refine message
   })
 
   it('a failed refine shows the alert with Retry; the result is unchanged', async () => {
@@ -581,7 +526,103 @@ describe('routes', () => {
   it('a session link from the history route pattern renders inside the shell', async () => {
     openStored(clarified(1))
     expect(await screen.findByRole('navigation', { name: 'Main' }, SLOW)).toBeInTheDocument()
-    expect(await screen.findByText('Round 1 of 3')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Generate' })).toBeInTheDocument()
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
   })
+})
+
+describe('Library only when the Claude session needs it (GLEAN-AC1)', () => {
+  /** A fresh session whose first turn (Retry, no Claude id yet) answers with the result; the next turn is a refine. */
+  async function firstTurn(u: ReturnType<typeof userEvent.setup>) {
+    const row = sessions.add({ intent: 'My idea text', claude_session_id: null })
+    renderApp(`/generator/${row.id}`)
+    await u.click(await screen.findByRole('button', { name: 'Retry' }, SLOW))
+    expect(await screen.findByLabelText('Refine message', {}, SLOW)).toBeInTheDocument()
+    return row
+  }
+  const refine = async (u: ReturnType<typeof userEvent.setup>) => {
+    await u.type(screen.getByLabelText('Refine message'), 'more')
+    await u.click(button('Send'))
+  }
+
+  it('the first turn sends the Library; a resumed turn with an unchanged Library omits it', async () => {
+    const u = userEvent.setup()
+    bridge.enqueue(replyOk(generated()), replyOk(generated()))
+    await firstTurn(u)
+    await refine(u)
+    await waitFor(() => expect(bridge.turns).toHaveLength(2))
+    expect(bridge.turns[0].libraryItems).toEqual([FEATURE, GITHUB])
+    expect(bridge.turns[1].claudeSessionId).toBe(CLAUDE_ID)
+    expect(bridge.turns[1].libraryItems).toEqual([]) // an omitted list reaches the wire as the schema default
+    expect(bridge.turns[0].libraryResumed).toBe(false)
+    expect(bridge.turns[1].libraryResumed).toBe(true) // the Library was omitted because it is unchanged
+  }, 20000)
+
+  it('a resumed turn sends the Library again when it changed since the last turn that sent it', async () => {
+    const u = userEvent.setup()
+    bridge.enqueue(replyOk(generated()), replyOk(generated()))
+    await firstTurn(u)
+    library.rows.push(libraryRow({ type: 'skill', name: 'new-skill' }))
+    vi.useFakeTimers({ toFake: ['Date'] }) // the cached Library is fresh for 30 s
+    vi.setSystemTime(Date.now() + 60_000)
+    try {
+      await refine(u)
+      await waitFor(() => expect(bridge.turns).toHaveLength(2))
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(bridge.turns[1].claudeSessionId).toBe(CLAUDE_ID)
+    expect(bridge.turns[1].libraryItems.map((item) => item.name)).toEqual(['feature', 'github', 'new-skill'])
+    expect(bridge.turns[1].libraryResumed).toBe(false)
+  }, 20000)
+
+  it('a resumed turn sends the Library again when only an argument_hint changed', async () => {
+    const u = userEvent.setup()
+    bridge.enqueue(replyOk(generated()), replyOk(generated()))
+    await firstTurn(u)
+    const feature = library.rows.find((row) => row.name === 'feature')
+    if (!feature) throw new Error('seed row missing')
+    feature.argument_hint = '<story>'
+    vi.useFakeTimers({ toFake: ['Date'] }) // the cached Library is fresh for 30 s
+    vi.setSystemTime(Date.now() + 60_000)
+    try {
+      await refine(u)
+      await waitFor(() => expect(bridge.turns).toHaveLength(2))
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(bridge.turns[1].claudeSessionId).toBe(CLAUDE_ID)
+    expect(bridge.turns[1].libraryItems.find((item) => item.name === 'feature')?.argument_hint).toBe('<story>')
+  }, 20000)
+
+  it('an emptied Library on a resumed turn is sent as [] and not flagged as resumed', async () => {
+    const u = userEvent.setup()
+    bridge.enqueue(replyOk(generated()), replyOk(generated()))
+    await firstTurn(u)
+    library.rows.length = 0
+    vi.useFakeTimers({ toFake: ['Date'] }) // the cached Library is fresh for 30 s
+    vi.setSystemTime(Date.now() + 60_000)
+    try {
+      await refine(u)
+      await waitFor(() => expect(bridge.turns).toHaveLength(2))
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(bridge.turns[1].claudeSessionId).toBe(CLAUDE_ID)
+    expect(bridge.turns[1].libraryItems).toEqual([])
+    expect(bridge.turns[1].libraryResumed).toBe(false)
+  }, 20000)
+
+  it('a turn without a Claude session id sends the Library again (E14 restart)', async () => {
+    const u = userEvent.setup()
+    bridge.enqueue(replyOk(generated()), replyError(410, 'session_expired'), replyOk(generated(), CLAUDE_ID_2))
+    await firstTurn(u)
+    await refine(u)
+    expect(await screen.findByText('This Claude session has expired.')).toBeInTheDocument()
+    await u.click(button('Start new session with the saved conversation as context'))
+    await waitFor(() => expect(bridge.turns).toHaveLength(3))
+    expect(bridge.turns[1].libraryItems).toEqual([]) // resumed, unchanged
+    expect(bridge.turns[2].claudeSessionId).toBeNull()
+    expect(bridge.turns[2].libraryItems).toEqual([FEATURE, GITHUB])
+  }, 20000)
 })

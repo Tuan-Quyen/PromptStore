@@ -20,16 +20,7 @@ vi.mock('sonner', () => ({ toast: toastMock, Toaster: () => null }))
 const AT = '2026-12-01T10:00:00.000Z'
 const SLOW = { timeout: 8000 }
 
-const question = {
-  id: 'q1',
-  text: 'Which one?',
-  options: [
-    { id: 'a', label: 'Option A' },
-    { id: 'b', label: 'Option B' },
-  ],
-  recommendedOptionId: 'a',
-}
-const clarifyReply = { summary: 'Sum', assumptions: [], questions: [question] }
+const clarifyReply = { summary: 'Sum', assumptions: [], questions: [] } // a reply saved before the clarify step was removed
 const user = (step: Message['step'], payload: Message['payload']): Message => ({ role: 'user', step, payload, at: AT })
 const assistant = (step: Message['step'], payload: unknown): Message => ({
   role: 'assistant',
@@ -40,7 +31,7 @@ const assistant = (step: Message['step'], payload: unknown): Message => ({
 const readyMessages = (): Message[] => [
   user('clarify', {}),
   assistant('clarify', clarifyReply),
-  user('generate', { answers: [{ questionId: 'q1', optionId: 'a', freeText: null }] }),
+  user('generate', {}),
   assistant('generate', { name: 'done-skill', summary: 's', files: [{ path: 'SKILL.md', content: '# Done skill' }] }),
 ]
 
@@ -89,18 +80,18 @@ describe('QA: AC61 history row opens the step its status implies', () => {
     expect(bridge.generatorCalls()).toBe(0)
   })
 
-  it('an error row with an unanswered turn opens its last step with Retry', async () => {
+  it('an error row with an unanswered turn opens with Retry', async () => {
     const u = userEvent.setup()
     history.add({
       intent: 'Broken idea',
       status: 'error',
-      messages: [user('clarify', {}), assistant('clarify', clarifyReply), user('clarify', { answers: [] })],
+      messages: [user('generate', {})],
       claude_session_id: CLAUDE_ID,
     })
     renderApp('/generator/history')
     await u.click(await screen.findByRole('link', { name: 'Broken idea' }, SLOW))
     expect(await screen.findByRole('button', { name: 'Retry' }, SLOW)).toBeInTheDocument()
-    expect(screen.getByText('Round 1 of 3')).toBeInTheDocument()
+    expect(screen.getByText('The last request did not finish.')).toBeInTheDocument()
     expect(bridge.generatorCalls()).toBe(0)
   })
 })
@@ -124,9 +115,9 @@ describe('QA: E15 server-side 409', () => {
       claude_session_id: CLAUDE_ID,
     })
     renderApp(`/generator/${sessions.rows[0].id}`)
-    await u.click(await screen.findByRole('button', { name: 'Continue' }, SLOW))
+    await u.click(await screen.findByRole('button', { name: 'Generate' }, SLOW))
     expect(await screen.findByText('A request is already running for this session.', {}, SLOW)).toBeInTheDocument()
-    expect(screen.getByText('Round 1 of 3')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
   })
 })
 

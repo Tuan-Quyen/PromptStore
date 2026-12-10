@@ -75,19 +75,14 @@ describe('QA PromptResult boundaries (AC35, AC38)', () => {
 
 describe('QA TurnRequest (N1, N7)', () => {
   const sid = '11111111-1111-4111-8111-111111111111'
-  const turn = { sessionId: sid, claudeSessionId: null, step: 'clarify', intent: 'x' }
+  const turn = { sessionId: sid, claudeSessionId: null, step: 'generate', intent: 'x' }
   it('claudeSessionId must be a uuid or null: argv-injection shapes rejected', () => {
     for (const bad of ['--dangerously-skip-permissions', '', '--x', 'abc', ' ' + sid, undefined, 5]) {
       expect(TurnRequest.safeParse({ ...turn, claudeSessionId: bad }).success).toBe(false)
     }
     expect(TurnRequest.safeParse({ ...turn, claudeSessionId: sid }).success).toBe(true)
   })
-  it('answers 4/5; freeText 2000/2001; message 4000/4001/empty; history 100/101', () => {
-    const a = (n: number) =>
-      Array.from({ length: n }, (_, i) => ({ questionId: `q${i}`, optionId: null, freeText: 'x'.repeat(i === 0 ? 2000 : 1) }))
-    expect(TurnRequest.safeParse({ ...turn, answers: a(4) }).success).toBe(true)
-    expect(TurnRequest.safeParse({ ...turn, answers: a(5) }).success).toBe(false)
-    expect(TurnRequest.safeParse({ ...turn, answers: [{ questionId: 'q', optionId: null, freeText: 'x'.repeat(2001) }] }).success).toBe(false)
+  it('message 4000/4001/empty; history 100/101', () => {
     expect(TurnRequest.safeParse({ ...turn, message: 'x'.repeat(4000) }).success).toBe(true)
     expect(TurnRequest.safeParse({ ...turn, message: 'x'.repeat(4001) }).success).toBe(false)
     expect(TurnRequest.safeParse({ ...turn, message: '' }).success).toBe(false)

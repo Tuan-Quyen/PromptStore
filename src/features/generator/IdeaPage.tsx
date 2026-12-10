@@ -27,7 +27,7 @@ const ideaSchema = z.object({
 type IdeaValues = z.input<typeof ideaSchema>
 type IdeaOutput = z.output<typeof ideaSchema>
 
-/** `/generator`: the idea; Analyze creates the session and opens it. Claude sees the whole Library on every turn (PROM-AC29, AC30, AC46). */
+/** `/generator`: the idea; Generate creates the session and opens it. Claude sees the whole Library on every turn (PROM-AC29, AC30, AC46). */
 export function IdeaPage() {
   const navigate = useNavigate()
   const health = toHealthState(useQuery(healthQueryOptions))
@@ -128,7 +128,7 @@ export function IdeaPage() {
               aria-busy={isSubmitting}
               aria-describedby={blocked ? 'analyze-hint' : undefined}
             >
-              {isSubmitting ? 'Analyzing…' : 'Analyze idea'}
+              {isSubmitting ? 'Generating…' : 'Generate'}
             </Button>
           </div>
         </form>

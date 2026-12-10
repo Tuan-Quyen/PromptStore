@@ -52,7 +52,7 @@ function renderIdea() {
   return router
 }
 
-const analyze = () => screen.getByRole('button', { name: /^Analyze idea$|^Analyzing…$/ })
+const analyze = () => screen.getByRole('button', { name: /^Generate$|^Generating…$/ })
 const idea = () => screen.getByLabelText('Your idea') as HTMLTextAreaElement
 /** Health arrives asynchronously; wait until the gate opens. */
 const ready = () => waitFor(() => expect(analyze()).toBeEnabled())
@@ -128,14 +128,14 @@ describe('IdeaPage Library line (GLIB)', () => {
     expect(await screen.findByText('Claude checks your Library (1 item) and uses only what fits.')).toBeInTheDocument()
   })
 
-  it('while the Library loads: a quiet loading line, Analyze is not blocked by it', async () => {
+  it('while the Library loads: a quiet loading line, Generate is not blocked by it', async () => {
     listMock.mockReturnValue(new Promise(() => {}))
     renderIdea()
     expect(screen.getByText('Loading your Library…')).toBeInTheDocument()
     await ready()
   })
 
-  it('Library load error: a quiet note, Analyze still works', async () => {
+  it('Library load error: a quiet note, Generate still works', async () => {
     const user = userEvent.setup()
     listMock.mockRejectedValueOnce(new Error('network'))
     createMock.mockResolvedValue({ id: SESSION_ID } as Awaited<ReturnType<typeof createSession>>)
@@ -156,7 +156,7 @@ describe('IdeaPage Library line (GLIB)', () => {
 })
 
 describe('IdeaPage submit (PROM-AC29)', () => {
-  it('creates the session with the trimmed idea only, shows Analyzing…, then opens it with autostart', async () => {
+  it('creates the session with the trimmed idea only, shows Generating…, then opens it with autostart', async () => {
     const user = userEvent.setup()
     let resolve!: (v: Awaited<ReturnType<typeof createSession>>) => void
     createMock.mockReturnValue(new Promise((r) => (resolve = r)))
@@ -166,7 +166,7 @@ describe('IdeaPage submit (PROM-AC29)', () => {
     await user.click(analyze())
 
     await waitFor(() => expect(analyze()).toBeDisabled())
-    expect(analyze()).toHaveTextContent('Analyzing…')
+    expect(analyze()).toHaveTextContent('Generating…')
     expect(createMock).toHaveBeenCalledWith({ intent: 'Review my pull requests' })
 
     resolve({ id: SESSION_ID } as Awaited<ReturnType<typeof createSession>>)
@@ -196,13 +196,13 @@ describe('IdeaPage submit (PROM-AC29)', () => {
     expect(await screen.findByText("Couldn't start the session. Try again.")).toBeInTheDocument()
     expect(idea()).toHaveValue('Review my pull requests')
     expect(analyze()).toBeEnabled()
-    expect(analyze()).toHaveTextContent('Analyze idea')
+    expect(analyze()).toHaveTextContent('Generate')
     expect(router.state.location.pathname).toBe('/generator')
   })
 })
 
 describe('IdeaPage health gate (PROM-AC46, D7)', () => {
-  it('Claude CLI missing: Analyze disabled with the visible reason', async () => {
+  it('Claude CLI missing: Generate disabled with the visible reason', async () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(json(missing))))
     renderIdea()
     expect(await screen.findByText('Claude CLI missing')).toBeInTheDocument()
@@ -211,7 +211,7 @@ describe('IdeaPage health gate (PROM-AC46, D7)', () => {
     expect(analyze()).toHaveAccessibleDescription('Install the Claude CLI (see README), then check again.')
   })
 
-  it('unreachable bridge: Analyze disabled with the reason', async () => {
+  it('unreachable bridge: Generate disabled with the reason', async () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('fetch failed'))))
     renderIdea()
     // The real health query retries an unreachable bridge once after 1 s.
@@ -219,7 +219,7 @@ describe('IdeaPage health gate (PROM-AC46, D7)', () => {
     expect(analyze()).toBeDisabled()
   })
 
-  it('while checking: Analyze disabled with the hint', () => {
+  it('while checking: Generate disabled with the hint', () => {
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})))
     renderIdea()
     expect(screen.getByText('Checking the bridge…')).toBeInTheDocument()

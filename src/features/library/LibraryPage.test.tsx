@@ -24,6 +24,7 @@ const scanMock = vi.mocked(scanLibrary)
 const row = (over: Partial<LibraryRow> & Pick<LibraryRow, 'id' | 'type' | 'name'>): LibraryRow => ({
   plugin: '',
   description: null,
+  argument_hint: null,
   transport: null,
   ...over,
 })
@@ -72,7 +73,8 @@ const dropFile = (name: string, text: string) => ({
     ],
   },
 })
-const skillMd = (name: string, description: string) => `---\nname: ${name}\ndescription: ${description}\n---\nBody`
+const skillMd = (name: string, description: string, hint?: string) =>
+  `---\nname: ${name}\ndescription: ${description}\n${hint ? `argument-hint: ${hint}\n` : ''}---\nBody`
 
 const where = () => screen.getByTestId('where').textContent
 
@@ -123,12 +125,12 @@ describe('acceptance (LMAN-AC1, AC3, AC6, AC9, AC12, AC16, AC18)', () => {
     await user.click(screen.getByRole('button', { name: 'Add item' }))
     let dialog = await screen.findByRole('dialog', { name: 'Add item' })
     await user.click(within(dialog).getByRole('radio', { name: 'Skill' }))
-    fireEvent.drop(within(dialog).getByRole('group', { name: 'Drop zone' }), dropFile('sql-review.md', skillMd('sql-review', 'Review SQL')))
+    fireEvent.drop(within(dialog).getByRole('group', { name: 'Drop zone' }), dropFile('sql-review.md', skillMd('sql-review', 'Review SQL', '<query>')))
     expect(await within(dialog).findByRole('checkbox', { name: 'Skill sql-review' })).toBeChecked()
     expect(within(dialog).getByText('New')).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Add 1 item' }))
     await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1))
-    expect(saveMock).toHaveBeenLastCalledWith([{ type: 'skill', plugin: '', name: 'sql-review', description: 'Review SQL', transport: null }])
+    expect(saveMock).toHaveBeenLastCalledWith([{ type: 'skill', plugin: '', name: 'sql-review', description: 'Review SQL', argument_hint: '<query>', transport: null }])
     expect(toastMock.success).toHaveBeenLastCalledWith('Added 1, updated 0')
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add item' })).not.toBeInTheDocument())
     expect(await screen.findByRole('heading', { level: 2, name: 'Skills (1)' })).toBeInTheDocument()
@@ -137,11 +139,15 @@ describe('acceptance (LMAN-AC1, AC3, AC6, AC9, AC12, AC16, AC18)', () => {
     await user.click(screen.getByRole('button', { name: 'Add item' }))
     dialog = await screen.findByRole('dialog', { name: 'Add item' })
     await user.click(within(dialog).getByRole('radio', { name: 'Skill' }))
-    fireEvent.drop(within(dialog).getByRole('group', { name: 'Drop zone' }), dropFile('sql-review.md', skillMd('sql-review', 'Review SQL, v2')))
+    fireEvent.drop(within(dialog).getByRole('group', { name: 'Drop zone' }), dropFile('sql-review.md', skillMd('sql-review', 'Review SQL, v2', '<query> [--fix]')))
     await within(dialog).findByRole('checkbox', { name: 'Skill sql-review' })
     expect(within(dialog).getByText('Update')).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Add 1 item' }))
     await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(2))
+    expect(saveMock).toHaveBeenLastCalledWith([
+      { type: 'skill', plugin: '', name: 'sql-review', description: 'Review SQL, v2', argument_hint: '<query> [--fix]', transport: null },
+    ])
+    expect(db[0]?.argument_hint).toBe('<query> [--fix]')
     expect(toastMock.success).toHaveBeenLastCalledWith('Added 0, updated 1')
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add item' })).not.toBeInTheDocument())
     expect(db).toHaveLength(1)

@@ -29,7 +29,14 @@ function matches(item: Scanned, query: string): boolean {
   return [item.name, item.plugin, item.description ?? ''].some((text) => text.toLowerCase().includes(q))
 }
 
-const toDraft = ({ type, plugin, name, description, transport }: Scanned): LibraryItemDraft => ({ type, plugin, name, description, transport })
+const toDraft = ({ type, plugin, name, description, argument_hint, transport }: Scanned): LibraryItemDraft => ({
+  type,
+  plugin,
+  name,
+  description,
+  argument_hint,
+  transport,
+})
 
 /**
  * "Import from Claude" (LMAN-AC8-AC11, AC13, AC16, AC17): reads the bridge's user-scope scan on open, lists it as a tick
