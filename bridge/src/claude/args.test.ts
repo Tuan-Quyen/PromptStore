@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildClaudeArgs, CLAUDE_MAX_TURNS } from './args'
+import { buildClaudeArgs, CLAUDE_MAX_TURNS, CLAUDE_MODEL } from './args'
 
 const schema = { type: 'object', properties: { answer: { type: 'string' } }, required: ['answer'] }
 
@@ -20,6 +20,8 @@ describe('buildClaudeArgs (AC44)', () => {
       'dontAsk',
       '--max-turns',
       '3',
+      '--model',
+      'sonnet',
     ])
   })
 
@@ -34,6 +36,12 @@ describe('buildClaudeArgs (AC44)', () => {
     for (const bad of ['--dangerously-skip-permissions', 'bypassPermissions', '--allowedTools', '--add-dir']) {
       expect(args).not.toContain(bad)
     }
+  })
+
+  it('pins the model alias to sonnet', () => {
+    expect(CLAUDE_MODEL).toBe('sonnet')
+    const args = buildClaudeArgs({ schema, maxTurns: 3 })
+    expect(args[args.indexOf('--model') + 1]).toBe('sonnet')
   })
 
   it('keeps max turns at 3', () => {

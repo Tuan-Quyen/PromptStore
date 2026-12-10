@@ -24,6 +24,26 @@ describe('buildClarifyPrompt', () => {
     expect(buildClarifyPrompt({ intent: 'x' })).toContain('empty "questions" array (0 questions is valid)')
   })
 
+  it('carries the clarify checklist; the Library-fit line only when library items are sent', () => {
+    const out = buildClarifyPrompt({ intent: 'x' })
+    expect(out).toContain('Before choosing questions, check what you know')
+    for (const item of ['1. Deliverable:', '2. Who runs it:', '3. Output shape:', '4. Context and scope:']) {
+      expect(out).toContain(item)
+    }
+    expect(out).toContain('unknown, cannot be safely assumed, and would materially change the prompt')
+    expect(out).toContain('When all are clear, return 0 questions')
+    expect(out).not.toContain('Library fit')
+    const items = [{ type: 'command' as const, plugin: 'tt', name: 'feature', description: 'D' }]
+    const withLib = buildClarifyPrompt({ intent: 'x', libraryItems: items })
+    expect(withLib).toContain('5. Library fit:')
+    expect(withLib).toContain('never ask which item')
+    expect(buildClarifyPrompt({ intent: 'x', libraryItems: [] })).not.toContain('Library fit')
+  })
+
+  it('does not repeat the old generic ask-only rule', () => {
+    expect(buildClarifyPrompt({ intent: 'x' })).not.toContain('Ask only what would change the result')
+  })
+
   it('targets one single prompt, never a skill, MCP server or plugin (AC22)', () => {
     const out = buildClarifyPrompt({ intent: 'x' })
     expect(out).toContain('single prompt')
