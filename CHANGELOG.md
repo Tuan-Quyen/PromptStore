@@ -51,6 +51,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Dead but harmless: function `sync_library`, columns `missing`, `last_seen_at`, `details` (a later cleanup).
 - Not run yet: `npm run test:live` against the real PostgREST (the import, and the Add item merge upsert: same id on re-save, a forged `user_id` fails with 42501).
 
+### Changed (Generator: three-call generate, GSPLIT)
+
+- **Generate now runs three Claude calls in a row** instead of one (ADR-0020): P1 chooses the Library items, P2 writes the prompt body, P3 packages the result (name, summary, file, category). The HTTP contract, the result shape and the errors are unchanged; no new feature or rule. A generate turn takes about 15 s (was one call); the Claude timeout (Settings > Bridge) now applies to each call, and Cancel stops the chain.
+- **Refine is unchanged**: still one call, same prompt.
+- Only P1 resumes your Claude session, and only when your Library is sent. P2 and P3 start fresh sessions, so the body writer never sees the 500-item list. With an empty Library, P1 is skipped. Your clarify answers reach P2 through the saved history; a session created before the no-clarify change that never generated may lose them.
+- Restart `npm run dev` after updating so the bridge runs the new chain.
+
 ### Changed (Generate with Claude)
 
 - **No manual Library pick** (the 10-item picker is gone). Every analyze, generate and refine turn sends your whole Library (at most 500 command and skill items); Claude uses only the items that fit the idea, or none. The result lists only the items the prompt uses. Sessions created before this change are sent the whole Library too. No migration: `generator_sessions.library_items` stays (old sessions keep up to 10, new ones store `[]`).

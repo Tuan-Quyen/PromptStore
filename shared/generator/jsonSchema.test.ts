@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { generationJsonSchema } from './jsonSchema'
+import { generationJsonSchema, libraryChoiceJsonSchema, promptSpecJsonSchema } from './jsonSchema'
 
 describe.each([
   ['generationJsonSchema', generationJsonSchema],
+  ['libraryChoiceJsonSchema', libraryChoiceJsonSchema],
+  ['promptSpecJsonSchema', promptSpecJsonSchema],
 ])('%s', (_name, schema) => {
   it('is a plain object schema', () => {
     expect(schema.type).toBe('object')
@@ -41,5 +43,34 @@ describe('category suggestion (GCAT)', () => {
     expect(JSON.stringify(props.category)).toContain('null')
     expect(JSON.stringify(props.category)).toContain('string')
     expect(generationJsonSchema.required as string[]).not.toContain('category')
+  })
+})
+
+describe('P1 and P2 schemas (GSPLIT)', () => {
+  it('libraryChoice: items, missing_items and note required; items an array of at most 20 picks of reference, narrowing, item_description', () => {
+    const props = libraryChoiceJsonSchema.properties as Props
+    expect([...(libraryChoiceJsonSchema.required as string[])].sort()).toEqual(['items', 'missing_items', 'note'])
+    expect(JSON.stringify(props.note)).toContain('null')
+    expect(props.items.type).toBe('array')
+    expect(props.items.maxItems).toBe(20)
+    const pick = props.items.items as { required: string[]; properties: Props }
+    expect([...pick.required].sort()).toEqual(['item_description', 'narrowing', 'reference'])
+    for (const key of ['narrowing', 'item_description']) {
+      expect(JSON.stringify(pick.properties[key])).toContain('null')
+      expect(JSON.stringify(pick.properties[key])).toContain('string')
+    }
+    expect(JSON.stringify(pick.properties.reference)).not.toContain('null')
+    expect(props.missing_items.type).toBe('array')
+    expect(props.missing_items.maxItems).toBe(20)
+    expect(libraryChoiceJsonSchema.additionalProperties).not.toBe(true)
+    expect(JSON.stringify(libraryChoiceJsonSchema)).not.toContain('$ref')
+  })
+  it('promptSpec: prompt_body and assumptions required, body 1..100000, assumptions at most 20', () => {
+    const props = promptSpecJsonSchema.properties as Props
+    expect([...(promptSpecJsonSchema.required as string[])].sort()).toEqual(['assumptions', 'prompt_body'])
+    expect(props.prompt_body.minLength).toBe(1)
+    expect(props.prompt_body.maxLength).toBe(100_000)
+    expect(props.assumptions.type).toBe('array')
+    expect(props.assumptions.maxItems).toBe(20)
   })
 })

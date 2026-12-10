@@ -50,6 +50,39 @@ export const PromptResult = PromptResultShape.superRefine((result, ctx) => {
 })
 export type PromptResult = z.infer<typeof PromptResult>
 
+/** A model may answer "" where it means nothing (GSPLIT): an empty text reads as null and an empty list entry is dropped, so the turn is not rejected. */
+const emptyAsNull = (v: unknown) => (v === '' ? null : v)
+const dropEmpty = (v: unknown) => (Array.isArray(v) ? v.filter((x) => x !== '') : v)
+/** A nullable text that tolerates "". */
+const optionalText = (max: number) => z.preprocess(emptyAsNull, z.string().min(1).max(max).nullable())
+
+/** One Library item chosen by P1: the exact reference text (with arguments), a narrowing line, the item's description. */
+export const LibraryPick = z.object({
+  reference: z.string().min(1).max(MAX_INTENT),
+  narrowing: optionalText(MAX_INTENT),
+  item_description: optionalText(MAX_INTENT),
+})
+export type LibraryPick = z.infer<typeof LibraryPick>
+
+/**
+ * GSPLIT P1 (chon-library-item) answer, bridge-internal: keys required, nullable not optional. `items` lists the chosen
+ * Library items (one per stage of a multi-stage idea, else at most the one covering the job); [] = none. Bounds are
+ * generous so a sane answer is never rejected; "" reads as null and a pick without a reference is dropped.
+ */
+export const LibraryChoice = z.object({
+  items: z.preprocess((v) => (Array.isArray(v) ? v.filter((x) => !(x && typeof x === 'object' && (x as { reference?: unknown }).reference === '')) : v), z.array(LibraryPick).max(20)),
+  missing_items: z.preprocess(dropEmpty, z.array(z.string().min(1).max(MAX_INTENT)).max(20)),
+  note: optionalText(MAX_INTENT),
+})
+export type LibraryChoice = z.infer<typeof LibraryChoice>
+
+/** GSPLIT P2 (viet-prompt-spec) answer, bridge-internal: the prompt text and the assumptions made ("" entries are dropped). */
+export const PromptSpec = z.object({
+  prompt_body: z.string().min(1).max(MAX_FILE_CONTENT),
+  assumptions: z.preprocess(dropEmpty, z.array(z.string().min(1).max(MAX_MESSAGE)).max(20)),
+})
+export type PromptSpec = z.infer<typeof PromptSpec>
+
 export const Message = z.object({
   role: z.enum(['user', 'assistant']),
   step: StoredStep,

@@ -44,7 +44,7 @@ Bridge files under `bridge/src/`:
 - `config.ts` (`.data/bridge.json` schema, load-or-create, migration, atomic write; `defaultConfigPath` honours `BRIDGE_CONFIG_PATH` for tests and tools; an old `extraPluginDirs` key is ignored on load and never written back), `routes/settings.ts:createSettingsStore` (live Claude timeout).
 - `routes/{health,generator,inbox,library,settings}.ts`, `runs.ts:createRunRegistry` (in-memory run registry).
 - `claude/args.ts:buildClaudeArgs`, `claude/run.ts:runClaude`, `claude/killTree.ts:killTree`, `claude/health.ts:createHealthChecker`, `claude/childEnv.ts:childEnv` (ADR-0003 §7).
-- `prompts/{clarify,generate,refine}.ts` (prompt templates).
+- `prompts/{generate,refine,shared}.ts` (prompt templates; generate = three step builders, ADR-0020).
 
 ## Key flows
 - **Supabase connection** (ADR-0011): `resolveSupabaseConfig()` = stored value, else build defaults, else `ConnectSupabaseScreen`; the client is built once at import, a change saves and reloads. Edited only signed out (Settings on the sign-in screen); hosted accepts only the CSP-pinned host.
@@ -60,6 +60,7 @@ Bridge files under `bridge/src/`:
   - Search = one `ilike` on the generated `search_text` column, `%` `_` `\` escaped (`searchPattern.ts`); never build `.or()` strings (PROM-AC17, E9).
 - **Star**: optimistic update with rollback (PROM-AC15); per-prompt mutation, last click wins (PROM-E6); DB keeps `updated_at` on star-only updates (PROM-AC16).
 - **Generator turn** (ADR-0004): frontend writes the user message + status in one `appendMessage` (a trailing user message is replaced, not doubled) → `POST /api/generator/turn` → bridge runs Claude, validates `structured_output`.
+  - Step `generate` = up to three calls (P1 choose Library item, P2 write the body, P3 package); only P1 resumes, and its session id is returned (ADR-0020). Refine = one call.
   - On 200 the frontend appends the assistant message with `claude_session_id` and status (PROM-AC32); on failure it writes only status `error` | `canceled` (`machine.ts`).
   - The view (clarify / result) is derived from the last valid assistant message in `messages` (longest valid prefix); a trailing user message loads as an `interrupted` error with Retry; `status` is only a badge and Retry hint (PROM-AC61).
   - `status`: `clarifying` after a clarify reply; `generating` while a generate/refine turn runs; `ready` after a result; `error` / `canceled` after a failed / canceled turn.
@@ -183,6 +184,7 @@ The admin's own list of Commands and Skills (no MCP type, ADR-0019) in Supabase 
 | 0017 | Generator turns read the Library only through the bridge-hosted prompt-store MCP, authorised by the user's JWT per turn (amends 0003, 0004, 0006) | proposed |
 | 0018 | Import from Claude reads every scope the CLI shows; origin is shown, never stored (amends 0006, 0015) | superseded by 0019 |
 | 0019 | The Library has no MCP item type; Import reads plugins (any scope) and skills only; stored refs keep a legacy `mcp` (supersedes 0018) | accepted |
+| 0020 | Step generate runs three Claude calls; only the first owns the Claude session | accepted |
 
 ## Decision log
 - 2026-12-02 · Stack recorded from the user request · ADR-0001
@@ -208,3 +210,4 @@ The admin's own list of Commands and Skills (no MCP type, ADR-0019) in Supabase 
 - 2026-12-09 · Dev server fixed at 4717 with `strictPort` · UISET F1: 5173 shared with every Vite project's storage; ADR-0010
 - 2026-12-09 · ADR-0006, ADR-0007 accepted as built; drift logged in each ADR · Library shipped (UISET)
 - 2026-12-09 · Library = hand-kept list + one-shot user-scope import; Sync, "Not found", prune, extra folders, folder picker, project scope removed (LFOLD and LPROJ dropped) · user "chốt B"; ADR-0015
+- 2026-12-10 · Step generate split into P1 → P2 → P3; only P1 resumes and its session id is returned · user-agreed split (GSPLIT); ADR-0020

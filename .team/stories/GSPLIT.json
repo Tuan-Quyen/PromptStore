@@ -1,0 +1,105 @@
+{
+  "v": 2,
+  "key": "GSPLIT",
+  "slug": "generator-split-generate-prompt",
+  "title": "Generator: split generate into three steps",
+  "area": "GENERATOR",
+  "pipeline": "feature",
+  "status": "done",
+  "gates": [
+    "code-reviewer",
+    "qa"
+  ],
+  "contract": {
+    "scope": "Step generate runs three claude -p calls: P1 picks a Library item, P2 writes the prompt body, P3 packages the GenerationResult. Every rule of the old generate prompt lives in at least one step; refine keeps working.",
+    "accept": [
+      "bridge/src/prompts/generate.test.ts::every rule of the old generate prompt appears in its owner step (P1, P2 or P3)",
+      "bridge/src/prompts/generate.test.ts::P1, P2, P3 each wrap user data in untrusted blocks and ask for JSON only",
+      "bridge/src/routes/generator.test.ts::generate runs P1 then P2 then P3 and returns P3's GenerationResult",
+      "bridge/src/prompts/refine.test.ts::refine prompt is byte-identical to the golden snapshots taken before GSPLIT",
+      "Live check: one idea matching a Library item and one without both return 200 with a valid PromptResult"
+    ],
+    "out": [
+      "New features or rules beyond the old prompt",
+      "Splitting refine into steps",
+      "UI changes",
+      "Regenerating saved prompts"
+    ]
+  },
+  "tickets": [
+    {
+      "id": "GSPLIT-T1",
+      "title": "Refine golden snapshots, move shared prompt pieces",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "bridge/src/prompts/shared.ts",
+        "bridge/src/prompts/refine.ts",
+        "bridge/src/prompts/generate.ts",
+        "bridge/src/prompts/refine.test.ts",
+        "bridge/src/prompts/__snapshots__/",
+        "bridge/src/prompts/generate.test.ts",
+        "bridge/src/prompts/prompts.qa.test.ts"
+      ],
+      "acs": [
+        "AC4"
+      ],
+      "closed": "2026-12-10"
+    },
+    {
+      "id": "GSPLIT-T2",
+      "title": "P1/P2/P3 schemas and prompt builders",
+      "owner": "developer",
+      "status": "done",
+      "depends": [
+        "GSPLIT-T1"
+      ],
+      "files": [
+        "shared/generator/schemas.ts",
+        "shared/generator/jsonSchema.ts",
+        "bridge/src/prompts/generate.ts",
+        "bridge/src/prompts/index.ts",
+        "bridge/src/prompts/generate.test.ts",
+        "bridge/src/prompts/prompts.qa.test.ts",
+        "bridge/src/prompts/library.qa.test.ts",
+        "bridge/src/inbox/prompt.ts"
+      ],
+      "acs": [
+        "AC1",
+        "AC2"
+      ],
+      "closed": "2026-12-10"
+    },
+    {
+      "id": "GSPLIT-T3",
+      "title": "Route runs the three-call chain",
+      "owner": "developer",
+      "status": "done",
+      "depends": [
+        "GSPLIT-T2"
+      ],
+      "files": [
+        "bridge/src/routes/generator.ts",
+        "bridge/src/routes/generator.test.ts",
+        "bridge/src/integration-generator.test.ts",
+        "bridge/src/prompts/library.qa.test.ts",
+        "bridge/src/test/chainRunner.ts",
+        "shared/generator/schemas.test.ts",
+        "shared/generator/jsonSchema.test.ts"
+      ],
+      "acs": [
+        "AC3",
+        "AC5"
+      ],
+      "closed": "2026-12-10"
+    }
+  ],
+  "decisions": [
+    "2026-12-10 user: \"Có, mở story\" (to bringing the P1 → P2 → P3 split into the bridge code, after the 3 prompts were designed in chat)",
+    "2026-12-10 user: \"làm end to end, không cần hỏi tôi, auto full quyền.\" (plan + ADR-0020 approved incl. ~3x latency and legacy clarify-answer loss in P2)"
+  ],
+  "suggest": [
+    "writer"
+  ],
+  "closed": "2026-12-10"
+}

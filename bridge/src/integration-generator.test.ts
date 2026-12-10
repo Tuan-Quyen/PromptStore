@@ -8,12 +8,13 @@ import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { parseAllowedOrigin } from '@shared/allowedOrigin'
-import { generationJsonSchema } from '@shared/generator'
+import { generationJsonSchema, libraryChoiceJsonSchema, promptSpecJsonSchema } from '@shared/generator'
 import { createApp } from './app'
 import { buildClaudeArgs, CLAUDE_MAX_TURNS } from './claude/args'
 import { killTree } from './claude/killTree'
 import { runClaude, type ClaudeRunInput } from './claude/run'
 import { startServer } from './server'
+import { defaultOut, stepOfSchema, type ChainStep } from './test/chainRunner'
 
 /**
  * QA integration (PROM-T14/T16): app.request() through the real guard chain, route, registry and runClaude,
@@ -103,6 +104,15 @@ const turn = (over: Record<string, unknown> = {}) => ({
   intent: 'make a code reviewer',
   ...over,
 })
+/** A refine turn is one call: for tests of the process mechanics (cancel, timeout, framing) that are not about the chain. */
+const refineTurn = (over: Record<string, unknown> = {}) => turn({ step: 'refine', files: resultOut.files, message: 'm', ...over })
+/** Answers each spawned call by the `--json-schema` in its argv, like the real chain would (P1, P2, P3); `over` replaces a step's output. */
+const chainBehavior =
+  (over: Partial<Record<ChainStep, unknown>> = {}) =>
+  (c: FakeChild, args: string[]) => {
+    const step = stepOfSchema(JSON.parse(args[args.indexOf('--json-schema') + 1]!))
+    c.finish(0, envelope(step in over ? over[step] : step === 'p3' ? resultOut : defaultOut(step)))
+  }
 const until = async (cond: () => boolean, ms = 2000) => {
   const t = Date.now()
   while (!cond()) {
@@ -112,43 +122,54 @@ const until = async (cond: () => boolean, ms = 2000) => {
 }
 
 describe('QA generator e2e through createApp (AC29, AC35, AC44)', () => {
-  it('generate: argv is the locked-down list with the generation schema, prompt on stdin, 200 envelope', async () => {
-    spawnBehavior = (c) => c.finish(0, envelope(resultOut))
+  it('generate: three calls (P2, P3 without a Library), each argv locked down with its own schema, prompt on stdin, 200 envelope', async () => {
+    spawnBehavior = chainBehavior()
     const res = await post(makeApp(), '/api/generator/turn', turn())
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ claudeSessionId: CSID, data: resultOut })
+    expect(spawnMock).toHaveBeenCalledTimes(2)
     const [bin, args, opts] = spawnMock.mock.calls[0]! as [string, string[], { shell: boolean; cwd: string; env: NodeJS.ProcessEnv }]
     expect(bin).toBe('fake-claude')
-    expect(args).toEqual(buildClaudeArgs({ schema: generationJsonSchema, maxTurns: CLAUDE_MAX_TURNS }))
+    expect(args).toEqual(buildClaudeArgs({ schema: promptSpecJsonSchema, maxTurns: CLAUDE_MAX_TURNS }))
+    expect(spawnMock.mock.calls[1]![1]).toEqual(buildClaudeArgs({ schema: generationJsonSchema, maxTurns: CLAUDE_MAX_TURNS }))
     expect(opts.shell).toBe(false)
     expect(opts.cwd.startsWith(tmpRoot)).toBe(true)
     expect(Object.keys(opts.env).some((k) => /^(BRIDGE_|VITE_)/.test(k))).toBe(false)
     expect(children[0]!.stdinText).toContain('make a code reviewer')
-    for (const bad of ['--dangerously-skip-permissions', '--allowedTools', '--add-dir', 'bypassPermissions']) expect(args).not.toContain(bad)
+    for (const bad of ['--dangerously-skip-permissions', '--allowedTools', '--add-dir', 'bypassPermissions']) {
+      for (const [, a] of spawnMock.mock.calls as [string, string[]][]) expect(a).not.toContain(bad)
+    }
   })
 
-  it('generate and refine use the generation schema; resume id reaches argv only as a uuid', async () => {
-    spawnBehavior = (c) => c.finish(0, envelope(resultOut))
+  it('P1 resumes the Claude session; P2 and P3 never get --resume; refine resumes too; the id reaches argv only as a uuid', async () => {
+    spawnBehavior = chainBehavior()
     const app = makeApp()
-    const g = await post(app, '/api/generator/turn', turn({ step: 'generate', claudeSessionId: CSID, answers: [] }))
+    const g = await post(app, '/api/generator/turn', turn({ step: 'generate', claudeSessionId: CSID, libraryResumed: true }))
     expect(g.status).toBe(200)
-    const args = spawnMock.mock.calls[0]![1] as string[]
-    expect(args).toEqual(buildClaudeArgs({ schema: generationJsonSchema, maxTurns: CLAUDE_MAX_TURNS, resumeId: CSID }))
+    const argv = spawnMock.mock.calls.map((c) => c[1] as string[])
+    expect(argv[0]).toEqual(buildClaudeArgs({ schema: libraryChoiceJsonSchema, maxTurns: CLAUDE_MAX_TURNS, resumeId: CSID }))
+    expect(argv[1]).toEqual(buildClaudeArgs({ schema: promptSpecJsonSchema, maxTurns: CLAUDE_MAX_TURNS }))
+    expect(argv[2]).toEqual(buildClaudeArgs({ schema: generationJsonSchema, maxTurns: CLAUDE_MAX_TURNS }))
     const r = await post(app, '/api/generator/turn', turn({ step: 'refine', claudeSessionId: CSID, message: 'shorter', files: resultOut.files }))
     expect(r.status).toBe(200)
-    expect(children[1]!.stdinText).toContain('shorter')
+    expect(argv.length + 1).toBe(spawnMock.mock.calls.length)
+    expect(spawnMock.mock.calls[3]![1]).toEqual(buildClaudeArgs({ schema: generationJsonSchema, maxTurns: CLAUDE_MAX_TURNS, resumeId: CSID }))
+    expect(children[3]!.stdinText).toContain('shorter')
   })
 
-  it('AC22: selected library items reach claude stdin as data; a 2-file result is 422', async () => {
+  it('AC22: selected library items reach the P1 stdin only, as data; a 2-file P3 result is 422', async () => {
     const app = makeApp()
-    spawnBehavior = (c) => c.finish(0, envelope(resultOut))
+    spawnBehavior = chainBehavior()
     const libraryItems = [{ type: 'command', plugin: 'tt', name: 'feature', description: 'DESC' }]
     const g = await post(app, '/api/generator/turn', turn({ step: 'generate', answers: [], libraryItems }))
     expect(g.status).toBe(200)
+    expect(children).toHaveLength(3)
     expect(children[0]!.stdinText).toContain('name="library_items"')
     expect(children[0]!.stdinText).toContain('/tt:feature')
+    expect(children[1]!.stdinText).not.toContain('name="library_items"')
+    expect(children[2]!.stdinText).not.toContain('name="library_items"')
     const two = { ...resultOut, files: [...resultOut.files, { path: 'b.md', content: 'x' }] }
-    spawnBehavior = (c) => c.finish(0, envelope(two))
+    spawnBehavior = chainBehavior({ p3: two })
     const r = await post(app, '/api/generator/turn', turn({ step: 'generate', answers: [], libraryItems }))
     expect(r.status).toBe(422)
   })
@@ -161,7 +182,7 @@ describe('QA generator e2e through createApp (AC29, AC35, AC44)', () => {
       expect((await res.json()).error.code).toBe('invalid_request')
     }
     expect(spawnMock).not.toHaveBeenCalled()
-    spawnBehavior = (c) => c.finish(0, envelope(resultOut))
+    spawnBehavior = chainBehavior()
     expect((await post(app, '/api/generator/turn', turn())).status).toBe(200)
   })
 
@@ -174,36 +195,44 @@ describe('QA generator e2e through createApp (AC29, AC35, AC44)', () => {
     expect(spawnMock).not.toHaveBeenCalled()
   })
 
-  it('N2: exit 0 without structured_output is 502 claude_failed; with output failing Zod is 422', async () => {
+  it('N2: exit 0 without structured_output is 502 claude_failed; with a P2 or P3 output failing Zod is 422', async () => {
     const app = makeApp()
     spawnBehavior = (c) => c.finish(0, JSON.stringify({ session_id: CSID, is_error: false }))
     const a = await post(app, '/api/generator/turn', turn())
     expect(a.status).toBe(502)
     expect((await a.json()).error.code).toBe('claude_failed')
-    spawnBehavior = (c) => c.finish(0, envelope({ ...resultOut, files: [] }))
+    spawnBehavior = chainBehavior({ p3: { ...resultOut, files: [] } })
     const b = await post(app, '/api/generator/turn', turn())
     expect(b.status).toBe(422)
     expect(await b.json()).toEqual({ error: { code: 'schema_violation', message: 'Unexpected response from Claude' } })
-    spawnBehavior = (c) => c.finish(0, envelope({ name: 'p', summary: 's', files: [{ path: 'p.md', content: '  ' }] }))
+    spawnBehavior = chainBehavior({ p3: { name: 'p', summary: 's', files: [{ path: 'p.md', content: '  ' }] } })
     const c = await post(app, '/api/generator/turn', turn())
     expect(c.status).toBe(422)
+    spawnBehavior = chainBehavior({ p2: { nonsense: true } })
+    const spawned = spawnMock.mock.calls.length
+    const d = await post(app, '/api/generator/turn', turn())
+    expect(d.status).toBe(422)
+    expect(spawnMock.mock.calls.length - spawned).toBe(1) // P3 never spawned
   })
 
-  it('E14: unknown --resume -> 410; restart with history and no id spawns without --resume', async () => {
+  it('E14: unknown --resume on P1 -> 410 and nothing else spawns; restart with history and no id reaches P2 without --resume', async () => {
     const app = makeApp()
     spawnBehavior = (c) => c.finish(1, '', `No conversation found with session ID: ${CSID}`)
-    const a = await post(app, '/api/generator/turn', turn({ claudeSessionId: CSID }))
+    const libraryItems = [{ type: 'command', plugin: 'tt', name: 'feature', description: 'DESC' }]
+    const a = await post(app, '/api/generator/turn', turn({ claudeSessionId: CSID, libraryItems }))
     expect(a.status).toBe(410)
     expect((await a.json()).error.code).toBe('session_expired')
-    spawnBehavior = (c) => c.finish(0, envelope(resultOut))
+    expect(spawnMock).toHaveBeenCalledTimes(1)
+    spawnBehavior = chainBehavior()
     const history = [
       { role: 'user', step: 'clarify', payload: {}, at: '2026-12-02T00:00:00Z' },
       { role: 'assistant', step: 'clarify', payload: resultOut, at: '2026-12-02T00:00:01Z' },
     ]
-    const b = await post(app, '/api/generator/turn', turn({ claudeSessionId: null, history }))
+    const b = await post(app, '/api/generator/turn', turn({ claudeSessionId: null, history, libraryItems }))
     expect(b.status).toBe(200)
-    expect(spawnMock.mock.calls[1]![1]).not.toContain('--resume')
-    expect(children[1]!.stdinText).toContain('Tóm tắt')
+    for (const [, args] of spawnMock.mock.calls.slice(1) as [string, string[]][]) expect(args).not.toContain('--resume')
+    expect(children[2]!.stdinText).toContain('Tóm tắt') // P2 (after P1 at index 1) carries the history
+    expect(children[1]!.stdinText).not.toContain('Tóm tắt')
   })
 
   it('E13: failures map to fixed bodies that never carry stderr, stdout or env', async () => {
@@ -233,7 +262,7 @@ describe('QA generator e2e through createApp (AC29, AC35, AC44)', () => {
     const a = await post(app, '/api/generator/turn', turn())
     expect(a.status).toBe(503)
     expect((await a.json()).error.code).toBe('claude_unavailable')
-    spawnBehavior = (c) => c.finish(0, envelope(resultOut))
+    spawnBehavior = chainBehavior()
     expect((await post(app, '/api/generator/turn', turn())).status).toBe(200)
   })
 
@@ -256,19 +285,19 @@ describe('QA generator e2e through createApp (AC29, AC35, AC44)', () => {
       c.emit('exit', 0, null)
       c.finish(0, [bytes.subarray(0, cut), bytes.subarray(cut, cut2), bytes.subarray(cut2)])
     }
-    const res = await post(makeApp(), '/api/generator/turn', turn())
+    const res = await post(makeApp(), '/api/generator/turn', refineTurn())
     expect(res.status).toBe(200)
     expect((await res.json()).data.summary).toBe(out.summary)
   })
 
   it('E15: two concurrent turns of one session -> one 409, one spawn; another session is independent', async () => {
     const app = makeApp()
-    const first = post(app, '/api/generator/turn', turn())
+    const first = post(app, '/api/generator/turn', refineTurn())
     await until(() => children.length === 1)
-    const second = await post(app, '/api/generator/turn', turn())
+    const second = await post(app, '/api/generator/turn', refineTurn())
     expect(second.status).toBe(409)
     expect((await second.json()).error.code).toBe('session_busy')
-    const other = post(app, '/api/generator/turn', turn({ sessionId: SID2 }))
+    const other = post(app, '/api/generator/turn', refineTurn({ sessionId: SID2 }))
     await until(() => children.length === 2)
     children[1]!.finish(0, envelope(resultOut))
     expect((await other).status).toBe(200)
@@ -291,7 +320,7 @@ describe('QA cancel and timeout end to end (AC40, AC45, D5, D6)', () => {
     const t = await first
     expect(t.status).toBe(499)
     expect((await t.json()).error.code).toBe('canceled')
-    spawnBehavior = (c) => c.finish(0, envelope(resultOut))
+    spawnBehavior = chainBehavior()
     expect((await post(app, '/api/generator/turn', turn())).status).toBe(200)
   })
 
@@ -318,7 +347,7 @@ describe('QA cancel and timeout end to end (AC40, AC45, D5, D6)', () => {
     expect(await cancel.json()).toEqual({ canceled: true })
     expect(Date.now() - t).toBeLessThan(2000)
     expect((await first).status).toBe(499)
-    spawnBehavior = (c) => c.finish(0, envelope(resultOut))
+    spawnBehavior = chainBehavior()
     expect((await post(app, '/api/generator/turn', turn())).status).toBe(200)
   })
 
@@ -331,7 +360,7 @@ describe('QA cancel and timeout end to end (AC40, AC45, D5, D6)', () => {
     expect((await res.json()).error.code).toBe('timeout')
     expect(Date.now() - t).toBeLessThan(2000)
     expect(killMock).toHaveBeenCalledTimes(1)
-    spawnBehavior = (c) => c.finish(0, envelope(resultOut))
+    spawnBehavior = chainBehavior()
     expect((await post(app, '/api/generator/turn', turn())).status).toBe(200)
   })
 
@@ -347,7 +376,7 @@ describe('QA cancel and timeout end to end (AC40, AC45, D5, D6)', () => {
   })
 
   it('timeout does not turn a later success into an error (timer cleared)', async () => {
-    spawnBehavior = (c) => c.finish(0, envelope(resultOut))
+    spawnBehavior = chainBehavior()
     const app = makeApp({ claudeTimeoutMs: 30 })
     expect((await post(app, '/api/generator/turn', turn())).status).toBe(200)
     await new Promise((r) => setTimeout(r, 80))
@@ -374,7 +403,7 @@ describe('QA real socket (AC40: client disconnect, AC41 loopback)', () => {
       expect(killMock).toHaveBeenCalledWith(children[0]!.pid)
       // the run settles and the key is free again
       await new Promise((r) => setTimeout(r, 50))
-      spawnBehavior = (c) => c.finish(0, envelope(resultOut))
+      spawnBehavior = chainBehavior()
       const res = await post(app, '/api/generator/turn', turn())
       expect(res.status).toBe(200)
     } finally {

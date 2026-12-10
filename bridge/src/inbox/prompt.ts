@@ -1,4 +1,4 @@
-import { OUTPUT_ONLY_RULE, section, untrustedData } from '../prompts/generate'
+import { OUTPUT_ONLY_RULE, section, untrustedData } from '../prompts/shared'
 
 /** Default categories created by ensure_default_categories(); Claude picks one of them. */
 export const DEFAULT_CATEGORIES = ['Engineer', 'Research', 'Marketing', 'Video', 'Writing', 'Other'] as const

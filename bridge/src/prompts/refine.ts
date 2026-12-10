@@ -11,7 +11,7 @@ import {
   section,
   untrustedData,
   type DataBlock,
-} from './generate'
+} from './shared'
 
 export type RefineInput = Pick<TurnRequest, 'intent'> &
   Required<Pick<TurnRequest, 'files' | 'message'>> &
