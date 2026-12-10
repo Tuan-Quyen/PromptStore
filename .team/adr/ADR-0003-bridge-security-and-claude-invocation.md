@@ -25,7 +25,8 @@ Status: accepted · Date: 2026-12-02 · Item: prompt-store
 6. `killTree`: Windows `taskkill /PID <pid> /T /F`; else signal the process group. At most one run per generator session (second → 409).
 7. Child env allowlist (user decision 2026-12-02 "Có, lọc env"): every `spawn`/`execFile` of Claude (`claude --version` in health, the M4 runner) passes `env: childEnv(process.env)`, never the inherited env.
    - Pure `bridge/src/claude/childEnv.ts:childEnv(source)`; names match case-insensitively (Windows env names are). Lists live in that file, not here.
-   - Kept: exact OS/shell names (paths, temp, home/profile, `USERNAME`, `LANG`), proxy vars, `NODE_EXTRA_CA_CERTS`; `ANTHROPIC_*`; `CLAUDE_*` (e.g. `CLAUDE_CONFIG_DIR`) except the two drops below.
+   - Kept: exact OS/shell names (paths, temp, home/profile, `USERNAME`, `USER`, `LOGNAME`, `LANG`), proxy vars, `NODE_EXTRA_CA_CERTS`; `ANTHROPIC_*`; `CLAUDE_*` (e.g. `CLAUDE_CONFIG_DIR`) except the two drops below.
+   - `USER`/`LOGNAME`: macOS `claude` finds its Keychain OAuth login by user name; without them the child says "Not logged in" (→ 502).
    - `CLAUDE_CODE_*` dropped except an explicit list (`CLAUDE_CODE_GIT_BASH_PATH`, `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`): security F2, a bridge started in a Claude Code terminal would forward that session's messaging token, socket, session id and email.
    - `CLAUDE_BIN` dropped (bridge config for `resolveBin`, not Claude's). All else dropped, notably `BRIDGE_*`, `VITE_*`, `LIVE_TEST_*`, `SUPABASE_*`.
 
@@ -54,3 +55,4 @@ Status: accepted · Date: 2026-12-02 · Item: prompt-store
 ## Decision log
 - 2026-12-02 · `--max-turns` fixed at `CLAUDE_MAX_TURNS` 3; timeout wired from `index.ts`, 120000 fallback in `app.ts`, `env.ts` untouched · qa pre-check N6, D6 with orchestrator override (env.ts owned by another session); built and passed review, security, qa
 - 2026-12-02 · `CLAUDE_BIN` removed: the bridge always spawns `claude` from PATH (default install); `claudeBin` stays only as a `createApp` test seam; `childEnv` no longer special-cases it · user decision, simpler config; `shell: false` unchanged
+- 2026-12-10 · `USER`, `LOGNAME` added to the child env allowlist (GLIB-T2) · macOS claude reads its Keychain login by user name; without them the child reports "Not logged in" and the run turns 502; still an allowlist

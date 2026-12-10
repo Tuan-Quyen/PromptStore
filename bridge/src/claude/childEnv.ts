@@ -1,10 +1,11 @@
 /**
  * Names (upper-cased; matching is case-insensitive, as on Windows) a Claude CLI child needs
- * to find its install, config, temp dir, proxy and CA bundle.
+ * to find its install, config, temp dir, proxy and CA bundle. USER/LOGNAME: on macOS claude
+ * looks up its Keychain login by user name; without them it reports "Not logged in".
  */
 const ALLOWED = new Set([
   'PATH', 'PATHEXT', 'SYSTEMROOT', 'WINDIR', 'COMSPEC', 'TEMP', 'TMP',
-  'HOME', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'APPDATA', 'LOCALAPPDATA', 'USERNAME', 'LANG',
+  'HOME', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'APPDATA', 'LOCALAPPDATA', 'USERNAME', 'USER', 'LOGNAME', 'LANG',
   'HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY', 'NODE_EXTRA_CA_CERTS',
 ])
 

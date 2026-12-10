@@ -68,6 +68,10 @@ describe('childEnv', () => {
     expect(out).toEqual({ Temp: 'C:/tmp', path: '/bin' })
   })
 
+  it('keeps USER and LOGNAME so claude finds its macOS login', () => {
+    expect(childEnv({ USER: 'u', LOGNAME: 'u', logname: 'l', SHELL: '/bin/zsh' })).toEqual({ USER: 'u', LOGNAME: 'u', logname: 'l' })
+  })
+
   it('keeps NODE_EXTRA_CA_CERTS', () => {
     expect(childEnv({ NODE_EXTRA_CA_CERTS: 'C:/ca.pem' })).toEqual({ NODE_EXTRA_CA_CERTS: 'C:/ca.pem' })
   })
