@@ -63,3 +63,15 @@ describe('buildRefinePrompt', () => {
     expect(out.lastIndexOf('## Reminder')).toBeGreaterThan(out.lastIndexOf('</user_data_2>'))
   })
 })
+
+describe('buildRefinePrompt categories (GCAT)', () => {
+  it('lists the categories and asks for one exact name or null', () => {
+    const out = buildRefinePrompt({ intent: 'x', files, message: 'm', categories: ['Writing', 'Coding'] })
+    expect(out).toContain('name="categories"')
+    expect(out).toContain('exactly one name')
+    expect(out).toContain('Never invent a category')
+  })
+  it('no categories: no block', () => {
+    expect(buildRefinePrompt({ intent: 'x', files, message: 'm' })).not.toContain('categories')
+  })
+})

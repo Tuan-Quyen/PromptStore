@@ -1,7 +1,8 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useReducer, useRef } from 'react'
 import type { Answer, GeneratedFile } from '@shared/generator'
 import { BridgeError, cancelTurn, runTurn } from '@/lib/bridge'
+import { loadCatalog, loadCategoryNames } from './catalog'
 import { appendMessage, getSession, setStatus, type GeneratorSession } from './api'
 import {
   initialState,
@@ -45,6 +46,7 @@ const sessionKey = (id: string) => ['generator', 'session', id] as const
  * Nothing is written when the row is loaded.
  */
 export function useGeneratorSession(sessionId: string) {
+  const queryClient = useQueryClient()
   const query = useQuery({
     queryKey: sessionKey(sessionId),
     queryFn: () => getSession(sessionId),
@@ -78,8 +80,8 @@ export function useGeneratorSession(sessionId: string) {
     started.current = turn
     const ctrl = new AbortController()
     controller.current = ctrl
-    running.current = execute(sessionId, turn, ctrl.signal, () => latest.current, dispatch)
-  }, [turn, sessionId])
+    running.current = execute(sessionId, turn, ctrl.signal, () => latest.current, dispatch, queryClient)
+  }, [turn, sessionId, queryClient])
 
   // Leaving the page aborts the call in flight; the stored user message is then an "interrupted" turn (AC61).
   useEffect(() => {
@@ -150,6 +152,7 @@ async function execute(
   signal: AbortSignal,
   current: () => MachineState | null,
   dispatch: (event: HookEvent) => void,
+  queryClient: QueryClient,
 ): Promise<void> {
   const fail = async (code: TurnErrorCode) => {
     try {
@@ -167,9 +170,14 @@ async function execute(
   }
   if (signal.aborted) return // canceled (or left) before the call started
 
+  // Every turn (also a retry, or a session stored before) carries the user's whole Library as it is now.
+  const libraryItems = await loadCatalog(queryClient)
+  const categories = await loadCategoryNames(queryClient)
+  if (signal.aborted) return
+
   let reply
   try {
-    reply = await runTurn(turn.request, signal)
+    reply = await runTurn({ ...turn.request, libraryItems, categories }, signal)
   } catch (err) {
     if (signal.aborted) return // the cancel flow owns the rest
     return fail(err instanceof BridgeError ? err.code : 'unreachable')

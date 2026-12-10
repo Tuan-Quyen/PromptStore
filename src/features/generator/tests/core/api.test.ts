@@ -70,25 +70,20 @@ beforeEach(() => {
 })
 
 describe('createSession', () => {
-  const items = [
-    { type: 'command', plugin: 'technical-team', name: 'feature', description: 'Build it' },
-    { type: 'mcp', plugin: '', name: 'github', description: null },
-  ] as const
-
-  it('inserts intent and the library item snapshot only (output_type, user_id and status come from the DB) and returns the row (LIB-AC21)', async () => {
-    const row = { id, intent: 'x', library_items: items, status: 'clarifying', messages: [], claude_session_id: null }
+  it('inserts the intent and an empty library_items (the Library is sent live per turn; user_id and status come from the DB) and returns the row', async () => {
+    const row = { id, intent: 'x', library_items: [], status: 'clarifying', messages: [], claude_session_id: null }
     reply({ data: row })
-    await expect(createSession({ intent: 'x', libraryItems: items })).resolves.toEqual(row)
+    await expect(createSession({ intent: 'x' })).resolves.toEqual(row)
     const q = fake.queries[0]
     expect(q.table).toBe('generator_sessions')
-    expect(call(q, 'insert')).toEqual([{ intent: 'x', library_items: items }])
+    expect(call(q, 'insert')).toEqual([{ intent: 'x', library_items: [] }])
     expect(call(q, 'select')).toEqual([expect.not.stringContaining('output_type')])
     expect(call(q, 'single')).toBeDefined()
   })
 
   it('throws the Postgrest error', async () => {
     reply({ error: dbError })
-    await expect(createSession({ intent: 'x', libraryItems: [] })).rejects.toBe(dbError)
+    await expect(createSession({ intent: 'x' })).rejects.toBe(dbError)
   })
 })
 

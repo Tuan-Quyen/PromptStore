@@ -43,3 +43,12 @@ describe('schema content', () => {
     expect(props.name.pattern).toBeTypeOf('string')
   })
 })
+
+describe('category suggestion (GCAT)', () => {
+  it('generation schema allows an optional category of string or null', () => {
+    const props = generationJsonSchema.properties as Record<string, { type?: unknown; anyOf?: unknown }>
+    expect(JSON.stringify(props.category)).toContain('null')
+    expect(JSON.stringify(props.category)).toContain('string')
+    expect(generationJsonSchema.required as string[]).not.toContain('category')
+  })
+})

@@ -10,6 +10,7 @@ import {
   LIBRARY_NAME,
   LibraryItemDraft,
   LibraryItemInput,
+  LibraryCatalog,
   LibraryItemInputs,
   PromptRef,
   PromptRefs,
@@ -268,6 +269,13 @@ describe('PromptRefs and LibraryItemInputs', () => {
     expect(LibraryItemInputs.safeParse(Array.from({ length: 10 }, (_, i) => item(i))).success).toBe(true)
     expect(LibraryItemInputs.safeParse(Array.from({ length: 11 }, (_, i) => item(i))).success).toBe(false)
     expect(LibraryItemInputs.safeParse([]).success).toBe(true)
+  })
+
+  it('LibraryCatalog allows 500 and rejects 501 and duplicates', () => {
+    const item = (i: number) => ({ ...ref(i), description: null })
+    expect(LibraryCatalog.safeParse(Array.from({ length: 500 }, (_, i) => item(i))).success).toBe(true)
+    expect(LibraryCatalog.safeParse(Array.from({ length: 501 }, (_, i) => item(i))).success).toBe(false)
+    expect(LibraryCatalog.safeParse([item(1), item(1)]).success).toBe(false)
   })
 
   it('rejects a duplicate identity in both lists', () => {

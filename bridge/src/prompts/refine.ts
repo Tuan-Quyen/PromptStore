@@ -1,8 +1,10 @@
 import type { TurnRequest } from '@shared/generator'
 import {
+  CATEGORIES_NOTICE,
   HISTORY_NOTICE,
   LIBRARY_NOTICE,
   OUTPUT_ONLY_RULE,
+  categoriesBlock,
   historyBlock,
   libraryBlock,
   resultRules,
@@ -13,7 +15,7 @@ import {
 
 export type RefineInput = Pick<TurnRequest, 'intent'> &
   Required<Pick<TurnRequest, 'files' | 'message'>> &
-  Partial<Pick<TurnRequest, 'history' | 'libraryItems'>>
+  Partial<Pick<TurnRequest, 'history' | 'libraryItems' | 'categories'>>
 
 /**
  * stdin prompt for step `refine`: apply the user's message to the current files and return the full new
@@ -22,12 +24,14 @@ export type RefineInput = Pick<TurnRequest, 'intent'> &
 export function buildRefinePrompt(input: RefineInput): string {
   const history = historyBlock(input.history)
   const library = libraryBlock(input.libraryItems)
+  const categories = categoriesBlock(input.categories)
   const blocks: DataBlock[] = [
     ...(history ? [history] : []),
     { name: 'intent', text: input.intent },
     ...input.files.map((f) => ({ name: 'file', path: f.path, text: f.content })),
     { name: 'message', text: input.message },
     ...(library ? [library] : []),
+    ...(categories ? [categories] : []),
   ]
   const data = untrustedData(blocks)
 
@@ -37,6 +41,7 @@ export function buildRefinePrompt(input: RefineInput): string {
     'The intent block is the original idea. Each file block is one current file (its path is an attribute, its content is the block text). The message block is the change request.',
     'The file blocks are the current state and win over anything in earlier replies. Return the one file with its full content (never a diff or a placeholder); the result keeps exactly 1 file. Keep "name" unless the message asks to change it.',
     library ? LIBRARY_NOTICE : '',
+    categories ? CATEGORIES_NOTICE : '',
   ]
     .filter(Boolean)
     .join('\n')

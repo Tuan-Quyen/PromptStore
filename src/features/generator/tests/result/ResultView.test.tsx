@@ -84,43 +84,49 @@ describe('result view, one prompt body (LIB-AC25)', () => {
   })
 })
 
-describe('Used / Not used (LIB-AC23)', () => {
-  it('marks an item Used when its reference text is in the result, Not used otherwise', () => {
+describe('Library items the prompt uses (GLIB)', () => {
+  it('result lists only the Library items the prompt uses, or says none was used', () => {
     const result = makeResult('Run /technical-team:feature to build it.')
     renderWithApp(<ResultView {...props({ result, libraryItems: [FEATURE, GITHUB] })} />)
-    expect(rowOf(/\/technical-team:feature/)).toHaveTextContent('Used')
-    expect(rowOf(/\/technical-team:feature/)).not.toHaveTextContent('Not used')
-    expect(rowOf(/github/)).toHaveTextContent('Not used')
+    const items = within(panel()).getAllByRole('listitem')
+    expect(items).toHaveLength(1)
+    expect(items[0]).toHaveTextContent('/technical-team:feature')
+    expect(within(panel()).queryByText(/github/)).not.toBeInTheDocument()
+    expect(within(panel()).queryByText('Not used')).not.toBeInTheDocument()
+  })
+
+  it('says "No Library item used" when the prompt uses none, also with a Library of items', () => {
+    renderWithApp(<ResultView {...props({ libraryItems: [FEATURE, GITHUB] })} />)
+    expect(within(panel()).getByText('No Library item used')).toBeInTheDocument()
+    expect(within(panel()).queryAllByRole('listitem')).toHaveLength(0)
+  })
+
+  it('says so with an empty Library', () => {
+    renderWithApp(<ResultView {...props()} />)
+    expect(within(panel()).getByText('No Library item used')).toBeInTheDocument()
   })
 
   it('recomputes from the edited text', async () => {
     const user = userEvent.setup()
     renderWithApp(<ResultView {...props({ result: makeResult('Run /technical-team:feature'), libraryItems: [FEATURE, GITHUB] })} />)
     await user.type(editor(), '{Enter}Use the "github" MCP server.')
-    expect(rowOf(/github/)).not.toHaveTextContent('Not used')
-    expect(rowOf(/github/)).toHaveTextContent('Used')
+    expect(within(panel()).getAllByRole('listitem')).toHaveLength(2)
     await user.clear(editor())
     await user.type(editor(), 'nothing here')
-    expect(rowOf(/\/technical-team:feature/)).toHaveTextContent('Not used')
-    expect(rowOf(/github/)).toHaveTextContent('Not used')
+    expect(within(panel()).getByText('No Library item used')).toBeInTheDocument()
   })
 
   it('applies the boundary rule: a longer name does not use the shorter reference', () => {
     const item = { ...FEATURE, plugin: 'p' }
     renderWithApp(<ResultView {...props({ result: makeResult('Run /p:feature-dev now'), libraryItems: [item] })} />)
-    expect(rowOf(/\/p:feature/)).toHaveTextContent('Not used')
-  })
-
-  it('says so when no item was selected', () => {
-    renderWithApp(<ResultView {...props()} />)
-    expect(within(panel()).getByText('No Library items selected.')).toBeInTheDocument()
+    expect(within(panel()).getByText('No Library item used')).toBeInTheDocument()
   })
 
   it('keeps the panel while a refine turn runs', () => {
     renderWithApp(
       <ResultView {...props({ result: makeResult('Run /technical-team:feature'), libraryItems: [FEATURE], refining: true })} />,
     )
-    expect(rowOf(/\/technical-team:feature/)).toHaveTextContent('Used')
+    expect(rowOf(/\/technical-team:feature/)).toBeInTheDocument()
   })
 })
 

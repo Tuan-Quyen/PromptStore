@@ -41,16 +41,16 @@ async function parseBody<T extends z.ZodType>(c: Context, schema: T): Promise<z.
 
 /** Prompt + JSON schema by step; null when a refine request lacks its files or message. */
 function plan(req: TurnRequest): { prompt: string; schema: Record<string, unknown> } | null {
-  const { libraryItems, intent, answers, history } = req
+  const { libraryItems, categories, intent, answers, history } = req
   switch (req.step) {
     case 'clarify':
       return { prompt: buildClarifyPrompt({ libraryItems, intent, answers, history }), schema: clarifyJsonSchema }
     case 'generate':
-      return { prompt: buildGeneratePrompt({ libraryItems, intent, answers, history }), schema: generationJsonSchema }
+      return { prompt: buildGeneratePrompt({ libraryItems, categories, intent, answers, history }), schema: generationJsonSchema }
     case 'refine': {
       const { files, message } = req
       if (!files || !message) return null
-      return { prompt: buildRefinePrompt({ libraryItems, intent, files, message, history }), schema: generationJsonSchema }
+      return { prompt: buildRefinePrompt({ libraryItems, categories, intent, files, message, history }), schema: generationJsonSchema }
     }
   }
 }

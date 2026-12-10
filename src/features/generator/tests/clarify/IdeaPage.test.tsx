@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -34,8 +34,6 @@ const library = (): LibraryRow[] => [
   row({ type: 'command', name: 'feature', ...tt, description: 'Run the feature pipeline' }),
   row({ type: 'mcp', name: 'github', description: 'GitHub server' }),
 ]
-const FEATURE = { type: 'command', plugin: 'technical-team', name: 'feature', description: 'Run the feature pipeline' }
-const GITHUB = { type: 'mcp', plugin: '', name: 'github', description: 'GitHub server' }
 
 function renderIdea() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -56,18 +54,8 @@ function renderIdea() {
 
 const analyze = () => screen.getByRole('button', { name: /^Analyze idea$|^Analyzing…$/ })
 const idea = () => screen.getByLabelText('Your idea') as HTMLTextAreaElement
-const addButton = () => screen.getByRole('button', { name: 'Add Library items' })
 /** Health arrives asynchronously; wait until the gate opens. */
 const ready = () => waitFor(() => expect(analyze()).toBeEnabled())
-
-/** Opens the multi picker, toggles the given rows, and presses Done. */
-async function pick(user: ReturnType<typeof userEvent.setup>, ...names: RegExp[]) {
-  await waitFor(() => expect(addButton()).toBeEnabled())
-  await user.click(addButton())
-  const dialog = await screen.findByRole('dialog', { name: 'Choose Library items' })
-  for (const name of names) await user.click(await within(dialog).findByRole('option', { name }))
-  await user.click(within(dialog).getByRole('button', { name: 'Done' }))
-}
 
 beforeEach(() => {
   createMock.mockReset()
@@ -77,13 +65,12 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
-describe('IdeaPage validation (PROM-AC30, LIB-AC21)', () => {
-  it('has no output type choice and no item selected', async () => {
+describe('IdeaPage validation (PROM-AC30)', () => {
+  it('has no output type choice', async () => {
     renderIdea()
     expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
     expect(screen.queryAllByRole('radio')).toHaveLength(0)
     expect(screen.queryByText('Output type')).not.toBeInTheDocument()
-    expect(screen.getByText('No items selected.')).toBeInTheDocument()
     expect(screen.getByText('0 / 4,000')).toBeInTheDocument()
     await ready()
   })
@@ -124,95 +111,63 @@ describe('IdeaPage validation (PROM-AC30, LIB-AC21)', () => {
   })
 })
 
-describe('IdeaPage Library items (LIB-AC21)', () => {
-  it('chooses items in the picker, shows them as removable chips, and removes them', async () => {
-    const user = userEvent.setup()
+describe('IdeaPage Library line (GLIB)', () => {
+  it('idea page has no Library picker and says Claude checks the whole Library', async () => {
     renderIdea()
-    await pick(user, /feature/, /github/)
-    const chips = await screen.findByRole('list', { name: 'Selected Library items' })
-    expect(within(chips).getAllByRole('listitem')).toHaveLength(2)
+    expect(await screen.findByText('Claude checks your Library (2 items) and uses only what fits.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add Library items' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Library items (optional)')).not.toBeInTheDocument()
     expect(screen.queryByText('No items selected.')).not.toBeInTheDocument()
-
-    await user.click(within(chips).getByRole('button', { name: /Remove reference "github"/ }))
-    expect(within(chips).getAllByRole('listitem')).toHaveLength(1)
-    await user.click(within(chips).getByRole('button', { name: /Remove reference "feature"/ }))
-    expect(screen.getByText('No items selected.')).toBeInTheDocument()
+    expect(screen.queryByText(/names your Library items/)).not.toBeInTheDocument()
+    await ready()
   })
 
-  it('the picker lists only items the Library holds (LMAN-AC23)', async () => {
-    const user = userEvent.setup()
+  it('says "1 item" for one item', async () => {
+    listMock.mockResolvedValue(library().slice(0, 1))
     renderIdea()
-    await waitFor(() => expect(addButton()).toBeEnabled())
-    await user.click(addButton())
-    const dialog = await screen.findByRole('dialog', { name: 'Choose Library items' })
-    expect(await within(dialog).findByRole('option', { name: /github/ })).not.toHaveAttribute('aria-disabled', 'true')
-    expect(within(dialog).queryByRole('option', { name: /old-skill/ })).not.toBeInTheDocument()
-    expect(within(dialog).queryByText(/not found/i)).not.toBeInTheDocument()
+    expect(await screen.findByText('Claude checks your Library (1 item) and uses only what fits.')).toBeInTheDocument()
   })
 
-  it('Cancel in the picker keeps the earlier selection', async () => {
-    const user = userEvent.setup()
-    renderIdea()
-    await pick(user, /github/)
-    await user.click(addButton())
-    const dialog = await screen.findByRole('dialog', { name: 'Choose Library items' })
-    await user.click(await within(dialog).findByRole('option', { name: /feature/ }))
-    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
-    const chips = await screen.findByRole('list', { name: 'Selected Library items' })
-    expect(within(chips).getAllByRole('listitem')).toHaveLength(1)
-  })
-
-  it('while the Library loads: the button is disabled with "Loading Library…"', () => {
+  it('while the Library loads: a quiet loading line, Analyze is not blocked by it', async () => {
     listMock.mockReturnValue(new Promise(() => {}))
     renderIdea()
-    expect(addButton()).toBeDisabled()
-    expect(screen.getByText('Loading Library…')).toBeInTheDocument()
+    expect(screen.getByText('Loading your Library…')).toBeInTheDocument()
+    await ready()
   })
 
-  it('Library load error: alert, button disabled, generating without items still works (E13)', async () => {
+  it('Library load error: a quiet note, Analyze still works', async () => {
     const user = userEvent.setup()
     listMock.mockRejectedValueOnce(new Error('network'))
     createMock.mockResolvedValue({ id: SESSION_ID } as Awaited<ReturnType<typeof createSession>>)
     renderIdea()
-    expect(await screen.findByText("Couldn't load the Library. You can still generate without items.")).toBeInTheDocument()
-    expect(addButton()).toBeDisabled()
+    expect(await screen.findByText("Couldn't load your Library. Claude will work without it.")).toBeInTheDocument()
     await ready()
     await user.type(idea(), 'No items today')
     await user.click(analyze())
-    await waitFor(() => expect(createMock).toHaveBeenCalledWith({ intent: 'No items today', libraryItems: [] }))
-  })
-
-  it('Retry after a load error enables the picker', async () => {
-    const user = userEvent.setup()
-    listMock.mockRejectedValueOnce(new Error('network'))
-    renderIdea()
-    await user.click(await screen.findByRole('button', { name: 'Retry' }))
-    await waitFor(() => expect(addButton()).toBeEnabled())
-    expect(screen.queryByText(/Couldn't load the Library/)).not.toBeInTheDocument()
+    await waitFor(() => expect(createMock).toHaveBeenCalledWith({ intent: 'No items today' }))
   })
 
   it('empty Library: hint with a link to Library', async () => {
     listMock.mockResolvedValue([])
     renderIdea()
-    expect(await screen.findByText(/The Library is empty\./)).toBeInTheDocument()
+    expect(await screen.findByText(/Your Library is empty\./)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open Library' })).toHaveAttribute('href', '/library')
   })
 })
 
-describe('IdeaPage submit (PROM-AC29, LIB-AC21)', () => {
-  it('creates the session with the trimmed idea and the chosen items, shows Analyzing…, then opens it with autostart', async () => {
+describe('IdeaPage submit (PROM-AC29)', () => {
+  it('creates the session with the trimmed idea only, shows Analyzing…, then opens it with autostart', async () => {
     const user = userEvent.setup()
     let resolve!: (v: Awaited<ReturnType<typeof createSession>>) => void
     createMock.mockReturnValue(new Promise((r) => (resolve = r)))
     const router = renderIdea()
     await ready()
     await user.type(idea(), '  Review my pull requests  ')
-    await pick(user, /feature/, /github/)
     await user.click(analyze())
 
     await waitFor(() => expect(analyze()).toBeDisabled())
     expect(analyze()).toHaveTextContent('Analyzing…')
-    expect(createMock).toHaveBeenCalledWith({ intent: 'Review my pull requests', libraryItems: [FEATURE, GITHUB] })
+    expect(createMock).toHaveBeenCalledWith({ intent: 'Review my pull requests' })
 
     resolve({ id: SESSION_ID } as Awaited<ReturnType<typeof createSession>>)
     expect(await screen.findByRole('heading', { name: 'Session' })).toBeInTheDocument()
@@ -220,28 +175,26 @@ describe('IdeaPage submit (PROM-AC29, LIB-AC21)', () => {
     expect(router.state.location.state).toEqual({ autostart: true })
   })
 
-  it('zero items is allowed: the session is created with an empty list', async () => {
+  it('an idea alone is enough: no items are sent with the session', async () => {
     const user = userEvent.setup()
     createMock.mockResolvedValue({ id: SESSION_ID } as Awaited<ReturnType<typeof createSession>>)
     renderIdea()
     await ready()
     await user.type(idea(), 'Just an idea')
     await user.click(analyze())
-    await waitFor(() => expect(createMock).toHaveBeenCalledWith({ intent: 'Just an idea', libraryItems: [] }))
+    await waitFor(() => expect(createMock).toHaveBeenCalledWith({ intent: 'Just an idea' }))
   })
 
-  it('create failure: alert, input and items kept, button enabled again', async () => {
+  it('create failure: alert, input kept, button enabled again', async () => {
     const user = userEvent.setup()
     createMock.mockRejectedValue(new Error('network'))
     const router = renderIdea()
     await ready()
     await user.type(idea(), 'Review my pull requests')
-    await pick(user, /github/)
     await user.click(analyze())
 
     expect(await screen.findByText("Couldn't start the session. Try again.")).toBeInTheDocument()
     expect(idea()).toHaveValue('Review my pull requests')
-    expect(within(screen.getByRole('list', { name: 'Selected Library items' })).getAllByRole('listitem')).toHaveLength(1)
     expect(analyze()).toBeEnabled()
     expect(analyze()).toHaveTextContent('Analyze idea')
     expect(router.state.location.pathname).toBe('/generator')

@@ -1,0 +1,50 @@
+{
+  "v": 2,
+  "key": "STPL",
+  "slug": "generator-save-template",
+  "area": "GENERATOR",
+  "title": "Generated prompts save as templates",
+  "status": "done",
+  "pipeline": "fix",
+  "gates": [
+    "code-reviewer",
+    "security",
+    "qa"
+  ],
+  "contract": {
+    "scope": "Save to store from the generator saves a prompt with {{variables}} as a template by default, with a Use as template switch the user can turn off. Session subtitle matches the whole-Library behaviour (GLIB F6).",
+    "accept": [
+      "src/features/generator/tests/result/SaveToStoreDialog.test.tsx::a prompt with {{variables}} saves with is_template true by default",
+      "src/features/generator/tests/result/SaveToStoreDialog.test.tsx::Use as template switch off saves is_template false",
+      "Session page subtitle no longer says it names your Library items",
+      "npm run check passes"
+    ],
+    "out": [
+      "Editing the two prompts already saved in the DB",
+      "Schema or migration changes"
+    ]
+  },
+  "tickets": [
+    {
+      "id": "STPL-T1",
+      "title": "Save dialog: template default and switch",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "src/features/generator/SaveToStoreDialog.tsx",
+        "src/features/generator/SessionPage.tsx",
+        "src/features/generator/tests/"
+      ],
+      "depends": [],
+      "closed": "2026-12-10"
+    }
+  ],
+  "decisions": [
+    {
+      "date": "2026-12-10",
+      "by": "user",
+      "text": "Giao, sửa cùng F6"
+    }
+  ],
+  "closed": "2026-12-10"
+}

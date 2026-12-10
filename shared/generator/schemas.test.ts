@@ -193,11 +193,11 @@ describe('TurnRequest', () => {
   it('step is an enum', () => {
     expect(ok(TurnRequest, { ...base, step: 'other' })).toBe(false)
   })
-  it('libraryItems: default [], max 10, no duplicate identity, outputType is dropped (AC22)', () => {
+  it('libraryItems takes up to 500 items, refuses 501 and duplicates', () => {
     const item = (i: number) => ({ type: 'command', plugin: 'p', name: `c${i}`, description: null })
     expect(TurnRequest.parse(base).libraryItems).toEqual([])
-    expect(ok(TurnRequest, { ...base, libraryItems: Array.from({ length: 10 }, (_, i) => item(i)) })).toBe(true)
-    expect(ok(TurnRequest, { ...base, libraryItems: Array.from({ length: 11 }, (_, i) => item(i)) })).toBe(false)
+    expect(ok(TurnRequest, { ...base, libraryItems: Array.from({ length: 500 }, (_, i) => item(i)) })).toBe(true)
+    expect(ok(TurnRequest, { ...base, libraryItems: Array.from({ length: 501 }, (_, i) => item(i)) })).toBe(false)
     expect(ok(TurnRequest, { ...base, libraryItems: [item(1), item(1)] })).toBe(false)
     expect(ok(TurnRequest, { ...base, libraryItems: [{ ...item(1), type: 'plugin' }] })).toBe(false)
     expect(ok(TurnRequest, { ...base, libraryItems: [{ ...item(1), name: 'bad name' }] })).toBe(false)
@@ -243,5 +243,24 @@ describe('CancelRequest and BridgeErrorBody', () => {
     expect(ok(BridgeErrorBody, { error: { code: 'timeout', message: 'm' } })).toBe(true)
     expect(ok(BridgeErrorBody, { error: { code: 'timeout' } })).toBe(false)
     expect(ok(BridgeErrorBody, { code: 'timeout' })).toBe(false)
+  })
+})
+
+describe('category suggestion (GCAT)', () => {
+  const base = { sessionId: uuid, claudeSessionId: null, step: 'generate', intent: 'x' }
+  const result = { name: 'a', summary: 's', files: [{ path: 'prompt.md', content: 'x' }] }
+
+  it('a turn carries category names and a result may name one category or null', () => {
+    expect(ok(TurnRequest, base)).toBe(true)
+    expect(ok(TurnRequest, { ...base, categories: ['Writing', 'Coding'] })).toBe(true)
+    expect(ok(TurnRequest, { ...base, categories: Array.from({ length: 100 }, (_, i) => `c${i}`) })).toBe(true)
+    expect(ok(TurnRequest, { ...base, categories: Array.from({ length: 101 }, (_, i) => `c${i}`) })).toBe(false)
+    expect(ok(TurnRequest, { ...base, categories: [''] })).toBe(false)
+    expect(ok(TurnRequest, { ...base, categories: ['a'.repeat(41)] })).toBe(false)
+    expect(ok(GenerationResult, result)).toBe(true)
+    expect(ok(GenerationResult, { ...result, category: 'Writing' })).toBe(true)
+    expect(ok(GenerationResult, { ...result, category: null })).toBe(true)
+    expect(ok(GenerationResult, { ...result, category: 3 })).toBe(false)
+    expect(GenerationResult.parse({ ...result, category: 'Writing' }).category).toBe('Writing')
   })
 })

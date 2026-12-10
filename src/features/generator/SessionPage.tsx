@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { History, SearchX } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { PageHeader } from '@/app/PageHeader'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorState } from '@/components/ErrorState'
-import { RefChip } from '@/features/library'
-import { refKey } from '@shared/library'
+import { useLibrary } from '@/features/library'
+import { toCatalog } from './catalog'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -29,7 +29,7 @@ function Heading() {
   return (
     <PageHeader
       title="Generate with Claude"
-      description="Turn an idea into one prompt that names your Library items."
+      description="Turn an idea into one prompt."
       actions={
         <Button asChild variant="outline" size="sm">
           <Link to="/generator/history">
@@ -49,6 +49,8 @@ function Session({ sessionId }: { sessionId: string }) {
   const blockedReason = health === 'ok' ? null : healthCopy(health).reason
   const session = useGeneratorSession(sessionId)
   const { state, ready, submitIdea } = session
+  const library = useLibrary()
+  const catalog = useMemo(() => toCatalog(library.data), [library.data])
 
   // Coming from the idea page: start the first clarify turn once, then drop the flag so a reload does not repeat it.
   const autostarted = useRef(false)
@@ -119,7 +121,7 @@ function Session({ sessionId }: { sessionId: string }) {
       <div className="p-6">
         <ResultView
           result={state.base.result}
-          libraryItems={state.session.libraryItems}
+          libraryItems={catalog}
           refining={busy && turn.kind !== 'idle' && turn.step === 'refine'}
           canceling={canceling}
           turns={refineTurns(state.session.messages)}
@@ -144,20 +146,6 @@ function Session({ sessionId }: { sessionId: string }) {
           <section aria-label="Your idea" className="space-y-3 rounded-lg border bg-card p-4 shadow-xs inset-shadow-glass">
             <h2 className="text-base font-semibold">Your idea</h2>
             <p className="text-sm whitespace-pre-wrap">{row.intent}</p>
-            <div className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="text-muted-foreground">Library items:</span>
-              {row.library_items.length === 0 ? (
-                <span>None</span>
-              ) : (
-                <ul aria-label="Library items" className="flex flex-wrap gap-2">
-                  {row.library_items.map((item) => (
-                    <li key={refKey(item)} className="max-w-full">
-                      <RefChip reference={item} />
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
             {turn.kind === 'idle' && (
               <Button type="button" disabled={blockedReason !== null} onClick={submitIdea}>
                 Analyze idea

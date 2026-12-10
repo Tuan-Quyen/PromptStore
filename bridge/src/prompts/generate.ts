@@ -107,7 +107,7 @@ export const ANSWERS_NOTICE =
 // Library items
 // ---------------------------------------------------------------------------------------------
 
-/** AC22: the selected Library items, as data. `reference` is the exact text the result must use (AC13-AC15). */
+/** The user's whole Library (up to 500 items), as data. `reference` is the exact text the result must use (AC13-AC15). */
 export function libraryBlock(items: TurnRequest['libraryItems'] | undefined): DataBlock | null {
   if (!items || items.length === 0) return null
   const rows = items.map((i) => ({
@@ -121,7 +121,20 @@ export function libraryBlock(items: TurnRequest['libraryItems'] | undefined): Da
 }
 
 export const LIBRARY_NOTICE =
-  'The library_items block lists Library items the user selected (type, plugin, name, description, reference). Where an item fits the prompt, name it by writing exactly its "reference" text, character for character. Never restate or describe what an item does or its process: the reference is enough. Never reference a command, skill or MCP server that is not in the block. If no item fits, use none.'
+  'The library_items block is the user\'s whole Library (type, plugin, name, description, reference), not a selection. Read the idea and decide which items, if any, genuinely help: use only items that genuinely fit the idea, and prefer none over a weak fit. Most ideas need few or none. Name a used item by writing exactly its "reference" text, character for character. Never restate or describe what an item does or its process: the reference is enough. Never invent an item and never reference a command, skill or MCP server that is not in the block.'
+
+// ---------------------------------------------------------------------------------------------
+// Categories (GCAT)
+// ---------------------------------------------------------------------------------------------
+
+/** The user's category names, as data: the only values the result's "category" may take. */
+export function categoriesBlock(categories: TurnRequest['categories']): DataBlock | null {
+  if (!categories || categories.length === 0) return null
+  return { name: 'categories', text: JSON.stringify(categories, null, 2) }
+}
+
+export const CATEGORIES_NOTICE =
+  'The categories block is the list of the user\'s category names. Set "category" in the result to exactly one name from that list, character for character, the best fit for the prompt\'s purpose. Set "category" to null if none fits. Never invent a category or change a name.'
 
 /** Rules every PromptResult obeys, mirroring `PromptResult` / `checkFiles`. */
 export function resultRules(): string {
@@ -149,18 +162,20 @@ export function section(title: string, body: string): string {
 // ---------------------------------------------------------------------------------------------
 
 export type GenerateInput = Pick<TurnRequest, 'intent'> &
-  Partial<Pick<TurnRequest, 'answers' | 'history' | 'libraryItems'>>
+  Partial<Pick<TurnRequest, 'answers' | 'history' | 'libraryItems' | 'categories'>>
 
 /** stdin prompt for step `generate`: intent + answers + library items (+ history after an E14 restart) -> one PromptResult. */
 export function buildGeneratePrompt(input: GenerateInput): string {
   const history = historyBlock(input.history)
   const answers = answersBlock(input.answers)
   const library = libraryBlock(input.libraryItems)
+  const categories = categoriesBlock(input.categories)
   const blocks: DataBlock[] = [
     ...(history ? [history] : []),
     { name: 'intent', text: input.intent },
     ...(answers ? [answers] : []),
     ...(library ? [library] : []),
+    ...(categories ? [categories] : []),
   ]
   const data = untrustedData(blocks)
 
@@ -172,6 +187,7 @@ export function buildGeneratePrompt(input: GenerateInput): string {
       : 'The user gave no answers: make sensible assumptions and state them in the summary.',
     "The intent block is the user's idea.",
     library ? LIBRARY_NOTICE : '',
+    categories ? CATEGORIES_NOTICE : '',
   ]
     .filter(Boolean)
     .join('\n')

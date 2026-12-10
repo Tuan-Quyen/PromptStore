@@ -50,7 +50,7 @@ export function buildClarifyPrompt(input: ClarifyInput): string {
     `- "assumptions": at most ${LIMITS.assumptions} strings, each at most ${LIMITS.assumption} characters: what you will assume when the user does not say otherwise.`,
     `- "questions": 0-${LIMITS.questions} questions. Ask only what would change the result; if the idea is clear enough to generate, return an empty "questions" array (0 questions is valid).`,
     `- Each question: "id" (unique, at most ${LIMITS.id} characters), "text" (1-${LIMITS.questionText} characters), "options" (${LIMITS.optionsMin}-${LIMITS.optionsMax} entries of {id, label}; ids unique within the question, label at most ${LIMITS.optionLabel} characters), and "recommendedOptionId", which must equal the id of exactly one of its options (your best default).`,
-    '- The result will be one single prompt that may mention the selected library items. Questions may probe scope, audience or which items matter. Never ask to generate a skill, an MCP server or a plugin.',
+    '- The result will be one single prompt that may mention items of the user\'s whole Library; Claude picks them itself. Questions may probe scope or audience. Never ask the user which Library item to use. Never ask to generate a skill, an MCP server or a plugin.',
     `- ${OUTPUT_LANGUAGE_RULE}`,
   ].join('\n')
 

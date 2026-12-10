@@ -9,6 +9,7 @@ import { routes } from '@/app/router'
 import { ADMIN_EMAIL, fakeSupabase, makeSession } from '@/features/auth/fakeSupabase'
 import { createFakePromptsDb, type FakePromptsDb } from '@/features/prompts/fakePromptsDb'
 import { CLAUDE_ID, createFakeBridge } from '../flow/fakeBridge'
+import { createFakeLibraryDb, libraryRow } from '../flow/fakeLibraryDb'
 import { createFakeSessionsDb } from '../flow/fakeSessionsDb'
 
 // QA (LIB-T13): generator result through the real route table: Used / Not used (LIB-AC23), refs stored on save
@@ -47,7 +48,9 @@ let sessions: ReturnType<typeof createFakeSessionsDb>
 let prompts: FakePromptsDb
 
 function open(content: string, items: LibraryItemInput[]) {
-  const row = sessions.add({ status: 'ready', library_items: items, messages: ready(content), claude_session_id: CLAUDE_ID })
+  // The Library is the catalog of the session (the stored snapshot is ignored).
+  createFakeLibraryDb(items.map((i) => libraryRow(i))).install()
+  const row = sessions.add({ status: 'ready', library_items: [], messages: ready(content), claude_session_id: CLAUDE_ID })
   fakeSupabase.initialSession = makeSession(ADMIN_EMAIL)
   render(
     <Providers>
@@ -84,18 +87,18 @@ describe('QA: AC25 one prompt body', () => {
 })
 
 describe('QA: AC23 Used / Not used and save', () => {
-  it('shows Used / Not used for the session items, then saves only the used one as a ref', async () => {
+  it('lists only the used Library item, then saves only it as a ref', async () => {
     const u = userEvent.setup()
     open('Run /technical-team:feature, see /foo:bar.', [FEATURE, GITHUB])
     await editor()
     const panel = screen.getByRole('region', { name: 'Library items' })
-    expect(within(panel).getByText(/\/technical-team:feature/).closest('li')).toHaveTextContent('Used')
-    expect(within(panel).getByText(/github/).closest('li')).toHaveTextContent('Not used')
+    expect(within(panel).getByText(/\/technical-team:feature/)).toBeInTheDocument()
+    expect(within(panel).queryByText(/github/)).not.toBeInTheDocument()
 
     await u.click(screen.getByRole('button', { name: 'Save to store' }))
     const dialog = await screen.findByRole('dialog', { name: 'Save to store' })
     expect(within(dialog).getByRole('list', { name: 'Saved as references' })).toHaveTextContent('/technical-team:feature')
-    expect(within(dialog).getByRole('list', { name: 'Not used, not saved' })).toHaveTextContent('github')
+    expect(within(dialog).queryByRole('list', { name: 'Not used, not saved' })).not.toBeInTheDocument()
     const save = within(dialog).getByRole('button', { name: 'Save to store' })
     await waitFor(() => expect(save).toBeEnabled())
     await u.click(save)

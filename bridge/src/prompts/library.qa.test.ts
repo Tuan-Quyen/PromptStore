@@ -62,12 +62,12 @@ describe('QA AC22: library block in the generate prompt', () => {
 })
 
 describe('QA AC22, E10 on the route: limits and shape', () => {
-  it('10 items accepted, 11 rejected invalid_request before any spawn', async () => {
+  it('500 items accepted, 501 rejected invalid_request before any spawn', async () => {
     const mk = (n: number) => Array.from({ length: n }, (_, i) => ({ ...cmd, name: `c${i}` }))
     const runner = vi.fn<Runner>(okResult)
-    expect((await post(runner, turn(mk(10)))).status).toBe(200)
+    expect((await post(runner, turn(mk(500)))).status).toBe(200)
     runner.mockClear()
-    const res = await post(runner, turn(mk(11)))
+    const res = await post(runner, turn(mk(501)))
     expect(res.status).toBe(400)
     expect((await res.json()).error.code).toBe('invalid_request')
     expect(runner).not.toHaveBeenCalled()

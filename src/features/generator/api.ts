@@ -8,7 +8,7 @@ export type { SessionStatus }
 
 /**
  * `generator_sessions` row (supabase/migrations/0001_init.sql, 0002_library_catalog.sql). `messages` is raw jsonb: parse
- * before use. `library_items` is the snapshot of the Library items chosen on the idea page (LIB-AC21, AC22). The
+ * before use. `library_items` is empty for new sessions (the Library is sent live per turn); sessions from before may hold picks, which are ignored. The
  * `output_type` column is always `prompt` (LIB-AC26) and is neither read nor written here.
  */
 export type GeneratorSession = {
@@ -43,10 +43,10 @@ function asSession(row: unknown): GeneratorSession {
 }
 
 /** Inserts the row; the DB defaults `status` to `clarifying`, `output_type` to `prompt` and `user_id` to `auth.uid()` (PROM-AC29). */
-export async function createSession(input: { intent: string; libraryItems: readonly LibraryItemInput[] }): Promise<GeneratorSession> {
+export async function createSession(input: { intent: string }): Promise<GeneratorSession> {
   const { data, error } = await supabase
     .from('generator_sessions')
-    .insert({ intent: input.intent, library_items: input.libraryItems })
+    .insert({ intent: input.intent, library_items: [] })
     .select(COLUMNS)
     .single()
   if (error) throw error

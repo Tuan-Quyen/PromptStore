@@ -17,6 +17,19 @@ Sprint: none open
 | DEPLOY-T1 | Vercel config and CI build | devops | done | – | – | vercel.json .github/workflows/ci.yml package.json scripts/verifyDist.ts |
 | DEPLOY-T2 | Bridge off in hosted build | developer | done | – | – | vite.config.ts src/ vitest.config.ts |
 
+## [GENERATOR] GCAT — Generator suggests the prompt's category · done
+
+| Ticket | Title | Owner | Status | Sprint | Depends on | Files |
+|---|---|---|---|---|---|---|
+| GCAT-T1 | Category suggestion in generator turns | developer | done | – | – | shared/generator/schemas.ts shared/generator/schemas.test.ts shared/generator/jsonSchema.ts shared/generator/jsonSchema. |
+
+## [GENERATOR] GLIB — Generator uses the whole Library itself · done
+
+| Ticket | Title | Owner | Status | Sprint | Depends on | Files |
+|---|---|---|---|---|---|---|
+| GLIB-T1 | Auto Library in generator turns | developer | done | – | – | shared/library.ts shared/library.test.ts shared/generator/schemas.ts shared/generator/schemas.test.ts bridge/src/prompts |
+| GLIB-T2 | Bridge child env keeps USER, LOGNAME | developer | done | – | – | bridge/src/claude/childEnv.ts bridge/src/claude/childEnv.test.ts |
+
 ## [LIBRARY] LFOLD — Extra plugin folder picker and dedupe · done
 
 | Ticket | Title | Owner | Status | Sprint | Depends on | Files |
@@ -62,6 +75,12 @@ Sprint: none open
 | Ticket | Title | Owner | Status | Sprint | Depends on | Files |
 |---|---|---|---|---|---|---|
 | – | no tickets | | | | | |
+
+## [GENERATOR] STPL — Generated prompts save as templates · done
+
+| Ticket | Title | Owner | Status | Sprint | Depends on | Files |
+|---|---|---|---|---|---|---|
+| STPL-T1 | Save dialog: template default and switch | developer | done | – | – | src/features/generator/SaveToStoreDialog.tsx src/features/generator/SessionPage.tsx src/features/generator/tests/ |
 
 ## [APP] UISET — Bulk delete, prompt detail, connection settings · done
 

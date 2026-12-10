@@ -27,12 +27,22 @@ beforeEach(() => {
 })
 
 /** Hosts the dialog the way ResultView does: mounted while open. */
-function Host({ files, items, name = 'my-result' }: { files: GeneratedFile[]; items: LibraryItemInput[]; name?: string }) {
+function Host({
+  files,
+  items,
+  name = 'my-result',
+  category,
+}: {
+  files: GeneratedFile[]
+  items: LibraryItemInput[]
+  name?: string
+  category?: string | null
+}) {
   const [open, setOpen] = useState(true)
   return (
     <>
       <button onClick={() => setOpen(true)}>reopen</button>
-      {open && <SaveToStoreDialog name={name} files={files} libraryItems={items} onClose={() => setOpen(false)} />}
+      {open && <SaveToStoreDialog name={name} files={files} libraryItems={items} category={category} onClose={() => setOpen(false)} />}
     </>
   )
 }
@@ -49,6 +59,37 @@ async function openDialog(text: string, items: LibraryItemInput[] = [], name?: s
 }
 
 const f = (path: string, content: string): GeneratedFile => ({ path, content })
+
+describe('Use as template (STPL)', () => {
+  const sentTemplate = () => db.sent[0]?.payload.is_template
+
+  it('a prompt with {{variables}} saves with is_template true by default', async () => {
+    const { user, dialog, saveButton } = await openDialog('Chào {{ten_chu_nha}}, giá {{gia|1000}}', [], 'tpl')
+    expect(within(dialog).getByRole('switch', { name: 'Use as template' })).toBeChecked()
+    await user.click(saveButton())
+    await waitFor(() => expect(db.sent).toHaveLength(1))
+    expect(sentTemplate()).toBe(true)
+  })
+
+  it('Use as template switch off saves is_template false', async () => {
+    const { user, dialog, saveButton } = await openDialog('Chào {{ten_chu_nha}}', [], 'tpl')
+    await user.click(within(dialog).getByRole('switch', { name: 'Use as template' }))
+    expect(within(dialog).getByRole('switch', { name: 'Use as template' })).not.toBeChecked()
+    await user.click(saveButton())
+    await waitFor(() => expect(db.sent).toHaveLength(1))
+    expect(sentTemplate()).toBe(false)
+  })
+
+  it('a prompt without variables defaults off, and the switch turns it on', async () => {
+    const { user, dialog, saveButton } = await openDialog('Write a haiku', [], 'plain')
+    const sw = within(dialog).getByRole('switch', { name: 'Use as template' })
+    expect(sw).not.toBeChecked()
+    await user.click(sw)
+    await user.click(saveButton())
+    await waitFor(() => expect(db.sent).toHaveLength(1))
+    expect(sentTemplate()).toBe(true)
+  })
+})
 
 describe('the saved row (PROM-AC38, LIB-AC23)', () => {
   it('one row: title, content = the text, no kind or files, category Other, no refs without items', async () => {
@@ -219,5 +260,45 @@ describe('failure', () => {
     await user.click(saveButton())
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(db.rows).toHaveLength(1)
+  })
+})
+
+describe('suggested category (GCAT)', () => {
+  async function openWith(category: string | null) {
+    const user = userEvent.setup()
+    renderWithApp(<Host files={[f('prompt.md', 'x')]} items={[]} category={category} />)
+    const dialog = await screen.findByRole('dialog', { name: 'Save to store' })
+    const combo = within(dialog).getByRole('combobox', { name: 'Category' })
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Save to store' })).toBeEnabled())
+    return { user, dialog, combo }
+  }
+
+  it('the suggested category is preselected and the user can change it', async () => {
+    const { user, dialog, combo } = await openWith(' writing ')
+    await waitFor(() => expect(combo).toHaveTextContent('Writing'))
+    await user.click(within(dialog).getByRole('button', { name: 'Save to store' }))
+    await waitFor(() => expect(db.sent).toHaveLength(1))
+    expect(db.sent[0].payload.category_id).not.toBe(otherId)
+    expect(db.sent[0].payload.category_id).toBe(db.categories.categories.find((c) => c.name === 'Writing')?.id)
+  })
+
+  it('the user can pick another category over the suggestion', async () => {
+    const { user, dialog, combo } = await openWith('Writing')
+    await waitFor(() => expect(combo).toHaveTextContent('Writing'))
+    await user.click(combo)
+    await user.click(await screen.findByRole('option', { name: 'Other' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Save to store' }))
+    await waitFor(() => expect(db.sent).toHaveLength(1))
+    expect(db.sent[0].payload.category_id).toBe(otherId)
+  })
+
+  it('a suggested name not in the user\'s categories falls back to Other', async () => {
+    const { combo } = await openWith('Gardening')
+    await waitFor(() => expect(combo).toHaveTextContent('Other'))
+  })
+
+  it('a null suggestion keeps Other', async () => {
+    const { combo } = await openWith(null)
+    await waitFor(() => expect(combo).toHaveTextContent('Other'))
   })
 })

@@ -131,11 +131,6 @@ describe('idea to clarify (PROM-AC29, AC31, AC32, AC33, AC34, E12, LIB-AC21, AC2
     const { router } = renderApp('/generator', { strict: true })
 
     await u.type(await screen.findByLabelText('Your idea'), 'A reviewer for pull requests')
-    await u.click(await screen.findByRole('button', { name: 'Add Library items' }, SLOW))
-    const picker = await screen.findByRole('dialog', { name: 'Choose Library items' })
-    await u.click(await within(picker).findByRole('option', { name: /feature/ }, SLOW))
-    await u.click(within(picker).getByRole('option', { name: /github/ }))
-    await u.click(within(picker).getByRole('button', { name: 'Done' }))
     const analyze = screen.getByRole('button', { name: 'Analyze idea' })
     await waitFor(() => expect(analyze).toBeEnabled())
     await u.click(analyze)
@@ -155,7 +150,7 @@ describe('idea to clarify (PROM-AC29, AC31, AC32, AC33, AC34, E12, LIB-AC21, AC2
       intent: 'A reviewer for pull requests',
     })
     expect(bridge.turns[0]).not.toHaveProperty('outputType')
-    expect(sessions.row(row.id)?.library_items).toEqual([FEATURE, GITHUB]) // the snapshot is stored on the row (LIB-AC21)
+    expect(sessions.row(row.id)?.library_items).toEqual([]) // nothing is picked or stored: the Library is sent live
     // The user message is stored before the call (D3).
     expect(sessions.messages(row.id)).toHaveLength(1)
     expect(sessions.row(row.id)?.status).toBe('clarifying')
@@ -386,15 +381,15 @@ describe('reload of a stored session (PROM-AC61, E18)', () => {
     await waitFor(() => expect(sessions.messages(row.id)).toHaveLength(4))
   })
 
-  it('a session without items shows "None" in the idea panel', async () => {
-    const row = sessions.add({ intent: 'Plain idea', claude_session_id: null })
+  it('the idea panel no longer lists Library items', async () => {
+    const row = sessions.add({ intent: 'Plain idea', library_items: [FEATURE], claude_session_id: null })
     renderApp(`/generator/${row.id}`)
     expect(await screen.findByText('Plain idea', {}, SLOW)).toBeInTheDocument()
-    expect(screen.getByText('Library items:')).toBeInTheDocument()
-    expect(screen.getByText('None')).toBeInTheDocument()
+    expect(screen.queryByText('Library items:')).not.toBeInTheDocument()
+    expect(screen.queryByText(/names your Library items/)).not.toBeInTheDocument()
   })
 
-  it('a canceled idea (no valid reply yet) offers Analyze idea with the intent and the Library items', async () => {
+  it('a canceled idea (no valid reply yet) offers Analyze idea with the intent', async () => {
     const u = userEvent.setup()
     const turn = gate()
     bridge.enqueue(turn.script, replyOk(clarify(1)))
@@ -407,13 +402,51 @@ describe('reload of a stored session (PROM-AC61, E18)', () => {
     await waitFor(() => expect(sessions.row(row.id)?.status).toBe('canceled'))
 
     expect(await screen.findByText('My idea text')).toBeInTheDocument()
-    const panel = screen.getByRole('list', { name: 'Library items' })
-    expect(within(panel).getAllByRole('listitem')).toHaveLength(2)
+    expect(screen.queryByRole('list', { name: 'Library items' })).not.toBeInTheDocument()
     await u.click(button('Analyze idea'))
     expect(await screen.findByText('Round 1 of 3')).toBeInTheDocument()
     expect(bridge.turns).toHaveLength(2)
     expect(bridge.turns[1]).toMatchObject({ libraryItems: [FEATURE, GITHUB] })
   })
+})
+
+describe('whole Library on every turn (GLIB)', () => {
+  it("every turn sends the user's whole Library, also for a session created before", async () => {
+    const u = userEvent.setup()
+    bridge.enqueue(replyOk(clarify(1, 1)), replyOk(generated()))
+    // Retry of an interrupted first turn; a session stored with one old pick: the stored snapshot is ignored, the live Library is sent.
+    const row = sessions.add({ intent: 'My idea text', library_items: [FEATURE], claude_session_id: null })
+    renderApp(`/generator/${row.id}`)
+
+    await u.click(await screen.findByRole('button', { name: 'Retry' }, SLOW))
+    expect(await screen.findByText('Round 1 of 3')).toBeInTheDocument()
+    await u.click(button('Generate now'))
+    await waitFor(() => expect(bridge.turns).toHaveLength(2))
+    expect(bridge.turns[0]).toMatchObject({ step: 'clarify', libraryItems: [FEATURE, GITHUB] })
+    expect(bridge.turns[1]).toMatchObject({ libraryItems: [FEATURE, GITHUB] })
+  }, 20000)
+
+  it('a stray plugin row never reaches the request', async () => {
+    const u = userEvent.setup()
+    bridge.enqueue(replyOk(clarify(1, 1)))
+    library.rows.push(libraryRow({ type: 'plugin' as never, name: 'technical-team' }))
+    const row = sessions.add({ intent: 'My idea text', claude_session_id: null })
+    renderApp(`/generator/${row.id}`)
+    await u.click(await screen.findByRole('button', { name: 'Retry' }, SLOW))
+    await waitFor(() => expect(bridge.turns).toHaveLength(1))
+    expect(bridge.turns[0]).toMatchObject({ libraryItems: [FEATURE, GITHUB] })
+  }, 20000)
+
+  it('an empty or failing Library still runs the turn with []', async () => {
+    const u = userEvent.setup()
+    bridge.enqueue(replyOk(clarify(1, 1)))
+    library.rows.length = 0
+    const row = sessions.add({ intent: 'My idea text', claude_session_id: null })
+    renderApp(`/generator/${row.id}`)
+    await u.click(await screen.findByRole('button', { name: 'Retry' }, SLOW))
+    await waitFor(() => expect(bridge.turns).toHaveLength(1))
+    expect(bridge.turns[0]).toMatchObject({ libraryItems: [] })
+  }, 20000)
 })
 
 describe('session states (PROM-AC48, AC64)', () => {
@@ -452,11 +485,11 @@ describe('session states (PROM-AC48, AC64)', () => {
 // The result screen is a stub here (see `stubResultView.tsx`): these tests cover what the session page and hook do
 // around it. The screen itself, Used / Not used and Save to store are tested with LIB-T13.
 describe('result hand-over: refine, cancel, new idea (PROM-AC36, AC37, LIB-AC22)', () => {
-  it('Send refines with the stored result files and the same Library items, shows the new result and the turn', async () => {
+  it('Send refines with the stored result files and the whole Library, shows the new result and the turn', async () => {
     const u = userEvent.setup()
     const turn = gate()
     bridge.enqueue(turn.script)
-    const { row } = openStored(withResult(), { status: 'ready', library_items: [FEATURE, GITHUB] })
+    const { row } = openStored(withResult(), { status: 'ready', library_items: [] })
 
     expect(await screen.findByLabelText('prompt.md', {}, SLOW)).toHaveValue(PROMPT_TEXT)
     await u.type(screen.getByLabelText('Refine message'), 'make it shorter')
@@ -480,8 +513,8 @@ describe('result hand-over: refine, cancel, new idea (PROM-AC36, AC37, LIB-AC22)
     expect(sessions.messages(row.id)).toHaveLength(6)
   })
 
-  it('hands the stored Library items to the result screen', async () => {
-    openStored(withResult(), { status: 'ready', library_items: [FEATURE, GITHUB] })
+  it('hands the whole Library to the result screen', async () => {
+    openStored(withResult(), { status: 'ready', library_items: [] })
     const list = await screen.findByRole('list', { name: 'Selected items' }, SLOW)
     expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['feature', 'github'])
   })

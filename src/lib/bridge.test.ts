@@ -379,9 +379,9 @@ describe('runTurn / cancelTurn', () => {
       expect(fetchMock).not.toHaveBeenCalled()
     })
 
-    it('rejects 11 Library items without calling the bridge', async () => {
+    it('rejects 501 Library items without calling the bridge', async () => {
       const fetchMock = stubFetch(async () => turnOk(clarifyData))
-      const items = Array.from({ length: 11 }, (_, i) => ({ type: 'skill' as const, plugin: '', name: `s${i}`, description: null }))
+      const items = Array.from({ length: 501 }, (_, i) => ({ type: 'skill' as const, plugin: '', name: `s${i}`, description: null }))
       expect(await turnFailure({ ...clarifyReq, libraryItems: items })).toMatchObject({ code: 'invalid_request' })
       expect(fetchMock).not.toHaveBeenCalled()
     })

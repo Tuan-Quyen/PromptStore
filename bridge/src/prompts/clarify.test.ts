@@ -71,4 +71,11 @@ describe('buildClarifyPrompt', () => {
     expect(out).toContain('DESC-FEATURE')
     expect(buildClarifyPrompt({ intent: 'x', libraryItems: [] })).not.toContain('library_items')
   })
+
+  it('clarify questions never ask the user which Library item to use', () => {
+    const out = buildClarifyPrompt({ intent: 'x' })
+    expect(out).toContain('whole Library')
+    expect(out).toContain('Never ask the user which Library item')
+    expect(out).not.toContain('selected library items')
+  })
 })

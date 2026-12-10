@@ -108,11 +108,14 @@ const uniqueMessage = { message: 'duplicate reference' }
 /** `prompts.refs`: ≤ 50, no duplicate identity. */
 export const PromptRefs = z.array(PromptRef).max(LIBRARY_MAX_REFS).refine(unique, uniqueMessage)
 
-/** `libraryItems` of a generator turn and `generator_sessions.library_items`: ≤ 10, no duplicate identity. */
+/** `generator_sessions.library_items` (a column check of 10): ≤ 10, no duplicate identity. New sessions store []. */
 export const LibraryItemInputs = z
   .array(LibraryItemInput)
   .max(LIBRARY_MAX_ITEMS_PER_TURN)
   .refine(unique, uniqueMessage)
+
+/** `libraryItems` of a generator turn: the user's whole Library, ≤ LIBRARY_MAX_ITEMS, no duplicate identity. */
+export const LibraryCatalog = z.array(LibraryItemInput).max(LIBRARY_MAX_ITEMS).refine(unique, uniqueMessage)
 
 /**
  * Text inserted into a prompt for a reference (AC13-AC15). The only place that knows these forms.

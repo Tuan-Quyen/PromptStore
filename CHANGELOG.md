@@ -38,6 +38,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Dead but harmless: function `sync_library`, columns `missing`, `last_seen_at`, `details` (a later cleanup).
 - Not run yet: `npm run test:live` against the real PostgREST (the import, and the Add item merge upsert: same id on re-save, a forged `user_id` fails with 42501).
 
+### Changed (Generate with Claude)
+
+- **No manual Library pick** (the 10-item picker is gone). Every analyze, generate and refine turn sends your whole Library (at most 500 command, skill and MCP items); Claude uses only the items that fit the idea, or none. The result lists only the items the prompt uses. Sessions created before this change are sent the whole Library too. No migration: `generator_sessions.library_items` stays (old sessions keep up to 10, new ones store `[]`).
+- **Category suggestion**: generate and refine turns send your category names; Claude suggests one (never a new one). **Save to store** preselects it; you can change it, and a name that is not one of your categories falls back to Other.
+- **Save to store saves a prompt with `{{variables}}` as a template** by default; the **Use as template** switch turns it off. A prompt without variables is saved as before. Prompts already in the store are not touched.
+- **Fixed: 502 "Not logged in"** on macOS. The bridge's Claude child env now keeps `USER` and `LOGNAME` (the CLI needs them to find its Keychain login). Restart `npm run dev` after updating.
+
 ### Breaking (UI settings)
 
 - **Admin gate is an account role.** Signing in is allowed only for a user with `app_metadata.role = "admin"`, set by `npm run admin:create` (also on an existing user, password untouched). There is no admin email or hash in the bundle, and `ADMIN_EMAIL` is no longer a build input (not needed on Vercel). An existing admin is refused at sign-in until the script has run once.
@@ -74,7 +81,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Library page (`/library`, under Tools): your own list of Commands, Skills and MCP servers, kept in the new `library_items` table; see "Changed (Library redefinition)" above.
 - Prompt references: **Insert from Library** puts the reference text at the caret and adds a ref chip (stored in `prompts.refs`); prompt cards and Copy show how many referenced items are missing.
-- Generator composes prompts from Library items: pick up to 10 items on the idea form, the result shows which were used or not used, and saving stores the used refs. Output is prompt-only.
+- Generator composes prompts from your Library: Claude uses only items that fit, the result lists the items used, and saving stores those refs (see "Changed (Generate with Claude)"). Output is prompt-only.
 - Quick use from the prompt list: a template with variables offers **Fill and copy** (from the card's detail dialog), which opens a dialog with one field per variable and a live preview, then copies the filled text. Clicking a card no longer copies (see UI settings below).
 - Template config in the prompt editor (shown while "Use as template" is on): a variable list beside the content (40/60 split) with **Add variable** (inserts `{{name}}` at the caret), a **Default** per variable (stored in the content as `{{name|default}}`), and a **Hint** and **Example** per variable (up to 200 characters each, stored in `prompts.variables`). In the quick-use dialog the Hint shows under the field label and the Example shows as an `e.g.` placeholder while the field is empty; it is never copied.
 - `supabase/migrations/0002_library_catalog.sql` with a documented manual rollback (restores the 0001 schema, never the wiped rows).
