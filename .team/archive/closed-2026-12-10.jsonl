@@ -1,0 +1,71 @@
+{"id":"DEPLOY-T1","story":"DEPLOY","title":"Vercel config and CI build","status":"done","closed":"2026-12-08"}
+{"id":"DEPLOY-T2","story":"DEPLOY","title":"Bridge off in hosted build","status":"done","closed":"2026-12-08"}
+{"id":"GCAT-T1","story":"GCAT","title":"Category suggestion in generator turns","status":"done","closed":"2026-12-10"}
+{"id":"GCLR-T1","story":"GCLR","title":"Clarify checklist + --model sonnet","status":"done","closed":"2026-12-10"}
+{"id":"GLANG-T1","story":"GLANG","title":"Stop claude child loading user settings","status":"done","closed":"2026-12-10"}
+{"id":"GLEAN-T1","story":"GLEAN","title":"Add library_items.argument_hint column migration","status":"done","closed":"2026-12-10"}
+{"id":"GLEAN-T2","story":"GLEAN","title":"Read argument-hint and strip invisible Unicode","status":"done","closed":"2026-12-10"}
+{"id":"GLEAN-T6","story":"GLEAN","title":"Send Library only when new or changed","status":"done","closed":"2026-12-10"}
+{"id":"GLEAN-T3","story":"GLEAN","title":"Add argument_hint to the bridge library block","status":"done","closed":"2026-12-10"}
+{"id":"GLEAN-T4","story":"GLEAN","title":"Store argument_hint on add and import","status":"done","closed":"2026-12-10"}
+{"id":"GLEAN-T5","story":"GLEAN","title":"Send argument_hint in the turn catalog","status":"done","closed":"2026-12-10"}
+{"id":"GLEAN-T7","story":"GLEAN","title":"Library digest includes argument_hint","status":"done","closed":"2026-12-10"}
+{"id":"GLIB-T1","story":"GLIB","title":"Auto Library in generator turns","status":"done","closed":"2026-12-10"}
+{"id":"GLIB-T2","story":"GLIB","title":"Bridge child env keeps USER, LOGNAME","status":"done","closed":"2026-12-10"}
+{"id":"GNOCL-T1","story":"GNOCL","title":"Remove clarify step end to end","status":"done","closed":"2026-12-10"}
+{"id":"GNOCL-T2","story":"GNOCL","title":"Lean, focused generated prompts","status":"done","closed":"2026-12-10"}
+{"id":"GSPEC-T1","story":"GSPEC","title":"Spec-shaped prompt rules","status":"done","closed":"2026-12-10"}
+{"id":"GTUNE-T1","story":"GTUNE","title":"Grounded additions and fixed headings","status":"done","closed":"2026-12-10"}
+{"id":"LCOL-T1","story":"LCOL","title":"Collapse and expand section headers","status":"done","closed":"2026-12-10"}
+{"id":"LCOL-T3","story":"LCOL","title":"Scan schema gains origins and disabled","status":"done","closed":"2026-12-10"}
+{"id":"LCOL-T2","story":"LCOL","title":"Bridge scan reads every MCP origin","status":"done","closed":"2026-12-10"}
+{"id":"LCOL-T4","story":"LCOL","title":"Import shows origins and disabled mark","status":"done","closed":"2026-12-10"}
+{"id":"LFOLD-T1","story":"LFOLD","title":"Shared pick schemas and no_plugins reason","status":"dropped","closed":"2026-12-09"}
+{"id":"LFOLD-T2","story":"LFOLD","title":"Native folder picker module","status":"dropped","closed":"2026-12-09"}
+{"id":"LFOLD-T3","story":"LFOLD","title":"Pick-folder route, folder normalisation","status":"dropped","closed":"2026-12-09"}
+{"id":"LFOLD-T4","story":"LFOLD","title":"Scan: in-use filter, identity by name","status":"dropped","closed":"2026-12-09"}
+{"id":"LFOLD-T5","story":"LFOLD","title":"Settings folder picker UI, Sync note","status":"dropped","closed":"2026-12-09"}
+{"id":"LFOLD-T6","story":"LFOLD","title":"Migration 0004: sync_library prune","status":"dropped","closed":"2026-12-09"}
+{"id":"LFOLD-T7","story":"LFOLD","title":"Picker hardening: bin, one line, bytes","status":"dropped","closed":"2026-12-09"}
+{"id":"LFOLD-T8","story":"LFOLD","title":"Shape-based folder normalisation","status":"dropped","closed":"2026-12-09"}
+{"id":"LFOLD-T9","story":"LFOLD","title":"Scan: extra-folder hiding rule, test gaps","status":"dropped","closed":"2026-12-09"}
+{"id":"LFOLD-T10","story":"LFOLD","title":"Dialog: re-check list after pick","status":"dropped","closed":"2026-12-09"}
+{"id":"LFOLD-T11","story":"LFOLD","title":"Migration 0004 header, prune guard tests","status":"dropped","closed":"2026-12-09"}
+{"id":"LFOLD-T12","story":"LFOLD","title":"Move 0004 down script, header as applied","status":"dropped","closed":"2026-12-09"}
+{"id":"LMAN-T1","story":"LMAN","title":"Live RLS tests for plain insert and import","status":"done","closed":"2026-12-09"}
+{"id":"LMAN-T2","story":"LMAN","title":"Shared contracts: item draft, slim scan shape","status":"done","closed":"2026-12-09"}
+{"id":"LMAN-T3","story":"LMAN","title":"Bridge: user-scope scan reader","status":"done","closed":"2026-12-09"}
+{"id":"LMAN-T4","story":"LMAN","title":"Bridge: drop extraPluginDirs from config and settings","status":"done","closed":"2026-12-09"}
+{"id":"LMAN-T5","story":"LMAN","title":"Client data layer: api, model, hooks","status":"done","closed":"2026-12-09"}
+{"id":"LMAN-T6","story":"LMAN","title":"Add/edit item form dialog","status":"done","closed":"2026-12-09"}
+{"id":"LMAN-T7","story":"LMAN","title":"Import dialog and bridge scan client","status":"done","closed":"2026-12-09"}
+{"id":"LMAN-T8","story":"LMAN","title":"Remove Not found and plugin tree from views","status":"done","closed":"2026-12-09"}
+{"id":"LMAN-T9","story":"LMAN","title":"Library page: remove Sync, add Add and Import","status":"done","closed":"2026-12-09"}
+{"id":"LMAN-T10","story":"LMAN","title":"Settings: no extra folders field","status":"done","closed":"2026-12-09"}
+{"id":"LMAN-T11","story":"LMAN","title":"Shared file parsers; scan reuses them","status":"done","closed":"2026-12-09"}
+{"id":"LMAN-T12","story":"LMAN","title":"Save as merge upsert; classify","status":"done","closed":"2026-12-09"}
+{"id":"LMAN-T13","story":"LMAN","title":"CSP allows GitHub hosts","status":"done","closed":"2026-12-09"}
+{"id":"LMAN-T14","story":"LMAN","title":"Live test: merge upsert","status":"done","closed":"2026-12-09"}
+{"id":"LMAN-T15","story":"LMAN","title":"Drop reader and item builders","status":"done","closed":"2026-12-09"}
+{"id":"LMAN-T16","story":"LMAN","title":"GitHub reader: every plugin in repo","status":"done","closed":"2026-12-09"}
+{"id":"LMAN-T17","story":"LMAN","title":"Add dialog; remove form and Edit","status":"done","closed":"2026-12-09"}
+{"id":"LMAN-T18","story":"LMAN","title":"List filters, plugin chips, plugin tag","status":"done","closed":"2026-12-09"}
+{"id":"PELAY-T1","story":"PELAY","title":"Editor layout: no fixed heights, responsive","status":"done","closed":"2026-12-10"}
+{"id":"STPL-T1","story":"STPL","title":"Save dialog: template default and switch","status":"done","closed":"2026-12-10"}
+{"id":"UISET-T1","story":"UISET","title":"Admin role gate, drop email hash","status":"done","closed":"2026-12-09"}
+{"id":"UISET-T2","story":"UISET","title":"Bridge config file and bridge:token","status":"done","closed":"2026-12-09"}
+{"id":"UISET-T3","story":"UISET","title":"Prompts multi-select bulk delete","status":"done","closed":"2026-12-09"}
+{"id":"UISET-T4","story":"UISET","title":"Runtime Supabase config and connect screen","status":"done","closed":"2026-12-09"}
+{"id":"UISET-T5","story":"UISET","title":"Bridge CORS guard, Vite without proxy","status":"done","closed":"2026-12-09"}
+{"id":"UISET-T6","story":"UISET","title":"Prompt detail dialog with Copy","status":"done","closed":"2026-12-09"}
+{"id":"UISET-T7","story":"UISET","title":"Library row delete and multi-select","status":"done","closed":"2026-12-09"}
+{"id":"UISET-T8","story":"UISET","title":"Bridge settings API, live timeout and dirs","status":"done","closed":"2026-12-09"}
+{"id":"UISET-T9","story":"UISET","title":"Sign-in screen Settings for Supabase","status":"done","closed":"2026-12-09"}
+{"id":"UISET-T10","story":"UISET","title":"Browser bridge client with stored pairing","status":"done","closed":"2026-12-09"}
+{"id":"UISET-T11","story":"UISET","title":"Shell Settings menu and Bridge dialog","status":"done","closed":"2026-12-09"}
+{"id":"UISET-T12","story":"UISET","title":"Hosted gate for new bridge surfaces","status":"done","closed":"2026-12-09"}
+{"id":"UISET-T13","story":"UISET","title":"Heart icon, icon colours, hover ripple","status":"done","closed":"2026-12-09"}
+{"id":"UISET-T14","story":"UISET","title":"Docs: env, pairing, admin role","status":"done","closed":"2026-12-09"}
+{"id":"VDEP-T1","story":"VDEP","title":"Branch filter via git.deploymentEnabled","status":"done","closed":"2026-12-09"}
+{"id":"GMCP","story":"GMCP","title":"Generator reads Library through bridge MCP","status":"wontfix","closed":"2026-12-10"}
+{"id":"LPROJ","story":"LPROJ","title":"Library reads chosen projects and marketplace roots","status":"wontfix","closed":"2026-12-10"}
