@@ -2,7 +2,7 @@
 
 > Owner: **team-architect**. The system as it is now; decisions and reasons live in `.team/adr/`, linked by number, never copied.
 > **Budget:** ≤ 200 lines. Change → rewrite the section; cite `file:symbol`, never copy constants.
-> State: MVP built (milestones M1–M5, tickets PROM-T1..T25 done and passed); DEPLOY and UISET (runtime connections, bridge pairing, admin role) built; LMAN (hand-kept Library with a one-shot user-scope import, ADR-0015) built; LFOLD and LPROJ dropped; GLINK, GVIET, UIMF (prompt tags, facets, motion, ADR-0021) built; GSPLIT (three-call generate, ADR-0020) in progress (gates, not closed).
+> State: MVP built (milestones M1–M5, tickets PROM-T1..T25 done and passed); DEPLOY and UISET (runtime connections, bridge pairing, admin role) built; LMAN (hand-kept Library with a one-shot user-scope import, ADR-0015) built; LFOLD and LPROJ dropped; GLINK, GVIET, UIMF (prompt tags, motion, ADR-0021), GSPLIT (three-call generate, ADR-0020), PTAG (bulk tags, generator tag suggestions), TAGU (tags by use, tag-only filter) built.
 
 ## Purpose and context
 - Web app for one admin to store, categorise, template and generate prompts, Claude Code skills, plugins and MCP configs (`.team/PRODUCT.md`).
@@ -29,12 +29,12 @@ Browser (Vercel origin) ── supabase-js ────────────�
 | settings | Sign-in Settings (Supabase edit, signed out only); shell Settings (Supabase view-only, Bridge connect + live settings, dev build only) | TanStack Query, RHF | `src/features/settings/` |
 | UI kit | shadcn/ui components, `ThemeToggle`, `MarkdownPreview`, `CopyButton`, `FavoriteToggle`, `SelectionBar`, `HealthBadge`, empty/error states | shadcn/ui, Tailwind v4 (OKLCH tokens, motion tokens), Lucide, react-markdown + remark-gfm | `src/components/ui/`, `src/components/`, `src/styles/motion.css` |
 | auth | Login form, `AuthProvider` (session, admin gate), `RequireAdmin` guard, remembered path | Supabase Auth, RHF + Zod | `src/features/auth/` |
-| prompts | List (search, filters and facets in URL, `FacetBar`), card, detail dialog, editor (`editorModel.ts`, refs, `VariablePanel`, `TagInput`), tags (`tags.ts`), Quick use, star (optimistic), copy, delete / bulk delete | TanStack Query, RHF + Zod | `src/features/prompts/` |
+| prompts | List (search, filters and `tag=` in URL, `FacetBar` = tag chips), card, detail dialog, editor (`editorModel.ts`, refs, `VariablePanel`, `TagInput`), tags (`tags.ts`), bulk tags (`bulkTags.ts`, `BulkTagsDialog`), Quick use, star, copy, delete / bulk delete | TanStack Query, RHF + Zod | `src/features/prompts/` |
 | prompts/template | `template.ts:parseTemplate` / `renderTemplate` pure functions, `variableMeta.ts` (Hint/Example), preview, variable form (ADR-0008) | pure TS | `src/features/prompts/template/` |
 | categories | Sidebar, CRUD dialogs, `ensure_default_categories` call after login | TanStack Query | `src/features/categories/` |
 | generator | Idea form, Library picker, clarify rounds, result view/preview, refine chat, save to store, history page | TanStack Query | `src/features/generator/` |
 | inbox | Drafts from `npm run prompt:send` or an intent (bridge), saved to prompts or discarded; dev build only, polled every 15 s | TanStack Query | `src/features/inbox/` |
-| Shared | `shared/generator/`: Zod schemas, safe-path rule, single-file `checkFiles` / `mainContent`, JSON Schema; `library.ts`, `inbox.ts`, `bridgeSettings.ts`, `allowedOrigin.ts`, `constants.ts` | Zod 4 | `shared/` |
+| Shared | `shared/generator/`: Zod schemas, safe-path rule, single-file `checkFiles` / `mainContent`, JSON Schema; `tags.ts` (tag normal form, `TAG_TASKS` / `TAG_DOMAINS` vocabulary); `library.ts`, `inbox.ts`, `bridgeSettings.ts`, `allowedOrigin.ts`, `constants.ts` | Zod 4 | `shared/` |
 | Bridge | Config file, guard chain + CORS, `/api/health`, generator, inbox, library scan, settings, Claude runner, prompt templates | Hono, `@hono/node-server`, `child_process` | `bridge/src/` |
 | library | Hand-kept list page, Add item and Import dialogs, bulk delete, picker + ref chips (§ Library) | TanStack Query | `src/features/library/` |
 | Database | Tables, RLS, triggers, RPC | Postgres (Supabase) | `supabase/migrations/` |
@@ -42,7 +42,7 @@ Browser (Vercel origin) ── supabase-js ────────────�
 Bridge files under `bridge/src/`:
 - `index.ts` (`config.ts:loadBridgeConfigOrExit`, `app.ts:createApp`, `server.ts:startServer`), `checkEnv.ts` (run by `npm run dev` first: forbidden `VITE_*`, legacy env names warned, load-or-create the config file), `guard.ts:guardChain` (Host/Origin + CORS/Sec-Fetch-Site/bearer/content-type).
 - `config.ts` (`.data/bridge.json` schema, load-or-create, migration, atomic write; `defaultConfigPath` honours `BRIDGE_CONFIG_PATH` for tests and tools; an old `extraPluginDirs` key is ignored on load and never written back), `routes/settings.ts:createSettingsStore` (live Claude timeout).
-- `routes/{health,generator,inbox,library,settings}.ts`, `runs.ts:createRunRegistry` (in-memory run registry), `prompts/{generate,refine,shared}.ts` (prompt templates; generate = three step builders, ADR-0020, GSPLIT in progress).
+- `routes/{health,generator,inbox,library,settings}.ts`, `runs.ts:createRunRegistry` (in-memory run registry), `prompts/{generate,refine,shared}.ts` (prompt templates; generate = three step builders, ADR-0020).
 - `claude/args.ts:buildClaudeArgs`, `claude/run.ts:runClaude`, `claude/killTree.ts:killTree`, `claude/health.ts:createHealthChecker`, `claude/childEnv.ts:childEnv` (ADR-0003 §7).
 
 ## Key flows
@@ -52,14 +52,13 @@ Bridge files under `bridge/src/`:
   - Data queries are `enabled` only when `isAdmin`, so no data request is sent first (PROM-AC4).
   - `RequireAdmin` wraps every route except `/login` and 404; unauthenticated → `/login?next=<path>` (PROM-AC1, AC2; `next` must start with `/` and not `//`).
   - Refresh failure (`SIGNED_OUT` event or 401 from PostgREST) → toast "Session expired" + redirect (PROM-AC7). The gate is UX; data isolation is RLS plus sign-up disabled in Supabase (PROM-AC8).
-- **Default categories**: after the gate passes, call RPC `ensure_default_categories()` once per session, then load categories (ADR-0005, PROM-AC19).
-  - RPC failure → Categories group error + Retry; creating a category is disabled until the RPC succeeded, so every app-made category set holds "Other".
+- **Default categories**: after the gate passes, call RPC `ensure_default_categories()` once per session, then load categories (ADR-0005, PROM-AC19); RPC failure → Categories group error + Retry; creating a category is disabled until the RPC succeeded, so every app-made category set holds "Other".
 - **Prompt list**: URL params `category=<id>` or `view=favorites`, plus `q`, hold the filter state (PROM-AC18, PROM-D1); order `is_favorite desc, updated_at desc`.
   - Search = one `ilike` on the generated `search_text` column, `%` `_` `\` escaped (`searchPattern.ts`); never build `.or()` strings (PROM-AC17, E9).
-  - Facets (UIMF, ADR-0021) filter client-side over the loaded rows, no request per toggle: repeated `tag=` (normalized, AND across tags) plus `kind=template`, `source=generator`, `refs=1`, `fav=1`, all AND with category / favorites / `q` (`helpers.ts:parseFacets`, `applyFacets`, `facetChips`). The list query and its cache key ignore facets; tags are not in `search_text`.
+  - Tag filter (UIMF, TAGU) is client-side over the loaded rows: repeated `tag=` (normalized, AND across tags and with category / favorites / `q`; `helpers.ts:parseFacets`, `applyFacets`, `facetChips`). Old `kind`, `source`, `refs`, `fav` params are ignored and dropped (`withFacets`). Query and cache key ignore tags; tags not in `search_text`.
 - **Star**: optimistic update with rollback (PROM-AC15); per-prompt mutation, last click wins (PROM-E6); DB keeps `updated_at` on star-only updates (PROM-AC16).
 - **Generator turn** (ADR-0004): frontend writes the user message + status in one `appendMessage` (a trailing user message is replaced, not doubled) → `POST /api/generator/turn` → bridge runs Claude, validates `structured_output`.
-  - Step `generate` = up to three calls (P1 choose Library item, P2 write the body, P3 package); only P1 resumes, and its session id is returned (ADR-0020; GSPLIT in progress, not closed). Refine = one call.
+  - Step `generate` = up to three calls (P1 choose Library item, P2 write the body, P3 package); only P1 resumes, and its session id is returned (ADR-0020). Refine = one call. P3 and refine get the `existing_tags` block (`shared.ts:tagsBlock`) and `TAGS_RULE`: one task + 0–2 domain tags from `shared/tags.ts`.
   - On 200 the frontend appends the assistant message with `claude_session_id` and status (PROM-AC32); on failure it writes only status `error` | `canceled` (`machine.ts`).
   - The view (clarify / result) is derived from the last valid assistant message in `messages` (longest valid prefix); a trailing user message loads as an `interrupted` error with Retry; `status` is only a badge and Retry hint (PROM-AC61).
   - `status`: `clarifying` after a clarify reply; `generating` while a generate/refine turn runs; `ready` after a result; `error` / `canceled` after a failed / canceled turn.
@@ -69,6 +68,7 @@ Bridge files under `bridge/src/`:
 - **Save result** (PROM-AC38, LIB-AC23): `SaveToStoreDialog` runs `checkFiles` (exactly 1 file), then inserts one `prompts` row through the editor's create path: `content` = `mainContent` (the single file), `refs` = selected Library items the text uses, `tags`, `source_session_id`; `kind` is the DB default `prompt`. A session already linked to a prompt updates that prompt instead (GLINK; `api.ts:update` guarded by `source_session_id`).
 - **Editor save**: `editorModel.ts:toCreateInput` / `toUpdatePatch` send title, description, category, `is_template`, content, `refs`, `variables` (`toStoredVariables`), `tags` (`tags.ts` normal form, Zod `schema.ts`); never `is_favorite`, `kind` or files. A DB check refusal (23514) shows `tags.ts:TAGS_SAVE_REFUSED`. No export anywhere (ADR-0007).
 - **Bulk delete** (prompts, Library; both builds): `chunkedDelete.ts:deleteInChunks`, ≤ 100 ids per request; an id is deleted only if returned or confirmed absent by one follow-up `select`. Detail: `.team/archive/app-ui-settings/system-design/app-ui-settings.md`.
+- **Bulk tags** (PTAG): `BulkTagsDialog` from the selection bar → `api.ts:editTagsMany` = fresh `select id, tags` per 100 ids, then one `update({ tags })` per changed prompt (`bulkTags.ts:applyTagEdit`; over `TAGS_MAX` → prompt untouched); not atomic, outcome per prompt; order kept.
 - **Generator history** (PROM-AC60–AC64): `/generator/history` lists the newest 100 sessions (`updated_at desc`); open → `/generator/:sessionId`; delete = one RLS delete, 0 rows treated as success (E22). Unknown or malformed `:sessionId` (Zod uuid check first) → "Session not found", no bridge call (AC64).
 
 ## Bridge API
@@ -84,7 +84,7 @@ All routes under `/api`, behind `guard.ts:guardChain` (ADR-0003, amended by ADR-
 - `GET /api/settings` → `{ claudeTimeoutMs, port, allowedOrigin }` (never the token); `PUT /api/settings` `{ claudeTimeoutMs? }` (strict: any other key is 400) → written to the file, applied live; 500 `config_write_failed`. Port, token, origin change only by file edit + restart. Contract: `.team/archive/app-ui-settings/system-design/app-ui-settings.md`.
 - `GET /api/health` → 200 `{ bridge: "ok", claude: { available: boolean, version: string | null } }` (PROM-AC46). Runs `claude --version` (`claude/health.ts:VERSION_TIMEOUT_MS`); only `available: true` is cached (`HEALTH_CACHE_MS`), a failure never, so "Check again" after installing sees it. Network/proxy failure on the client = "bridge unreachable".
 - `POST /api/generator/turn` request `{ sessionId: uuid, claudeSessionId: uuid | null, step: "clarify" | "generate" | "refine", libraryItems (default []), intent }`; a non-uuid `claudeSessionId` → 400 before any spawn (N1); unknown keys are stripped.
-  - Optional `answers`, `files`, `message`, `history` (only to restart after PROM-E14). Bounds: `shared/generator/schemas.ts:TurnRequest` (N7); no raw body-size 413 (backlog).
+  - Optional `answers`, `files`, `message`, `history` (only to restart after PROM-E14), `tags` (the user's tag names by count, ≤ `MAX_TURN_TAGS`). Bounds: `shared/generator/schemas.ts:TurnRequest` (N7); no raw body-size 413 (backlog).
 - Response 200 `{ claudeSessionId: string, data }`; `data` is `ClarifyResponse` for step `clarify`, else `PromptResult`.
 - Turn errors: 409 `session_busy` (run active for `sessionId`, PROM-E15); 422 `schema_violation` only when `structured_output` is present but fails Zod ("Unexpected response from Claude", PROM-AC35).
   - 410 `session_expired` (unknown `--resume` id, PROM-E14); 502 `claude_failed` (non-zero exit, non-JSON, empty, `is_error`, or exit 0 with no `structured_output`, N2); 503 `claude_unavailable` (binary missing); 504 `timeout` (PROM-AC45); 499 `canceled`.
@@ -94,7 +94,7 @@ All routes under `/api`, behind `guard.ts:guardChain` (ADR-0003, amended by ADR-
 Schemas in `shared/generator/schemas.ts`; `--json-schema` comes from `jsonSchema.ts` (`z.toJSONSchema`); refinements are not in JSON Schema, so the bridge re-validates with Zod. Bounds live in the schemas, not here.
 - `ClarifyResponse` = `{ summary, assumptions[], questions: Question[] }` (0 questions allowed). `Question` = `{ id, text, options: { id, label }[], recommendedOptionId }`; refine: `recommendedOptionId` ∈ option ids (one recommended by construction).
 - Free-text answers are UI-only. `Answer` = `{ questionId, optionId: string | null, freeText: string | null }`.
-- `GenerationResult` = `{ name: kebab-case, summary, files: GeneratedFile[] }`; `GeneratedFile` = `{ path: SafePath, content }`. A generator result is `PromptResult`: exactly 1 file (`PromptResultShape` feeds `--json-schema`).
+- `GenerationResult` = `{ name: kebab-case, summary, files: GeneratedFile[], tags? }`; `GeneratedFile` = `{ path: SafePath, content }`; `tags` normalized, deduped, cut to `MAX_RESULT_TAGS` (never 422), prefill Save to store. A generator result is `PromptResult`: exactly 1 file (`PromptResultShape` feeds `--json-schema`).
 - `name` (PROM-D11) drives the result H1 and the default prompt title on save. `PromptResult` refine (`files.ts:checkFiles`): 1 file, safe path, body not blank, `.json` parses.
 - `SafePath` (`safePath.ts:isSafePath`): relative POSIX path, segments `[A-Za-z0-9._-]+` and never exactly `.` or `..`, no leading `/`, no `\`, no drive letter (PROM-E16, N3).
 - `Message` (in `generator_sessions.messages`) = `{ role: "user" | "assistant", step, payload, at }`. Max 3 clarify rounds is enforced by the frontend state machine `src/features/generator/machine.ts`, not by Claude.
@@ -132,8 +132,7 @@ Supabase Postgres; schema in `supabase/migrations/` (0001–0007 on the remote; 
   - Vercel env (build-time): `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`; never `SUPABASE_SECRET_KEY` or `BRIDGE_*`. Creating the project, env and pushes are user actions.
 
 ## Conventions
-- Feature folders own their components, hooks, queries and tests; cross-feature imports go through the feature's `index.ts`.
-- Pure logic (template parser, generator schemas, arg builder, path rule, Library scan) is framework-free and unit-tested.
+- Feature folders own their components, hooks, queries and tests; cross-feature imports go through the feature's `index.ts`. Pure logic (template parser, generator schemas, arg builder, path rule, Library scan) is framework-free and unit-tested.
 - Supabase access lives in each feature's `api.ts`; tests mock `api.ts`; generator tests mock `src/lib/bridge.ts` (no live bridge in `npm test`).
 - Validation limits are declared once in Zod schemas and mirrored by DB checks.
 - Only the two public `VITE_SUPABASE_*` values reach the bundle (`vite.config.ts:assertNoForbiddenViteVars`); the bridge token reaches the browser only through pairing (ADR-0010); `.gitignore` has `.env`, `.env.*` except `.env.example`, `.data/`, and `.history/`.
@@ -198,3 +197,4 @@ The admin's own list of Commands and Skills (no MCP type, ADR-0019) in Supabase 
 - 2026-12-09 · Library = hand-kept list + one-shot user-scope import; Sync, "Not found", prune, extra folders, folder picker, project scope removed (LFOLD and LPROJ dropped) · user "chốt B"; ADR-0015
 - 2026-12-10 · Step generate split into P1 → P2 → P3; only P1 resumes and its session id is returned · user-agreed split (GSPLIT); ADR-0020
 - 2026-12-11 · Prompt tags = checked `prompts.tags text[]` (0007, organising: no `updated_at` bump), client-side facets with AND across tags; motion tokens in one file; ADR-0021 accepted as built (drift: client also refuses `\p{Cf}`) · UIMF built, 0007 applied 2026-12-10, live 24/24
+- 2026-12-11 · Tags by use from shared `TAG_TASKS` / `TAG_DOMAINS` (generator rule, `TagInput`); only `tag=` filters stay, derived facets and their params dropped; PTAG bulk tags and result tag suggestions built; GSPLIT closed · user: derived facets mean nothing to users (TAGU)

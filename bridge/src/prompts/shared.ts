@@ -1,6 +1,7 @@
 import type { z } from 'zod'
 import { GenerationResult, MAX_FILE_CONTENT, MAX_PATH_LENGTH, type Message, type TurnRequest } from '@shared/generator'
 import { referenceText } from '@shared/library'
+import { TAG_DOMAINS, TAG_TASKS } from '@shared/tags'
 import { cleanArgumentHint, cleanDescription } from '@shared/libraryFiles'
 
 /*
@@ -137,11 +138,10 @@ export function tagsBlock(tags: TurnRequest['tags']): DataBlock | null {
 }
 
 export const TAGS_NOTICE =
-  'The existing_tags block is the list of the tags the user already uses. Set "tags" in the result to 0-3 tags for the prompt\'s topic. When an existing tag fits, use it exactly as written, character for character; add a new tag only for a main aspect of the prompt that no existing tag covers. Set "tags" to [] when nothing fits.'
+  'The existing_tags block is the list of the tags the user already uses. Set "tags" in the result to 1-3 tags that say how the prompt is used: exactly one task tag plus 0-2 domain tags. When an existing tag means the same, use it exactly as written, character for character; otherwise pick from the vocabulary in the tag rule; only when nothing fits, add a new short lowercase English hyphenated tag.'
 
-/** The result's "tags" rule, in every prompt that returns a whole result (also with no tag block: a user with no tags gets suggestions too). */
-export const TAGS_RULE =
-  '- "tags": 0-3 tags, each lowercase, 1-3 words, at most 32 characters, no comma. A new tag is a short lowercase English technical term (for example debug, frontend, code review), an explicit exception to the Vietnamese rule above.'
+/** The result's "tags" rule, in every prompt that returns a whole result (also with no tag block: a user with no tags gets suggestions too). TAGU: by use, from the shared vocabulary. */
+export const TAGS_RULE = `- "tags": 1-3 tags that say how the prompt is used: exactly one task tag (what it does) plus 0-2 domain tags (where). Each is lowercase, hyphenated for multi-word, at most 32 characters, no comma. Reuse an existing user tag exactly when it means the same; otherwise pick from the vocabulary. Task tags: ${TAG_TASKS.join(', ')}. Domain tags: ${TAG_DOMAINS.join(', ')}. Only when nothing fits, use a new short lowercase English hyphenated tag. Example: a prompt to fix a UI bug gets fix, front-end. The tags are lowercase English, an explicit exception to the Vietnamese rule above.`
 
 /** GSPEC: a prompt is a compact spec (what, why, done, limits), never a rewritten process. */
 export const FOCUS_RULE =

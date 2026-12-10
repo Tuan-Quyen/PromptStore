@@ -1,8 +1,7 @@
 # Design system
 
-> Owner: **team-designer**. UI rules for every screen; per-item screens in `frontend-design/<slug>.md` (glass + template editor: `prompts-template-editor.md`; motion, material, theme, facets: `ui-motion-material-facets.md`).
-> **Budget:** ≤ 150 lines. Tables; no per-screen detail; change → rewrite in place.
-> Stack: Tailwind v4 + shadcn/ui (Radix) + tw-animate-css + Lucide + Inter. No motion library: CSS + View Transitions API (React Router `viewTransition`).
+> Owner: **team-designer**. UI rules for every screen; per-item screens in `frontend-design/<slug>.md` (glass + template editor: `prompts-template-editor.md`; motion, material, theme, tag filter row: `ui-motion-material-facets.md`, its derived facet chips retired by TAGU).
+> **Budget:** ≤ 150 lines. Tables; no per-screen detail; change → rewrite in place. Stack: Tailwind v4 + shadcn/ui (Radix) + tw-animate-css + Lucide + Inter. No motion library: CSS + View Transitions API (React Router `viewTransition`).
 > Style: calm, dense liquid glass on warm paper. Warm stone neutrals (hue 60), one ink-teal accent (hue 215), soft petrol / apricot / sage backdrop fields; coloured icons; no neon, glow, gradient text, purple-blue "AI" gradients, sparkles or emoji.
 
 ## Foundations
@@ -56,8 +55,8 @@ Tokens in `src/styles/motion.css` `:root`; Tailwind defaults point at them (`--d
 
 | Touch point | Motion |
 |---|---|
-| Route change (pathname only) | View Transition: old view fades out (instant, ease-in), new view fades in + rises `--motion-shift-route` (slow, ease-out); only `view-transition-name: main-view` (the routed panel content) animates, sidebar and root static. Links get `viewTransition`; same-path search changes (category, facets, q) do not |
-| List view change | Grid keyed by view (category + facets + tags + q): cards fade in + rise `--motion-shift`, delay `min(i,8) × --motion-stagger`; not on refetch, optimistic update or favorite reorder |
+| Route change (pathname only) | View Transition: old view fades out (instant, ease-in), new view fades in + rises `--motion-shift-route` (slow, ease-out); only `view-transition-name: main-view` (the routed panel content) animates, sidebar and root static. Links get `viewTransition`; same-path search changes (category, tag filter, q) do not |
+| List view change | Grid keyed by view (category + tags + q): cards fade in + rise `--motion-shift`, delay `min(i,8) × --motion-stagger`; not on refetch, optimistic update or favorite reorder |
 | Skeleton → content | Content fades in (base); skeleton pulse unchanged |
 | Card | Hover: lift + `shadow-md` layer (fast); ripple unchanged; no press scale on cards |
 | Buttons, chips, toggles | `:active` scale `--motion-press-scale` (instant); colours fast |
@@ -78,7 +77,7 @@ Tokens in `src/styles/motion.css` `:root`; Tailwind defaults point at them (`--d
 | 1 Panel | Inset main panel, Login card | `bg-glass backdrop-blur-xl backdrop-saturate-150` | `border` + `inset-shadow-glass` (panel `md:border-sidebar-border`) | `shadow-sm` | `xl` |
 | 2 Surface | Card, pane, table wrapper, Alert, EmptyState tile, variable rows | `bg-card`, no blur | `border` + `inset-shadow-glass` | `shadow-xs`; interactive hover `shadow-md` layer + lift | `lg` |
 | 2w Well (recessed) | Card excerpt, code, `pre`, Markdown blocks | `bg-muted/50` | `border border-border/60`, no highlight | none | `md` |
-| C Control | Input, Textarea, SelectTrigger, outline Button, facet chip | `bg-control` | `border-input` (chip `border`) + `inset-shadow-glass` | `shadow-xs` | `md` |
+| C Control | Input, Textarea, SelectTrigger, outline Button, filter chip | `bg-control` | `border-input` (chip `border`) + `inset-shadow-glass` | `shadow-xs` | `md` |
 | 3 Float | Dropdown, Popover, Select list, Command popover, toast, SelectionBar | `bg-popover backdrop-blur-2xl backdrop-saturate-150` | `border` + `inset-shadow-glass` | `shadow-md` | `lg` |
 | 4 Modal | Dialog, AlertDialog, Sheet | as 3, over `bg-black/40` scrim (no blur) | as 3 | `shadow-lg` | `xl` |
 | Opaque | Tooltip (`bg-foreground`), primary/destructive buttons, switch thumb, kbd | solid | none | Tooltip `shadow-md`, else none | `md` |
@@ -99,20 +98,20 @@ Tokens in `src/styles/motion.css` `:root`; Tailwind defaults point at them (`--d
 | Sidebar | `ui/sidebar.tsx` | `inset`, `collapsible="icon"` | Veil column + glass panel; categories flat; `Ctrl+B` |
 | PageHeader | `src/app/PageHeader.tsx` | `title`, `description?`, `leading?`, `actions?` | Every protected screen's H1 row |
 | Icons | `lucide-react` | 16 px, `aria-hidden` | Icon-only buttons need `aria-label`; no `Sparkles`/`WandSparkles`; no opacity-dimmed icons |
-| App components | `src/components/` | EmptyState, ErrorState, CopyButton, FavoriteToggle, HealthBadge, ThemeToggle, MarkdownPreview, LibraryPicker, RefChip, RippleLayer, SelectionBar, ConnectionStatus | Features add FacetBar, TagInput (prompts) |
+| App components | `src/components/` | EmptyState, ErrorState, CopyButton, FavoriteToggle, HealthBadge, ThemeToggle, MarkdownPreview, LibraryPicker, RefChip, RippleLayer, SelectionBar, ConnectionStatus | Features add FacetBar (tag filter row), TagInput (prompts) |
 
 ## Layout
 - Desktop only, verified at 1024 × 768 and 1440 × 900; editor responsive to 375 px; no horizontal page scroll; grid tracks `minmax(0,…)`.
-- Shell: sidebar 256 px (rail 48 px) on the veil; main = level 1 panel `m-2 rounded-xl`, `100svh − 1rem`, scrolls inside; headers and the facet bar stay outside the scroller.
+- Shell: sidebar 256 px (rail 48 px) on the veil; main = level 1 panel `m-2 rounded-xl`, `100svh − 1rem`, scrolls inside; headers and the tag filter row stay outside the scroller.
 - Card grid `grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4` (2 cols at 1024, 3 at 1440). Two-pane screens: equal columns, right `border-l`. Reading columns `max-w-[720px]`; Inbox `max-w-4xl`.
 - Editor: Details, then Template config variables | content 2fr/3fr at `@2xl/editor`; Preview below or right `22rem` at `@5xl` (`prompts-editor-layout.md`).
-- Navigation: groups "Prompts" (All, Favorites, Categories) and "Tools"; Back restores the last list URL incl. facets; route change focuses the H1; first Tab stop "Skip to content".
+- Navigation: groups "Prompts" (All, Favorites, Categories) and "Tools"; Back restores the last list URL incl. `tag` filters; route change focuses the H1; first Tab stop "Skip to content".
 
 ## Patterns
 | Pattern | Rule |
 |---|---|
-| Tags | Free-form, per prompt, ≤ 10, 1–32 chars, stored lowercase NFC with single spaces, no comma (`src/features/prompts/tags.ts`); `TagInput` = chips + combobox suggestions from all tags, Enter/comma add, Backspace removes last; long tags truncate, full text in the name; Generator suggestions (≤ 3) prefill a new save with a `Bot` hint, never merge into a linked prompt (`prompts-tag-assist.md`) |
-| Facets | Bar under the header: chips Template, From Generator, Uses Library, Favorites (not in Favorites view), then a Tags row (multi-select, AND, one line + "+N more"); everything AND with category and search; chip count = rows left if added, unselected 0 hidden; URL-persisted (`replace`); "Clear filters" clears all |
+| Tags | Describe use: one task + ≤ 2 domains (`shared/tags.ts` `TAG_TASKS`, `TAG_DOMAINS`), e.g. `fix`, `front-end`; free-form allowed; ≤ 10, rule `checkTag`. `TagInput`: chips + combobox (own tags by count, then vocabulary, then `Create`). Generator: ≤ 3, same rule, `Bot` hint (`prompts-tag-assist.md`) |
+| Facets (tags) | Row under the header: "Tags" + tag chips only, multi-select, AND with category and search; selected first, then by count; 8 + "+N more"; count = rows left if added, 0 hidden; URL `tag` (`replace`), old `kind`/`source`/`refs`/`fav` ignored; "Clear filters". No derived chips: they describe the system |
 | Chips | Filter chips (prompts and Library alike): outline sm; pressed `border-primary bg-primary/10 font-semibold` + `aria-pressed`; count `text-muted-foreground tabular-nums`, never opacity-dimmed |
 | Card identity | Footer: category name + at most 3 badges (Template, Generator, refs; missing refs replaces refs); tag chips ≤ 3 + "+N" (clicking a tag adds it to the filter) |
 | Hover-revealed actions | Per-item actions on `group-hover`/`group-focus-within`; state-bearing controls always visible; always visible on `(hover: none)` |
@@ -121,7 +120,7 @@ Tokens in `src/styles/motion.css` `:root`; Tailwind defaults point at them (`--d
 | Error | Panel: Alert destructive with what failed + what to do + Retry, input kept. Action: error toast, form keeps input |
 | Validation | On submit, then on change; message under the field; focus first invalid; submit stays enabled; refused keystrokes say why (`aria-live`) |
 | Optimistic update | Heart toggles at once; failure reverts + error toast |
-| Multi-select | Checkbox per item, hover-revealed until one is ticked; sticky `SelectionBar` (secondary bulk actions `outline sm` before Delete selected, bar wraps); destructive = one confirm with count + up to 5 names; bulk result = one toast with counts, success clears the selection, failed/skipped stay selected; cleared when search, category or a facet changes |
+| Multi-select | Checkbox per item, hover-revealed until one is ticked; sticky `SelectionBar` (secondary bulk actions `outline sm` before Delete selected, bar wraps); destructive = one confirm with count + up to 5 names; bulk result = one toast with counts, success clears the selection, failed/skipped stay selected; cleared when search, category or a tag filter changes |
 | Ripple | Hosts: prompt card, Library row, sidebar nav item (incl. category rows), Settings popover row; not buttons, inputs, menu items, active/selected. Circle from the entry point, 380 ms `cubic-bezier(0.2,0,0,1)`, leave 200 ms; fill = host's hover token; `RippleLayer` `aria-hidden` under content; off under reduced motion |
 | Connection status | Icon + text: Not connected `CircleDashed` · Connecting `Loader2` · Connected `CircleCheck` success · warning `TriangleAlert` · error `CircleX` |
 | Destructive confirm | AlertDialog: title names the object, body states the consequence, Cancel focused + destructive verb |
@@ -134,7 +133,7 @@ Tokens in `src/styles/motion.css` `:root`; Tailwind defaults point at them (`--d
 ## Copy and accessibility
 - Voice: short, neutral, sentence case; buttons are verbs; errors say what happened and what to do; no exclamation marks, no emoji.
 - Nouns: prompt, template, variable, default, hint, example, category, tag, filter, Favorites, Generator, bridge, Claude CLI, Library, Sync, plugin, command, skill, MCP server, reference, Settings, connection, Supabase. Favorites use the heart, never "star".
-- WCAG 2.2 AA: text ≥ 4.5:1, controls/focus ≥ 3:1 against the worst-case backdrop, both themes and the fallback; no opacity-reduced text or icons; targets ≥ 24 px; focus not obscured by the sticky bar or facet bar (2.4.11); motion off under reduced motion (2.3.3 good practice).
+- WCAG 2.2 AA: text ≥ 4.5:1, controls/focus ≥ 3:1 against the worst-case backdrop, both themes and the fallback; no opacity-reduced text or icons; targets ≥ 24 px; focus not obscured by the sticky bar or tag filter row (2.4.11); motion off under reduced motion (2.3.3 good practice).
 - Focus: `ring-2 ring-ring ring-offset-2 ring-offset-background` on buttons, toggles, links, rows; inputs `border-ring` + `ring-ring/20`. Dialogs trap focus, Esc closes, focus returns to the trigger.
 - Meaning never by colour alone: pressed chip adds weight + border + `aria-pressed`; active nav `aria-current` + weight; "+N more" `aria-expanded`.
 - Keys: `/` search, `Esc` clear/close, `Ctrl+S` save, `Ctrl+Enter` generator submit, `Ctrl+B` sidebar. Theme Light / Dark / System, persisted.
@@ -147,3 +146,4 @@ Tokens in `src/styles/motion.css` `:root`; Tailwind defaults point at them (`--d
 - 2026-12-10 · motion tokens in `src/styles/motion.css`, CSS + View Transitions, no motion library · transform/opacity only; RR `viewTransition` covers route changes; one place collapses under reduced motion
 - 2026-12-10 · one elevation scale (0, 1, 2, 2w, C, 3, 4) with neutral-tinted shadow tokens · kit drifted (menus `shadow-md rounded-md` vs dialogs, Alert and EmptyState without highlight, SelectionBar without edge)
 - 2026-12-10 · flat categories + free-form tags (AND chips) + derived facets · user decisions UIMF: multi-angle browsing; "Tags thay cây"; "Duyệt, AND" (ADR-0021)
+- 2026-12-11 · tags describe use (one task + ≤ 2 domains from `shared/tags.ts`); filter row = tag chips only, derived facet chips (Template, From Generator, Uses Library, Favorites) removed, old params ignored · user TAGU: those chips "chỉ để cho project hiểu chứ user đâu quan tâm"; Favorites stays in nav

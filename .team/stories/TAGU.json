@@ -1,0 +1,79 @@
+{
+  "v": 2,
+  "key": "TAGU",
+  "slug": "tags-by-use",
+  "title": "Tags by task and domain, no facets",
+  "pipeline": "feature",
+  "status": "done",
+  "gates": [
+    "code-reviewer",
+    "qa"
+  ],
+  "contract": {
+    "scope": "Tags describe use: one task (debug, fix, test…) plus domains (front-end, back-end…) from one shared vocabulary, used by the generator and offered by the tag input. Remove the Template / From Generator / Uses Library / Favorites facet chips.",
+    "accept": [
+      "src/features/prompts/PromptListPage.test.tsx::the filter row shows tag chips only, no Template, From Generator, Uses Library or Favorites facet",
+      "src/features/prompts/PromptListPage.test.tsx::old facet params in the URL are ignored and the list still loads",
+      "src/features/prompts/TagInput.test.tsx::suggestions offer the task and domain vocabulary next to the user's own tags",
+      "bridge/src/prompts/generate.test.ts::the tag rule asks for one task tag and up to two domain tags from the shared vocabulary",
+      "Live check (qa): generate a 'fix UI' style idea and save; suggested tags are like fix, front-end; the list shows no facet chips"
+    ],
+    "out": [
+      "Re-tagging existing prompts automatically",
+      "Schema changes",
+      "Removing the Favorites view (nav stays)"
+    ]
+  },
+  "decisions": [
+    "2026-12-11 user: \"tags nên chia theo dạng user sử dụng chứ, liệt kê có template | from generator | uses library thì có nghĩa lý gì đâu, cái này chỉ để cho project hiểu chứ user đâu quan tâm. VD: prompt về debug => tags debug, prompt về fix => tags fix, prompt về front-end => tags front-end, prompt về fix UI => tags fix, front-end.\""
+  ],
+  "tickets": [
+    {
+      "id": "TAGU-T1",
+      "title": "Shared task/domain vocabulary and generator tag rule",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "shared/tags.ts",
+        "shared/tags.test.ts",
+        "bridge/src/prompts/shared.ts",
+        "bridge/src/prompts/generate.test.ts",
+        "bridge/src/prompts/refine.test.ts",
+        "bridge/src/prompts/__snapshots__"
+      ],
+      "depends": [],
+      "acs": [
+        "TAGU-AC4"
+      ],
+      "group": 1,
+      "closed": "2026-12-10"
+    },
+    {
+      "id": "TAGU-T2",
+      "title": "Drop facet chips; vocabulary in tag input",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "src/features/prompts/FacetBar.tsx",
+        "src/features/prompts/FacetBar.test.tsx",
+        "src/features/prompts/PromptListPage.tsx",
+        "src/features/prompts/PromptListPage.test.tsx",
+        "src/features/prompts/helpers.ts",
+        "src/features/prompts/helpers.test.ts",
+        "src/features/prompts/TagInput.tsx",
+        "src/features/prompts/TagInput.test.tsx"
+      ],
+      "depends": [
+        "TAGU-T1"
+      ],
+      "acs": [
+        "TAGU-AC1",
+        "TAGU-AC2",
+        "TAGU-AC3"
+      ],
+      "group": 2,
+      "closed": "2026-12-10"
+    }
+  ],
+  "closed": "2026-12-10"
+}

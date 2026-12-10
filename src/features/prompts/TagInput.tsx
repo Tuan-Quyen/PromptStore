@@ -1,10 +1,11 @@
 import { useEffect, useId, useImperativeHandle, useRef, useState, type ChangeEvent, type KeyboardEvent, type RefObject } from 'react'
+import { TAG_DOMAINS, TAG_TASKS } from '@shared/tags'
 import { cn } from '@/lib/utils'
 import { useTagSuggestions } from './hooks'
 import { TagChip } from './TagChip'
 import { addTags, normalizeTag, TAG_DUPLICATE, TAGS_LIMIT, TAGS_MAX } from './tags'
 
-const TAGS_HINT = 'Up to 10 words like debug or frontend. Use them to filter the list.'
+const TAGS_HINT = 'Up to 10 words like debug or front-end. Use them to filter the list.'
 const SUGGESTIONS_FAILED = "Couldn't load tags. You can still type one."
 const NO_MATCH = 'No matching tags. Press Enter to add it.'
 /** The counter appears from here, so the limit is never a surprise. */
@@ -34,7 +35,7 @@ type Option = { key: string; tag: string; label: string; count?: number }
 
 /**
  * Tag field (UIMF, design TagInput): chips plus a combobox. Enter or a comma adds, a pasted "a, b, c" adds three,
- * Backspace on empty removes the last chip, suggestions come from every tag the owner uses, `Create "xyz"` offers a
+ * Backspace on empty removes the last chip, suggestions are every tag the owner uses, then the shared task and domain vocabulary (TAGU), `Create "xyz"` offers a
  * new one. Text is normalized by `tags.ts`; a refused tag keeps the typed text and says why under the field.
  */
 export function TagInput({ id, value, onChange, handleRef, onPendingChange, disabled, 'aria-describedby': describedBy, 'aria-invalid': invalid }: Props) {
@@ -51,12 +52,16 @@ export function TagInput({ id, value, onChange, handleRef, onPendingChange, disa
 
   const query = text.normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim()
   const known = suggestions.data ?? []
+  // The owner's own tags first (by count), then the shared task and domain vocabulary not already listed.
   const options: Option[] = known
     .filter((s) => !value.includes(s.tag) && s.tag.includes(query))
     .map((s) => ({ key: s.tag, tag: s.tag, label: s.tag, count: s.count }))
+  for (const tag of [...TAG_TASKS, ...TAG_DOMAINS]) {
+    if (!value.includes(tag) && tag.includes(query) && !known.some((s) => s.tag === tag)) options.push({ key: tag, tag, label: tag })
+  }
   const created = normalizeTag(text)
   const hasMatch = options.length > 0
-  if (created !== null && !value.includes(created) && !known.some((s) => s.tag === created)) {
+  if (created !== null && !value.includes(created) && !known.some((s) => s.tag === created) && !options.some((o) => o.tag === created)) {
     options.push({ key: `create:${created}`, tag: created, label: `Create "${created}"` })
   }
   const loading = suggestions.isPending

@@ -14,16 +14,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **Tags per prompt**: free-form, lowercase, 1-32 characters, at most 10. Type in the **Tags** field of the prompt editor and of **Save to store** (Enter or `,` adds, paste `a, b, c` adds three, suggestions come from your existing tags). Update from a linked Generator session keeps and writes the tags.
 - **Tag chips on the prompt list** with counts, like the Library: selecting several tags shows prompts that have all of them (AND). Click a tag on a card to add it to the filter.
-- **Derived facets**: Template, From Generator, Uses Library, Favorites. They combine (AND) with tags, category and search; tags are not searched by the search box.
-- Filters are in the URL (`tag`, `kind`, `source`, `refs`, `fav`, plus the existing `category`, `view`, `q`), so a filtered list can be bookmarked. **Clear filters** resets tags and facets. Category stays flat.
+- Filters are in the URL (`tag`, plus the existing `category`, `view`, `q`), so a filtered list can be bookmarked. **Clear filters** resets the tags. Category stays flat. (The derived facets Template, From Generator, Uses Library and Favorites chips, with their `kind`, `source`, `refs`, `fav` params, were removed again: see Changed (TAGU).)
 
 ### Added (PTAG: prompt tag assist)
 
 - **Add tags / Remove tags** in the selection bar of the prompt list. Select prompts, then **Add tags** (type tags, a preview line shows how many prompts change) or **Remove tags** (tick from the tags on the selection, each with "3 of 5"). One toast reports the result.
 - Prompts that already have the tags are left alone. A prompt that would go over 10 tags is skipped whole (none of the new tags are added) and stays selected so you can trim it. If some prompts fail, the dialog stays open for the failed ones and the rest are deselected.
 - Tagging does not reorder the list and does not change `updated_at` (existing tags-only rule from `0007_prompt_tags.sql`).
-- **Generator suggests up to 3 tags** per result: it reuses your existing tags when they fit, otherwise short lowercase English tags. On a new save they prefill the **Tags** field of **Save to store** (editable, with a hint). When updating a linked prompt, the field keeps the prompt's own tags and a "Suggested" line offers **Add suggested** (up to the 10-tag limit).
+- **Generator suggests up to 3 tags** per result: it reuses your existing tags when they fit, otherwise tags from the shared vocabulary (see Changed (TAGU)). On a new save they prefill the **Tags** field of **Save to store** (editable, with a hint). When updating a linked prompt, the field keeps the prompt's own tags and a "Suggested" line offers **Add suggested** (up to the 10-tag limit).
 - No schema change: no new migration.
+
+### Changed (TAGU: tags describe use)
+
+- **Facet chips removed** from the prompt list: Template, From Generator, Uses Library and Favorites are gone. Only tag chips remain (with counts; several tags = the prompt has all of them, AND). The **Favorites** view in the nav stays.
+- **URL keeps only `tag`** (plus `category`, `view`, `q`). Old `kind`, `source`, `refs` and `fav` params in a bookmark are ignored and dropped on the next filter change; the list still loads.
+- **Tags now describe how a prompt is used**: one task plus up to two domains, from one shared vocabulary (`shared/tags.ts`).
+  - Task: debug, fix, test, review, refactor, optimize, explain, brainstorm, design, docs, deploy, migrate, plan, research, write.
+  - Domain: front-end, back-end, database, api, devops, security, mobile, ui-ux, data, ai, infra.
+- **Generator picks from that vocabulary**, still at most 3 tags and still preferring your existing tags when they fit. Example (live): "sua loi giao dien nut bi lech tren mobile" gives `fix`, `front-end`, `mobile`.
+- **Tag input suggests your own tags first, then the vocabulary.** Tags stay free-form: you can still type any tag (lowercase, 1-32 characters, at most 10).
+- Existing prompts are not re-tagged. No schema change, no new migration.
 
 ### Changed (UIMF: look and motion)
 

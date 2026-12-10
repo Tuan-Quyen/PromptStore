@@ -992,9 +992,7 @@ describe('prompt detail dialog (UISET-AC3)', () => {
 
 describe('tag chips and facets (UIMF-AC1, AC3)', () => {
   const tagGroup = () => screen.getByRole('group', { name: 'Filter by tags (all selected must match)' })
-  const facetGroup = () => screen.getByRole('group', { name: 'Filter prompts' })
   const tagChip = (tag: string) => within(tagGroup()).getByRole('button', { name: `Filter by tag ${tag}` })
-  const facetChip = (name: string) => within(facetGroup()).getByRole('button', { name: new RegExp(`^${name}`) })
   const gone = { type: 'skill', plugin: '', name: 'removed' } as const
   /** A prompt saved from a Generator session that is still linked. */
   const addGenerated = (overrides: Parameters<FakePromptsDb['add']>[0]) => db.add({ ...overrides, source_session_id: 'session-1' })
@@ -1150,77 +1148,30 @@ describe('tag chips and facets (UIMF-AC1, AC3)', () => {
     expect(within(tagGroup()).getAllByRole('button', { name: /^Filter by tag/ })).toHaveLength(before)
   })
 
-  it('facet filters narrow the list and combine with category and search', async () => {
-    const user = userEvent.setup()
+  it('the filter row shows tag chips only, no Template, From Generator, Uses Library or Favorites facet', async () => {
     addMarketing()
-    db.add({ id: 'a', title: 'Alpha brief', is_template: true, category_id: MARKETING, tags: ['seo'] })
-    addGenerated({ id: 'b', title: 'Beta brief', is_template: true, category_id: MARKETING, updated_at: '2026-11-01T00:00:00+00:00' })
-    addGenerated({ id: 'c', title: 'Gamma note', category_id: MARKETING, refs: [gone], updated_at: '2026-10-01T00:00:00+00:00' })
-    db.add({ id: 'd', title: 'Delta brief', is_template: true, is_favorite: true, updated_at: '2026-09-01T00:00:00+00:00' })
-    const { where } = renderList(`/prompts?category=${MARKETING}`)
-    await screen.findByRole('heading', { level: 2, name: 'Alpha brief' })
-    expect(titles()).toEqual(['Alpha brief', 'Beta brief', 'Gamma note'])
-    expect(facetChip('Template')).toHaveTextContent('2')
-    expect(facetChip('From Generator')).toHaveTextContent('2')
-    expect(facetChip('Uses Library')).toHaveTextContent('1')
-    // Delta is outside the category: no Favorites chip count for it.
-    expect(within(facetGroup()).queryByRole('button', { name: /^Favorites/ })).not.toBeInTheDocument()
-
-    await user.click(facetChip('Template'))
-    expect(where()).toBe(`/prompts?category=${MARKETING}&kind=template`)
-    expect(titles()).toEqual(['Alpha brief', 'Beta brief'])
-    expect(facetChip('Template')).toHaveAttribute('aria-pressed', 'true')
-    expect(facetChip('From Generator')).toHaveTextContent('1')
-    expect(within(facetGroup()).queryByRole('button', { name: /^Uses Library/ })).not.toBeInTheDocument()
-    expect(screen.getByText('2 of 3 prompts')).toBeInTheDocument()
-
-    await user.click(facetChip('From Generator'))
-    expect(where()).toBe(`/prompts?category=${MARKETING}&kind=template&source=generator`)
-    expect(titles()).toEqual(['Beta brief'])
-
-    // Search narrows further, from the server; the facets stay.
-    await user.type(searchBox(), 'zzz')
-    expect(await screen.findByRole('heading', { name: 'No prompts match "zzz"' }, { timeout: 2000 })).toBeInTheDocument()
-    expect(screen.getByText('2 filters are on.')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Clear search and filters' }))
-    await waitFor(() => expect(where()).toBe(`/prompts?category=${MARKETING}`))
-    expect(await screen.findByRole('heading', { level: 2, name: 'Gamma note' })).toBeInTheDocument()
+    db.add({ id: 'a', title: 'Alpha', is_template: true, is_favorite: true, refs: [gone], tags: ['debug'] })
+    addGenerated({ id: 'b', title: 'Beta', tags: ['debug', 'front-end'], updated_at: '2026-11-01T00:00:00+00:00' })
+    renderList()
+    await screen.findByRole('heading', { level: 2, name: 'Alpha' })
+    expect(within(tagGroup()).getByRole('button', { name: 'Filter by tag debug' })).toHaveTextContent('2')
+    expect(screen.queryByRole('group', { name: 'Filter prompts' })).not.toBeInTheDocument()
+    for (const name of ['Template', 'From Generator', 'Uses Library', 'Favorites']) {
+      expect(screen.queryByRole('button', { name: new RegExp(`^${name}`) })).not.toBeInTheDocument()
+    }
   })
 
-  it('Uses Library and Favorites facets; Favorites is not offered in the Favorites view, which still beats category (PROM-D20)', async () => {
+  it('old facet params in the URL are ignored and the list still loads', async () => {
     const user = userEvent.setup()
-    db.add({ id: 'a', title: 'Alpha', refs: [gone], is_favorite: true })
-    db.add({ id: 'b', title: 'Beta', is_favorite: true, updated_at: '2026-11-01T00:00:00+00:00' })
-    db.add({ id: 'c', title: 'Gamma', refs: [gone], updated_at: '2026-10-01T00:00:00+00:00' })
-    const { where } = renderList()
+    db.add({ id: 'a', title: 'Alpha', is_template: false, tags: ['x'] })
+    db.add({ id: 'b', title: 'Beta', tags: ['y'], updated_at: '2026-11-01T00:00:00+00:00' })
+    const { where } = renderList('/prompts?kind=template&source=generator&refs=1&fav=1')
     await screen.findByRole('heading', { level: 2, name: 'Alpha' })
-    await user.click(facetChip('Uses Library'))
-    expect(where()).toBe('/prompts?refs=1')
-    expect(titles()).toEqual(['Alpha', 'Gamma'])
-    await user.click(facetChip('Favorites'))
-    expect(where()).toBe('/prompts?refs=1&fav=1')
-    expect(titles()).toEqual(['Alpha'])
-    // Unstarring in the facet removes the card at once, as in the Favorites view, and the count follows.
-    await user.click(star('Alpha', true))
-    await waitFor(() => expect(screen.queryByRole('heading', { level: 2, name: 'Alpha' })).not.toBeInTheDocument())
-    expect(await screen.findByRole('heading', { name: 'No prompts match these filters' })).toBeInTheDocument()
-    expect(db.row('a')?.is_favorite).toBe(false)
-    await user.click(screen.getAllByRole('button', { name: 'Clear filters' })[0]!)
-    expect(where()).toBe('/prompts')
-  })
-
-  it('in the Favorites view the Favorites chip is hidden, the other facets work and category is still dropped', async () => {
-    const user = userEvent.setup()
-    addMarketing()
-    db.add({ id: 'a', title: 'Alpha', is_favorite: true, is_template: true, category_id: MARKETING })
-    db.add({ id: 'b', title: 'Beta', is_favorite: true, updated_at: '2026-11-01T00:00:00+00:00' })
-    const { where } = renderList(`/prompts?view=favorites&category=${MARKETING}&fav=1`)
-    await screen.findByRole('heading', { level: 2, name: 'Alpha' })
-    expect(where()).toBe('/prompts?view=favorites&fav=1')
-    expect(within(facetGroup()).queryByRole('button', { name: /^Favorites/ })).not.toBeInTheDocument()
     expect(titles()).toEqual(['Alpha', 'Beta'])
-    await user.click(facetChip('Template'))
-    expect(titles()).toEqual(['Alpha'])
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument()
+    // The next filter change drops them.
+    await user.click(tagChip('x'))
+    expect(where()).toBe('/prompts?tag=x')
   })
 
   it('changing a facet clears the card selection', async () => {
@@ -1250,17 +1201,13 @@ describe('tag chips and facets (UIMF-AC1, AC3)', () => {
     expect((await card('Gamma')).getByText('1 ref')).toBeInTheDocument()
   })
 
-  it('while loading the bar stays: every chip enabled and the selected ones pressed, no counts', async () => {
+  it('while loading the bar stays: the selected tags pressed, no counts', async () => {
     const release = db.hold('list')
     db.add({ id: 'a', title: 'Alpha', tags: ['x'] })
-    renderList('/prompts?tag=x&kind=template')
+    renderList('/prompts?tag=ghost')
     await screen.findByText('Loading prompts…')
-    expect(facetChip('Template')).toHaveAttribute('aria-pressed', 'true')
-    expect(facetChip('Template')).toBeEnabled()
-    expect(facetChip('Template')).not.toHaveTextContent(/\d/)
-    expect(facetChip('Uses Library')).toHaveAttribute('aria-pressed', 'false')
-    expect(tagChip('x')).toHaveAttribute('aria-pressed', 'true')
-    expect(tagChip('x')).not.toHaveTextContent(/\d/)
+    expect(tagChip('ghost')).toHaveAttribute('aria-pressed', 'true')
+    expect(tagChip('ghost')).not.toHaveTextContent(/\d/)
     release()
     expect(await screen.findByRole('heading', { name: 'No prompts match these filters' })).toBeInTheDocument()
   })
@@ -1272,10 +1219,10 @@ describe('tag chips and facets (UIMF-AC1, AC3)', () => {
     const { where } = renderList('/prompts?tag=x')
     expect(await screen.findByText("Couldn't load prompts")).toBeInTheDocument()
     expect(tagChip('x')).toHaveAttribute('aria-pressed', 'true')
-    await user.click(facetChip('Template'))
-    expect(where()).toBe('/prompts?tag=x&kind=template')
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }))
+    expect(where()).toBe('/prompts')
     await user.click(screen.getByRole('button', { name: 'Retry' }))
-    expect(await screen.findByRole('heading', { name: 'No prompts match these filters' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Alpha' })).toBeInTheDocument()
   })
 })
 

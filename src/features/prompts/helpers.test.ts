@@ -11,7 +11,6 @@ import {
   sortPrompts,
   withFacets,
   withSearchText,
-  type Facets,
 } from './helpers'
 
 const ID = '3f2c1d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f'
@@ -82,67 +81,42 @@ describe('small helpers', () => {
   })
 })
 
-describe('facets in the URL (UIMF)', () => {
+describe('facets in the URL (UIMF, TAGU)', () => {
   it('no query = no facet', () => {
-    expect(parseFacets('')).toEqual({ tags: [], template: false, generator: false, library: false, favorites: false })
+    expect(parseFacets('')).toEqual({ tags: [] })
   })
 
-  it('reads repeated tags (normalized, invalid and duplicates dropped, order kept) and the derived facets', () => {
+  it('reads repeated tags (normalized, invalid and duplicates dropped, order kept); retired params are ignored', () => {
     expect(parseFacets('?tag=Debug&tag=%20front%20%20end&tag=debug&tag=a%2Cb&tag=&kind=template&source=generator&refs=1&fav=1')).toEqual({
       tags: ['debug', 'front end'],
-      template: true,
-      generator: true,
-      library: true,
-      favorites: true,
     })
+    expect(parseFacets('?kind=template&source=generator&refs=1&fav=1')).toEqual(parseFacets(''))
   })
 
-  it('ignores unknown facet values', () => {
-    expect(parseFacets('?kind=prompt&source=x&refs=0&fav=yes')).toEqual(parseFacets(''))
+  it('withFacets replaces the tag params, drops the retired ones and keeps the others', () => {
+    expect(withFacets(`?category=${ID}&q=x&tag=old&kind=template&fav=1`, { tags: ['a', 'b'] })).toBe(`?category=${ID}&q=x&tag=a&tag=b`)
+    expect(withFacets('?tag=a&kind=template&source=generator&refs=1&fav=1', parseFacets(''))).toBe('')
   })
 
-  it('fav is ignored in the Favorites view', () => {
-    expect(parseFacets('?view=favorites&fav=1').favorites).toBe(false)
-  })
-
-  it('withFacets replaces the facet params and keeps the others', () => {
-    const facets = { tags: ['a', 'b'], template: true, generator: false, library: true, favorites: false }
-    expect(withFacets(`?category=${ID}&q=x&tag=old`, facets)).toBe(`?category=${ID}&q=x&tag=a&tag=b&kind=template&refs=1`)
-    expect(withFacets('?tag=a&kind=template', parseFacets(''))).toBe('')
-  })
-
-  it('applyFacets keeps rows that pass every facet (AND)', () => {
-    const rows = [
-      { ...makePrompt({ id: 'a', tags: ['x', 'y'], is_template: true }), source_session_id: 's' },
-      makePrompt({ id: 'b', tags: ['x'], is_favorite: true, refs: [{ type: 'skill', plugin: '', name: 'n' }] }),
-      makePrompt({ id: 'c' }),
-    ]
-    const ids = (f: Partial<Facets>) => applyFacets(rows, { ...parseFacets(''), ...f }).map((r) => r.id)
-    expect(ids({})).toEqual(['a', 'b', 'c'])
-    expect(ids({ tags: ['x'] })).toEqual(['a', 'b'])
-    expect(ids({ tags: ['x', 'y'] })).toEqual(['a'])
-    expect(ids({ template: true })).toEqual(['a'])
-    expect(ids({ generator: true })).toEqual(['a'])
-    expect(ids({ library: true })).toEqual(['b'])
-    expect(ids({ favorites: true })).toEqual(['b'])
-    expect(ids({ tags: ['x'], template: true, library: true })).toEqual([])
+  it('applyFacets keeps rows that carry every tag (AND)', () => {
+    const rows = [makePrompt({ id: 'a', tags: ['x', 'y'], is_template: true }), makePrompt({ id: 'b', tags: ['x'], is_favorite: true }), makePrompt({ id: 'c' })]
+    const ids = (tags: string[]) => applyFacets(rows, { tags }).map((r) => r.id)
+    expect(ids([])).toEqual(['a', 'b', 'c'])
+    expect(ids(['x'])).toEqual(['a', 'b'])
+    expect(ids(['x', 'y'])).toEqual(['a'])
   })
 
   it('a row without tags (older cache) matches no tag', () => {
     const row = { ...makePrompt({ id: 'a' }), tags: undefined } as unknown as PromptListItem
-    expect(applyFacets([row], { ...parseFacets(''), tags: ['x'] })).toEqual([])
+    expect(applyFacets([row], { tags: ['x'] })).toEqual([])
   })
 
   it('facetChips counts rows left if the chip is added, hides unselected zeros, keeps selected ones', () => {
-    const rows = [makePrompt({ id: 'a', tags: ['x', 'y'], is_template: true }), makePrompt({ id: 'b', tags: ['x'] }), makePrompt({ id: 'c', tags: ['z'] })]
-    const chips = facetChips(rows, { ...parseFacets(''), tags: ['x'] }, { favoritesView: false })
-    expect(chips.tags).toEqual([
+    const rows = [makePrompt({ id: 'a', tags: ['x', 'y'] }), makePrompt({ id: 'b', tags: ['x'] }), makePrompt({ id: 'c', tags: ['z'] })]
+    expect(facetChips(rows, { tags: ['x'] })).toEqual([
       { tag: 'x', count: 2, pressed: true },
       { tag: 'y', count: 1, pressed: false },
     ])
-    expect(chips.kinds.map((k) => [k.key, k.count, k.pressed])).toEqual([['template', 1, false]])
-    const stale = facetChips(rows, { ...parseFacets(''), tags: ['ghost'] }, { favoritesView: true })
-    expect(stale.tags[0]).toEqual({ tag: 'ghost', count: 0, pressed: true })
-    expect(stale.tags.slice(1)).toEqual([])
+    expect(facetChips(rows, { tags: ['ghost'] })).toEqual([{ tag: 'ghost', count: 0, pressed: true }])
   })
 })

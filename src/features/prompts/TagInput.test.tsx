@@ -120,6 +120,20 @@ describe('TagInput suggestions', () => {
     expect(input()).toHaveValue('')
   })
 
+  it("suggestions offer the task and domain vocabulary next to the user's own tags", async () => {
+    seed()
+    const { user } = setup()
+    await user.type(input(), 'de')
+    await screen.findByRole('option', { name: /debug/ })
+    const labels = screen.getAllByRole('option').map((o) => o.querySelector('span')?.textContent)
+    // Own tags first (with a count), then the tasks, then the domains; a name already listed is not repeated.
+    expect(labels).toEqual(['debug', 'design', 'deploy', 'devops', 'Create "de"'])
+    expect(screen.getByRole('option', { name: /debug/ })).toHaveTextContent('2')
+    expect(screen.getByRole('option', { name: /design/ })).not.toHaveTextContent(/\d/)
+    await user.click(screen.getByRole('option', { name: /devops/ }))
+    expect(seen.tags).toEqual(['devops'])
+  })
+
   it('arrow keys move the highlight and Enter picks it; aria follows', async () => {
     seed()
     const { user } = setup()
@@ -245,7 +259,7 @@ describe('TagInput limits and messages', () => {
   it('shows the placeholder and hint', () => {
     setup()
     expect(input()).toHaveAttribute('placeholder', 'Add a tag')
-    expect(screen.getByText('Up to 10 words like debug or frontend. Use them to filter the list.')).toBeInTheDocument()
+    expect(screen.getByText('Up to 10 words like debug or front-end. Use them to filter the list.')).toBeInTheDocument()
   })
 })
 

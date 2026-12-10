@@ -17,7 +17,6 @@ import {
   applyFacets,
   facetCount,
   isUuid,
-  KIND_CHIPS,
   NO_FACETS,
   parseFacets,
   parseListFilters,
@@ -53,19 +52,16 @@ function joinWords(words: readonly string[]) {
   return words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`
 }
 
-/** What the facets switch on, for the "no match" hint: "Tags debug and frontend · Template". */
+/** What the facets switch on, for the "no match" hint: "Tags debug and frontend". */
 function describeFacets(facets: Facets) {
-  const parts: string[] = []
-  if (facets.tags.length) parts.push(`${facets.tags.length === 1 ? 'Tag' : 'Tags'} ${joinWords(facets.tags)}`)
-  for (const { key, label } of KIND_CHIPS) if (facets[key]) parts.push(label)
-  return parts.join(' · ')
+  return facets.tags.length ? `${facets.tags.length === 1 ? 'Tag' : 'Tags'} ${joinWords(facets.tags)}` : ''
 }
 
 /**
  * Prompt list (S-List, `/prompts`): filters live in the URL (PROM-D1, D20), cards sorted starred first, search
  * debounced 300 ms, star updates optimistic (PROM-AC15), delete behind a confirm (PROM-AC12). Ticked cards can be
  * deleted together behind one confirm (UISET-AC1); the selection is cleared when the search or a filter changes.
- * Tag and derived facets (UIMF) narrow the loaded rows in the browser, AND with category, favorites and search.
+ * Tag facets (UIMF, TAGU) narrow the loaded rows in the browser, AND with category, favorites and search.
  */
 export function PromptListPage() {
   const { search } = useLocation()
@@ -215,7 +211,7 @@ export function PromptListPage() {
   const categoryNames = useMemo(() => new Map(categories.categories.map((c) => [c.id, c.name])), [categories.categories])
 
   function onToggleFavorite(prompt: PromptListItem, next: boolean) {
-    if ((favorites || facets.favorites) && !next) {
+    if (favorites && !next) {
       // The card leaves Favorites: focus goes to the next card's star, else the heading.
       const index = prompts?.findIndex((p) => p.id === prompt.id) ?? -1
       const following = index >= 0 ? prompts?.[index + 1] : undefined
@@ -440,7 +436,7 @@ export function PromptListPage() {
     <>
       {header}
       {gate === 'ok' && (
-        <FacetBar rows={viewPrompts} facets={facets} favoritesView={favorites} onChange={setFacets} onClear={clearFacets} focusTag={focusTag} onFocusDone={() => setFocusTag(null)} />
+        <FacetBar rows={viewPrompts} facets={facets} onChange={setFacets} onClear={clearFacets} focusTag={focusTag} onFocusDone={() => setFocusTag(null)} />
       )}
       <div className="min-h-0 flex-1 overflow-y-auto p-6" onKeyDown={onGridKeyDown}>
         {body}

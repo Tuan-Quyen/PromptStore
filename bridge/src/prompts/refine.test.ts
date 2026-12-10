@@ -116,7 +116,7 @@ describe('buildRefinePrompt tags (PTAG)', () => {
       const out = buildRefinePrompt({ intent: 'x', files, message: 'm', tags })
       expect(out).not.toContain('existing_tags')
       expect(out).not.toContain(TAGS_NOTICE)
-      expect(out).toContain('- "tags": 0-3 tags')
+      expect(out).toContain('- "tags": 1-3 tags')
       expect(out).toContain('exception to the Vietnamese rule')
     }
   })

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { TAG_DOMAINS, TAG_TASKS } from '@shared/tags'
 import type { LibraryChoice, Message, PromptSpec } from '@shared/generator'
 import { buildRefinePrompt } from './refine'
 import { buildChoosePrompt, buildPackagePrompt, buildSpecPrompt } from './generate'
@@ -11,6 +12,7 @@ import {
   OUTPUT_LANGUAGE_RULE,
   OUTPUT_ONLY_RULE,
   TAGS_NOTICE,
+  TAGS_RULE,
   categoriesBlock,
   tagsBlock,
   libraryBlock,
@@ -428,11 +430,20 @@ describe('tags (PTAG), in P3 only', () => {
   it('the tag rule is always there: lowercase English, 1-3 words, an exception to the Vietnamese rule', () => {
     for (const tags of [undefined, [], existing]) {
       const out = p3({ tags })
-      expect(out).toContain('- "tags": 0-3 tags')
+      expect(out).toContain('- "tags": 1-3 tags')
       expect(out).toContain('lowercase English')
-      expect(out).toContain('1-3 words')
       expect(out).toContain('exception to the Vietnamese rule')
     }
+  })
+
+  it('the tag rule asks for one task tag and up to two domain tags from the shared vocabulary', () => {
+    expect(TAGS_RULE).toContain('exactly one task tag')
+    expect(TAGS_RULE).toContain('0-2 domain tags')
+    for (const t of [...TAG_TASKS, ...TAG_DOMAINS]) expect(TAGS_RULE, t).toContain(t)
+    expect(TAGS_RULE).toContain('fix, front-end')
+    expect(TAGS_RULE).not.toContain('code review')
+    expect(TAGS_NOTICE).toContain('exactly one task tag')
+    expect(TAGS_NOTICE).toContain('0-2 domain tags')
   })
 
   it('no tags: no block and no notice, but the rule still lets the model suggest new tags', () => {

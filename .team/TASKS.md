@@ -48,6 +48,13 @@ Sprint: none open
 | PTAG-T3 | Send tags and prefill Save to store | developer | done | – | PTAG-T1 | src/features/generator/catalog.ts src/features/generator/tests/core/catalog.test.ts src/features/generator/useGeneratorS |
 | PTAG-T5 | Add bulk tag dialogs to prompt list | developer | done | – | PTAG-T4 | src/features/prompts/BulkTagsDialog.tsx src/features/prompts/BulkTagsDialog.test.tsx src/features/prompts/PromptListPage |
 
+## [TAGU] TAGU — Tags by task and domain, no facets · done
+
+| Ticket | Title | Owner | Status | Sprint | Depends on | Files |
+|---|---|---|---|---|---|---|
+| TAGU-T1 | Shared task/domain vocabulary and generator tag rule | developer | done | – | – | shared/tags.ts shared/tags.test.ts bridge/src/prompts/shared.ts bridge/src/prompts/generate.test.ts bridge/src/prompts/r |
+| TAGU-T2 | Drop facet chips; vocabulary in tag input | developer | done | – | TAGU-T1 | src/features/prompts/FacetBar.tsx src/features/prompts/FacetBar.test.tsx src/features/prompts/PromptListPage.tsx src/fea |
+
 ## [UI] UIMF — UI motion, material, theme, prompt facets · done
 
 | Ticket | Title | Owner | Status | Sprint | Depends on | Files |
