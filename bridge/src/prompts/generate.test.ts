@@ -441,6 +441,7 @@ describe('tags (PTAG), in P3 only', () => {
     expect(TAGS_RULE).toContain('0-2 domain tags')
     for (const t of [...TAG_TASKS, ...TAG_DOMAINS]) expect(TAGS_RULE, t).toContain(t)
     expect(TAGS_RULE).toContain('fix, front-end')
+    expect(TAGS_RULE).toContain('build = create something new, fix = repair something broken')
     expect(TAGS_RULE).not.toContain('code review')
     expect(TAGS_NOTICE).toContain('exactly one task tag')
     expect(TAGS_NOTICE).toContain('0-2 domain tags')

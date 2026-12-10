@@ -35,6 +35,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Tag input suggests your own tags first, then the vocabulary.** Tags stay free-form: you can still type any tag (lowercase, 1-32 characters, at most 10).
 - Existing prompts are not re-tagged. No schema change, no new migration.
 
+### Changed (TAGV: vocabulary gains build and media)
+
+- **New task tag `build`** (first in the task list): create something new. **New domain tag `media`** (last in the domain list): video, images, key art. The vocabulary is still `shared/tags.ts`; the Generator and the tag input pick them up from there.
+- Existing prompts are not re-tagged. No schema change, no new migration.
+
 ### Changed (UIMF: look and motion)
 
 - **New theme**: warm neutral surfaces with an ink-teal accent, light and dark. Tokens move to a warm neutral (hue 60) with an ink-teal accent (hue 215); the translucent glass surfaces and blur stay, now on one material and one elevation scale across cards, dialogs, popovers and menus.

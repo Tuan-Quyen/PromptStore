@@ -16,4 +16,10 @@ describe('tag vocabulary (TAGU)', () => {
       expect(t, t).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/)
     }
   })
+
+  it('the vocabulary has build as a task and media as a domain', () => {
+    expect(TAG_TASKS).toContain('build')
+    expect(TAG_DOMAINS).toContain('media')
+    expect(TAG_TASKS).toContain('fix')
+  })
 })

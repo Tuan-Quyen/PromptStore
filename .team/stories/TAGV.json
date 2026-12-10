@@ -1,0 +1,48 @@
+{
+  "v": 2,
+  "key": "TAGV",
+  "slug": "tag-vocab-build-media",
+  "title": "Add build and media tags",
+  "pipeline": "feature",
+  "status": "done",
+  "gates": [
+    "code-reviewer"
+  ],
+  "contract": {
+    "scope": "Add task tag build (make a new feature or artifact) and domain tag media (video, images, key art) to the shared vocabulary, so the generator and tag input offer them; then re-tag the user's prompts that were approximated.",
+    "accept": [
+      "shared/tags.test.ts::the vocabulary has build as a task and media as a domain",
+      "bridge/src/prompts/generate.test.ts::the tag rule asks for one task tag and up to two domain tags from the shared vocabulary"
+    ],
+    "out": [
+      "Schema changes",
+      "Re-tagging prompts outside the approximated set"
+    ]
+  },
+  "decisions": [
+    "2026-12-11 user: \"Có, thêm và gắn lại\" (add task build + domain media, re-tag the approximated prompts)"
+  ],
+  "tickets": [
+    {
+      "id": "TAGV-T1",
+      "title": "Add build and media to tag vocabulary",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "shared/tags.ts",
+        "shared/tags.test.ts",
+        "bridge/src/prompts/shared.ts",
+        "bridge/src/prompts/generate.test.ts",
+        "bridge/src/prompts/__snapshots__"
+      ],
+      "depends": [],
+      "acs": [
+        "TAGV-AC1",
+        "TAGV-AC2"
+      ],
+      "group": 1,
+      "closed": "2026-12-10"
+    }
+  ],
+  "closed": "2026-12-10"
+}

@@ -9,11 +9,11 @@ const CONTROL = /[\u0000-\u001f\u007f-\u009f\p{Cf}]/u
 
 /** TAGU: tags describe how the prompt is used. One task tag (what it does) plus up to two domain tags (where). Lowercase, hyphenated, each valid per `normalizeTag`. */
 export const TAG_TASKS = [
-  'debug', 'fix', 'test', 'review', 'refactor', 'optimize', 'explain', 'brainstorm',
+  'build', 'debug', 'fix', 'test', 'review', 'refactor', 'optimize', 'explain', 'brainstorm',
   'design', 'docs', 'deploy', 'migrate', 'plan', 'research', 'write',
 ] as const
 export const TAG_DOMAINS = [
-  'front-end', 'back-end', 'database', 'api', 'devops', 'security', 'mobile', 'ui-ux', 'data', 'ai', 'infra',
+  'front-end', 'back-end', 'database', 'api', 'devops', 'security', 'mobile', 'ui-ux', 'data', 'ai', 'infra', 'media',
 ] as const
 
 export type TagProblem = 'empty' | 'too-long' | 'control'

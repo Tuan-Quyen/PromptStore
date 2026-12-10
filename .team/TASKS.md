@@ -55,6 +55,12 @@ Sprint: none open
 | TAGU-T1 | Shared task/domain vocabulary and generator tag rule | developer | done | – | – | shared/tags.ts shared/tags.test.ts bridge/src/prompts/shared.ts bridge/src/prompts/generate.test.ts bridge/src/prompts/r |
 | TAGU-T2 | Drop facet chips; vocabulary in tag input | developer | done | – | TAGU-T1 | src/features/prompts/FacetBar.tsx src/features/prompts/FacetBar.test.tsx src/features/prompts/PromptListPage.tsx src/fea |
 
+## [TAGV] TAGV — Add build and media tags · done
+
+| Ticket | Title | Owner | Status | Sprint | Depends on | Files |
+|---|---|---|---|---|---|---|
+| TAGV-T1 | Add build and media to tag vocabulary | developer | done | – | – | shared/tags.ts shared/tags.test.ts bridge/src/prompts/shared.ts bridge/src/prompts/generate.test.ts bridge/src/prompts/_ |
+
 ## [UI] UIMF — UI motion, material, theme, prompt facets · done
 
 | Ticket | Title | Owner | Status | Sprint | Depends on | Files |
