@@ -95,8 +95,8 @@ Tokens in `:root` / `.dark` (unchanged in the opaque fallback), exposed as `--co
 ## Layout
 - Desktop only, verified at 1024 × 768 and 1440 × 900; no horizontal page scroll; every grid track `minmax(0,…)`.
 - Shell: transparent wrapper over the backdrop; sidebar 256 px (rail 48 px) on the veil; main = glass inset panel `m-2 rounded-xl border shadow-sm`, height `100svh − 1rem`, scrolls inside; headers stay when the body is the `min-h-0 flex-1 overflow-y-auto` scroller.
-- Header: `PageHeader` `min-h-16 border-b px-6 py-3`; H1 + optional description left, actions right (primary last).
-- Editor: body `@container`; Details card, then Template config split `grid-cols-[40%_60%]` (variables | content, each scrolls); Preview below, or right `22rem` column at `@5xl` (see `prompts-template-editor.md`).
+- Header: `PageHeader` `min-h-16 border-b px-6 py-3`; H1 + optional description left, actions right (primary last); wraps actions to a second line when narrow.
+- Editor: responsive to 375 px, no fixed heights, one scroller; Details card, then Template config split variables | content 2fr/3fr at `@2xl/editor`, stacked below; Preview below, or right `22rem` at `@5xl`, flowing (see `prompts-editor-layout.md`).
 - Two-pane screens (QuickUse dialog, Generator result, Library): equal columns, each pane scrolls, right pane `border-l`, no extra tint.
 - Card grid: `grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4` → 2 columns at 1024, 3 at 1440.
 - Reading columns (generator idea/session): `mx-auto max-w-[720px]`; Inbox `max-w-4xl`. Login, 404: centered on the veil.

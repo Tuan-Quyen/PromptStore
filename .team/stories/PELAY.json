@@ -1,0 +1,50 @@
+{
+  "v": 2,
+  "key": "PELAY",
+  "slug": "prompts-editor-layout",
+  "area": "PROMPTS",
+  "title": "Responsive Edit prompt layout",
+  "status": "done",
+  "pipeline": "fix",
+  "gates": [
+    "code-reviewer",
+    "qa"
+  ],
+  "contract": {
+    "scope": "Edit/New prompt page: remove fixed panel heights; page grows with content and viewport, Content textarea auto-grows, no nested scrollbars, columns stack on narrow screens.",
+    "accept": [
+      "src/features/prompts/tests/templateConfig/TemplateConfig.test.tsx::editor has no viewport-fixed height or nested scroll areas",
+      "Edit prompt page at 1440, 768, 375 px: no panel clips content or has its own inner scrollbar; columns stack below desktop",
+      "npm run check passes"
+    ],
+    "out": [
+      "Other pages (list, generator, library)",
+      "Editor behaviour, variables logic, save flow"
+    ]
+  },
+  "tickets": [
+    {
+      "id": "PELAY-T1",
+      "title": "Editor layout: no fixed heights, responsive",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "src/features/prompts/PromptEditor.tsx",
+        "src/features/prompts/VariablePanel.tsx",
+        "src/features/prompts/PromptEditorPage.tsx",
+        "src/app/PageHeader.tsx",
+        "src/features/prompts/tests/templateConfig/"
+      ],
+      "depends": [],
+      "closed": "2026-12-10"
+    }
+  ],
+  "decisions": [
+    {
+      "date": "2026-12-10",
+      "by": "user",
+      "text": "không set cố định size height UI, làm UI/UX responsive."
+    }
+  ],
+  "closed": "2026-12-10"
+}

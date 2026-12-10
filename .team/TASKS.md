@@ -8,7 +8,15 @@ Sprint: none open
 
 | Story | Title | Status | Step | Round | Open blockers | Next |
 |---|---|---|---|---|---|---|
+| [GENERATOR] GCLR | Clarify checklist and pinned Sonnet model | doing | – | 0 of 3 | – | – |
+| [GENERATOR] GMCP | Generator reads Library through bridge MCP | todo | 2 — design | 0 of 3 | – | architect: system-design + ADR amending ADR-0003 (bridge-only prompt-store MCP, 2 read-only tools); spike json-schema with tool calls; user OK. |
 | [LIBRARY] LPROJ | Library reads chosen projects and marketplace roots | todo | 2 — design, paused | 0 of 3 | – | PAUSED, waiting for the user: they are rethinking the Library (no sync from the machine, or user scope only). Start no new step. |
+
+## Waiting on the user
+
+- GMCP: Item detail source: re-read local files vs. new capped column for drop/GitHub items (architect + dba)
+- GMCP: Keep inline library_items block or replace with library_list
+- GMCP: --max-turns value
 
 ## [DEPLOY] DEPLOY — Deploy SPA to Vercel · done
 
@@ -23,12 +31,24 @@ Sprint: none open
 |---|---|---|---|---|---|---|
 | GCAT-T1 | Category suggestion in generator turns | developer | done | – | – | shared/generator/schemas.ts shared/generator/schemas.test.ts shared/generator/jsonSchema.ts shared/generator/jsonSchema. |
 
+## [GENERATOR] GCLR — Clarify checklist and pinned Sonnet model · doing
+
+| Ticket | Title | Owner | Status | Sprint | Depends on | Files |
+|---|---|---|---|---|---|---|
+| GCLR-T1 | Clarify checklist + --model sonnet | developer | doing | – | – | bridge/src/prompts/clarify.ts bridge/src/prompts/clarify.test.ts bridge/src/claude/args.ts bridge/src/claude/args.test.t |
+
 ## [GENERATOR] GLIB — Generator uses the whole Library itself · done
 
 | Ticket | Title | Owner | Status | Sprint | Depends on | Files |
 |---|---|---|---|---|---|---|
 | GLIB-T1 | Auto Library in generator turns | developer | done | – | – | shared/library.ts shared/library.test.ts shared/generator/schemas.ts shared/generator/schemas.test.ts bridge/src/prompts |
 | GLIB-T2 | Bridge child env keeps USER, LOGNAME | developer | done | – | – | bridge/src/claude/childEnv.ts bridge/src/claude/childEnv.test.ts |
+
+## [GENERATOR] GMCP — Generator reads Library through bridge MCP · todo
+
+| Ticket | Title | Owner | Status | Sprint | Depends on | Files |
+|---|---|---|---|---|---|---|
+| – | no tickets | | | | | |
 
 ## [LIBRARY] LFOLD — Extra plugin folder picker and dedupe · done
 
@@ -75,6 +95,12 @@ Sprint: none open
 | Ticket | Title | Owner | Status | Sprint | Depends on | Files |
 |---|---|---|---|---|---|---|
 | – | no tickets | | | | | |
+
+## [PROMPTS] PELAY — Responsive Edit prompt layout · done
+
+| Ticket | Title | Owner | Status | Sprint | Depends on | Files |
+|---|---|---|---|---|---|---|
+| PELAY-T1 | Editor layout: no fixed heights, responsive | developer | done | – | – | src/features/prompts/PromptEditor.tsx src/features/prompts/VariablePanel.tsx src/features/prompts/PromptEditorPage.tsx s |
 
 ## [GENERATOR] STPL — Generated prompts save as templates · done
 

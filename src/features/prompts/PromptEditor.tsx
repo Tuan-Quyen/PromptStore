@@ -333,10 +333,10 @@ export function PromptEditor({ row, defaultCategoryId = null }: Props) {
           }
         />
 
-        <div className="@container min-h-0 flex-1 overflow-y-auto">
+        <div data-editor-body className="@container min-h-0 flex-1 md:overflow-y-auto">
           <div className="grid gap-4 p-6 @5xl:grid-cols-[minmax(0,1fr)_22rem]">
-            <div className="flex min-w-0 flex-col gap-4">
-              <div className="grid grid-cols-[minmax(0,1fr)_14rem] gap-4 rounded-lg border bg-card p-4 shadow-xs inset-shadow-glass">
+            <div className="@container/editor flex min-w-0 flex-col gap-4">
+              <div className="grid grid-cols-1 gap-4 @lg/editor:grid-cols-[minmax(0,1fr)_14rem] rounded-lg border bg-card p-4 shadow-xs inset-shadow-glass">
                 <FormField
                   control={form.control}
                   name="title"
@@ -383,10 +383,10 @@ export function PromptEditor({ row, defaultCategoryId = null }: Props) {
                   control={form.control}
                   name="description"
                   render={({ field }) => (
-                    <FormItem className="col-span-2">
+                    <FormItem className="col-span-full">
                       <FormLabel>Description</FormLabel>
                       <FormControl>
-                        <Textarea rows={2} className="resize-y" {...field} />
+                        <Textarea rows={2} className="field-sizing-content min-h-16" {...field} />
                       </FormControl>
                       <CharCounter length={field.value.length} max={DESCRIPTION_MAX} />
                       <FormMessage />
@@ -397,7 +397,7 @@ export function PromptEditor({ row, defaultCategoryId = null }: Props) {
                   control={form.control}
                   name="isTemplate"
                   render={({ field }) => (
-                    <FormItem className="col-span-2">
+                    <FormItem className="col-span-full">
                       <div className="flex items-center gap-2">
                         <FormControl>
                           <Switch checked={field.value} onCheckedChange={field.onChange} />
@@ -416,8 +416,9 @@ export function PromptEditor({ row, defaultCategoryId = null }: Props) {
                   whether the variables panel shows or not, so toggling the template never remounts the textarea. */}
               <div
                 ref={config}
-                className={`grid h-[calc(100svh-10rem)] min-h-[26rem] overflow-hidden rounded-lg border bg-card shadow-xs inset-shadow-glass ${
-                  isTemplate ? 'grid-cols-[40%_60%]' : 'grid-cols-1'
+                data-editor-config
+                className={`grid grid-cols-1 rounded-lg border bg-card shadow-xs inset-shadow-glass ${
+                  isTemplate ? '@2xl/editor:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]' : ''
                 }`}
               >
                 {isTemplate && (
@@ -432,7 +433,7 @@ export function PromptEditor({ row, defaultCategoryId = null }: Props) {
                     onQuickAdd={quickAdd}
                   />
                 )}
-                <div className="flex min-h-0 min-w-0 flex-col gap-4 overflow-y-auto p-4">
+                <div className="flex min-w-0 flex-col gap-4 p-4">
                   <FormField
                     control={form.control}
                     name="content"
@@ -449,7 +450,7 @@ export function PromptEditor({ row, defaultCategoryId = null }: Props) {
                           <Textarea
                             rows={16}
                             spellCheck={false}
-                            className="min-h-64 resize-y font-mono text-sm leading-6"
+                            className="field-sizing-content min-h-64 font-mono text-sm leading-6 supports-[field-sizing:content]:resize-none"
                             {...field}
                             ref={(element) => {
                               field.ref(element)
@@ -506,7 +507,7 @@ export function PromptEditor({ row, defaultCategoryId = null }: Props) {
 
             <section
               aria-label="Preview"
-              className="min-w-0 rounded-lg border bg-card p-6 shadow-xs inset-shadow-glass @5xl:h-0 @5xl:min-h-full @5xl:overflow-y-auto"
+              className="min-w-0 rounded-lg border bg-card p-6 shadow-xs inset-shadow-glass @5xl:self-start"
             >
               {previewText.trim() === '' ? (
                 <p className="text-sm text-muted-foreground">Preview appears as you type</p>

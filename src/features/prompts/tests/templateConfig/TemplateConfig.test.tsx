@@ -93,7 +93,7 @@ describe('variable list and split (PTE-AC1-AC6, E15)', () => {
     expect(screen.getByRole('heading', { name: 'Library references' })).toBeInTheDocument()
     // The split is declared 40% | 60% (AC2); real widths are measured in the browser.
     const split = panel().parentElement as HTMLElement
-    expect(split.className).toContain('grid-cols-[40%_60%]')
+    expect(split.className).toContain('@2xl/editor:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]')
     expect(split.contains(area())).toBe(true)
     expect(split.contains(screen.getByRole('heading', { name: 'Library references' }))).toBe(true)
     expect(split.contains(screen.getByRole('region', { name: 'Preview' }))).toBe(false)
@@ -122,7 +122,28 @@ describe('variable list and split (PTE-AC1-AC6, E15)', () => {
     expect(screen.queryByRole('button', { name: 'Add variable' })).not.toBeInTheDocument()
     expect(area()).toHaveValue('Hi {{name}}, from {{city|Hue}}')
     expect(screen.getByRole('heading', { name: 'Library references' })).toBeInTheDocument()
-    expect((area().closest('[class*="h-[calc"]') as HTMLElement).className).toContain('grid-cols-1')
+    expect((area().closest('[data-editor-config]') as HTMLElement).className).toContain('grid-cols-1')
+    expect((area().closest('[data-editor-config]') as HTMLElement).className).not.toContain('2fr')
+  })
+
+  it('editor has no viewport-fixed height or nested scroll areas', async () => {
+    await open()
+    const body = document.querySelector('[data-editor-body]') as HTMLElement
+    const config = document.querySelector('[data-editor-config]') as HTMLElement
+    // jsdom has no layout: assert on the classes that make the layout.
+    expect(body.className).toMatch(/\bmd:overflow-y-auto\b/)
+    expect(body.className).not.toMatch(/(^|\s)overflow-y-auto/)
+    const html = body.outerHTML
+    expect(html).not.toMatch(/h-\[calc\(100(svh|vh|dvh)/)
+    expect(html).not.toContain('@5xl:h-0')
+    const scrollers = [...body.querySelectorAll<HTMLElement>('*')].filter((el) => /(^|\s)(\S+:)*overflow-(y-|x-)?(auto|scroll|hidden)(\s|$)/.test(el.getAttribute('class') ?? ''))
+    expect(scrollers.map((el) => el.className)).toEqual([])
+    // Config frame: one column by default, 2fr/3fr from the editor column's @2xl.
+    expect(config.className).toContain('grid-cols-1')
+    expect(config.className).toContain('@2xl/editor:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]')
+    expect(config.className).not.toContain('grid-cols-[40%_60%]')
+    expect(area().className).toContain('field-sizing-content')
+    expect(field('Description').className).toContain('field-sizing-content')
   })
 
   it('no valid variable: the empty state with the way to add one (AC6, E3)', async () => {

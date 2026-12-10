@@ -37,7 +37,7 @@ type Props = {
 function Counter({ length }: { length: number }) {
   if (length < VARIABLE_META_MAX * 0.8) return null
   return (
-    <p className={`col-start-2 text-xs tabular-nums ${length > VARIABLE_META_MAX ? 'text-destructive' : 'text-muted-foreground'}`}>
+    <p className={`text-xs tabular-nums @2xs/vars:col-start-2 ${length > VARIABLE_META_MAX ? 'text-destructive' : 'text-muted-foreground'}`}>
       {length} / {VARIABLE_META_MAX}
     </p>
   )
@@ -60,9 +60,9 @@ const VariableRow = memo(function VariableRow({ name, defaultValue, hint, exampl
   const defaultMessageId = `${id}-default-message`
 
   return (
-    <li className="rounded-md border bg-card p-3">
+    <li className="relative rounded-md border bg-card p-3">
       <h3 className="font-mono text-sm font-semibold [overflow-wrap:anywhere]">{name}</h3>
-      <div className="mt-2 grid grid-cols-[4rem_minmax(0,1fr)] items-center gap-2">
+      <div className="mt-2 grid grid-cols-1 items-center @2xs/vars:grid-cols-[4rem_minmax(0,1fr)] gap-2">
         <Label htmlFor={`${id}-default`} className="text-xs">
           Default<span className="sr-only"> for {name}</span>
         </Label>
@@ -87,7 +87,7 @@ const VariableRow = memo(function VariableRow({ name, defaultValue, hint, exampl
           }}
           onBlur={() => setDefaultError(null)}
         />
-        <p id={defaultMessageId} aria-live="polite" className={defaultError ? 'col-start-2 text-xs text-destructive' : 'sr-only'}>
+        <p id={defaultMessageId} aria-live="polite" className={defaultError ? 'text-xs text-destructive @2xs/vars:col-start-2' : 'sr-only'}>
           {defaultError}
         </p>
 
@@ -106,7 +106,7 @@ const VariableRow = memo(function VariableRow({ name, defaultValue, hint, exampl
         />
         <Counter length={hint.length} />
         {errors?.hint && (
-          <p id={`${id}-hint-message`} className="col-start-2 text-xs text-destructive">
+          <p id={`${id}-hint-message`} className="text-xs text-destructive @2xs/vars:col-start-2">
             {errors.hint}
           </p>
         )}
@@ -126,7 +126,7 @@ const VariableRow = memo(function VariableRow({ name, defaultValue, hint, exampl
         />
         <Counter length={example.length} />
         {errors?.example && (
-          <p id={`${id}-example-message`} className="col-start-2 text-xs text-destructive">
+          <p id={`${id}-example-message`} className="text-xs text-destructive @2xs/vars:col-start-2">
             {errors.example}
           </p>
         )}
@@ -193,9 +193,9 @@ export function VariablePanel({ variables, defaults, meta, errors, onDefault, on
   }
 
   return (
-    <section aria-labelledby={headingId} className="flex min-h-0 min-w-0 flex-col border-r">
+    <section aria-labelledby={headingId} className="@container/vars flex min-w-0 flex-col border-b @2xl/editor:border-r @2xl/editor:border-b-0">
       <div className="flex shrink-0 flex-col gap-2 border-b px-4 py-3">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 items-baseline">
             <h2 id={headingId} className="text-sm font-medium">
               Variables
@@ -249,7 +249,7 @@ export function VariablePanel({ variables, defaults, meta, errors, onDefault, on
         )}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto p-4">
+      <div className="p-4">
         {variables.length === 0 ? (
           <div className="flex flex-col items-center gap-2 px-2 py-8 text-center">
             <div className="grid size-10 place-items-center rounded-lg border bg-card shadow-xs inset-shadow-glass">
