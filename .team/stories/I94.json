@@ -1,0 +1,49 @@
+{
+  "v": 2,
+  "key": "I94",
+  "title": "FavoriteToggle heart never turns pink on hover",
+  "area": "UI",
+  "status": "done",
+  "gates": [
+    "code-reviewer",
+    "qa"
+  ],
+  "contract": {
+    "scope": "Unpressed favourite heart turns pink on hover and keyboard focus.",
+    "accept": [
+      "src/components/FavoriteToggle.test.tsx::unpressed: outline heart in muted colour, pink on hover"
+    ],
+    "out": [
+      "Pressed state styling",
+      "Other icon colours"
+    ]
+  },
+  "tickets": [
+    {
+      "id": "I94-T1",
+      "title": "FavoriteToggle heart never turns pink on hover",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "src/components/FavoriteToggle.tsx",
+        "src/components/FavoriteToggle.test.tsx"
+      ],
+      "closed": "2026-12-11"
+    }
+  ],
+  "issues": [
+    {
+      "id": "I94",
+      "title": "FavoriteToggle heart never turns pink on hover",
+      "type": "bug",
+      "status": "fixed",
+      "closed": "2026-12-11",
+      "severity": "minor",
+      "area": "UI",
+      "source": "VIVID gates 2026-12-11",
+      "desc": "FavoriteToggle.tsx: hover:text-icon-pink is on svg but button sets [&_svg]:pointer-events-none. Pre-existing at HEAD. Fix: group-hover/group-focus-visible on button.",
+      "ticket": "I94-T1"
+    }
+  ],
+  "closed": "2026-12-11"
+}

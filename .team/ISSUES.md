@@ -2,7 +2,7 @@
 
 > Generated from `.team/stories/*.json` and `.team/backlog.json` by the plugin — do not edit; the hooks move statuses.
 
-Next ID: I90
+Next ID: I95
 
 | ID | Title | Type | Severity | Priority | Area | Status | Story | Source |
 |---|---|---|---|---|---|---|---|---|
@@ -79,10 +79,15 @@ Next ID: I90
 | I81 | Removed frontmatter argument-hint is never cleared | bug | minor | – | LIBRARY | new | escaped GLEAN | GLEAN dba gate, user 2026-12-10 |
 | I82 | Second empty-Library turn gets stale reminder | bug | minor | – | GENERATOR | new | escaped GLEAN | GLEAN code-reviewer F5, user 2026-12-10 |
 | I83 | Khmer default-ignorable chars survive cleaner | bug | minor | – | LIBRARY | new | escaped GLEAN | GLEAN security round 1, user 2026-12-10 |
-| I84 | Library search or() unescape of _ and \ unverified live | debt | minor | – | LIBRARY | new | – | PAGE gates 2026-12-11 |
+| I84 | Library search or() escaping unverified live | debt | minor | – | LIBRARY | new | – | PAGE gates 2026-12-11 |
+| I90 | genIcons validatePart allowlist lacks unit test | debt | minor | – | UI | new | – | VIVID gates 2026-12-11 |
+| I91 | No drift test for generated icon data | debt | minor | – | UI | new | – | VIVID gates 2026-12-11 |
+| I92 | validateAnimCss denylist is bypassable | debt | minor | – | UI | new | – | VIVID gates 2026-12-11 |
+| I93 | CopyButton copied check icon has no motion | enhancement | minor | – | UI | new | – | ICON gates 2026-12-11 |
+| I94 | FavoriteToggle heart never turns pink on hover | bug | minor | – | UI | fixed | I94 | VIVID gates 2026-12-11 |
 | I85 | listPage awaits commands head count serially | debt | trivial | – | LIBRARY | new | – | PAGE gates 2026-12-11 |
-| I86 | Tag chip counts truncated past 1000 prompts per view | debt | trivial | – | PROMPTS | new | – | PAGE gates 2026-12-11 |
-| I87 | No GIN index on prompts.tags for server-side tag filter | debt | trivial | – | DB | new | – | PAGE gates 2026-12-11 |
+| I86 | Tag chip counts truncated past 1000 prompts | debt | trivial | – | PROMPTS | new | – | PAGE gates 2026-12-11 |
+| I87 | No GIN index on prompts.tags | debt | trivial | – | DB | new | – | PAGE gates 2026-12-11 |
 | I88 | useSaveDraft leaves tag chip counts stale | bug | trivial | – | PROMPTS | new | – | PAGE gates 2026-12-11 |
 | I89 | servePage test double sorts by localeCompare, DB differs | debt | trivial | – | TEST | new | – | PAGE gates 2026-12-11 |
 | I20 | Template regex quadratic on unclosed "{{a\ | bug | – | – | P3 | open | – | open |

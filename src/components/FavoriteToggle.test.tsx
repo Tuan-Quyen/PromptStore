@@ -27,7 +27,15 @@ describe('FavoriteToggle (PROM-AC15)', () => {
   it('unpressed: outline heart in muted colour, pink on hover (never a star)', () => {
     const { container } = render(<FavoriteToggle pressed={false} title="t" onToggle={() => {}} />)
     const icon = container.querySelector('svg')!
-    expect(icon).toHaveClass('lucide-heart', 'text-muted-foreground', 'hover:text-icon-pink')
+    // Button sets `[&_svg]:pointer-events-none`, so svg:hover never matches: the colour follows the button (I94).
+    expect(screen.getByRole('button')).toHaveClass('group/fav')
+    expect(icon).toHaveClass(
+      'lucide-heart',
+      'text-muted-foreground',
+      'group-hover/fav:text-icon-pink',
+      'group-focus-visible/fav:text-icon-pink'
+    )
+    expect(icon).not.toHaveClass('hover:text-icon-pink')
     expect(icon).not.toHaveClass('fill-current')
     expect(container.querySelector('.lucide-star')).toBeNull()
   })

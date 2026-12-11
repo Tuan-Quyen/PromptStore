@@ -8,7 +8,7 @@ Sprint: none open
 
 | Story | Title | Status | Step | Round | Open blockers | Next |
 |---|---|---|---|---|---|---|
-| [UI] ICON | Artifact icons replace lucide-react | doing | 3 — developer | 0 of 3 | – | when PAGE is committed: developer runs ICON-T2 (all call sites incl. Pager, add chevron-left, drop lucide-react) |
+| – | | | | | | nothing open |
 
 ## [GENERATOR] GLINK — Generator session saves update its linked prompt · done
 
@@ -31,12 +31,18 @@ Sprint: none open
 |---|---|---|---|---|---|---|
 | GVIET-T1 | Language and variable-name rules in generator prompts | developer | done | – | – | bridge/src/prompts/generate.ts bridge/src/prompts/refine.ts bridge/src/prompts/generate.test.ts bridge/src/prompts/refin |
 
-## [UI] ICON — Artifact icons replace lucide-react · doing
+## [UI] I94 — FavoriteToggle heart never turns pink on hover · done
 
 | Ticket | Title | Owner | Status | Sprint | Depends on | Files |
 |---|---|---|---|---|---|---|
-| ICON-T1 | Icon component, generator and icon data | developer | doing | – | – | scripts/genIcons.ts scripts/icons/source.json src/components/icons/data.ts src/components/icons/motion.css src/component |
-| ICON-T2 | Move call sites to Icon, drop lucide-react | developer | todo | – | ICON-T1 | src/app/ src/components/ src/features/ scripts/noLucide.test.ts package.json package-lock.json |
+| I94-T1 | FavoriteToggle heart never turns pink on hover | developer | done | – | – | src/components/FavoriteToggle.tsx src/components/FavoriteToggle.test.tsx |
+
+## [UI] ICON — Artifact icons replace lucide-react · done
+
+| Ticket | Title | Owner | Status | Sprint | Depends on | Files |
+|---|---|---|---|---|---|---|
+| ICON-T1 | Icon component, generator and icon data | developer | done | – | – | scripts/genIcons.ts scripts/icons/source.json src/components/icons/data.ts src/components/icons/motion.css src/component |
+| ICON-T2 | Move call sites to Icon, drop lucide-react | developer | done | – | ICON-T1 | src/app/ src/components/ src/features/ scripts/noLucide.test.ts package.json package-lock.json |
 
 ## [LIBRARY] LNOMCP — Remove MCP type from Library · done
 
@@ -91,3 +97,10 @@ Sprint: none open
 | UIMF-T10 | List tag chips, derived facets and card | developer | done | – | UIMF-T2 UIMF-T8 | src/features/prompts/helpers.ts src/features/prompts/helpers.test.ts src/features/prompts/FacetBar.tsx src/features/prom |
 | UIMF-T11 | Favorite heart overshoot keyframes | developer | done | – | UIMF-T1 UIMF-T2 | src/styles/motion.css src/styles/motion.test.ts src/components/FavoriteToggle.tsx src/components/FavoriteToggle.test.tsx |
 | UIMF-T12 | Library chips restyle and touch points | developer | done | – | UIMF-T2 UIMF-T9 UIMF-T10 UIMF-T11 | src/features/library/LibraryPage.tsx src/features/library/LibraryPage.test.tsx |
+
+## [UI] VIVID — Icon artifact update: vivid, sparks, props · done
+
+| Ticket | Title | Owner | Status | Sprint | Depends on | Files |
+|---|---|---|---|---|---|---|
+| VIVID-T1 | Generator and Icon: new data, vivid effects | developer | done | – | – | scripts/genIcons.ts scripts/icons/source.json src/components/icons/data.ts src/components/icons/motion.css src/component |
+| VIVID-T2 | Cards and list rows play on hover | developer | done | – | VIVID-T1 | src/features/prompts/PromptCard.tsx src/features/library/LibraryList.tsx src/features/library/ItemTickList.tsx src/featu |

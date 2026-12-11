@@ -27,7 +27,7 @@ export function FavoriteToggle({ pressed, title, onToggle, className, ...props }
         setPopped(!pressed)
         onToggle(!pressed)
       }}
-      className={className}
+      className={cn('group/fav', className)}
       {...props}
     >
       <Icon
@@ -36,9 +36,10 @@ export function FavoriteToggle({ pressed, title, onToggle, className, ...props }
         play="hover"
         aria-hidden="true"
         className={cn(
+          // Button sets [&_svg]:pointer-events-none, so svg:hover never matches: follow the button instead.
           pressed
             ? 'text-icon-pink'
-            : 'text-muted-foreground hover:text-icon-pink',
+            : 'text-muted-foreground group-hover/fav:text-icon-pink group-focus-visible/fav:text-icon-pink',
           pressed && popped && 'motion-pop'
         )}
       />
