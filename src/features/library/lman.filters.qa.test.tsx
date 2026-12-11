@@ -5,17 +5,19 @@ import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { refKey, type ScanResponse } from '@shared/library'
 import { scanLibrary } from '@/lib/bridge'
-import { importItems, list, removeItems, saveItems } from './api'
+import { importItems, list, listPage, removeItems, saveItems } from './api'
 import { LibraryPage } from './LibraryPage'
 import type { LibraryRow } from './model'
+import { servePage } from './servePage'
 
 // Patched at the module boundaries: `./api` (Supabase) and `scanLibrary` (bridge fetch). Hooks, model and UI are real.
-vi.mock('./api', () => ({ list: vi.fn(), saveItems: vi.fn(), importItems: vi.fn(), removeItems: vi.fn() }))
+vi.mock('./api', () => ({ list: vi.fn(), listPage: vi.fn(), saveItems: vi.fn(), importItems: vi.fn(), removeItems: vi.fn() }))
 vi.mock('@/lib/bridge', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/bridge')>()), scanLibrary: vi.fn() }))
 const toastMock = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }))
 vi.mock('sonner', () => ({ toast: toastMock, Toaster: () => null }))
 
 const listMock = vi.mocked(list)
+const listPageMock = vi.mocked(listPage)
 const saveMock = vi.mocked(saveItems)
 const importMock = vi.mocked(importItems)
 const removeMock = vi.mocked(removeItems)
@@ -63,11 +65,12 @@ const flag = globalThis as { __BRIDGE_ENABLED__?: boolean }
 let db: LibraryRow[] = []
 
 beforeEach(() => {
-  for (const mock of [listMock, saveMock, importMock, removeMock, scanMock]) mock.mockReset()
+  for (const mock of [listMock, listPageMock, saveMock, importMock, removeMock, scanMock]) mock.mockReset()
   toastMock.error.mockReset()
   toastMock.success.mockReset()
   db = library()
   listMock.mockImplementation(async () => [...db])
+  listPageMock.mockImplementation(async (args) => servePage(db, args))
   scanMock.mockResolvedValue(scan())
   // The merge upsert: a draft with a known refKey updates that row (id kept), the others are inserted.
   saveMock.mockImplementation(async (drafts) => {
@@ -116,10 +119,10 @@ describe('QA LMAN-T18 filters (AC47-AC49)', () => {
     expect(rowBtn(/^fmt/)).toBeInTheDocument()
     expect(rowBtn(/^lint/)).toBeNull()
     await user.type(screen.getByLabelText('Search Library'), 'zzz')
-    expect(screen.getByText('No items match the filters')).toBeInTheDocument()
+    expect(await screen.findByText('No items match the filters')).toBeInTheDocument()
     await user.clear(screen.getByLabelText('Search Library'))
     await user.type(screen.getByLabelText('Search Library'), 'fm')
-    expect(h2('Skills (1)')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Skills (1)' })).toBeInTheDocument()
     // chips keep whole-Library counts while filtering
     expect(within(screen.getByRole('group', { name: 'Plugins' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['alpha2', 'beta2'])
     expect(screen.getAllByRole('status').map((e) => e.textContent)).toContain('1 item matches')
@@ -146,7 +149,7 @@ describe('QA LMAN-T18 filters (AC47-AC49)', () => {
     const user = userEvent.setup()
     renderPage()
     await user.type(await screen.findByLabelText('Search Library'), 'nomatch')
-    expect(screen.getByRole('button', { name: 'Clear search' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Clear search' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull()
   })
 
@@ -161,7 +164,7 @@ describe('QA LMAN-T18 filters (AC47-AC49)', () => {
     await user.click(await screen.findByRole('checkbox', { name: 'Select "lint"' }))
     expect(screen.getByText('1 selected')).toBeInTheDocument()
     await act(user)
-    expect(screen.queryByText(/selected$/)).toBeNull()
+    await waitFor(() => expect(screen.queryByText(/selected$/)).toBeNull())
   })
 
   it('selecting a type that keeps the ticked row still clears ticks (no stale hidden ticks)', async () => {

@@ -7,4 +7,8 @@ export const queryKeys = {
   bridgeSettings: ['bridge', 'settings'] as const,
   /** The Library list; Add, edit, import and remove invalidate it. */
   library: ['library', 'list'] as const,
+  /** Every cached Library page; the same writes invalidate it (PAGE). */
+  libraryPages: ['library', 'page'] as const,
+  /** One Library page: the filters and the page number are the key, so each page caches on its own. */
+  libraryPage: <A extends object>(args: A) => ['library', 'page', args] as const,
 }

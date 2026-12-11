@@ -9,6 +9,7 @@ import {
   classify,
   copiedMessage,
   pluginCounts,
+  splitPage,
   countNew,
   countMissing,
   refStatus,
@@ -332,5 +333,19 @@ describe('buildLibraryView filters and pluginCounts (LMAN-AC47, AC48)', () => {
   it('pluginCounts lists distinct non-empty plugins sorted, counted over the whole Library', () => {
     expect(pluginCounts(rows)).toEqual([{ plugin: 'alpha', count: 2 }, { plugin: 'beta', count: 2 }])
     expect(pluginCounts([row({ type: 'skill', name: 'x' })])).toEqual([])
+  })
+})
+
+describe('splitPage (PAGE-9)', () => {
+  const r = (id: string, type: 'command' | 'skill'): LibraryRow => ({ id, type, plugin: '', name: id, description: null })
+
+  it('splits one merged page into Commands and Skills and keeps the server order', () => {
+    const rows = [r('c1', 'command'), r('c2', 'command'), r('s1', 'skill'), r('s2', 'skill')]
+    expect(splitPage(rows)).toEqual({ commands: [rows[0], rows[1]], skills: [rows[2], rows[3]] })
+  })
+
+  it('a page with one type leaves the other section empty; no rows is two empty sections', () => {
+    expect(splitPage([r('s1', 'skill')])).toEqual({ commands: [], skills: [r('s1', 'skill')] })
+    expect(splitPage([])).toEqual({ commands: [], skills: [] })
   })
 })

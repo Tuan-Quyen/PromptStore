@@ -77,7 +77,9 @@ describe('Categories group in the shell (PROM-T8)', () => {
   it('calls the seed RPC once after the admin gate (StrictMode too), then lists (PROM-AC19)', async () => {
     renderApp('/prompts', { strict: true })
     await screen.findByRole('link', { name: 'Engineer' })
-    expect(db.calls).toEqual(['rpc', 'list'])
+    // The prompt list reads the tags of its view once (chip counts); this double logs any prompts read as `count:undefined`.
+    expect(db.calls.filter((c) => c !== 'count:undefined')).toEqual(['rpc', 'list'])
+    expect(db.calls.filter((c) => c === 'count:undefined')).toHaveLength(1)
   })
 
   it.each([

@@ -8,7 +8,7 @@ Sprint: none open
 
 | Story | Title | Status | Step | Round | Open blockers | Next |
 |---|---|---|---|---|---|---|
-| – | | | | | | nothing open |
+| [UI] ICON | Artifact icons replace lucide-react | doing | 3 — developer | 0 of 3 | – | when PAGE is committed: developer runs ICON-T2 (all call sites incl. Pager, add chevron-left, drop lucide-react) |
 
 ## [GENERATOR] GLINK — Generator session saves update its linked prompt · done
 
@@ -31,12 +31,29 @@ Sprint: none open
 |---|---|---|---|---|---|---|
 | GVIET-T1 | Language and variable-name rules in generator prompts | developer | done | – | – | bridge/src/prompts/generate.ts bridge/src/prompts/refine.ts bridge/src/prompts/generate.test.ts bridge/src/prompts/refin |
 
+## [UI] ICON — Artifact icons replace lucide-react · doing
+
+| Ticket | Title | Owner | Status | Sprint | Depends on | Files |
+|---|---|---|---|---|---|---|
+| ICON-T1 | Icon component, generator and icon data | developer | doing | – | – | scripts/genIcons.ts scripts/icons/source.json src/components/icons/data.ts src/components/icons/motion.css src/component |
+| ICON-T2 | Move call sites to Icon, drop lucide-react | developer | todo | – | ICON-T1 | src/app/ src/components/ src/features/ scripts/noLucide.test.ts package.json package-lock.json |
+
 ## [LIBRARY] LNOMCP — Remove MCP type from Library · done
 
 | Ticket | Title | Owner | Status | Sprint | Depends on | Files |
 |---|---|---|---|---|---|---|
 | LNOMCP-T1 | Drop mcp from schema, bridge, generator | developer | done | – | – | shared/library.ts shared/library.test.ts shared/libraryFiles.ts bridge/src/library/scan.ts bridge/src/library/scan.test. |
 | LNOMCP-T2 | Drop MCP from Library UI | developer | done | – | LNOMCP-T1 | src/features/library/ImportDialog.tsx src/features/library/AddItemDialog.tsx src/features/library/LibraryList.tsx src/fe |
+
+## [PAGE] PAGE — Server-side pagination for prompts and library · done
+
+| Ticket | Title | Owner | Status | Sprint | Depends on | Files |
+|---|---|---|---|---|---|---|
+| PAGE-T2 | Pager component and pagination helpers | developer | done | – | – | src/lib/pagination.ts src/lib/pagination.test.ts src/components/Pager.tsx src/components/Pager.test.tsx src/lib/searchPa |
+| PAGE-T3 | Prompts paged data layer | developer | done | – | PAGE-T2 | src/features/prompts/api.ts src/features/prompts/api.test.ts src/features/prompts/keys.ts src/features/prompts/hooks.ts  |
+| PAGE-T4 | Library paged data layer | developer | done | – | PAGE-T2 | src/features/library/api.ts src/features/library/api.test.ts src/features/library/hooks.ts src/features/library/model.ts |
+| PAGE-T5 | Prompt list pager UI | developer | done | – | PAGE-T2 PAGE-T3 | src/features/prompts/helpers.ts src/features/prompts/FacetBar.tsx src/features/prompts/PromptListPage.tsx src/features/p |
+| PAGE-T6 | Library pager UI | developer | done | – | PAGE-T2 PAGE-T4 | src/features/library/LibraryPage.tsx src/features/library/LibraryList.tsx src/features/library/LibraryPage.test.tsx |
 
 ## [PTAG] PTAG — Bulk tagging and generator tag suggestions · done
 

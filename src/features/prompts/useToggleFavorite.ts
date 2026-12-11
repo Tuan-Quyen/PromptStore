@@ -1,8 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useRef } from 'react'
 import { toast } from 'sonner'
-import { setFavorite, type PromptListItem } from './api'
+import { setFavorite, type PromptPage } from './api'
 import { sortPrompts } from './helpers'
+import { refreshLists } from './hooks'
 import { promptKeys, type PromptFilters } from './keys'
 
 type Pending = {
@@ -23,21 +24,17 @@ type Pending = {
 export function useToggleFavorite() {
   const queryClient = useQueryClient()
   const pending = useRef(new Map<string, Pending>())
-  // A revert needs the server's list back, but a refetch while another star is in flight could return that
-  // prompt in its old state and undo its optimistic patch. So the last request to settle runs the refetch.
-  const needsRefresh = useRef(false)
+  // A refetch while a star is in flight could return that prompt in its old state and undo its optimistic patch.
+  // So the last request to settle runs the refetch (it also heals a delete refetch that raced a star).
 
   const patch = useCallback(
     (id: string, value: boolean) => {
-      for (const [key, data] of queryClient.getQueriesData<PromptListItem[]>({ queryKey: promptKeys.lists })) {
-        if (!data?.some((p) => p.id === id)) continue
+      for (const [key, data] of queryClient.getQueriesData<PromptPage>({ queryKey: promptKeys.lists })) {
+        if (!data?.rows.some((p) => p.id === id)) continue
         const filters = key[2] as PromptFilters
         // The Favorites list no longer holds an unstarred prompt.
-        const kept = filters.favorites && !value ? data.filter((p) => p.id !== id) : data
-        queryClient.setQueryData(
-          key,
-          sortPrompts(kept.map((p) => (p.id === id ? { ...p, is_favorite: value } : p))),
-        )
+        const kept = filters.favorites && !value ? data.rows.filter((p) => p.id !== id) : data.rows
+        queryClient.setQueryData(key, { ...data, rows: sortPrompts(kept.map((p) => (p.id === id ? { ...p, is_favorite: value } : p))) })
       }
     },
     [queryClient],
@@ -45,7 +42,6 @@ export function useToggleFavorite() {
 
   const drain = useCallback(
     async (id: string, state: Pending) => {
-      let reverted = false
       while (state.desired !== state.confirmed) {
         const sent = state.desired
         try {
@@ -57,18 +53,13 @@ export function useToggleFavorite() {
             toast.error("Couldn't update favorite")
             state.desired = state.confirmed
             patch(id, state.confirmed)
-            reverted = true
           }
           break
         }
       }
       pending.current.delete(id)
-      // A card removed from the Favorites list while optimistic comes back from the server.
-      if (reverted) needsRefresh.current = true
-      if (needsRefresh.current && pending.current.size === 0) {
-        needsRefresh.current = false
-        void queryClient.invalidateQueries({ queryKey: promptKeys.lists })
-      }
+      // The page was ordered and filled by a local guess (a starred card moves, a card leaves Favorites): the server's page replaces it.
+      if (pending.current.size === 0) refreshLists(queryClient)
     },
     [patch, queryClient],
   )

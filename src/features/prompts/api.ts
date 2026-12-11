@@ -2,7 +2,8 @@ import type { PromptRef } from '@shared/library'
 import { DELETE_CHUNK, deleteInChunks, type DeleteManyResult } from '@/lib/chunkedDelete'
 import { supabase } from '@/lib/supabase'
 import type { PromptFilters } from './keys'
-import { toIlike } from './searchPattern'
+import { pageCount, pageRange } from '@/lib/pagination'
+import { toIlike } from '@/lib/searchPattern'
 import { applyTagEdit, type TagEdit } from './bulkTags'
 import { tagCounts } from './tags'
 import type { VariableMeta } from './template/variableMeta'
@@ -28,21 +29,73 @@ export type PromptListItem = {
 
 const LIST_COLUMNS = 'id, title, description, content, refs, variables, is_template, is_favorite, category_id, tags, source_session_id, updated_at'
 
+/** Everything the list query depends on, page included. */
+export type PromptPageArgs = PromptFilters & { tags: string[]; page: number }
+
+/** One page of the list: `total` counts the whole view (all filters), `page` is the page served (may differ from the one asked, see `listPage`). */
+export type PromptPage = { rows: PromptListItem[]; total: number; page: number }
+
 /**
- * Prompts for the list, starred first then newest edit (PROM-AC16). `q` matches title or content,
- * case-insensitive, as literal text (PROM-AC17, E9) through the generated `search_text` column.
+ * Postgres array literal for `.contains('tags', ...)`: `{"a","b"}`. Every tag is double-quoted with `\` and `"` escaped,
+ * because tags may hold spaces, quotes, braces or backslashes (`checkTag` bans only commas and control characters).
+ * A string is sent as is (`cs.<literal>`) by supabase-js; an array would be joined with commas, unquoted.
  */
-export async function list(filters: Partial<PromptFilters> = {}): Promise<PromptListItem[]> {
-  let query = supabase.from('prompts').select(LIST_COLUMNS)
-  if (filters.favorites) query = query.eq('is_favorite', true)
-  if (filters.categoryId) query = query.eq('category_id', filters.categoryId)
+export function tagsLiteral(tags: readonly string[]): string {
+  return `{${tags.map((t) => `"${t.replace(/[\\"]/g, (c) => `\\${c}`)}"`).join(',')}}`
+}
+
+/** Favorites / category / `q` filters of a view, as the list shows them. `q` matches title or content, case-insensitive, as literal text (PROM-AC17, E9) through the generated `search_text` column. */
+function filtered<Q>(query: Q, filters: Partial<PromptFilters>): Q {
+  // Typed by what it uses only: the full PostgREST builder type is too deep for TypeScript to pass through a generic constraint.
+  type Chain = { eq: (c: string, v: unknown) => Chain; ilike: (c: string, p: string) => Chain }
+  let next = query as unknown as Chain
+  if (filters.favorites) next = next.eq('is_favorite', true)
+  if (filters.categoryId) next = next.eq('category_id', filters.categoryId)
   const q = filters.q?.trim()
-  if (q) query = query.ilike('search_text', toIlike(q))
-  const { data, error } = await query
+  if (q) next = next.ilike('search_text', toIlike(q))
+  return next as unknown as Q
+}
+
+/** PostgREST answers a `range` that starts past the last row with 416 / PGRST103 (or, as `unverified` here, 200 with no rows). */
+const RANGE_NOT_SATISFIABLE = 'PGRST103'
+
+async function selectPage(args: PromptPageArgs, page: number) {
+  let query = filtered(supabase.from('prompts').select(LIST_COLUMNS, { count: 'exact' }), args)
+  if (args.tags.length) query = query.contains('tags', tagsLiteral(args.tags))
+  const { from, to } = pageRange(page)
+  return query
     .order('is_favorite', { ascending: false })
     .order('updated_at', { ascending: false })
+    .order('id', { ascending: true })
+    .range(from, to)
+}
+
+/**
+ * One page of prompts (PAGE_SIZE rows, starred first, then newest edit, `id` last so pages never repeat or skip a row)
+ * and the exact count of the view. Past the last page it serves the last one and says so in `page`; an empty view gives page 1.
+ */
+export async function listPage(args: PromptPageArgs): Promise<PromptPage> {
+  const first = await selectPage(args, args.page)
+  const past = first.error ? first.error.code === RANGE_NOT_SATISFIABLE : !first.data?.length && args.page > 1
+  if (first.error && !past) throw first.error
+  if (!past) return { rows: (first.data ?? []) as PromptListItem[], total: first.count ?? 0, page: args.page }
+  let head = filtered(supabase.from('prompts').select('id', { count: 'exact', head: true }), args)
+  if (args.tags.length) head = head.contains('tags', tagsLiteral(args.tags))
+  const counted = await head
+  if (counted.error) throw counted.error
+  const total = counted.count ?? 0
+  if (total === 0) return { rows: [], total: 0, page: 1 }
+  const page = pageCount(total)
+  const last = await selectPage(args, page)
+  if (last.error) throw last.error
+  return { rows: (last.data ?? []) as PromptListItem[], total: last.count ?? total, page }
+}
+
+/** Tags of every prompt in the view (favorites / category / `q`, no tag filter, no page): the chip counts describe the whole view. `null` reads as `[]`. */
+export async function listViewTags(filters: PromptFilters): Promise<{ tags: string[] }[]> {
+  const { data, error } = await filtered(supabase.from('prompts').select('tags'), filters)
   if (error) throw error
-  return (data ?? []) as PromptListItem[]
+  return ((data ?? []) as { tags: string[] | null }[]).map((row) => ({ tags: row.tags ?? [] }))
 }
 
 /** Every tag of the owner's prompts with how many prompts carry it (suggestions in the tag field). One select of the column; counted here. */

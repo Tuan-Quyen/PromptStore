@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import type { PromptListItem } from './api'
 import { facetChips, type Facets, type TagChipData } from './helpers'
 import { TagChip } from './TagChip'
 
@@ -8,8 +7,8 @@ import { TagChip } from './TagChip'
 export const TAG_CHIPS_VISIBLE = 8
 
 type Props = {
-  /** Rows of the current view (category, favorites and search applied by the server), before the facets. Absent while loading (or after a failure with nothing loaded): the chips stay, without counts. */
-  rows?: readonly PromptListItem[]
+  /** Tags of every prompt in the view (category, favorites and search applied, not the page, not the facets). Absent while loading (or after a failure with nothing loaded): the chips stay, without counts. */
+  rows?: readonly { tags: string[] }[]
   facets: Facets
   onChange: (facets: Facets) => void
   onClear: () => void

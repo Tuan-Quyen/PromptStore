@@ -78,6 +78,12 @@ export function createFakePromptsDb() {
     calls: [] as string[],
     /** The ILIKE patterns sent, in order. */
     patterns: [] as string[],
+    /** The `.range(from, to)` of each paged select, in order. */
+    ranges: [] as Array<[number, number]>,
+    /** The raw array literals sent to `.contains('tags', ...)`, in order. */
+    tagFilters: [] as string[],
+    /** What a `.range()` past the last row answers: PostgREST 416 / PGRST103, or 200 with no rows (`unverified` which one this project does; both handled). */
+    pastEnd: 'empty' as 'empty' | 'error',
     /** What the editor sent, in order: the payload of each `create` and `save` request. */
     sent: [] as Array<{ op: 'create' | 'save'; payload: Record<string, unknown> }>,
 
@@ -117,7 +123,7 @@ export function createFakePromptsDb() {
     },
   }
 
-  async function run(key: PromptFailKey, log: string, action: () => { data?: unknown; error?: FakeError }) {
+  async function run(key: PromptFailKey, log: string, action: () => { data?: unknown; count?: number; error?: FakeError }) {
     db.calls.push(log)
     const gate = holds.get(key)?.shift()
     if (gate) await gate
@@ -155,10 +161,29 @@ export function createFakePromptsDb() {
     private ins: Array<[string, unknown[]]> = []
     private selected = false
     private like: RegExp | null = null
+    private counted = false
+    private head = false
+    private tagsAll: string[] | null = null
+    private orderIdAsc = false
+    private window: [number, number] | null = null
 
-    select(columns = '') {
+    select(columns = '', opts?: { count?: 'exact'; head?: boolean }) {
       this.columns = columns
       this.selected = true
+      this.counted = opts?.count === 'exact'
+      this.head = opts?.head === true
+      return this
+    }
+    /** Array literal `{"a","b"}` (quoted items, `\\` escapes) to the filter `tags @> {a,b}`. */
+    contains(column: string, literal: string) {
+      if (column !== 'tags') throw new Error(`fake: contains on ${column}`)
+      db.tagFilters.push(literal)
+      this.tagsAll = [...literal.slice(1, -1).matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1].replace(/\\(.)/g, '$1'))
+      return this
+    }
+    range(from: number, to: number) {
+      this.window = [from, to]
+      db.ranges.push([from, to])
       return this
     }
     insert(payload: Partial<PromptRow>) {
@@ -197,13 +222,15 @@ export function createFakePromptsDb() {
       this.like = likeToRegExp(pattern)
       return this
     }
-    order() {
+    order(column?: string) {
+      if (column === 'id') this.orderIdAsc = true
       return this
     }
 
     private matches() {
       return db.rows.filter(
         (r) =>
+          (!this.tagsAll || this.tagsAll.every((t) => r.tags.includes(t))) &&
           this.eqs.every(([column, value]) => (r as Record<string, unknown>)[column] === value) &&
           this.ins.every(([column, values]) => values.includes((r as Record<string, unknown>)[column])),
       )
@@ -258,21 +285,31 @@ export function createFakePromptsDb() {
       if (this.one) {
         return run('get', `get:${id}`, () => ({ data: this.matches()[0] ? { ...this.matches()[0] } : null }))
       }
-      return run('list', 'list', () => {
+      return run('list', this.head ? 'count' : 'list', () => {
         const like = this.like
-        const hit = this.matches()
+        let hit = this.matches()
           .filter((r) => !like || like.test(`${r.title} ${r.content}`.toLowerCase()))
-          .sort((a, b) =>
-            a.is_favorite !== b.is_favorite ? (a.is_favorite ? -1 : 1) : Date.parse(b.updated_at) - Date.parse(a.updated_at),
+          .sort(
+            (a, b) =>
+              (a.is_favorite !== b.is_favorite ? (a.is_favorite ? -1 : 1) : Date.parse(b.updated_at) - Date.parse(a.updated_at)) ||
+              (this.orderIdAsc ? (a.id < b.id ? -1 : a.id > b.id ? 1 : 0) : 0),
           )
-        // The list does not ask for `created_at`; a select naming it gets it.
-        return {
-          data: hit.map((r) => {
-            const item: Partial<PromptRow> = { ...r }
-            if (!this.columns.includes('created_at')) delete item.created_at
-            return item
-          }),
+        const total = hit.length
+        if (this.head) return { data: null, count: total }
+        if (this.window) {
+          const [from, to] = this.window
+          if (from >= total && from > 0 && db.pastEnd === 'error') {
+            return { error: { message: 'Requested range not satisfiable', code: 'PGRST103', details: '', hint: '' } as FakeError }
+          }
+          hit = hit.slice(from, to + 1)
         }
+        // The list does not ask for `created_at`; a select naming it gets it.
+        const data = hit.map((r) => {
+          const item: Partial<PromptRow> = { ...r }
+          if (!this.columns.includes('created_at')) delete item.created_at
+          return item
+        })
+        return this.counted ? { data, count: total } : { data }
       })
     }
 

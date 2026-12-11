@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import type { LibraryItemDraft } from '@shared/library'
 import { queryKeys } from '@/lib/queryKeys'
-import { importItems, list, removeItems, saveItems } from './api'
-import { checkRoom, countNew, type LibraryRow } from './model'
+import { importItems, list, listPage, removeItems, saveItems } from './api'
+import { checkRoom, countNew, type LibraryPageArgs, type LibraryRow } from './model'
 
 /**
  * The Library list. `data` is `undefined` while loading and after a failed first load, which is exactly what
@@ -19,6 +19,31 @@ export function useLibrary() {
   })
 }
 
+/**
+ * One server page of the Library list (the list pane). While only the page number changes, the previous page stays
+ * on screen; a changed filter shows no data until its first page arrives. Every write below refreshes it.
+ */
+export function useLibraryPage(args: LibraryPageArgs) {
+  return useQuery({
+    queryKey: queryKeys.libraryPage(args),
+    queryFn: () => listPage(args),
+    retry: false,
+    placeholderData: (previous, previousQuery) => {
+      const before = previousQuery?.queryKey[2] as LibraryPageArgs | undefined
+      return before && before.q === args.q && before.type === args.type && before.plugins.join('\n') === args.plugins.join('\n')
+        ? previous
+        : undefined
+    },
+  })
+}
+
+/** Refreshes the full list and every cached page after a write. */
+const refreshLibrary = (client: QueryClient) =>
+  Promise.all([
+    client.invalidateQueries({ queryKey: queryKeys.library }),
+    client.invalidateQueries({ queryKey: queryKeys.libraryPages }),
+  ])
+
 /** Rows in the loaded list; 0 when it has not loaded (the cap is then not checked: the table has none). */
 const loadedCount = (client: QueryClient) => client.getQueryData<LibraryRow[]>(queryKeys.library)?.length ?? 0
 
@@ -34,7 +59,7 @@ export function useImportItems() {
       checkRoom(loadedCount(queryClient), drafts.length)
       return importItems(drafts)
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.library }),
+    onSettled: () => refreshLibrary(queryClient),
   })
 }
 
@@ -51,7 +76,7 @@ export function useSaveItems() {
       checkRoom(rows.length, countNew(drafts, rows))
       return saveItems(drafts)
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.library }),
+    onSettled: () => refreshLibrary(queryClient),
   })
 }
 
@@ -61,6 +86,6 @@ export function useRemoveLibraryItems() {
   return useMutation({
     mutationKey: ['library', 'delete'],
     mutationFn: ({ ids }: { ids: string[] }) => removeItems(ids),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.library }),
+    onSettled: () => refreshLibrary(queryClient),
   })
 }

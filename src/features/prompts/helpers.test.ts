@@ -7,9 +7,11 @@ import {
   isUuid,
   parseFacets,
   parseListFilters,
+  parseListPage,
   promptCountLabel,
   sortPrompts,
   withFacets,
+  withPage,
   withSearchText,
 } from './helpers'
 
@@ -118,5 +120,24 @@ describe('facets in the URL (UIMF, TAGU)', () => {
       { tag: 'y', count: 1, pressed: false },
     ])
     expect(facetChips(rows, { tags: ['ghost'] })).toEqual([{ tag: 'ghost', count: 0, pressed: true }])
+  })
+})
+
+describe('page in the URL (PAGE)', () => {
+  it('parseListPage reads ?page= as a positive integer, anything else is page 1', () => {
+    expect(parseListPage('?page=3')).toBe(3)
+    expect(parseListPage('')).toBe(1)
+    for (const bad of ['0', '-2', 'x', '2.5', '']) expect(parseListPage(`?page=${bad}`)).toBe(1)
+  })
+
+  it('withPage sets page, drops it for page 1 and keeps the other params', () => {
+    expect(withPage('?q=a', 2)).toBe('?q=a&page=2')
+    expect(withPage('?q=a&page=2', 1)).toBe('?q=a')
+    expect(withPage('?page=2', 1)).toBe('')
+  })
+
+  it('a new search text or new facets go back to page 1', () => {
+    expect(withSearchText('?page=3&view=favorites', 'seo')).toBe('?view=favorites&q=seo')
+    expect(withFacets('?page=3&tag=a', { tags: ['b'] })).toBe('?tag=b')
   })
 })

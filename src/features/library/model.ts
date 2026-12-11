@@ -81,6 +81,27 @@ export function buildLibraryView(rows: readonly LibraryRow[], query = '', filter
   return { ...view, matches: view.commands.length + view.skills.length }
 }
 
+// --- One server page (PAGE) ---------------------------------------------------------------------------
+
+/** What `listPage` asks for: the filters of the list pane plus the 1-based page. `q` is raw user text. */
+export type LibraryPageArgs = { q: string; type: TypeFilter; plugins: readonly string[]; page: number }
+
+/** One page of rows in server order (type, name, plugin, id), with the totals of the whole filtered view. */
+export type LibraryPage = {
+  rows: LibraryRow[]
+  total: number
+  /** Commands in the whole filtered view, not only on this page. */
+  commands: number
+  skills: number
+  /** The page served; differs from the one asked for when it was past the end. */
+  page: number
+}
+
+/** The rows of one page as the two sections, each keeping the server order. */
+export function splitPage(rows: readonly LibraryRow[]): { commands: LibraryRow[]; skills: LibraryRow[] } {
+  return { commands: rows.filter((row) => row.type === 'command'), skills: rows.filter((row) => row.type === 'skill') }
+}
+
 /** Every distinct non-empty plugin with its row count, sorted. Counts cover the whole Library, not the search or filters, so chips do not jump while filtering. */
 export function pluginCounts(rows: readonly LibraryRow[]): { plugin: string; count: number }[] {
   const counts = new Map<string, number>()

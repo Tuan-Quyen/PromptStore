@@ -9,6 +9,7 @@ vi.mock('@/lib/supabase', async () => ({ supabase: (await import('@/features/aut
 const libraryRows = vi.hoisted(() => ({ current: [] as unknown[] }))
 vi.mock('@/features/library/api', () => ({
   list: vi.fn(async () => libraryRows.current),
+  listPage: vi.fn(async (args: unknown) => (await import('@/features/library/servePage')).servePage(libraryRows.current as never, args as never)),
 }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() }, Toaster: () => null }))
 

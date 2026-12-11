@@ -5,12 +5,14 @@ import { PageHeader } from '@/app/PageHeader'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorState } from '@/components/ErrorState'
 import { SelectionBar } from '@/components/SelectionBar'
+import { Pager } from '@/components/Pager'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Kbd } from '@/components/ui/kbd'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Toggle } from '@/components/ui/toggle'
-import { useLibrary } from './hooks'
+import { pageCount } from '@/lib/pagination'
+import { useLibrary, useLibraryPage } from './hooks'
 import { AddItemDialog } from './AddItemDialog'
 import { DeleteLibraryItemsDialog } from './DeleteLibraryItemsDialog'
 import { ImportDialog } from './ImportDialog'
@@ -18,8 +20,10 @@ import { LibraryDetail } from './LibraryDetail'
 import { LibraryList } from './LibraryList'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { CHIP_CLASS, CHIP_COUNT_CLASS } from '@/lib/chip'
-import { buildLibraryView, pluginCounts, type LibraryRow, type TypeFilter } from './model'
+import { pluginCounts, splitPage, type LibraryRow, type TypeFilter } from './model'
 
+/** The search request waits this long after the last keystroke (the field itself updates at once). */
+export const SEARCH_DEBOUNCE_MS = 300
 const SKELETON_SECTIONS = 3
 const SKELETON_ROWS = 3
 
@@ -71,6 +75,8 @@ export function LibraryPage() {
   const [params, setParams] = useSearchParams()
   const selectedId = params.get('item')
   const [query, setQuery] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
   const [type, setType] = useState<TypeFilter>('all')
   const [chosenPlugins, setPlugins] = useState<readonly string[]>([])
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set())
@@ -87,24 +93,43 @@ export function LibraryPage() {
     const kept = chosenPlugins.filter((p) => present.has(p))
     return kept.length === chosenPlugins.length ? chosenPlugins : kept
   }, [library.data, chosenPlugins])
-  const [seenFilters, setSeenFilters] = useState({ query, type, plugins })
-  if (seenFilters.query !== query || seenFilters.type !== type || seenFilters.plugins !== plugins) {
-    setSeenFilters({ query, type, plugins })
+  // The request follows the search 300 ms after the last keystroke.
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(query), SEARCH_DEBOUNCE_MS)
+    return () => clearTimeout(timer)
+  }, [query])
+  // A new filter goes back to page 1; any change of filter or page drops the ticks.
+  const [seen, setSeen] = useState({ search, type, plugins, page })
+  if (seen.search !== search || seen.type !== type || seen.plugins !== plugins) {
+    setSeen({ search, type, plugins, page: 1 })
+    setPage(1)
+    if (ticked.size) setTicked(new Set())
+    setAnchorId(null)
+  } else if (seen.page !== page) {
+    setSeen({ ...seen, page })
     if (ticked.size) setTicked(new Set())
     setAnchorId(null)
   }
   const searchInput = useRef<HTMLInputElement>(null)
+  const listPane = useRef<HTMLDivElement>(null)
 
+  // The full list feeds the chips, the detail pane and the dialogs; the list pane shows one server page.
   const rows = library.data
-  const view = useMemo(() => buildLibraryView(rows ?? [], query, { type, plugins }), [rows, query, type, plugins])
+  const paged = useLibraryPage({ q: search, type, plugins, page })
+  const data = paged.data
+  // The api serves the last page when the asked one is past the end (a delete emptied it): follow it.
+  if (data && !paged.isPlaceholderData && data.page !== page) setPage(data.page)
+  const view = useMemo(() => ({ ...splitPage(data?.rows ?? []), matches: data?.total ?? 0 }), [data])
   const chips = useMemo(() => pluginCounts(rows ?? []), [rows])
   const hasFilter = type !== 'all' || plugins.length > 0
-  const filtered = query.trim() !== '' || hasFilter
+  const filtered = search.trim() !== '' || hasFilter
   const empty = rows !== undefined && rows.length === 0
   const loadFailed = rows === undefined && library.isError
   const loading = rows === undefined && !loadFailed
+  const listLoading = loading || (data === undefined && !paged.isError)
 
-  const topLevel = [...view.commands, ...view.skills]
+  /** The rows of this page, in the order shown. */
+  const topLevel = data?.rows ?? []
   // What the bar counts: ticked rows still in the Library.
   const chosen = useMemo(() => (rows ?? []).filter((r) => ticked.has(r.id)), [rows, ticked])
 
@@ -177,6 +202,11 @@ export function LibraryPage() {
       },
       { replace: id === null },
     )
+  }
+
+  function goToPage(next: number) {
+    setPage(next)
+    if (listPane.current) listPane.current.scrollTop = 0
   }
 
   const matchText = filtered ? `${plural(view.matches, 'item')} ${view.matches === 1 ? 'matches' : 'match'}` : ''
@@ -296,13 +326,20 @@ export function LibraryPage() {
               )}
             </div>
             <div className="grid min-h-0 flex-1 grid-cols-2 gap-6 pb-4">
-              <div className="min-h-0 overflow-y-auto pr-1" data-testid="library-list-pane">
-                {loading ? (
+              <div ref={listPane} aria-busy={paged.isPlaceholderData || undefined} className="min-h-0 overflow-y-auto pr-1" data-testid="library-list-pane">
+                {listLoading ? (
                   <ListSkeleton />
+                ) : paged.isError && !data ? (
+                  <ErrorState
+                    title="Couldn't load this page"
+                    description="Check your connection, then try again."
+                    retrying={paged.isFetching}
+                    onRetry={() => void paged.refetch()}
+                  />
                 ) : view.matches === 0 ? (
                   <EmptyState
                     icon={SearchX}
-                    title={hasFilter ? 'No items match the filters' : `No items match "${query.trim()}"`}
+                    title={hasFilter ? 'No items match the filters' : `No items match "${search.trim()}"`}
                     action={
                       hasFilter ? (
                         <Button
@@ -310,6 +347,7 @@ export function LibraryPage() {
                           variant="outline"
                           onClick={() => {
                             setQuery('')
+                            setSearch('')
                             setType('all')
                             setPlugins([])
                           }}
@@ -322,6 +360,7 @@ export function LibraryPage() {
                           variant="outline"
                           onClick={() => {
                             setQuery('')
+                            setSearch('')
                             searchInput.current?.focus()
                           }}
                         >
@@ -347,6 +386,7 @@ export function LibraryPage() {
                     )}
                     <LibraryList
                       view={view}
+                      counts={data}
                       type={type}
                       selectedId={selectedId}
                       onSelect={select}
@@ -354,6 +394,7 @@ export function LibraryPage() {
                       onToggle={toggleRow}
                       onDelete={(row, opener) => openDelete([row], opener, true)}
                     />
+                    <Pager page={page} pageCount={pageCount(view.matches)} onPageChange={goToPage} />
                   </>
                 )}
               </div>

@@ -1,0 +1,151 @@
+{
+  "v": 2,
+  "key": "PAGE",
+  "slug": "list-pagination",
+  "title": "Server-side pagination for prompts and library",
+  "pipeline": "feature",
+  "status": "done",
+  "gates": [
+    "code-reviewer",
+    "dba",
+    "qa"
+  ],
+  "contract": {
+    "scope": "Prompt list and Library list load one page of 20 from Supabase (range plus exact count) with filters applied server-side, a pager below each list, prompts page in the URL, reset to page 1 on filter change.",
+    "accept": [
+      "src/features/prompts/api.test.ts::listPage requests one page of 20 with filters and tags and returns the total count",
+      "src/features/prompts/api.test.ts::listPage serves the last page when the requested page is past the end",
+      "src/features/prompts/PromptListPage.test.tsx::pager moves between pages, page lives in the URL and resets on filter change",
+      "src/features/prompts/PromptListPage.test.tsx::select all ticks only the cards on the current page",
+      "src/features/prompts/PromptListPage.test.tsx::tag chip counts cover the whole view, not only the current page",
+      "src/features/prompts/PromptListPage.test.tsx::a page emptied by a delete moves to the previous page",
+      "src/features/library/api.test.ts::listPage requests one page of 20 with search, type and plugin filters and returns the total count",
+      "src/features/library/LibraryPage.test.tsx::one pager below the merged Commands and Skills list moves between pages",
+      "src/features/library/LibraryPage.test.tsx::sections show only the rows on the page with total counts in their headings"
+    ],
+    "out": [
+      "Schema changes and migrations",
+      "Page size picker",
+      "Infinite scroll",
+      "Changes to generator, categories, inbox screens"
+    ]
+  },
+  "decisions": [
+    "2026-12-11 user: server-side pagination (Supabase range), page size 20, select all = current page only, Library one merged pager",
+    "2026-12-11 user: approved the Prompts part of .team/system-design/list-pagination.md",
+    "2026-12-11 user: Library stays server-side, search via an extended .or() query (name or description ilike) with a tested encoder, no migration; PROM-E9 convention updated accordingly"
+  ],
+  "tickets": [
+    {
+      "id": "PAGE-T2",
+      "title": "Pager component and pagination helpers",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "src/lib/pagination.ts",
+        "src/lib/pagination.test.ts",
+        "src/components/Pager.tsx",
+        "src/components/Pager.test.tsx",
+        "src/lib/searchPattern.ts",
+        "src/lib/searchPattern.test.ts",
+        "src/features/prompts/api.ts"
+      ],
+      "depends": [],
+      "acs": [],
+      "group": 1,
+      "closed": "2026-12-11"
+    },
+    {
+      "id": "PAGE-T3",
+      "title": "Prompts paged data layer",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "src/features/prompts/api.ts",
+        "src/features/prompts/api.test.ts",
+        "src/features/prompts/keys.ts",
+        "src/features/prompts/hooks.ts",
+        "src/features/prompts/useToggleFavorite.ts"
+      ],
+      "depends": [
+        "PAGE-T2"
+      ],
+      "acs": [
+        "PAGE-1",
+        "PAGE-2"
+      ],
+      "group": 2,
+      "closed": "2026-12-11"
+    },
+    {
+      "id": "PAGE-T4",
+      "title": "Library paged data layer",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "src/features/library/api.ts",
+        "src/features/library/api.test.ts",
+        "src/features/library/hooks.ts",
+        "src/features/library/model.ts",
+        "src/lib/queryKeys.ts"
+      ],
+      "depends": [
+        "PAGE-T2"
+      ],
+      "acs": [
+        "PAGE-7"
+      ],
+      "group": 2,
+      "closed": "2026-12-11"
+    },
+    {
+      "id": "PAGE-T5",
+      "title": "Prompt list pager UI",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "src/features/prompts/helpers.ts",
+        "src/features/prompts/FacetBar.tsx",
+        "src/features/prompts/PromptListPage.tsx",
+        "src/features/prompts/PromptListPage.test.tsx"
+      ],
+      "depends": [
+        "PAGE-T2",
+        "PAGE-T3"
+      ],
+      "acs": [
+        "PAGE-3",
+        "PAGE-4",
+        "PAGE-5",
+        "PAGE-6"
+      ],
+      "group": 3,
+      "closed": "2026-12-11"
+    },
+    {
+      "id": "PAGE-T6",
+      "title": "Library pager UI",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "src/features/library/LibraryPage.tsx",
+        "src/features/library/LibraryList.tsx",
+        "src/features/library/LibraryPage.test.tsx"
+      ],
+      "depends": [
+        "PAGE-T2",
+        "PAGE-T4"
+      ],
+      "acs": [
+        "PAGE-8",
+        "PAGE-9"
+      ],
+      "group": 3,
+      "closed": "2026-12-11"
+    }
+  ],
+  "suggest": [
+    "writer"
+  ],
+  "closed": "2026-12-11"
+}

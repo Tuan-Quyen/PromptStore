@@ -297,7 +297,8 @@ describe('favorite toggle (PROM-AC15, AC16, E6)', () => {
     releaseAlpha()
     await waitFor(() => expect(db.row('a')?.is_favorite).toBe(true))
     // After the last request settled, the refresh agrees with the server.
-    await waitFor(() => expect(db.calls.filter((c) => c === 'list')).toHaveLength(2))
+    // Two initial reads (page + tags of the view), then the page and the view tags refresh once.
+    await waitFor(() => expect(db.calls.filter((c) => c === 'list')).toHaveLength(4))
     expect(star('Alpha', true)).toHaveAttribute('aria-pressed', 'true')
     expect(star('Beta')).toHaveAttribute('aria-pressed', 'false')
   })
@@ -488,7 +489,8 @@ describe('search (PROM-AC17, E9)', () => {
     await act(async () => void (await vi.advanceTimersByTimeAsync(50)))
     vi.useRealTimers()
     await waitFor(() => expect(titles().sort()).toEqual(['Other', 'SEO brief']))
-    expect(db.patterns).toEqual(['%SEO%'])
+    // The page and the tags of the view are asked once each.
+    expect(db.patterns).toEqual(['%SEO%', '%SEO%'])
   })
 
   it('trims q, and a blank q is no q (D20)', async () => {
@@ -552,7 +554,8 @@ describe('search (PROM-AC17, E9)', () => {
       else await waitFor(() => expect(titles()).toEqual(expected))
     }
     expect(screen.queryByText("Couldn't load prompts")).not.toBeInTheDocument()
-    expect(db.patterns).toEqual(['%\\%%', '%\\_%', '%a, "b" it\'s%'])
+    // Each search asks twice (the page, the tags of the view) with the same escaped pattern.
+    expect([...new Set(db.patterns)]).toEqual(['%\\%%', '%\\_%', '%a, "b" it\'s%'])
   })
 
   it('"/" focuses the search field unless the user is already typing in a field', async () => {
@@ -1219,10 +1222,11 @@ describe('tag chips and facets (UIMF-AC1, AC3)', () => {
     const { where } = renderList('/prompts?tag=x')
     expect(await screen.findByText("Couldn't load prompts")).toBeInTheDocument()
     expect(tagChip('x')).toHaveAttribute('aria-pressed', 'true')
-    await user.click(screen.getByRole('button', { name: 'Clear filters' }))
-    expect(where()).toBe('/prompts')
+    // Retry asks again for the same page (the tag filter is part of the request).
     await user.click(screen.getByRole('button', { name: 'Retry' }))
     expect(await screen.findByRole('heading', { level: 2, name: 'Alpha' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }))
+    expect(where()).toBe('/prompts')
   })
 })
 
@@ -1283,5 +1287,129 @@ describe('bulk tags (PTAG-AC1, PTAG-AC2)', () => {
     expect(tagsOf('c')).toEqual(['x', 'y'])
     expect(titles()).toEqual(['Alpha', 'Beta', 'Gamma'])
     await waitFor(() => expect(h1()).toHaveFocus())
+  })
+})
+
+describe('pagination (PAGE-3..PAGE-6)', () => {
+  /** `n` prompts named "P01".."Pnn", newest first (P01 is the newest), so page 1 holds P01..P20. */
+  function addMany(n: number, overrides: (i: number) => Parameters<FakePromptsDb['add']>[0] = () => ({})) {
+    for (let i = 1; i <= n; i++) {
+      const name = `P${String(i).padStart(2, '0')}`
+      db.add({ id: name.toLowerCase(), title: name, updated_at: new Date(Date.UTC(2026, 11, 1) - i * 60_000).toISOString(), ...overrides(i) })
+    }
+  }
+  const pager = () => screen.getByRole('navigation', { name: 'Pagination' })
+  const next = () => within(pager()).getByRole('button', { name: 'Next page' })
+  const previous = () => within(pager()).getByRole('button', { name: 'Previous page' })
+  const tagGroup = () => screen.getByRole('group', { name: 'Filter by tags (all selected must match)' })
+  const tagChip = (tag: string) => within(tagGroup()).getByRole('button', { name: `Filter by tag ${tag}` })
+
+  it('pager moves between pages, page lives in the URL and resets on filter change', async () => {
+    const user = userEvent.setup()
+    addMany(45, (i) => ({ tags: i % 2 ? ['odd'] : ['even'] }))
+    const { where } = renderList()
+    await screen.findByRole('heading', { level: 2, name: 'P01' })
+    expect(titles()).toHaveLength(20)
+    expect(within(pager()).getByText('Page 1 of 3')).toBeInTheDocument()
+    expect(previous()).toBeDisabled()
+    expect(screen.getByText('45 prompts')).toHaveAttribute('role', 'status')
+
+    await user.click(next())
+    await screen.findByRole('heading', { level: 2, name: 'P21' })
+    expect(where()).toBe('/prompts?page=2')
+    expect(titles()[0]).toBe('P21')
+    expect(within(pager()).getByText('Page 2 of 3')).toBeInTheDocument()
+    expect(next()).toHaveFocus()
+    expect(db.ranges.at(-1)).toEqual([20, 39])
+
+    // The page is in the URL: a fresh render of the address opens that page, and Back returns to the one before.
+    await user.click(next())
+    await screen.findByRole('heading', { level: 2, name: 'P41' })
+    expect(where()).toBe('/prompts?page=3')
+    expect(titles()).toHaveLength(5)
+    expect(next()).toBeDisabled()
+
+    // Search, tag chips and the facet clear all reset to page 1.
+    await user.click(tagChip('odd'))
+    await waitFor(() => expect(where()).toBe('/prompts?tag=odd'))
+    expect(await screen.findByText('23 of 45 prompts')).toBeInTheDocument()
+    await user.click(next())
+    await waitFor(() => expect(where()).toBe('/prompts?tag=odd&page=2'))
+    await user.type(searchBox(), 'P1')
+    await waitFor(() => expect(where()).toBe('/prompts?tag=odd&q=P1'))
+  })
+
+  it('a page past the end in the URL is replaced by the last page', async () => {
+    addMany(45)
+    const { where, router } = renderList('/prompts?page=9')
+    await screen.findByRole('heading', { level: 2, name: 'P41' })
+    await waitFor(() => expect(where()).toBe('/prompts?page=3'))
+    expect(router.state.historyAction).toBe('REPLACE')
+    expect(await within(pager()).findByText('Page 3 of 3')).toBeInTheDocument()
+  })
+
+  it('select all ticks only the cards on the current page', async () => {
+    const user = userEvent.setup()
+    addMany(25)
+    renderList()
+    await screen.findByRole('heading', { level: 2, name: 'P01' })
+    await user.click(screen.getByRole('checkbox', { name: 'Select "P01"' }))
+    const all = screen.getByRole('checkbox', { name: 'Select all 20' })
+    await user.click(screen.getByRole('button', { name: 'Select all' }))
+    expect(screen.getByText('20 selected')).toBeInTheDocument()
+    expect(all).toBeChecked()
+    expect(screen.getAllByRole('checkbox', { name: /^Select "P/ }).filter((c) => (c as HTMLInputElement).getAttribute('aria-checked') === 'true')).toHaveLength(20)
+
+    // A page change drops the ticks: the other page starts clear.
+    await user.click(within(pager()).getByRole('button', { name: 'Next page' }))
+    await screen.findByRole('heading', { level: 2, name: 'P21' })
+    expect(screen.queryByText(/selected/)).not.toBeInTheDocument()
+    expect(screen.getByText('25 prompts')).toBeInTheDocument()
+    await user.click(screen.getByRole('checkbox', { name: 'Select "P21"' }))
+    expect(screen.getByRole('checkbox', { name: 'Select all 5' })).toBeInTheDocument()
+  })
+
+  it('tag chip counts cover the whole view, not only the current page', async () => {
+    const user = userEvent.setup()
+    // 30 "all" prompts, the newest 20 on page 1 also carry "page-one"; the last 10 carry "late".
+    addMany(30, (i) => ({ tags: i <= 20 ? ['all', 'page-one'] : ['all', 'late'] }))
+    const { where } = renderList()
+    await screen.findByRole('heading', { level: 2, name: 'P01' })
+    await waitFor(() => expect(tagChip('late')).toHaveTextContent('10'))
+    expect(tagChip('all')).toHaveTextContent('30')
+    expect(tagChip('page-one')).toHaveTextContent('20')
+
+    // Page 2 shows only "all" + "late" cards, yet "page-one" keeps its count and a chip click filters server-side.
+    await user.click(next())
+    await screen.findByRole('heading', { level: 2, name: 'P21' })
+    expect(tagChip('page-one')).toHaveTextContent('20')
+    expect(tagChip('late')).toHaveTextContent('10')
+
+    await user.click(tagChip('late'))
+    await waitFor(() => expect(where()).toBe('/prompts?tag=late'))
+    await waitFor(() => expect(titles()).toHaveLength(10))
+    expect(screen.getByText('10 of 30 prompts')).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Pagination' })).not.toBeInTheDocument()
+    expect(db.tagFilters).toContain('{"late"}')
+    expect(tagChip('all')).toHaveTextContent('10')
+  })
+
+  it('a page emptied by a delete moves to the previous page', async () => {
+    const user = userEvent.setup()
+    addMany(21)
+    const { where } = renderList('/prompts?page=2')
+    await screen.findByRole('heading', { level: 2, name: 'P21' })
+    expect(titles()).toEqual(['P21'])
+    await user.click(screen.getByRole('button', { name: 'More actions for "P21"' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Delete' }))
+    const dialog = await screen.findByRole('alertdialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Delete prompt' }))
+    await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith('Prompt deleted'))
+    await screen.findByRole('heading', { level: 2, name: 'P20' })
+    expect(where()).toBe('/prompts')
+    expect(titles()).toHaveLength(20)
+    expect(screen.queryByRole('heading', { name: 'No prompts yet' })).not.toBeInTheDocument()
+    expect(screen.getByText('20 prompts')).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Pagination' })).not.toBeInTheDocument()
   })
 })

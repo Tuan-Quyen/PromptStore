@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeSupabase } from '@/features/auth/fakeSupabase'
-import { create, editTagsMany, get, list, listTags, PromptNotFoundError, remove, removeMany, setFavorite, update } from './api'
+import { create, editTagsMany, get, listPage, listTags, listViewTags, tagsLiteral, PromptNotFoundError, remove, removeMany, setFavorite, update } from './api'
+import type { PromptFilters } from './keys'
 import { createFakePromptsDb, networkError, type FakePromptsDb } from './fakePromptsDb'
 
 vi.mock('@/lib/supabase', async () => ({ supabase: (await import('@/features/auth/fakeSupabase')).fakeSupabase }))
@@ -13,12 +14,15 @@ beforeEach(() => {
 })
 
 const empty = { categoryId: null, favorites: false, q: '' }
+const first = { ...empty, tags: [] as string[], page: 1 }
+/** Rows of page 1 for the filters: what the old unpaged `list` returned (fixtures here stay under one page). */
+const list = async (filters: Partial<PromptFilters> = {}) => (await listPage({ ...first, ...filters })).rows
 
 describe('prompts api (against the in-memory DB double)', () => {
   it('list returns starred first, then newest edit (PROM-AC16), with refs and without created_at', async () => {
     db.add({ id: 'old-star', is_favorite: true, updated_at: '2026-01-01T00:00:00+00:00' })
     db.add({ id: 'new', updated_at: '2026-12-01T00:00:00+00:00', refs: [{ type: 'mcp', plugin: '', name: 'github' }] })
-    const rows = await list(empty)
+    const rows = await list()
     expect(rows.map((r) => r.id)).toEqual(['old-star', 'new'])
     expect(rows[1].refs).toEqual([{ type: 'mcp', plugin: '', name: 'github' }])
     expect(rows[1]).not.toHaveProperty('created_at')
@@ -59,7 +63,7 @@ describe('prompts api (against the in-memory DB double)', () => {
 
   it('list throws the PostgREST error object as is', async () => {
     db.fail('list', networkError)
-    await expect(list(empty)).rejects.toMatchObject({ message: networkError.message })
+    await expect(list()).rejects.toMatchObject({ message: networkError.message })
   })
 
   it('setFavorite sends only is_favorite and does not touch updated_at (PROM-AC16)', async () => {
@@ -133,7 +137,7 @@ describe('prompts api: variable metadata (PTE-AC18, AC24, E12)', () => {
   it('list and get return the variables column', async () => {
     const variables = { city: { hint: 'Where', example: 'Da Nang' } }
     db.add({ id: 'a', variables })
-    expect((await list(empty))[0].variables).toEqual(variables)
+    expect((await list())[0].variables).toEqual(variables)
     expect((await get('a'))?.variables).toEqual(variables)
   })
 
@@ -223,7 +227,7 @@ describe('prompts api: tags (UIMF-AC1)', () => {
   it('list and get return the tags column; a new row reads []', async () => {
     db.add({ id: 'a', tags: ['debug', 'frontend'] })
     db.add({ id: 'b' })
-    const rows = await list(empty)
+    const rows = await list()
     expect(rows.find((r) => r.id === 'a')?.tags).toEqual(['debug', 'frontend'])
     expect(rows.find((r) => r.id === 'b')?.tags).toEqual([])
     expect((await get('a'))?.tags).toEqual(['debug', 'frontend'])
@@ -357,5 +361,108 @@ describe('prompts api: editTagsMany (PTAG-AC1, AC2)', () => {
   it('with no ids it makes no request', async () => {
     expect(await editTagsMany([], { add: ['x'], remove: [] })).toEqual({ updated: [], unchanged: [], overLimit: [], failed: [] })
     expect(db.calls).toEqual([])
+  })
+})
+
+describe('prompts api: listPage (PAGE-1, PAGE-2)', () => {
+  const addMany = (n: number, overrides: (i: number) => Parameters<FakePromptsDb['add']>[0]) => {
+    for (let i = 0; i < n; i++) db.add(overrides(i))
+  }
+
+  it('listPage requests one page of 20 with filters and tags and returns the total count', async () => {
+    const tags = ['a b', 'x"y']
+    // 45 prompts in c1, 25 of them with both tags; every 5th starred; equal updated_at so only `id` orders ties.
+    addMany(45, (i) => ({
+      id: `p${String(i).padStart(2, '0')}`,
+      category_id: 'c1',
+      tags: i < 25 ? tags : ['a b'],
+      is_favorite: i % 5 === 0,
+    }))
+    db.add({ id: 'other-cat', category_id: 'c2', tags })
+    const result = await listPage({ categoryId: 'c1', favorites: false, q: '', tags, page: 2 })
+    expect(result.total).toBe(25)
+    expect(result.page).toBe(2)
+    expect(result.rows).toHaveLength(5)
+    // Starred first (p00 p05 p10 p15 p20), then the rest by id: page 2 = positions 21..25.
+    expect(result.rows.map((r) => r.id)).toEqual(['p19', 'p21', 'p22', 'p23', 'p24'])
+    expect(db.ranges).toEqual([[20, 39]])
+    expect(db.tagFilters).toEqual(['{"a b","x\\"y"}'])
+    expect(db.calls).toEqual(['list'])
+  })
+
+  it('listPage orders starred, newest edit, then id so pages never repeat or skip a row', async () => {
+    addMany(30, (i) => ({ id: `p${String(i).padStart(2, '0')}`, is_favorite: i === 29, updated_at: i < 10 ? '2026-12-05T00:00:00+00:00' : '2026-12-01T00:00:00+00:00' }))
+    const one = await listPage({ ...first, page: 1 })
+    const two = await listPage({ ...first, page: 2 })
+    const ids = [...one.rows, ...two.rows].map((r) => r.id)
+    expect(ids).toHaveLength(30)
+    expect(new Set(ids).size).toBe(30)
+    expect(ids.slice(0, 12)).toEqual(['p29', ...Array.from({ length: 10 }, (_, i) => `p0${i}`), 'p10'])
+  })
+
+  it('listPage sends no tag filter without tags, and a filtered page counts only its view', async () => {
+    addMany(3, () => ({ is_favorite: true }))
+    db.add({})
+    await expect(listPage({ ...first, favorites: true })).resolves.toMatchObject({ total: 3, page: 1 })
+    expect(db.tagFilters).toEqual([])
+  })
+
+  it('tagsLiteral double-quotes each tag and backslash-escapes backslashes and quotes', () => {
+    expect(tagsLiteral(['a'])).toBe('{"a"}')
+    expect(tagsLiteral(['a b', 'x"y', 'c\\d', '{e}'])).toBe('{"a b","x\\"y","c\\\\d","{e}"}')
+  })
+
+  it('listPage throws any other error as is', async () => {
+    db.fail('list', networkError)
+    await expect(listPage(first)).rejects.toMatchObject({ message: networkError.message })
+  })
+
+  it.each(['error', 'empty'] as const)('listPage past the end falls back to the last page after one head count (%s)', async (mode) => {
+    db.pastEnd = mode
+    addMany(45, (i) => ({ id: `p${String(i).padStart(2, '0')}` }))
+    const result = await listPage({ ...first, page: 9 })
+    expect(result.page).toBe(3)
+    expect(result.total).toBe(45)
+    expect(result.rows).toHaveLength(5)
+    expect(db.ranges).toEqual([[160, 179], [40, 59]])
+    // The page query, one head count, then the last page.
+    expect(db.calls).toEqual(['list', 'count', 'list'])
+  })
+
+  it.each(['error', 'empty'] as const)('listPage returns page 1 with no rows when the view is empty and a later page was asked (%s)', async (mode) => {
+    db.pastEnd = mode
+    db.add({ is_favorite: false })
+    await expect(listPage({ ...first, favorites: true, page: 4 })).resolves.toEqual({ rows: [], total: 0, page: 1 })
+    expect(db.calls).toEqual(['list', 'count'])
+  })
+
+  it('listPage serves the last page when the requested page is past the end', async () => {
+    addMany(25, (i) => ({ id: `p${i}`, category_id: 'c1' }))
+    addMany(30, (i) => ({ id: `q${i}`, category_id: 'c2' }))
+    const result = await listPage({ ...first, categoryId: 'c1', page: 5 })
+    expect(result).toMatchObject({ total: 25, page: 2 })
+    expect(result.rows).toHaveLength(5)
+  })
+
+  it('page 1 of an empty view makes one request and returns total 0', async () => {
+    await expect(listPage(first)).resolves.toEqual({ rows: [], total: 0, page: 1 })
+    expect(db.calls).toEqual(['list'])
+  })
+})
+
+describe('prompts api: listViewTags (PAGE-5)', () => {
+  it('returns the tags of every row of the view, unpaged, with the same filters and no tag filter', async () => {
+    for (let i = 0; i < 30; i++) db.add({ id: `v${i}`, category_id: 'c1', tags: [`t${i % 3}`] })
+    db.add({ id: 'o', category_id: 'c2', tags: ['elsewhere'] })
+    const rows = await listViewTags({ categoryId: 'c1', favorites: false, q: '' })
+    expect(rows).toHaveLength(30)
+    expect(rows.every((r) => r.tags.length === 1)).toBe(true)
+    expect(db.ranges).toEqual([])
+    expect(db.tagFilters).toEqual([])
+  })
+
+  it('surfaces a request error', async () => {
+    db.fail('list', networkError)
+    await expect(listViewTags(empty)).rejects.toMatchObject({ message: networkError.message })
   })
 })

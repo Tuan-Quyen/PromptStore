@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { parseAllowedOrigin } from '@shared/allowedOrigin'
 import { createApp } from '../../../bridge/src/app'
 import { scanLibrary } from '../../../bridge/src/library/scan'
-import type { LibraryRow } from './model'
+import type { LibraryPageArgs, LibraryRow } from './model'
 
 // LMAN feature E2E (story library-manual-list). REAL: the app routes + Providers + Layout, LibraryPage and its
 // dialogs, hooks, model, `src/lib/bridge.ts`, and the bridge `createApp` (guard chain, /api/library/scan,
@@ -40,6 +40,7 @@ vi.mock('@/features/library/api', () => {
   }
   return {
     list: vi.fn(async () => lib.rows.map((r) => ({ ...r }))),
+    listPage: vi.fn(async (args: LibraryPageArgs) => (await import('./servePage')).servePage(lib.rows, args)),
     // Merge upsert on the identity (the real `saveItems`): a new row is inserted, an existing one keeps its id and takes the sent columns.
     saveItems: vi.fn(async (drafts: Draft[]) => {
       lib.writes.push(...drafts)

@@ -7,6 +7,8 @@ import { SelectionBar } from '@/components/SelectionBar'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { PageHeader } from '@/app/PageHeader'
+import { Pager } from '@/components/Pager'
+import { pageCount } from '@/lib/pagination'
 import { useCategories } from '@/features/categories'
 import type { PromptListItem } from './api'
 import { DeletePromptDialog } from './DeletePromptDialog'
@@ -14,18 +16,19 @@ import { BulkTagsDialog, type BulkTagsMode } from './BulkTagsDialog'
 import { DeletePromptsDialog } from './DeletePromptsDialog'
 import { FacetBar } from './FacetBar'
 import {
-  applyFacets,
   facetCount,
   isUuid,
   NO_FACETS,
   parseFacets,
   parseListFilters,
+  parseListPage,
   promptCountLabel,
   withFacets,
+  withPage,
   withSearchText,
   type Facets,
 } from './helpers'
-import { usePromptList } from './hooks'
+import { usePromptPage, useViewTags } from './hooks'
 import { PromptCard } from './PromptCard'
 import { PromptSearch } from './PromptSearch'
 import { useToggleFavorite } from './useToggleFavorite'
@@ -60,8 +63,9 @@ function describeFacets(facets: Facets) {
 /**
  * Prompt list (S-List, `/prompts`): filters live in the URL (PROM-D1, D20), cards sorted starred first, search
  * debounced 300 ms, star updates optimistic (PROM-AC15), delete behind a confirm (PROM-AC12). Ticked cards can be
- * deleted together behind one confirm (UISET-AC1); the selection is cleared when the search or a filter changes.
- * Tag facets (UIMF, TAGU) narrow the loaded rows in the browser, AND with category, favorites and search.
+ * deleted together behind one confirm (UISET-AC1); the selection is cleared when the search, a filter or the page changes.
+ * The list is paged by the server (PAGE): the page lives in `?page=` and a new search or tag goes back to page 1.
+ * Tag facets (UIMF, TAGU) are applied by the server, AND with category, favorites and search; the chip counts come from the tags of the whole view.
  */
 export function PromptListPage() {
   const { search } = useLocation()
@@ -69,6 +73,7 @@ export function PromptListPage() {
   const filters = parseListFilters(search)
   const { favorites, categoryId, q } = filters
   const facets = parseFacets(search)
+  const page = parseListPage(search)
   const filtersOn = facetCount(facets)
   const categories = useCategories()
   const toggleFavorite = useToggleFavorite()
@@ -88,7 +93,7 @@ export function PromptListPage() {
   }
   // The selection is ids of the cards in view: a new search or filter drops it.
   const facetKey = withFacets('', facets)
-  const selectionKey = `${filterKey}|${q}|${facetKey}`
+  const selectionKey = `${filterKey}|${q}|${facetKey}|${page}`
   const [focusTag, setFocusTag] = useState<string | null>(null)
   const [seenSelectionKey, setSeenSelectionKey] = useState(selectionKey)
   if (seenSelectionKey !== selectionKey) {
@@ -139,10 +144,24 @@ export function PromptListPage() {
     else gate = 'waiting'
   }
 
-  const query = usePromptList(filters, gate === 'ok')
-  const viewPrompts = query.data
-  // Facets only narrow what the server returned for the view, so a chip toggle makes no request.
-  const prompts = useMemo(() => viewPrompts && applyFacets(viewPrompts, parseFacets(search)), [viewPrompts, search])
+  const query = usePromptPage({ ...filters, tags: facets.tags, page }, gate === 'ok')
+  // Tags of the whole view (not the page, not the facets) for the chip counts; cached per view, so paging does not refetch it.
+  const viewTags = useViewTags(filters, gate === 'ok')
+  const prompts = query.data?.rows
+  const total = query.data?.total ?? 0
+  const servedPage = query.data?.page
+
+  // The server served another page than the URL asked for (past the end, or a delete emptied this one): the URL follows, without a history entry.
+  useEffect(() => {
+    if (servedPage === undefined || query.isPlaceholderData || servedPage === page) return
+    void navigate({ pathname: '/prompts', search: withPage(latestSearch.current, servedPage) }, { replace: true })
+  }, [servedPage, page, query.isPlaceholderData, navigate])
+
+  // A new page starts at the top of the list (set directly: no smooth scroll to hold back for reduced motion).
+  const scroller = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (scroller.current) scroller.current.scrollTop = 0
+  }, [page])
 
   // D2: keep the keyboard position after a star moved or removed a card (runs after the list re-rendered).
   useEffect(() => {
@@ -310,7 +329,7 @@ export function PromptListPage() {
     )
   } else if (gate === 'failed') {
     body = <ErrorState title="Couldn't load prompts" onRetry={categories.retry} />
-  } else if (gate === 'waiting' || query.isPending) {
+  } else if (gate === 'waiting' || query.isPending || (prompts?.length === 0 && page > 1 && query.isFetching)) {
     body = (
       <div className={GRID} aria-busy="true">
         <span className="sr-only">Loading prompts…</span>
@@ -410,7 +429,7 @@ export function PromptListPage() {
           />
         ) : (
           <p role="status" className="mb-4 text-sm text-muted-foreground tabular-nums">
-            {filtersOn > 0 ? `${prompts.length} of ${promptCountLabel(viewPrompts?.length ?? prompts.length)}` : promptCountLabel(prompts.length)}
+            {filtersOn > 0 && viewTags.data ? `${total} of ${promptCountLabel(viewTags.data.length)}` : promptCountLabel(total)}
           </p>
         )}
         {/* Keyed by the view: a new category, search or facet fades the cards in again; a refetch or a star does not. */}
@@ -428,6 +447,7 @@ export function PromptListPage() {
             />
           ))}
         </div>
+        <Pager page={page} pageCount={pageCount(total)} onPageChange={(next) => void navigate({ pathname: '/prompts', search: withPage(latestSearch.current, next) })} />
       </>
     )
   }
@@ -436,9 +456,9 @@ export function PromptListPage() {
     <>
       {header}
       {gate === 'ok' && (
-        <FacetBar rows={viewPrompts} facets={facets} onChange={setFacets} onClear={clearFacets} focusTag={focusTag} onFocusDone={() => setFocusTag(null)} />
+        <FacetBar rows={viewTags.data} facets={facets} onChange={setFacets} onClear={clearFacets} focusTag={focusTag} onFocusDone={() => setFocusTag(null)} />
       )}
-      <div className="min-h-0 flex-1 overflow-y-auto p-6" onKeyDown={onGridKeyDown}>
+      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto p-6" onKeyDown={onGridKeyDown}>
         {body}
       </div>
       <p role="status" className="sr-only">

@@ -5,17 +5,19 @@ import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { refKey, type ScanResponse } from '@shared/library'
 import { scanLibrary } from '@/lib/bridge'
-import { importItems, list, removeItems, saveItems } from './api'
+import { importItems, list, listPage, removeItems, saveItems } from './api'
 import { LibraryPage } from './LibraryPage'
 import type { LibraryRow } from './model'
+import { servePage } from './servePage'
 
 // Patched at the module boundaries: `./api` (Supabase) and `scanLibrary` (bridge fetch). Hooks, model and UI are real.
-vi.mock('./api', () => ({ list: vi.fn(), saveItems: vi.fn(), importItems: vi.fn(), removeItems: vi.fn() }))
+vi.mock('./api', () => ({ list: vi.fn(), listPage: vi.fn(), saveItems: vi.fn(), importItems: vi.fn(), removeItems: vi.fn() }))
 vi.mock('@/lib/bridge', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/bridge')>()), scanLibrary: vi.fn() }))
 const toastMock = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }))
 vi.mock('sonner', () => ({ toast: toastMock, Toaster: () => null }))
 
 const listMock = vi.mocked(list)
+const listPageMock = vi.mocked(listPage)
 const saveMock = vi.mocked(saveItems)
 const importMock = vi.mocked(importItems)
 const removeMock = vi.mocked(removeItems)
@@ -83,11 +85,12 @@ const flag = globalThis as { __BRIDGE_ENABLED__?: boolean }
 let db: LibraryRow[] = []
 
 beforeEach(() => {
-  for (const mock of [listMock, saveMock, importMock, removeMock, scanMock]) mock.mockReset()
+  for (const mock of [listMock, listPageMock, saveMock, importMock, removeMock, scanMock]) mock.mockReset()
   toastMock.error.mockReset()
   toastMock.success.mockReset()
   db = library()
   listMock.mockImplementation(async () => [...db])
+  listPageMock.mockImplementation(async (args) => servePage(db, args))
   scanMock.mockResolvedValue(scan())
   // The merge upsert: a draft with a known refKey updates that row (id kept), the others are inserted.
   saveMock.mockImplementation(async (drafts) => {
@@ -223,8 +226,8 @@ describe('list and search (LMAN-AC19)', () => {
     const user = userEvent.setup()
     renderPage()
     await user.type(await screen.findByLabelText('Search Library'), 'REV')
-    expect(screen.getByRole('heading', { level: 2, name: 'Skills (2)' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'Commands (0)' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Skills (2)' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 2, name: /^Commands/ })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^sql-review/ })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^pdf/ })).not.toBeInTheDocument()
     expect(screen.getByText('2 items match')).toHaveAttribute('aria-live', 'polite')
@@ -234,7 +237,7 @@ describe('list and search (LMAN-AC19)', () => {
     const user = userEvent.setup()
     renderPage()
     await user.type(await screen.findByLabelText('Search Library'), 'zzz')
-    expect(screen.getByText('No items match "zzz"')).toBeInTheDocument()
+    expect(await screen.findByText('No items match "zzz"')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Clear search' }))
     expect(await screen.findByRole('heading', { level: 2, name: 'Skills (4)' })).toBeInTheDocument()
   })
@@ -282,10 +285,10 @@ describe('type filter, plugin chips and plugin tag (LMAN-AC47, AC48, AC49)', () 
     expect(screen.queryByRole('heading', { level: 2, name: /^Commands/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { level: 2, name: /^Connectors/ })).not.toBeInTheDocument()
     await user.type(screen.getByLabelText('Search Library'), 'pdf')
-    expect(screen.getByRole('heading', { level: 2, name: 'Skills (1)' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Skills (1)' })).toBeInTheDocument()
     await user.clear(screen.getByLabelText('Search Library'))
     await user.click(within(group).getByRole('radio', { name: 'All' }))
-    expect(screen.getByRole('heading', { level: 2, name: 'Commands (1)' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Commands (1)' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Skills (5)' })).toBeInTheDocument()
   })
 
@@ -537,7 +540,7 @@ describe('row delete and multi-select', () => {
     await user.click(await screen.findByRole('checkbox', { name: 'Select "pdf"' }))
     expect(screen.getByText('1 selected')).toBeInTheDocument()
     await user.type(screen.getByLabelText('Search Library'), 'sql')
-    expect(screen.queryByText('1 selected')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText('1 selected')).not.toBeInTheDocument())
   })
 
   it('a partial failure removes the deleted rows from the selection; the failed one stays ticked', async () => {
@@ -558,5 +561,76 @@ describe('row delete and multi-select', () => {
     expect(screen.getByRole('checkbox', { name: 'Select "github"', ...hidden })).toBeChecked()
     expect(screen.getByText('1 selected')).toBeInTheDocument()
     expect(screen.getByRole('alertdialog', { name: 'Delete "github" from the Library?' })).toBeInTheDocument()
+  })
+})
+
+/** 5 commands + 40 skills = 45 rows = 3 pages: page 1 holds the 5 commands and 15 skills, page 2 skills 16-35, page 3 skills 36-40. */
+const bigLibrary = (): LibraryRow[] => [
+  ...Array.from({ length: 5 }, (_, i) => row({ id: `c${i + 1}`, type: 'command', name: `cmd-${String(i + 1).padStart(2, '0')}`, ...tt })),
+  ...Array.from({ length: 40 }, (_, i) => row({ id: `k${i + 1}`, type: 'skill', name: `skl-${String(i + 1).padStart(2, '0')}` })),
+]
+const pager = () => screen.getByRole('navigation', { name: 'Pagination' })
+const skillRows = () => screen.queryAllByRole('checkbox', { name: /^Select "skl-/ })
+
+describe('pagination (PAGE-8, PAGE-9)', () => {
+  it('one pager below the merged Commands and Skills list moves between pages', async () => {
+    const user = userEvent.setup()
+    db = bigLibrary()
+    renderPage()
+    expect(await screen.findByText('Page 1 of 3')).toBeInTheDocument()
+    expect(screen.getAllByRole('navigation', { name: 'Pagination' })).toHaveLength(1)
+    // Below the merged list: after the Skills section, inside the list pane.
+    const skills = screen.getByRole('heading', { level: 2, name: /^Skills/ }).closest('section')!
+    expect(skills.compareDocumentPosition(pager()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByTestId('library-list-pane')).toContainElement(pager())
+    expect(listPageMock).toHaveBeenLastCalledWith({ q: '', type: 'all', plugins: [], page: 1 })
+
+    await user.click(screen.getByRole('button', { name: 'Next page' }))
+    expect(await screen.findByText('Page 2 of 3')).toBeInTheDocument()
+    expect(listPageMock).toHaveBeenLastCalledWith({ q: '', type: 'all', plugins: [], page: 2 })
+    expect(await screen.findByRole('button', { name: /^skl-16/ })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Next page' }))
+    expect(await screen.findByText('Page 3 of 3')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Next page' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Previous page' }))
+    expect(await screen.findByText('Page 2 of 3')).toBeInTheDocument()
+
+    // A changed filter goes back to page 1.
+    await user.click(screen.getByRole('radio', { name: 'Skills' }))
+    expect(await screen.findByText('Page 1 of 2')).toBeInTheDocument()
+    expect(listPageMock).toHaveBeenLastCalledWith({ q: '', type: 'skill', plugins: [], page: 1 })
+
+    // So does a new search, once it has settled (300 ms).
+    await user.click(screen.getByRole('button', { name: 'Next page' }))
+    expect(await screen.findByText('Page 2 of 2')).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Search Library'), 'skl-1')
+    await waitFor(() => expect(listPageMock).toHaveBeenLastCalledWith({ q: 'skl-1', type: 'skill', plugins: [], page: 1 }))
+    expect(screen.queryByRole('navigation', { name: 'Pagination' })).not.toBeInTheDocument()
+  })
+
+  it('sections show only the rows on the page with total counts in their headings', async () => {
+    const user = userEvent.setup()
+    db = bigLibrary()
+    renderPage()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Commands (5)' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Skills (40)' })).toBeInTheDocument()
+    expect(screen.getAllByRole('checkbox', { name: /^Select "cmd-/ })).toHaveLength(5)
+    expect(skillRows()).toHaveLength(15)
+
+    // Select all ticks the rows of this page only, and a page change drops the ticks.
+    await user.click(screen.getByRole('checkbox', { name: 'Select "cmd-01"' }))
+    await user.click(screen.getByRole('button', { name: 'Select all' }))
+    expect(screen.getByText('20 selected')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Next page' }))
+    expect(await screen.findByText('Page 2 of 3')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText(/selected$/)).not.toBeInTheDocument())
+
+    // Page 2 has skills only: the Commands section is not shown, the Skills heading keeps the total.
+    expect(screen.queryByRole('heading', { level: 2, name: /^Commands/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Skills (40)' })).toBeInTheDocument()
+    expect(skillRows()).toHaveLength(20)
+    await user.click(screen.getByRole('checkbox', { name: 'Select "skl-16"' }))
+    await user.click(screen.getByRole('button', { name: 'Select all' }))
+    expect(screen.getByText('20 selected')).toBeInTheDocument()
   })
 })

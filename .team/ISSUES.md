@@ -2,7 +2,7 @@
 
 > Generated from `.team/stories/*.json` and `.team/backlog.json` by the plugin — do not edit; the hooks move statuses.
 
-Next ID: I84
+Next ID: I90
 
 | ID | Title | Type | Severity | Priority | Area | Status | Story | Source |
 |---|---|---|---|---|---|---|---|---|
@@ -79,4 +79,10 @@ Next ID: I84
 | I81 | Removed frontmatter argument-hint is never cleared | bug | minor | – | LIBRARY | new | escaped GLEAN | GLEAN dba gate, user 2026-12-10 |
 | I82 | Second empty-Library turn gets stale reminder | bug | minor | – | GENERATOR | new | escaped GLEAN | GLEAN code-reviewer F5, user 2026-12-10 |
 | I83 | Khmer default-ignorable chars survive cleaner | bug | minor | – | LIBRARY | new | escaped GLEAN | GLEAN security round 1, user 2026-12-10 |
+| I84 | Library search or() unescape of _ and \ unverified live | debt | minor | – | LIBRARY | new | – | PAGE gates 2026-12-11 |
+| I85 | listPage awaits commands head count serially | debt | trivial | – | LIBRARY | new | – | PAGE gates 2026-12-11 |
+| I86 | Tag chip counts truncated past 1000 prompts per view | debt | trivial | – | PROMPTS | new | – | PAGE gates 2026-12-11 |
+| I87 | No GIN index on prompts.tags for server-side tag filter | debt | trivial | – | DB | new | – | PAGE gates 2026-12-11 |
+| I88 | useSaveDraft leaves tag chip counts stale | bug | trivial | – | PROMPTS | new | – | PAGE gates 2026-12-11 |
+| I89 | servePage test double sorts by localeCompare, DB differs | debt | trivial | – | TEST | new | – | PAGE gates 2026-12-11 |
 | I20 | Template regex quadratic on unclosed "{{a\ | bug | – | – | P3 | open | – | open |

@@ -77,6 +77,11 @@ function Entry({ index, row, selected, ticked, onSelect, onToggle, onDelete }: E
 
 type Props = {
   view: LibraryView
+  /**
+   * Totals of the whole filtered view, for the headings, when `view` holds only one page of it. With `counts`, a
+   * section with no rows on this page is not shown (unless a single type is filtered); without, both always show.
+   */
+  counts?: { commands: number; skills: number }
   /** Show only this type's section; default all three. */
   type?: TypeFilter
   selectedId: string | null
@@ -87,12 +92,12 @@ type Props = {
   onDelete: (row: LibraryRow, opener: HTMLElement) => void
 }
 
-/** The list pane (S-Library): Commands and Skills, each an `h2` with its count (LMAN-AC19). */
-export function LibraryList({ view, type = 'all', selectedId, onSelect, ticked, onToggle, onDelete }: Props) {
+/** The list pane (S-Library): Commands and Skills, each an `h2` with its total (LMAN-AC19); `view` is the rows to list. */
+export function LibraryList({ view, counts, type = 'all', selectedId, onSelect, ticked, onToggle, onDelete }: Props) {
   const sections = [
-    { id: 'library-commands', type: 'command', title: 'Commands', rows: view.commands },
-    { id: 'library-skills', type: 'skill', title: 'Skills', rows: view.skills },
-  ].filter((section) => type === 'all' || section.type === type)
+    { id: 'library-commands', type: 'command', title: 'Commands', rows: view.commands, total: counts?.commands ?? view.commands.length },
+    { id: 'library-skills', type: 'skill', title: 'Skills', rows: view.skills, total: counts?.skills ?? view.skills.length },
+  ].filter((section) => (type === 'all' ? !counts || section.rows.length > 0 : section.type === type))
   // Collapse is plain UI state (not persisted); it only hides rows, so ticks and the open detail are unaffected.
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
   const toggleSection = (id: string) =>
@@ -103,7 +108,7 @@ export function LibraryList({ view, type = 'all', selectedId, onSelect, ticked, 
     })
   return (
     <div className="space-y-6">
-      {sections.map(({ id, title, rows }) => {
+      {sections.map(({ id, title, rows, total }) => {
         const open = !collapsed.has(id)
         return (
           <section key={id} aria-labelledby={id}>
@@ -119,7 +124,7 @@ export function LibraryList({ view, type = 'all', selectedId, onSelect, ticked, 
                   aria-hidden="true"
                   className={cn('size-3.5 shrink-0 transition-transform motion-reduce:transition-none', !open && '-rotate-90')}
                 />
-                {title} ({rows.length})
+                {title} ({total})
               </button>
             </h2>
             <ul id={`${id}-rows`} hidden={!open} className="space-y-1">

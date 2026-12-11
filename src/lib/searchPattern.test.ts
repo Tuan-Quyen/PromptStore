@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { likeToRegExp } from './fakePromptsDb'
+import { likeToRegExp } from '@/features/prompts/fakePromptsDb'
 import { toIlike } from './searchPattern'
 
 describe('toIlike (PROM-E9)', () => {

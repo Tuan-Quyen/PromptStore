@@ -1,6 +1,6 @@
 {
   "v": 2,
-  "nextIssue": 84,
+  "nextIssue": 90,
   "sprint": {
     "current": null,
     "next": null
@@ -743,6 +743,66 @@
       "source": "GLEAN security round 1, user 2026-12-10",
       "escaped": "GLEAN",
       "desc": "libraryFiles.ts:117 INVISIBLE misses U+17B4/17B5, U+2065, U+FFF0-FFF8, U+E0080-E0FFF. Add \\p{Default_Ignorable_Code_Point}. Repro: cleanDescription(a+U+17B4+b) !== ab."
+    },
+    {
+      "id": "I84",
+      "title": "Library search or() unescape of _ and \\ unverified live",
+      "type": "debt",
+      "status": "new",
+      "severity": "minor",
+      "area": "LIBRARY",
+      "source": "PAGE gates 2026-12-11",
+      "desc": "library/api.ts:orSearch: PostgREST or() quoted-value unescape of _ and \\ not verified against matching data live (qa saw 200, no errors for a\\b, 100%). Seed a prompt with those chars, search it."
+    },
+    {
+      "id": "I85",
+      "title": "listPage awaits commands head count serially",
+      "type": "debt",
+      "status": "new",
+      "severity": "trivial",
+      "area": "LIBRARY",
+      "source": "PAGE gates 2026-12-11",
+      "desc": "library/api.ts:listPage awaits the commands head count after fetchPage; Promise.all saves one RTT per page when type=all."
+    },
+    {
+      "id": "I86",
+      "title": "Tag chip counts truncated past 1000 prompts per view",
+      "type": "debt",
+      "status": "new",
+      "severity": "trivial",
+      "area": "PROMPTS",
+      "source": "PAGE gates 2026-12-11",
+      "desc": "listViewTags/listTags select('tags') without range: PostgREST max-rows 1000 truncates chip counts past 1000 prompts in a view. Accepted risk, design list-pagination.md."
+    },
+    {
+      "id": "I87",
+      "title": "No GIN index on prompts.tags for server-side tag filter",
+      "type": "debt",
+      "status": "new",
+      "severity": "trivial",
+      "area": "DB",
+      "source": "PAGE gates 2026-12-11",
+      "desc": "Tag filter is now server-side with no GIN index on prompts.tags. Revisit past ~5k prompts per user (0007 comment)."
+    },
+    {
+      "id": "I88",
+      "title": "useSaveDraft leaves tag chip counts stale",
+      "type": "bug",
+      "status": "new",
+      "severity": "trivial",
+      "area": "PROMPTS",
+      "source": "PAGE gates 2026-12-11",
+      "desc": "src/features/inbox/hooks.ts:32 useSaveDraft invalidates promptKeys.lists but not viewTagsAll; chip counts stale until next mount."
+    },
+    {
+      "id": "I89",
+      "title": "servePage test double sorts by localeCompare, DB differs",
+      "type": "debt",
+      "status": "new",
+      "severity": "trivial",
+      "area": "TEST",
+      "source": "PAGE gates 2026-12-11",
+      "desc": "src/features/library/servePage.ts sorts with localeCompare while DB uses en_US.UTF-8 collation; order may differ for names with - . _ so tests may not match live."
     }
   ]
 }

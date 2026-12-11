@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { toIlike } from './searchPattern'
+import { toIlike } from '@/lib/searchPattern'
 import type { FakePromptsDb } from './fakePromptsDb'
 import { addCategory, ID, renderApp, setupDb } from './qaHarness'
 

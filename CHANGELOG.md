@@ -10,6 +10,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **Migration `0007_prompt_tags.sql`** (additive, no data change): adds `prompts.tags text[] not null default '{}'` with a check (`prompt_tags_valid`: at most 10 tags, each 1-32 chars, lowercase, no duplicates) and makes a tags-only update keep `updated_at`. Apply it BEFORE deploying this build: the build selects `tags`, so without the column every prompt list and read fails (42703). Builds before this one ignore the column, so applying early is safe. Apply through the Supabase connector's `apply_migration`, never `supabase db push` (see Database below). Rollback: `supabase/rollback/0007_prompt_tags.down.sql` (drops the column; every stored tag is lost). Already applied on the hosted project (version `20261210170005`, 2026-12-10, with the user's OK; live tests 24/24 on 2026-12-11).
 
+### Changed (PAGE: paginated lists)
+
+- **Prompt list and Library list load one page of 20** from Supabase (`range` plus exact count) instead of every row. A **pager** ("Page 1 of N", Previous / Next) sits below each list and is hidden when there is only one page.
+- **Prompts**: the page is in the URL (`?page=`, omitted on page 1), so a page can be bookmarked. It resets to page 1 when you change the search, category, view or tags. A page past the end (bad URL, or a delete that empties the last page) moves to the last page that exists.
+- **Tag filter is now server-side** (`contains` on `tags`, still AND): the page and the total always agree. Tag chip counts still cover the whole view, not only the current page.
+- **Select all ticks only the cards on the current page** (prompts and Library), so **Delete selected** and **Add / Remove tags** act on at most 20 items.
+- **Library**: one pager below the merged Commands and Skills list (commands first); the section headings show the totals, not the rows on the page. Search is debounced 300 ms and matches name or description (`.or()` with escaped, case-insensitive patterns); type and plugin filters are applied server-side.
+- No schema change, no new migration.
+
 ### Added (UIMF: prompt tags and facets)
 
 - **Tags per prompt**: free-form, lowercase, 1-32 characters, at most 10. Type in the **Tags** field of the prompt editor and of **Save to store** (Enter or `,` adds, paste `a, b, c` adds three, suggestions come from your existing tags). Update from a linked Generator session keeps and writes the tags.

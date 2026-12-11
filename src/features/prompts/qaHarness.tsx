@@ -28,14 +28,14 @@ export function setupDb(): FakePromptsDb {
   const db = createFakePromptsDb()
   db.install()
   Object.defineProperty(db.categories, 'prompts', { get: () => db.rows, configurable: true })
-  // The prompts fake has no `select(..., { head: true })` count; the delete dialog's "N prompts will move" needs it.
+  // Only a head select with `eq` filters is counted here (`count:<id>`); the page's own `{ count: 'exact' }` select goes to the fake. The delete dialog's "N prompts will move" needs it.
   const original = fakeSupabase.from.getMockImplementation()!
   fakeSupabase.from.mockImplementation((table: string) => {
     const query = original(table)
     if (table !== 'prompts') return query
     const select = query.select.bind(query)
-    query.select = (columns?: string, options?: { head?: boolean }) => {
-      if (!options?.head) return select(columns)
+    query.select = (columns?: string, options?: { head?: boolean; count?: 'exact' }) => {
+      if (!options?.head) return select(columns, options)
       const eqs: Array<[string, unknown]> = []
       const counter = {
         eq(column: string, value: unknown) {

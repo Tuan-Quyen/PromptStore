@@ -4,14 +4,15 @@ import { createElement, type ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LibraryItemDraft } from '@shared/library'
 import { queryKeys } from '@/lib/queryKeys'
-import { importItems, list, removeItems, saveItems } from './api'
-import { useImportItems, useLibrary, useRemoveLibraryItems, useSaveItems } from './hooks'
-import { LibraryFullError, refStatus, type LibraryRow } from './model'
+import { importItems, list, listPage, removeItems, saveItems } from './api'
+import { useImportItems, useLibrary, useLibraryPage, useRemoveLibraryItems, useSaveItems } from './hooks'
+import { LibraryFullError, refStatus, type LibraryPage, type LibraryPageArgs, type LibraryRow } from './model'
 
 // Patched at the module boundary (`./api` = Supabase); never the network.
-vi.mock('./api', () => ({ list: vi.fn(), removeItems: vi.fn(), importItems: vi.fn(), saveItems: vi.fn() }))
+vi.mock('./api', () => ({ list: vi.fn(), listPage: vi.fn(), removeItems: vi.fn(), importItems: vi.fn(), saveItems: vi.fn() }))
 
 const listMock = vi.mocked(list)
+const pageMock = vi.mocked(listPage)
 const removeMock = vi.mocked(removeItems)
 const importMock = vi.mocked(importItems)
 const saveMock = vi.mocked(saveItems)
@@ -178,5 +179,55 @@ describe('useRemoveLibraryItems (LMAN-AC6)', () => {
     await act(async () => {
       await expect(remove.result.current.mutateAsync({ ids: ['b'] })).rejects.toBe(failure)
     })
+  })
+})
+
+describe('useLibraryPage (PAGE-7, PAGE-8)', () => {
+  const args = (over: Partial<LibraryPageArgs> = {}): LibraryPageArgs => ({ q: '', type: 'all', plugins: [], page: 1, ...over })
+  const pageOf = (page: number): LibraryPage => ({ rows: [row(`p${page}`)], total: 45, commands: 5, skills: 40, page })
+
+  it('loads one page under its own key, apart from the full list', async () => {
+    pageMock.mockResolvedValue(pageOf(1))
+    const { client, wrapper } = setup()
+    const { result } = renderHook(() => useLibraryPage(args()), { wrapper })
+    await waitFor(() => expect(result.current.data).toEqual(pageOf(1)))
+    expect(pageMock).toHaveBeenCalledWith(args())
+    expect(client.getQueryData(queryKeys.libraryPage(args()))).toEqual(pageOf(1))
+    expect(client.getQueryData(queryKeys.library)).toBeUndefined()
+  })
+
+  it('keeps the previous page on screen while the next page loads, but not when a filter changes', async () => {
+    pageMock.mockResolvedValueOnce(pageOf(1))
+    const { wrapper } = setup()
+    const { result, rerender } = renderHook((a: LibraryPageArgs) => useLibraryPage(a), { wrapper, initialProps: args() })
+    await waitFor(() => expect(result.current.data).toEqual(pageOf(1)))
+    pageMock.mockReturnValueOnce(new Promise(() => {}))
+    rerender(args({ page: 2 }))
+    expect(result.current.data).toEqual(pageOf(1))
+    expect(result.current.isPlaceholderData).toBe(true)
+    pageMock.mockReturnValueOnce(new Promise(() => {}))
+    rerender(args({ page: 1, q: 'x' }))
+    expect(result.current.data).toBeUndefined()
+  })
+
+  it.each([
+    ['import', () => useImportItems(), (m: ReturnType<typeof useImportItems>) => m.mutateAsync([draft('a')]), () => importMock.mockResolvedValue([])],
+    ['save', () => useSaveItems(), (m: ReturnType<typeof useSaveItems>) => m.mutateAsync([draft('a')]), () => saveMock.mockResolvedValue([])],
+    [
+      'delete',
+      () => useRemoveLibraryItems(),
+      (m: ReturnType<typeof useRemoveLibraryItems>) => m.mutateAsync({ ids: ['a'] }),
+      () => removeMock.mockResolvedValue({ deleted: ['a'], failed: [] } as never),
+    ],
+  ])('%s also refreshes every cached page', async (_name, useHook, run, arm) => {
+    arm()
+    const { client, wrapper } = setup()
+    const invalidate = vi.spyOn(client, 'invalidateQueries')
+    const hook = renderHook(() => useHook(), { wrapper })
+    await act(async () => {
+      await (run as (m: unknown) => Promise<unknown>)(hook.result.current)
+    })
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.libraryPages })
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.library })
   })
 })

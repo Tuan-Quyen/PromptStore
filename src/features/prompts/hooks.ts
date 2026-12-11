@@ -1,5 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { create, editTagsMany, get, getBySourceSession, list, listTags, remove, removeMany, unlinkSession, update, type PromptInput, type PromptListItem, type PromptRow } from './api'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { create, editTagsMany, get, getBySourceSession, listPage, listTags, listViewTags, remove, removeMany, unlinkSession, update, type PromptInput, type PromptPage, type PromptPageArgs, type PromptRow } from './api'
 import type { TagEdit } from './bulkTags'
 import { promptKeys, type PromptFilters } from './keys'
 
@@ -8,11 +8,41 @@ export function useTagSuggestions() {
   return useQuery({ queryKey: promptKeys.tags, queryFn: listTags, retry: false })
 }
 
-/** The list for one filter combination. `enabled` is false while a category filter is not yet validated. */
-export function usePromptList(filters: PromptFilters, enabled: boolean) {
+/** Marks every cached page and view-tag list stale and refetches the ones on screen. */
+export function refreshLists(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({ queryKey: promptKeys.lists })
+  void queryClient.invalidateQueries({ queryKey: promptKeys.viewTagsAll })
+}
+
+/** Runs `fn` on every cached page (`lists` entries hold a `PromptPage`). */
+export function patchPages(queryClient: QueryClient, fn: (page: PromptPage) => PromptPage) {
+  for (const [key, data] of queryClient.getQueriesData<PromptPage>({ queryKey: promptKeys.lists })) {
+    if (data) queryClient.setQueryData(key, fn(data))
+  }
+}
+
+const withoutPage = (a: PromptPageArgs) => JSON.stringify({ ...a, page: 0 })
+
+/**
+ * One page of the list for one filter combination. `enabled` is false while a category filter is not yet validated.
+ * While the next page loads, the previous one stays (no skeleton flash when paging); a filter change shows the skeleton.
+ */
+export function usePromptPage(args: PromptPageArgs, enabled: boolean) {
   return useQuery({
-    queryKey: promptKeys.list(filters),
-    queryFn: () => list(filters),
+    queryKey: promptKeys.list(args),
+    queryFn: () => listPage(args),
+    enabled,
+    retry: false,
+    placeholderData: (previous, previousQuery) =>
+      previousQuery && withoutPage(previousQuery.queryKey[2] as PromptPageArgs) === withoutPage(args) ? previous : undefined,
+  })
+}
+
+/** Tags of every prompt in the view (favorites / category / search), for the chip counts; cached per filters so paging does not refetch it. */
+export function useViewTags(filters: PromptFilters, enabled: boolean) {
+  return useQuery({
+    queryKey: promptKeys.viewTags(filters),
+    queryFn: () => listViewTags(filters),
     enabled,
     retry: false,
   })
@@ -60,7 +90,7 @@ export function useCreatePrompt() {
     mutationFn: (input: PromptInput) => create(input),
     onSuccess: (saved: PromptRow) => {
       queryClient.setQueryData(promptKeys.detail(saved.id), saved)
-      void queryClient.invalidateQueries({ queryKey: promptKeys.lists })
+      refreshLists(queryClient)
       void queryClient.invalidateQueries({ queryKey: promptKeys.tags })
     },
   })
@@ -74,45 +104,43 @@ export function useUpdatePrompt() {
       update(id, patch, sourceSessionId),
     onSuccess: (saved: PromptRow) => {
       queryClient.setQueryData(promptKeys.detail(saved.id), saved)
-      void queryClient.invalidateQueries({ queryKey: promptKeys.lists })
+      refreshLists(queryClient)
       void queryClient.invalidateQueries({ queryKey: promptKeys.tags })
     },
   })
 }
 
-/** Deletes one prompt and drops it from every cached list at once (PROM-AC12). */
+/** Deletes one prompt: it leaves every cached page at once (PROM-AC12), then the pages refetch. */
 export function useDeletePrompt() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => remove(id),
     onSuccess: (_void, id) => {
-      for (const [key, data] of queryClient.getQueriesData<PromptListItem[]>({ queryKey: promptKeys.lists })) {
-        if (data) queryClient.setQueryData(key, data.filter((p) => p.id !== id))
-      }
-      // No list refetch: it could return a prompt whose star request is still in flight in its old state.
+      patchPages(queryClient, (page) => ({ ...page, rows: page.rows.filter((p) => p.id !== id) }))
+      // The refetch brings the next prompt into the page; a star still in flight is healed when it settles (`useToggleFavorite`).
+      refreshLists(queryClient)
       void queryClient.invalidateQueries({ queryKey: promptKeys.tags })
     },
   })
 }
 
-/** Deletes many prompts; the ones that went (`deleted`) leave every cached list at once, like `useDeletePrompt`. */
+/** Deletes many prompts; the ones that went (`deleted`) leave every cached page at once, then the pages refetch, like `useDeletePrompt`. */
 export function useDeletePrompts() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (ids: string[]) => removeMany(ids),
     onSuccess: ({ deleted }) => {
       const gone = new Set(deleted)
-      for (const [key, data] of queryClient.getQueriesData<PromptListItem[]>({ queryKey: promptKeys.lists })) {
-        if (data) queryClient.setQueryData(key, data.filter((p) => !gone.has(p.id)))
-      }
+      patchPages(queryClient, (page) => ({ ...page, rows: page.rows.filter((p) => !gone.has(p.id)) }))
+      refreshLists(queryClient)
       void queryClient.invalidateQueries({ queryKey: promptKeys.tags })
     },
   })
 }
 
 /**
- * Adds or removes tags on many prompts. The `updated` rows get their new tags in every cached list in place (order and
- * `updated_at` stay; no refetch, like `useDeletePrompts`), and the tag suggestions refresh.
+ * Adds or removes tags on many prompts. The `updated` rows get their new tags in every cached page in place (order and
+ * `updated_at` stay), then the pages refetch (a tag change can move a row in or out of a tag-filtered page) and the tag suggestions refresh.
  */
 export function useEditTagsMany() {
   const queryClient = useQueryClient()
@@ -120,9 +148,8 @@ export function useEditTagsMany() {
     mutationFn: ({ ids, edit }: { ids: string[]; edit: TagEdit }) => editTagsMany(ids, edit),
     onSuccess: ({ updated }) => {
       const written = new Map(updated.map((u) => [u.id, u.tags]))
-      for (const [key, data] of queryClient.getQueriesData<PromptListItem[]>({ queryKey: promptKeys.lists })) {
-        if (data) queryClient.setQueryData(key, data.map((p) => (written.has(p.id) ? { ...p, tags: written.get(p.id) as string[] } : p)))
-      }
+      patchPages(queryClient, (page) => ({ ...page, rows: page.rows.map((p) => (written.has(p.id) ? { ...p, tags: written.get(p.id) as string[] } : p)) }))
+      refreshLists(queryClient)
       void queryClient.invalidateQueries({ queryKey: promptKeys.tags })
     },
   })
