@@ -1,4 +1,4 @@
-import { Folder, Inbox } from 'lucide-react'
+import { Icon } from '@/components/Icon'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import type { InboxDraft } from '@shared/inbox'
@@ -80,7 +80,7 @@ export function InboxPage() {
             retrying={inbox.isFetching}
           />
         ) : drafts.length === 0 ? (
-          <EmptyState icon={Inbox} title="No drafts waiting" hint={SEND_HINT} />
+          <EmptyState icon="inbox" title="No drafts waiting" hint={SEND_HINT} />
         ) : (
           <ul className="mx-auto flex max-w-4xl flex-col gap-4">
             {drafts.map((draft) => (
@@ -91,7 +91,7 @@ export function InboxPage() {
                       {draft.title}
                       {draft.category && (
                         <span className="inline-flex min-w-0 items-center gap-1 text-xs font-normal text-muted-foreground">
-                          <Folder aria-hidden="true" className="size-3.5 shrink-0" />
+                          <Icon name="folder" aria-hidden="true" className="size-3.5 shrink-0" />
                           <span className="truncate">{draft.category}</span>
                         </span>
                       )}

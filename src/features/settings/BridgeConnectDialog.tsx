@@ -1,5 +1,5 @@
+import { Icon } from '@/components/Icon'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Eye, EyeOff } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { type BridgeSettingsView } from '@shared/bridgeSettings'
@@ -252,7 +252,7 @@ function BridgeDialogBody({ onClose }: { onClose: () => void }) {
                 aria-label={showToken ? 'Hide token' : 'Show token'}
                 onClick={() => setShowToken((value) => !value)}
               >
-                {showToken ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+                {showToken ? <Icon name="eye-off" play="hover" aria-hidden="true" /> : <Icon name="eye" play="hover" aria-hidden="true" />}
               </Button>
             </div>
             {tokenError && (

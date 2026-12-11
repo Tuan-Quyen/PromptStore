@@ -1,4 +1,4 @@
-import { Monitor, Moon, Sun } from 'lucide-react'
+import { Icon, type IconName } from '@/components/Icon'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -9,10 +9,10 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { parseTheme, useTheme, type Theme } from '@/app/theme'
 
-const OPTIONS: { value: Theme; label: string; Icon: typeof Sun }[] = [
-  { value: 'light', label: 'Light', Icon: Sun },
-  { value: 'dark', label: 'Dark', Icon: Moon },
-  { value: 'system', label: 'System', Icon: Monitor },
+const OPTIONS: { value: Theme; label: string; icon: IconName }[] = [
+  { value: 'light', label: 'Light', icon: 'sun' },
+  { value: 'dark', label: 'Dark', icon: 'moon' },
+  { value: 'system', label: 'System', icon: 'monitor' },
 ]
 
 /** Light / Dark / System menu (PROM-AC47); System follows the OS and is the default. */
@@ -23,14 +23,14 @@ export function ThemeToggle() {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon" aria-label={`Theme: ${current.label}`}>
-          <current.Icon aria-hidden="true" />
+          <Icon name={current.icon} aria-hidden="true" play="hover" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuRadioGroup value={theme} onValueChange={(v) => setTheme(parseTheme(v))}>
-          {OPTIONS.map(({ value, label, Icon }) => (
+          {OPTIONS.map(({ value, label, icon }) => (
             <DropdownMenuRadioItem key={value} value={value}>
-              <Icon aria-hidden="true" />
+              <Icon name={icon} aria-hidden="true" play="hover" />
               {label}
             </DropdownMenuRadioItem>
           ))}

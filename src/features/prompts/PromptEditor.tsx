@@ -1,5 +1,5 @@
+import { Icon } from '@/components/Icon'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { ArrowLeft, Library } from 'lucide-react'
 import { useCallback, useDeferredValue, type BaseSyntheticEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { useForm, useWatch, type FieldErrors, type Resolver } from 'react-hook-form'
 import { Link, useBlocker, useLocation, useNavigate } from 'react-router'
@@ -312,7 +312,7 @@ export function PromptEditor({ row, defaultCategoryId = null }: Props) {
                   void navigate(-1)
                 }}
               >
-                <ArrowLeft aria-hidden="true" />
+                <Icon name="arrow-left" aria-hidden="true" />
                 Back
               </Link>
             </Button>
@@ -468,7 +468,7 @@ export function PromptEditor({ row, defaultCategoryId = null }: Props) {
                         <div className="flex items-center justify-between gap-2">
                           <FormLabel>Content</FormLabel>
                           <Button type="button" variant="outline" size="sm" onClick={openPicker}>
-                            <Library aria-hidden="true" />
+                            <Icon name="library" play="hover" aria-hidden="true" />
                             Insert from Library
                           </Button>
                         </div>

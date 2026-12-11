@@ -1,4 +1,4 @@
-import { Loader2, TriangleAlert } from 'lucide-react'
+import { Icon } from '@/components/Icon'
 import { useEffect, useState } from 'react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -72,7 +72,7 @@ export function BridgeProgress({ label, onCancel, canceling }: BridgeProgressPro
   return (
     <div className="flex items-center justify-between gap-4 rounded-lg border bg-card p-4 shadow-xs inset-shadow-glass">
       <div role="status" aria-live="polite" className="flex items-center gap-3 text-sm">
-        <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+        <Icon name="loader-circle" play="loop" className="size-4" aria-hidden="true" />
         {/* Keyed by the text: a changed status crossfades in (fast); the seconds counter stays still. */}
         <span key={canceling ? 'canceling' : label} className="animate-in fade-in-0 duration-(--motion-duration-fast)">
           {canceling ? 'Canceling…' : label}
@@ -99,7 +99,7 @@ export function TurnErrorAlert({ code, onRetry, onRestart, blockedReason = null 
   const restart = recoveryFor(code) === 'restart_with_history'
   return (
     <Alert variant="destructive">
-      <TriangleAlert aria-hidden="true" />
+      <Icon name="triangle-exclamation-point" aria-hidden="true" />
       <AlertTitle>{turnErrorMessage(code)}</AlertTitle>
       {/* A 403 is about this page's origin; a retry cannot change it (as HealthBadge). */}
       {(restart || code !== 'forbidden') && (

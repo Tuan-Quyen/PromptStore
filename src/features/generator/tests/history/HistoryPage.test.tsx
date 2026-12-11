@@ -255,3 +255,17 @@ describe('entry link (PROM-AC60)', () => {
     await waitFor(() => expect(where()).toBe('/generator/history'))
   })
 })
+
+describe('row icons play on hover (VIVID-T2)', () => {
+  it('the ellipsis and the Open and Delete menu icons carry icon-play-hover', async () => {
+    const user = userEvent.setup()
+    db.add({ intent: 'Hover idea' })
+    renderApp('/generator/history')
+    const trigger = await screen.findByRole('button', { name: 'More actions for session "Hover idea"' }, SLOW)
+    expect(trigger.querySelector('svg')).toHaveClass('icon-play-hover')
+    await user.click(trigger)
+    for (const name of ['Open', 'Delete']) {
+      expect((await screen.findByRole('menuitem', { name })).querySelector('svg'), name).toHaveClass('icon-play-hover')
+    }
+  })
+})

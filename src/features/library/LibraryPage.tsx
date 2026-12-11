@@ -1,4 +1,4 @@
-import { Library as LibraryIcon, Plus, Search, SearchX, Upload } from 'lucide-react'
+import { Icon } from '@/components/Icon'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { PageHeader } from '@/app/PageHeader'
@@ -213,13 +213,13 @@ export function LibraryPage() {
 
   const addButton = (
     <Button type="button" onClick={() => setAdding(true)}>
-      <Plus aria-hidden="true" />
+      <Icon name="plus" play="hover" aria-hidden="true" />
       Add item
     </Button>
   )
   const importButton = __BRIDGE_ENABLED__ ? (
     <Button type="button" variant="outline" onClick={() => setImporting(true)}>
-      <Upload aria-hidden="true" />
+      <Icon name="upload" play="hover" aria-hidden="true" />
       Import from Claude
     </Button>
   ) : null
@@ -250,7 +250,7 @@ export function LibraryPage() {
 
         {empty && (
           <EmptyState
-            icon={LibraryIcon}
+            icon="library"
             title="Add your first item"
             hint={__BRIDGE_ENABLED__ ? 'Drop a file to add one, or import them from your Claude setup.' : undefined}
             action={
@@ -268,7 +268,7 @@ export function LibraryPage() {
               <label htmlFor="library-search" className="sr-only">
                 Search Library
               </label>
-              <Search
+              <Icon name="search"
                 aria-hidden="true"
                 className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-muted-foreground"
               />
@@ -338,7 +338,7 @@ export function LibraryPage() {
                   />
                 ) : view.matches === 0 ? (
                   <EmptyState
-                    icon={SearchX}
+                    icon="search-x"
                     title={hasFilter ? 'No items match the filters' : `No items match "${search.trim()}"`}
                     action={
                       hasFilter ? (

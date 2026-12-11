@@ -10,6 +10,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **Migration `0007_prompt_tags.sql`** (additive, no data change): adds `prompts.tags text[] not null default '{}'` with a check (`prompt_tags_valid`: at most 10 tags, each 1-32 chars, lowercase, no duplicates) and makes a tags-only update keep `updated_at`. Apply it BEFORE deploying this build: the build selects `tags`, so without the column every prompt list and read fails (42703). Builds before this one ignore the column, so applying early is safe. Apply through the Supabase connector's `apply_migration`, never `supabase db push` (see Database below). Rollback: `supabase/rollback/0007_prompt_tags.down.sql` (drops the column; every stored tag is lost). Already applied on the hosted project (version `20261210170005`, 2026-12-10, with the user's OK; live tests 24/24 on 2026-12-11).
 
+### Changed (ICON: icons from the "Lucide icon motion" artifact)
+
+- **Every icon renders through one `<Icon name="..." />`** (`src/components/Icon.tsx`) built from the artifact's Lucide v1.87 shapes (54 icons at ICON, 57 since VIVID). `lucide-react` is **removed** from `package.json`; size, colour and aria labels are unchanged.
+- **Filled by default**; `variant="outline"` forces strokes. The favorite heart is outline when not pressed and filled when pressed.
+- **Motion is off by default** (`play`): `hover` plays once when the icon, or the button, link or menu item around it, is hovered or focused; `once` plays once on mount or state change; `loop` repeats (only the loader). (Since VIVID, icon motion no longer follows `prefers-reduced-motion`.)
+- Icons are decorative (`aria-hidden`) unless you pass `label`, which sets `role="img"` and `aria-label`.
+- **New `npm run icons:gen`** regenerates `src/components/icons/data.ts` and `motion.css` from `scripts/icons/source.json` (do not edit them by hand). `npm run icons:gen -- --trim <dir>` rebuilds `source.json` from the artifact's `data.json`, `fill.json` and a `mapping.tsv`.
+- Lucide (ISC) and Feather (MIT) notices: `src/components/icons/LICENSE`.
+- No schema change, no new migration.
+
+### Changed (VIVID: icon artifact v2, sparks and props)
+
+- **Icons migrated to the artifact's new version: 57 icons** (was 54). `npm run icons:gen -- --trim` keeps `scenes` and `fx` from the current `source.json` and supports the new `burst` verb.
+- **Vivid mode, only while an icon plays**: colour sparks (colours from `--icon-*` tokens, the glyph stays `currentColor`), small prop scenes for a few icons, a shine across filled icons, and a neon glow in dark mode. `play="none"` renders none of it. Loader sparks too.
+- **`play="hover"` also fires from an ancestor with `data-icon-host`** (hover or focus-within), besides button, link and menu item. Cards, Library rows, history rows, tag/ref chips and category nav items now play on hover.
+- **`play="once"` is the artifact's "On toggle"** (pop, sparks, shine; no verb animation) and fires when the value changes. The playing icon's inner frame inherits the root colour and size.
+- **Icons ignore `prefers-reduced-motion`** (user decision, 2026-12-11; WCAG 2.3.3 was flagged). The rest of the UI keeps the global reduced-motion rule.
+- **Checkboxes are drawn by icons** (`square`, `square-check`, `square-minus`) and pop once on change only, never on mount.
+- Fixed: card and row hover, destructive menu icon colour, TagChip remove (x) size, collapsed sidebar footer layout, heart and sign-out hover.
+- No schema change, no new migration.
+
 ### Changed (PAGE: paginated lists)
 
 - **Prompt list and Library list load one page of 20** from Supabase (`range` plus exact count) instead of every row. A **pager** ("Page 1 of N", Previous / Next) sits below each list and is hidden when there is only one page.

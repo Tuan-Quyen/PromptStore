@@ -1,4 +1,4 @@
-import { CircleAlert, CircleCheck, Loader2, Settings } from 'lucide-react'
+import { Icon } from '@/components/Icon'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import type { ResolvedSupabaseConfig } from '@/lib/connection/supabaseConfig'
@@ -29,19 +29,19 @@ export function LoginSettingsButton({ config, probe, open, onOpenChange, reload 
           <span role="status" className="inline-flex items-center gap-1 text-xs font-medium">
             {probe.state === 'checking' && (
               <>
-                <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
+                <Icon name="loader-circle" play="loop" aria-hidden="true" className="size-3.5" />
                 Checking…
               </>
             )}
             {probe.state === 'connected' && (
               <>
-                <CircleCheck aria-hidden="true" className="size-3.5" />
+                <Icon name="circle-check" play="once" aria-hidden="true" className="size-3.5" />
                 Connected
               </>
             )}
             {failed && (
               <>
-                <CircleAlert aria-hidden="true" className="size-3.5 text-destructive" />
+                <Icon name="circle-exclamation-point" play="once" aria-hidden="true" className="size-3.5 text-destructive" />
                 Not reachable
               </>
             )}
@@ -50,11 +50,11 @@ export function LoginSettingsButton({ config, probe, open, onOpenChange, reload 
         </>
       )}
       <Button type="button" variant="ghost" size="sm" aria-haspopup="dialog" onClick={() => onOpenChange(true)}>
-        <Settings aria-hidden="true" />
+        <Icon name="settings" aria-hidden="true" />
         Settings
         {failed && (
           <>
-            <CircleAlert aria-hidden="true" className="text-destructive" />
+            <Icon name="circle-exclamation-point" aria-hidden="true" className="text-destructive" />
             {' '}
             <span className="sr-only">needs attention</span>
           </>
@@ -69,7 +69,7 @@ export function LoginSettingsButton({ config, probe, open, onOpenChange, reload 
 export function LoginProbeAlert({ config, onOpenSettings }: { config: { url: string }; onOpenSettings: () => void }) {
   return (
     <Alert variant="destructive">
-      <CircleAlert aria-hidden="true" />
+      <Icon name="circle-exclamation-point" aria-hidden="true" />
       <AlertTitle>Can't reach your Supabase project</AlertTitle>
       <AlertDescription>
         <p>{hostOf(config.url)} didn't answer. Check your connection, or change the project in Settings.</p>

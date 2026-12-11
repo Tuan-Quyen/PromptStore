@@ -1,44 +1,44 @@
 import { useQuery } from '@tanstack/react-query'
-import { CircleCheck, CircleDashed, CircleX, KeyRound, ShieldX, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
+import { Icon, type IconName } from '@/components/Icon'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { healthQueryOptions, toHealthState, type HealthState } from '@/lib/bridge'
 import { cn } from '@/lib/utils'
 
-type StateView = { label: string; Icon: LucideIcon; tone: string; reason: string | null }
+type StateView = { label: string; icon: IconName; tone: string; reason: string | null }
 
 // Copy and colours from DESIGN.md (Copy: Health labels / reasons). Icon + text, never colour alone.
 const VIEWS: Record<HealthState, StateView> = {
-  loading: { label: 'Checking…', Icon: CircleDashed, tone: 'text-muted-foreground', reason: null },
-  ok: { label: 'Bridge OK', Icon: CircleCheck, tone: 'text-success', reason: null },
+  loading: { label: 'Checking…', icon: 'circle-dashed', tone: 'text-muted-foreground', reason: null },
+  ok: { label: 'Bridge OK', icon: 'circle-check', tone: 'text-success', reason: null },
   claude_missing: {
     label: 'Claude CLI missing',
-    Icon: TriangleAlert,
+    icon: 'triangle-exclamation-point',
     tone: 'text-warning',
     reason: 'Install the Claude CLI (see README), then check again.',
   },
   not_configured: {
     label: 'Bridge not connected',
-    Icon: CircleDashed,
+    icon: 'circle-dashed',
     tone: 'text-muted-foreground',
     reason: 'Connect the bridge to use Import, the Generator and the Inbox.',
   },
   unreachable: {
     label: 'Bridge unreachable',
-    Icon: CircleX,
+    icon: 'circle-x',
     tone: 'text-destructive',
     reason: 'Start the bridge, then check again.',
   },
   unauthorized: {
     label: 'Bridge rejected the token',
-    Icon: KeyRound,
+    icon: 'key-round',
     tone: 'text-destructive',
     reason: 'The bridge rejected the token. Reconnect it in Settings.',
   },
   forbidden: {
     label: 'Wrong address',
-    Icon: ShieldX,
+    icon: 'shield-x',
     tone: 'text-destructive',
     reason: "The bridge doesn't accept this page's address.",
   },
@@ -68,7 +68,7 @@ export function HealthBadge({ className, onConnect }: { className?: string; onCo
       <Popover>
         <PopoverTrigger asChild>
           <Button variant="ghost" size="sm" className={cn('justify-start gap-2 px-2', view.tone, className)}>
-            <view.Icon aria-hidden="true" />
+            <Icon name={view.icon} aria-hidden="true" play="once" />
             <span className="group-data-[collapsible=icon]:sr-only">{view.label}</span>
           </Button>
         </PopoverTrigger>

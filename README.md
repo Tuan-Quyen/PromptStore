@@ -171,11 +171,24 @@ Khi `npm run dev` đang chạy, bất kỳ phiên Claude Code nào (ở mọi th
 | `npm run test:live` | Chạy project `live` (`supabase/tests/**/*.live.test.ts`): kiểm tra RLS trên **Supabase thật**. Cần `.env` có `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` và bốn biến `LIVE_TEST_USER_A/B_*`, và đã áp dụng `0001`, `0002` và `0003`. Không nằm trong `npm test`. |
 | `npm run admin:create` | Tạo user admin trong Supabase Auth thật hoặc gán `app_metadata.role = "admin"` cho user đã có (Admin API, đọc `.env`: `VITE_SUPABASE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `SUPABASE_SECRET_KEY`). Không bao giờ đổi mật khẩu user đã có. Chỉ in tên biến khi cấu hình sai, không in giá trị. |
 | `npm run bridge:token` | In địa chỉ và token của bridge (tạo `.data/bridge.json` nếu chưa có) để dán vào Settings → Bridge. |
+| `npm run icons:gen` | Sinh lại `src/components/icons/data.ts` và `motion.css` từ `scripts/icons/source.json` (hai file sinh ra, không sửa tay). `npm run icons:gen -- --trim <thư mục>` dựng lại `source.json` từ `data.json`, `fill.json` và `mapping.tsv` của artifact "Lucide icon motion" (giữ nguyên `scenes` và `fx` hiện có; động từ `burst` được hỗ trợ; cột 2 của `mapping.tsv` là danh sách key icon; các file này không nằm trong repo). Xem "Icon" bên dưới. |
 | `npm run typecheck` | `tsc -p tsconfig.json --noEmit`. |
 | `npm run lint` | `eslint .`. |
 | `npm run check` | Chạy lần lượt `typecheck`, `lint`, `npm test`. Nên chạy trước mỗi lần push. |
 
 CI (`.github/workflows/ci.yml`, GitHub Actions) chạy đúng ba bước này (Node từ `.nvmrc`, không dùng secret, không chạy `test:live`). Xem thêm [`docs/runbook.md`](docs/runbook.md) (phát hành bản Library, áp dụng 0002) và `.team/docs/runbooks/prompt-store.md` (CI, tag, rollback).
+
+### Icon
+
+Mọi icon dùng `<Icon name="heart" />` (`src/components/Icon.tsx`); không còn `lucide-react`. Mặc định icon được tô đặc (`variant="outline"` để chỉ vẽ nét), tĩnh, và ẩn với trình đọc màn hình trừ khi truyền `label`. Chế độ `play`:
+
+- `hover`: chạy một lần khi rê/focus vào icon, vào button/link/menu item chứa nó, hoặc vào tổ tiên có `data-icon-host` (card, hàng danh sách; hover hoặc focus-within).
+- `once`: kiểu "On toggle" của artifact (nảy, tia lửa, vệt sáng, không có animation riêng của icon), chạy khi giá trị đổi.
+- `loop`: lặp (chỉ loader).
+
+Tia lửa (màu lấy từ token `--icon-*`, nét icon vẫn `currentColor`), đạo cụ của vài icon (`scenes`), vệt sáng trên icon tô đặc và ánh neon ở dark mode chỉ có khi icon đang chạy; `play="none"` không vẽ gì. Icon **không theo `prefers-reduced-motion`** (quyết định của user, 2026-12-11; phần còn lại của UI vẫn theo quy tắc chung trong `src/index.css`). Icon đang chạy bọc hình trong khung con thừa hưởng màu và cỡ của `<svg>` gốc, nên `className` như `size-4 text-...` áp lên gốc là đủ. Checkbox (`src/components/ui/checkbox.tsx`) vẽ bằng `square` / `square-check` / `square-minus`, `play="once"` chỉ khi đổi trạng thái, không chạy lúc mount.
+
+Thêm icon mới: thêm mục vào `icons` và `anim` trong `scripts/icons/source.json` (`els` là chuỗi thẻ SVG, `fill` là mỗi phần tử một chữ cái vai trò, xem đầu `scripts/genIcons.ts`; chỉ nhận thẻ và thuộc tính trong danh sách cho phép), thêm `fx` (tia lửa) cho icon, và `scenes` nếu có đạo cụ; rồi chạy `npm run icons:gen`. Tên mới tự có trong kiểu `IconName`. Bản quyền Lucide (ISC) và Feather (MIT): `src/components/icons/LICENSE`.
 
 ## Cấu trúc thư mục
 
@@ -190,7 +203,7 @@ supabase/          migrations/0001_init.sql, 0002_library_catalog.sql, 0003_prom
 docs/runbook.md    Runbook phát hành bản Library (tiếng Anh)
 vite.config.ts     Dev server (cổng 4717, strictPort; không proxy /api)
 vitest.config.ts   Projects: unit, bridge, live
-scripts/           admin:create (user admin + role qua Admin API), bridge:token, prompt:send, verify:dist
+scripts/           admin:create (user admin + role qua Admin API), bridge:token, prompt:send, genIcons (icons:gen), verify:dist
 ```
 
 ## Xử lý sự cố

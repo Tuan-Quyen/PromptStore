@@ -1,4 +1,4 @@
-import { Minus, Plus, Trash2 } from 'lucide-react'
+import { Icon } from '@/components/Icon'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 
@@ -41,13 +41,13 @@ export function SelectionBar({ count, total, allSelected = count === total, onTo
         {disabledReason && <span className="text-xs text-muted-foreground">{disabledReason}</span>}
         {onAddTags && (
           <Button type="button" variant="outline" size="sm" onClick={(event) => onAddTags(event.currentTarget)}>
-            <Plus aria-hidden="true" />
+            <Icon name="plus" play="hover" aria-hidden="true" />
             Add tags
           </Button>
         )}
         {onRemoveTags && (
           <Button type="button" variant="outline" size="sm" onClick={(event) => onRemoveTags(event.currentTarget)}>
-            <Minus aria-hidden="true" />
+            <Icon name="minus" play="hover" aria-hidden="true" />
             Remove tags
           </Button>
         )}
@@ -59,7 +59,7 @@ export function SelectionBar({ count, total, allSelected = count === total, onTo
           className="border-destructive text-destructive"
           onClick={(event) => onDelete(event.currentTarget)}
         >
-          <Trash2 aria-hidden="true" />
+          <Icon name="trash-2" play="hover" aria-hidden="true" />
           Delete selected
         </Button>
       </div>

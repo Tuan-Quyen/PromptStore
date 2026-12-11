@@ -1,4 +1,4 @@
-import { SquareTerminal } from 'lucide-react'
+import { Icon } from '@/components/Icon'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -16,7 +16,7 @@ export function ConnectSupabaseScreen() {
     <main className="flex min-h-svh flex-col items-center justify-center bg-sidebar p-6">
       <div className="mb-6 flex items-center gap-2">
         <span className="grid size-7 shrink-0 place-items-center rounded-md bg-foreground text-background">
-          <SquareTerminal aria-hidden="true" className="size-4" />
+          <Icon name="square-terminal" aria-hidden="true" className="size-4" />
         </span>
         <span className="text-sm font-semibold">Prompt Store</span>
       </div>

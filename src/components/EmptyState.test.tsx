@@ -1,5 +1,4 @@
 import { render, screen } from '@testing-library/react'
-import { Star } from 'lucide-react'
 import { describe, expect, it } from 'vitest'
 import { EmptyState } from './EmptyState'
 
@@ -7,7 +6,7 @@ describe('EmptyState (PROM-AC48)', () => {
   it('shows title, hint and the action; icon is decorative', () => {
     const { container } = render(
       <EmptyState
-        icon={Star}
+        icon="star"
         title="No favorites yet"
         hint="Star a prompt to pin it here."
         action={<button>New prompt</button>}
@@ -20,7 +19,7 @@ describe('EmptyState (PROM-AC48)', () => {
   })
 
   it('hint and action are optional', () => {
-    render(<EmptyState icon={Star} title="Nothing here" />)
+    render(<EmptyState icon="star" title="Nothing here" />)
     expect(screen.getByRole('heading', { name: 'Nothing here' })).toBeInTheDocument()
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })

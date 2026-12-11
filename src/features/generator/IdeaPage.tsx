@@ -1,6 +1,6 @@
+import { Icon } from '@/components/Icon'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery } from '@tanstack/react-query'
-import { History } from 'lucide-react'
 import { useState } from 'react'
 import { useForm, useWatch, type SubmitHandler } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router'
@@ -76,7 +76,7 @@ export function IdeaPage() {
         actions={
           <Button asChild variant="outline" size="sm">
             <Link to="/generator/history">
-              <History aria-hidden="true" />
+              <Icon name="rotate-ccw-clock" play="hover" aria-hidden="true" />
               History
             </Link>
           </Button>

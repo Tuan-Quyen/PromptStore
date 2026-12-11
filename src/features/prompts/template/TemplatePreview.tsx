@@ -1,4 +1,4 @@
-import { TriangleAlert } from 'lucide-react'
+import { Icon } from '@/components/Icon'
 import { Alert, AlertTitle } from '@/components/ui/alert'
 import { toSegments, unfilledMessage } from './preview'
 
@@ -14,7 +14,7 @@ export function TemplatePreview({ content, values, unfilled }: Props) {
     <div className="flex flex-col gap-4">
       {unfilled.length > 0 && (
         <Alert variant="warning" role="status" aria-live="polite">
-          <TriangleAlert aria-hidden="true" />
+          <Icon name="triangle-exclamation-point" aria-hidden="true" />
           <AlertTitle>{unfilledMessage(unfilled)}</AlertTitle>
         </Alert>
       )}

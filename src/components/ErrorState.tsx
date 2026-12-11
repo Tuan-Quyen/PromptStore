@@ -1,4 +1,4 @@
-import { CircleAlert } from 'lucide-react'
+import { Icon } from '@/components/Icon'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 
@@ -19,7 +19,7 @@ type Props = {
 export function ErrorState({ title, description, onRetry, retryLabel = 'Retry', retrying = false, className }: Props) {
   return (
     <Alert variant="destructive" className={className}>
-      <CircleAlert aria-hidden="true" />
+      <Icon name="circle-exclamation-point" aria-hidden="true" />
       <AlertTitle>{title}</AlertTitle>
       {(description || onRetry) && (
         <AlertDescription className="gap-3">

@@ -1,4 +1,4 @@
-import { LogOut, SquareTerminal } from 'lucide-react'
+import { Icon } from '@/components/Icon'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router'
 import { toast } from 'sonner'
@@ -83,7 +83,7 @@ export function Layout() {
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2 px-2 group-data-[collapsible=icon]:hidden">
               <span className="grid size-7 shrink-0 place-items-center rounded-md bg-foreground text-background">
-                <SquareTerminal aria-hidden="true" className="size-4" />
+                <Icon name="square-terminal" aria-hidden="true" className="size-4" />
               </span>
               <span className="truncate text-sm font-semibold">Prompt Store</span>
             </div>
@@ -98,7 +98,7 @@ export function Layout() {
                   <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
                   <SidebarGroupContent>
                     <SidebarMenu>
-                      {group.items.map(({ label, to, Icon, tone, isActive }) => {
+                      {group.items.map(({ label, to, icon, tone, isActive }) => {
                         // A category filter selects that category's item, not "All prompts" (one aria-current).
                         const active =
                           isActive(pathname, search) && !(to === '/prompts' && categoryFilter(search) !== null)
@@ -107,7 +107,7 @@ export function Layout() {
                             <SidebarMenuButton asChild isActive={active} tooltip={label} className={cn('relative isolate', NAV_ICON_TONE[tone])}>
                               <Link to={to} viewTransition={changesRoute(to, pathname)} aria-current={active ? 'page' : undefined}>
                                 {!active && <RippleLayer fillClassName="text-sidebar-accent" />}
-                                <Icon aria-hidden="true" />
+                                <Icon name={icon} aria-hidden="true" play="hover" />
                                 <span>{label}</span>
                               </Link>
                             </SidebarMenuButton>
@@ -124,7 +124,7 @@ export function Layout() {
         </SidebarContent>
         <SidebarFooter className="border-t border-sidebar-border pt-2">
           <SettingsMenu bridgeOpen={bridgeOpen} onBridgeOpenChange={setBridgeOpen} />
-          <div className="flex items-center justify-between gap-1">
+          <div className="flex items-center justify-between gap-1 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:items-center">
             {__BRIDGE_ENABLED__ ? <HealthBadge onConnect={() => setBridgeOpen(true)} /> : <span />}
             <ThemeToggle />
           </div>
@@ -133,7 +133,7 @@ export function Layout() {
               {user?.email}
             </span>
             <Button variant="ghost" size="sm" onClick={() => void handleSignOut()}>
-              <LogOut aria-hidden="true" />
+              <Icon name="log-out" play="hover" aria-hidden="true" />
               <span className="group-data-[collapsible=icon]:sr-only">Sign out</span>
             </Button>
           </div>

@@ -85,3 +85,15 @@ describe('TagChip (UIMF-AC1)', () => {
     expect(document.querySelector('[data-slot="tag-chip"]')).not.toHaveClass('p-0')
   })
 })
+
+describe('TagChip icons play on hover (VIVID-T2)', () => {
+  it('the remove × carries icon-play-hover', () => {
+    render(<TagChip tag="debug" onRemove={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'Remove tag debug' }).querySelector('svg')).toHaveClass('icon-play-hover')
+  })
+
+  it('remove icon is 12px (size-3)', () => {
+    render(<TagChip tag="debug" onRemove={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'Remove tag debug' }).querySelector('svg')).toHaveClass('size-3')
+  })
+})

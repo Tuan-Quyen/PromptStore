@@ -543,3 +543,13 @@ describe('delete (PROM-AC22, E20, D19)', () => {
     expect(where()).toBe(`/prompts?category=${keep.id}`)
   })
 })
+
+describe('category row icons play on hover (VIVID-T2)', () => {
+  it('the folder and the ellipsis carry icon-play-hover', async () => {
+    db.add('Mine')
+    renderSidebar()
+    const link = await ready('Mine')
+    expect(link.querySelector('svg')).toHaveClass('icon-play-hover')
+    expect(screen.getByRole('button', { name: 'More actions for Mine' }).querySelector('svg')).toHaveClass('icon-play-hover')
+  })
+})

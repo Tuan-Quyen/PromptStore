@@ -1,9 +1,9 @@
-import { AlertTriangle, BookOpen, Plug, SquareSlash, X } from 'lucide-react'
+import { Icon } from '@/components/Icon'
 import type { PromptRef } from '@shared/library'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 
-const TYPE_ICON = { command: SquareSlash, skill: BookOpen, mcp: Plug } as const
+const TYPE_ICON = { command: 'square-slash', skill: 'book-open', mcp: 'plug' } as const
 /** Type word for screen readers. */
 const REF_TYPE_WORD = { command: 'command', skill: 'skill', mcp: 'MCP server' } as const
 
@@ -12,10 +12,9 @@ const REF_TYPE_WORD = { command: 'command', skill: 'skill', mcp: 'MCP server' } 
  * `name · plugin`, skill `name`, connector `name · MCP`. Disk text renders as plain text (LIB-E12).
  */
 export function RefLabel({ reference, className }: { reference: PromptRef; className?: string }) {
-  const Icon = TYPE_ICON[reference.type]
   return (
     <span className={cn('inline-flex min-w-0 items-center gap-1.5', className)}>
-      <Icon aria-hidden="true" className="size-3.5 shrink-0" />
+      <Icon name={TYPE_ICON[reference.type]} aria-hidden="true" play="hover" className="size-3.5 shrink-0" />
       <span className="sr-only">{REF_TYPE_WORD[reference.type]} </span>
       {reference.type === 'command' ? (
         <span className="truncate font-mono">{reference.plugin ? `/${reference.plugin}:${reference.name}` : `/${reference.name}`}</span>
@@ -44,12 +43,13 @@ export function RefChip({ reference, missing = false, onRemove, className }: Pro
   return (
     <Badge
       variant="outline"
+      data-icon-host
       className={cn('max-w-full gap-1.5 py-1 text-sm', missing && 'border-warning text-warning', className)}
     >
       <RefLabel reference={reference} />
       {missing && (
         <>
-          <AlertTriangle aria-hidden="true" className="size-3.5 shrink-0" />
+          <Icon name="triangle-exclamation-point" aria-hidden="true" play="hover" className="size-3.5 shrink-0" />
           <span>missing</span>
         </>
       )}
@@ -60,7 +60,7 @@ export function RefChip({ reference, missing = false, onRemove, className }: Pro
           onClick={onRemove}
           className="-mr-1 rounded-full p-0.5 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-hidden"
         >
-          <X aria-hidden="true" className="size-3" />
+          <Icon name="x" aria-hidden="true" play="hover" className="size-3" />
         </button>
       )}
     </Badge>

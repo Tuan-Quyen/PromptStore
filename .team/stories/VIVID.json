@@ -1,0 +1,82 @@
+{
+  "v": 2,
+  "key": "VIVID",
+  "slug": "ui-icon-vivid",
+  "area": "UI",
+  "title": "Icon artifact update: vivid, sparks, props",
+  "pipeline": "feature",
+  "status": "done",
+  "gates": [
+    "code-reviewer",
+    "security",
+    "qa"
+  ],
+  "contract": {
+    "scope": "Update the 54 icons to the artifact's new version: 16 data changes, sparks, props, shine and dark neon on playing icons, palette on app tokens, On-toggle for play=once; icons ignore reduced motion.",
+    "accept": [
+      "src/components/Icon.test.tsx::search and search-x render outline; the 14 changed icons use their new animation",
+      "src/components/Icon.test.tsx::a playing icon renders its sparks and props; play=none renders none",
+      "src/components/Icon.test.tsx::spark and prop colors use --icon-* tokens; the glyph stays currentColor",
+      "src/components/Icon.test.tsx::shine and dark-mode neon apply only to a playing icon",
+      "src/components/Icon.test.tsx::motion.css has no prefers-reduced-motion rule for icons",
+      "src/components/Icon.test.tsx::play=once uses the artifact's On-toggle animation",
+      "qa: sparks, props, shine, neon show on hover, state change, loader, cards and lists; light and dark; no blank icons"
+    ],
+    "out": [
+      "Reduced-motion rules for non-icon UI (src/index.css, motion tokens) stay as they are",
+      "Icons not in the 54 already used",
+      "Layout or spacing changes"
+    ]
+  },
+  "decisions": [
+    "2026-12-11 user: \"phần vivid và spark/props mới là điểm ăn cho lần work migration này\"",
+    "2026-12-11 user: rules kept — 1 sparks/props/shine only while an icon plays; 3 vivid palette mapped to app --icon-* tokens; 4 dark-mode neon only while playing",
+    "2026-12-11 user: rule 2 changed to \"Spark ở mọi nơi\" — loader (loop) sparks too; cards and list rows play on hover with sparks",
+    "2026-12-11 user: rule 5 \"Bỏ hoàn toàn\" — icon animations ignore the system reduced-motion setting (user was warned about WCAG 2.3.3 and the original request)",
+    "2026-12-11: ICON was not committed before this story; VIVID builds on the uncommitted ICON tree"
+  ],
+  "tickets": [
+    {
+      "id": "VIVID-T1",
+      "title": "Generator and Icon: new data, vivid effects",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "scripts/genIcons.ts",
+        "scripts/icons/source.json",
+        "src/components/icons/data.ts",
+        "src/components/icons/motion.css",
+        "src/components/Icon.tsx",
+        "src/components/Icon.test.tsx",
+        "src/index.css"
+      ],
+      "depends": [],
+      "group": 1,
+      "closed": "2026-12-11"
+    },
+    {
+      "id": "VIVID-T2",
+      "title": "Cards and list rows play on hover",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "src/features/prompts/PromptCard.tsx",
+        "src/features/library/LibraryList.tsx",
+        "src/features/library/ItemTickList.tsx",
+        "src/features/generator/HistoryPage.tsx",
+        "src/features/prompts/TagChip.tsx",
+        "src/features/library/RefChip.tsx",
+        "src/features/categories/CategoryNavItem.tsx"
+      ],
+      "depends": [
+        "VIVID-T1"
+      ],
+      "group": 2,
+      "closed": "2026-12-11"
+    }
+  ],
+  "suggest": [
+    "writer"
+  ],
+  "closed": "2026-12-11"
+}

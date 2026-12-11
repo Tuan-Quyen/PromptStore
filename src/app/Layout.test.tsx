@@ -147,6 +147,28 @@ describe('Shell icons and hover ripple (UISET-AC4, AC5, AC6)', () => {
     expect(nav().querySelector('.lucide-star')).toBeNull()
   })
 
+  it('sidebar nav, category and Settings icons play once on hover/focus (icon-play-hover)', async () => {
+    renderApp('/prompts')
+    await screen.findByRole('link', { name: 'Engineer' })
+    for (const name of ['All prompts', 'Favorites', 'Library', 'Inbox', 'Generator', 'Engineer']) {
+      expect(linkIcon(name), name).toHaveClass('icon-play-hover')
+    }
+    expect(screen.getByRole('button', { name: 'Settings' }).querySelector('svg')).toHaveClass('icon-play-hover')
+  })
+
+  it('Sign out icon plays on hover (icon-play-hover)', async () => {
+    renderApp('/prompts')
+    await screen.findByRole('link', { name: 'Engineer' })
+    expect(screen.getByRole('button', { name: 'Sign out' }).querySelector('svg')).toHaveClass('icon-play-hover')
+  })
+
+  it('collapsed rail stacks the bridge status and theme toggle', async () => {
+    renderApp('/prompts')
+    await screen.findByRole('link', { name: 'Engineer' })
+    const row = screen.getByRole('button', { name: /^Theme:/ }).parentElement!
+    expect(row).toHaveClass('group-data-[collapsible=icon]:flex-col', 'group-data-[collapsible=icon]:items-center')
+  })
+
   it('nav icons follow the colour map, and the active icon keeps its colour', async () => {
     renderApp('/prompts?view=favorites')
     await screen.findByRole('link', { name: 'Engineer' })

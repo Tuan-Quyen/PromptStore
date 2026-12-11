@@ -1,4 +1,4 @@
-import { Loader2 } from 'lucide-react'
+import { Icon } from '@/components/Icon'
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { MAX_MESSAGE, type Message } from '@shared/generator'
 import { Button } from '@/components/ui/button'
@@ -87,7 +87,7 @@ export function RefineChat({ turns, running, canceling, error, blockedReason = n
       {error}
       {running && (
         <div role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+          <Icon name="loader-circle" play="loop" className="size-4" aria-hidden="true" />
           <span>Applying your changes…</span>
           <Button ref={cancel} type="button" variant="outline" size="sm" className="ml-auto" disabled={canceling} onClick={onCancel}>
             {canceling ? 'Canceling…' : 'Cancel'}

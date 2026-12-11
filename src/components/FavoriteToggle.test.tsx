@@ -19,7 +19,7 @@ describe('FavoriteToggle (PROM-AC15)', () => {
     const { container } = render(<FavoriteToggle pressed title="SEO brief" onToggle={onToggle} />)
     const button = screen.getByRole('button', { name: 'Remove "SEO brief" from favorites' })
     expect(button).toHaveAttribute('aria-pressed', 'true')
-    expect(container.querySelector('svg')).toHaveClass('lucide-heart', 'fill-current', 'text-icon-pink')
+    expect(container.querySelector('svg')).toHaveClass('lucide-heart', 'text-icon-pink')
     await userEvent.click(button)
     expect(onToggle).toHaveBeenCalledExactlyOnceWith(false)
   })
@@ -30,6 +30,14 @@ describe('FavoriteToggle (PROM-AC15)', () => {
     expect(icon).toHaveClass('lucide-heart', 'text-muted-foreground', 'hover:text-icon-pink')
     expect(icon).not.toHaveClass('fill-current')
     expect(container.querySelector('.lucide-star')).toBeNull()
+  })
+
+  it('heart is outline when not pressed and filled when pressed', () => {
+    const { container, rerender } = render(<FavoriteToggle pressed={false} title="t" onToggle={() => {}} />)
+    const shape = () => container.querySelector('svg.lucide-heart path')!
+    expect(shape()).not.toHaveAttribute('fill', 'currentColor')
+    rerender(<FavoriteToggle pressed title="t" onToggle={() => {}} />)
+    expect(shape()).toHaveAttribute('fill', 'currentColor')
   })
 
   it('is controlled: it follows `pressed` (the caller reverts a failed star)', () => {
@@ -55,6 +63,15 @@ describe('FavoriteToggle (PROM-AC15)', () => {
     render(<FavoriteToggle pressed={false} title="t" onToggle={onToggle} disabled />)
     await userEvent.click(screen.getByRole('button'))
     expect(onToggle).not.toHaveBeenCalled()
+  })
+
+  it('heart plays on hover with sparks in both states (icon-play-hover), apart from the press pop', () => {
+    const { container, rerender } = render(<FavoriteToggle pressed={false} title="t" onToggle={() => {}} />)
+    expect(container.querySelector('svg')).toHaveClass('icon-play-hover')
+    expect(container.querySelector('svg .px')).not.toBeNull()
+    rerender(<FavoriteToggle pressed title="t" onToggle={() => {}} />)
+    expect(container.querySelector('svg')).toHaveClass('icon-play-hover')
+    expect(container.querySelector('svg .px')).not.toBeNull()
   })
 
   it('pops the heart only after the user presses it on, never on mount or a parent flip', async () => {

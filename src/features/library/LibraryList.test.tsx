@@ -143,3 +143,13 @@ describe('LibraryList enter motion (UIMF-T3)', () => {
     expect(items[2].style.animationDelay).toBe('calc(1 * var(--motion-stagger))')
   })
 })
+
+describe('LibraryList icons play on hover (VIVID-T2)', () => {
+  it('the section chevrons and the row trash icons carry icon-play-hover', () => {
+    renderList()
+    const chevron = screen.getByRole('button', { name: /^Commands/ }).querySelector('svg')
+    expect(chevron).toHaveClass('icon-play-hover')
+    const trash = screen.getByRole('button', { name: 'Delete "feature" from the Library' }).querySelector('svg')
+    expect(trash).toHaveClass('icon-play-hover')
+  })
+})

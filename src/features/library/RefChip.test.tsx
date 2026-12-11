@@ -52,3 +52,14 @@ describe('RefChip (LIB-AC13-AC15 labels, LIB-AC17 missing)', () => {
     expect(screen.getByRole('button', { name: 'Remove reference "github"' })).toBeInTheDocument()
   })
 })
+
+describe('RefChip icons play on hover (VIVID-T2)', () => {
+  it('the type icon, the missing mark and the remove × carry icon-play-hover', () => {
+    const { container } = render(
+      <RefChip reference={{ type: 'skill', plugin: '', name: 'review' }} missing onRemove={() => {}} />,
+    )
+    const icons = container.querySelectorAll('svg.lucide')
+    expect(icons).toHaveLength(3)
+    for (const svg of icons) expect(svg).toHaveClass('icon-play-hover')
+  })
+})

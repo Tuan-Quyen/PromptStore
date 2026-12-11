@@ -1,4 +1,4 @@
-import { Check, Copy } from 'lucide-react'
+import { Icon } from '@/components/Icon'
 import { useEffect, useRef, useState, type ComponentProps } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -58,7 +58,6 @@ export function CopyButton({ text, label, message = 'Copied', onCopied, children
     onCopied?.()
   }
 
-  const Icon = copied ? Check : Copy
   return (
     <Button
       type="button"
@@ -69,6 +68,8 @@ export function CopyButton({ text, label, message = 'Copied', onCopied, children
       {...props}
     >
       <Icon
+        name={copied ? 'check' : 'copy'}
+        play={copied ? undefined : 'hover'}
         key={copied ? 'check' : 'copy'}
         aria-hidden="true"
         className={cn(

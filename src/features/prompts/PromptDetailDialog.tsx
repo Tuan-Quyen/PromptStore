@@ -1,4 +1,4 @@
-import { AlertTriangle, Braces, Folder, Pencil, Trash2 } from 'lucide-react'
+import { Icon } from '@/components/Icon'
 import { useMemo, useRef } from 'react'
 import { Link } from 'react-router'
 import { CopyButton } from '@/components/CopyButton'
@@ -89,13 +89,13 @@ export function PromptDetailDialog({
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
               {categoryName && (
                 <span className="inline-flex min-w-0 items-center gap-1">
-                  <Folder aria-hidden="true" className={`size-3.5 shrink-0 ${ICON_TONE.amber}`} />
+                  <Icon name="folder" aria-hidden="true" className={`size-3.5 shrink-0 ${ICON_TONE.amber}`} />
                   <span className="truncate">{categoryName}</span>
                 </span>
               )}
               {prompt.is_template && (
                 <Badge variant="outline">
-                  <Braces aria-hidden="true" />
+                  <Icon name="braces" aria-hidden="true" />
                   Template
                 </Badge>
               )}
@@ -118,7 +118,7 @@ export function PromptDetailDialog({
           )}
           {missing > 0 && (
             <Alert variant="warning">
-              <AlertTriangle aria-hidden="true" />
+              <Icon name="triangle-exclamation-point" aria-hidden="true" />
               <AlertTitle>{missing === 1 ? '1 Library reference not found' : `${missing} Library references not found`}</AlertTitle>
               <AlertDescription>Copy still copies the full text.</AlertDescription>
             </Alert>
@@ -131,12 +131,12 @@ export function PromptDetailDialog({
           <div className="flex items-center gap-2">
             <Button asChild variant="ghost">
               <Link to={`/prompts/${prompt.id}`}>
-                <Pencil aria-hidden="true" className={ICON_TONE.amber} />
+                <Icon name="pencil" play="hover" aria-hidden="true" className={ICON_TONE.amber} />
                 Edit
               </Link>
             </Button>
             <Button type="button" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => onDelete(prompt)}>
-              <Trash2 aria-hidden="true" />
+              <Icon name="trash-2" play="hover" aria-hidden="true" />
               Delete
             </Button>
           </div>
@@ -158,7 +158,7 @@ export function PromptDetailDialog({
             </CopyButton>
             {hasVariables && (
               <Button ref={defaultRef} type="button" onClick={onFillAndCopy}>
-                <Braces aria-hidden="true" />
+                <Icon name="braces" aria-hidden="true" />
                 Fill and copy
               </Button>
             )}

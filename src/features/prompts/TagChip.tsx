@@ -1,4 +1,4 @@
-import { X } from 'lucide-react'
+import { Icon } from '@/components/Icon'
 import { Badge } from '@/components/ui/badge'
 import { CHIP_BORDER_CLASS, CHIP_COUNT_CLASS, CHIP_PRESSED_CLASS } from '@/lib/chip'
 import { cn } from '@/lib/utils'
@@ -69,7 +69,7 @@ export function TagChip({ tag, onSelect, pressed, count, onRemove, size, classNa
           onClick={() => onRemove(tag)}
           className="-mr-1 rounded-sm outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <X aria-hidden />
+          <Icon name="x" aria-hidden play="hover" className="size-3" />
         </button>
       )}
     </Badge>

@@ -1,10 +1,4 @@
-import {
-  CircleCheckIcon,
-  InfoIcon,
-  Loader2Icon,
-  OctagonXIcon,
-  TriangleAlertIcon,
-} from "lucide-react"
+import { Icon } from '@/components/Icon'
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 
 // Follows the OS by default; the app shell passes `theme` when the user picks light or dark.
@@ -14,11 +8,11 @@ const Toaster = ({ theme = "system", ...props }: ToasterProps) => {
       theme={theme}
       className="toaster group"
       icons={{
-        success: <CircleCheckIcon className="size-4" />,
-        info: <InfoIcon className="size-4" />,
-        warning: <TriangleAlertIcon className="size-4" />,
-        error: <OctagonXIcon className="size-4" />,
-        loading: <Loader2Icon className="size-4 animate-spin" />,
+        success: <Icon name="circle-check" className="size-4" />,
+        info: <Icon name="info" className="size-4" />,
+        warning: <Icon name="triangle-exclamation-point" className="size-4" />,
+        error: <Icon name="octagon-x" className="size-4" />,
+        loading: <Icon name="loader-circle" play="loop" className="size-4" />,
       }}
       style={
         {

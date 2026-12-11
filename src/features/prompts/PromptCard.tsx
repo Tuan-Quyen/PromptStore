@@ -1,4 +1,4 @@
-import { AlertTriangle, Bot, Braces, Folder, Library, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
+import { Icon } from '@/components/Icon'
 import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { CopyButton } from '@/components/CopyButton'
@@ -73,6 +73,7 @@ export function PromptCard({ prompt, selection, categoryName, onToggleFavorite, 
   return (
     <Card
       interactive
+      data-icon-host
       className={cn(
         'group/card min-w-0 cursor-pointer gap-3 p-4',
         selection?.selected && 'border-primary',
@@ -133,7 +134,7 @@ export function PromptCard({ prompt, selection, categoryName, onToggleFavorite, 
                 className="opacity-0 transition-opacity group-hover/card:opacity-100 group-focus-within/card:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100"
                 aria-label={`More actions for "${prompt.title}"`}
               >
-                <MoreHorizontal aria-hidden="true" />
+                <Icon name="ellipsis" aria-hidden="true" play="hover" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent
@@ -146,7 +147,7 @@ export function PromptCard({ prompt, selection, categoryName, onToggleFavorite, 
             >
               <DropdownMenuItem asChild>
                 <Link to={`/prompts/${prompt.id}`}>
-                  <Pencil aria-hidden="true" className={ICON_TONE.amber} />
+                  <Icon name="pencil" aria-hidden="true" play="hover" className={ICON_TONE.amber} />
                   Edit
                 </Link>
               </DropdownMenuItem>
@@ -157,7 +158,7 @@ export function PromptCard({ prompt, selection, categoryName, onToggleFavorite, 
                   onDelete(prompt, triggerRef.current)
                 }}
               >
-                <Trash2 aria-hidden="true" />
+                <Icon name="trash-2" aria-hidden="true" play="hover" />
                 Delete
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -173,31 +174,31 @@ export function PromptCard({ prompt, selection, categoryName, onToggleFavorite, 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
         {categoryName && (
           <span className="inline-flex min-w-0 items-center gap-1">
-            <Folder aria-hidden="true" className={`size-3.5 shrink-0 ${ICON_TONE.amber}`} />
+            <Icon name="folder" aria-hidden="true" play="hover" className={`size-3.5 shrink-0 ${ICON_TONE.amber}`} />
             <span className="truncate">{categoryName}</span>
           </span>
         )}
         {missing > 0 && (
           <Badge variant="outline" className="border-warning text-warning">
-            <AlertTriangle aria-hidden="true" />
+            <Icon name="triangle-exclamation-point" aria-hidden="true" play="hover" />
             {missing} missing
           </Badge>
         )}
         {prompt.is_template && (
           <Badge variant="outline">
-            <Braces aria-hidden="true" />
+            <Icon name="braces" aria-hidden="true" play="hover" />
             Template
           </Badge>
         )}
         {prompt.source_session_id && (
           <Badge variant="outline">
-            <Bot aria-hidden="true" />
+            <Icon name="bot" aria-hidden="true" play="hover" />
             Generator
           </Badge>
         )}
         {refCount > 0 && missing === 0 && (
           <Badge variant="outline">
-            <Library aria-hidden="true" />
+            <Icon name="library" aria-hidden="true" play="hover" />
             {refCount === 1 ? '1 ref' : `${refCount} refs`}
           </Badge>
         )}

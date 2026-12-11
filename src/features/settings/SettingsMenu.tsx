@@ -1,17 +1,5 @@
+import { Icon, type IconName } from '@/components/Icon'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  Cable,
-  ChevronRight,
-  CircleAlert,
-  CircleCheck,
-  CircleDashed,
-  CircleX,
-  Database,
-  Loader2,
-  Settings,
-  TriangleAlert,
-  type LucideIcon,
-} from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import { RippleLayer } from '@/components/RippleLayer'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -26,31 +14,31 @@ import { BridgeConnectDialog } from './BridgeConnectDialog'
 import { SupabaseConnectionView } from './SupabaseConnectionView'
 import { useSupabaseProbe, type SupabaseProbeState } from './useSupabaseProbe'
 
-type Chip = { label: string; Icon: LucideIcon; tone: string; spin?: boolean; pop?: boolean }
+type Chip = { label: string; icon: IconName; tone: string; spin?: boolean; pop?: boolean }
 
-const CHECKING: Chip = { label: 'Checking…', Icon: Loader2, tone: 'text-muted-foreground', spin: true }
-const CONNECTED: Chip = { label: 'Connected', Icon: CircleCheck, tone: 'text-success', pop: true }
+const CHECKING: Chip = { label: 'Checking…', icon: 'loader-circle', tone: 'text-muted-foreground', spin: true }
+const CONNECTED: Chip = { label: 'Connected', icon: 'circle-check', tone: 'text-success', pop: true }
 
 function supabaseChip(probe: SupabaseProbeState): Chip {
   if (probe.state === 'checking') return CHECKING
   if (probe.state === 'connected') return CONNECTED
   const label = { timeout: 'Timed out', unreachable: 'Unreachable', invalid_key: 'Connection failed', unexpected: 'Connection failed' }
-  return { label: label[probe.failure], Icon: CircleX, tone: 'text-destructive' }
+  return { label: label[probe.failure], icon: 'circle-x', tone: 'text-destructive' }
 }
 
 const BRIDGE_CHIPS: Record<HealthState, Chip> = {
   loading: CHECKING,
   ok: CONNECTED,
-  claude_missing: { label: 'Claude CLI missing', Icon: TriangleAlert, tone: 'text-warning' },
-  not_configured: { label: 'Not connected', Icon: CircleDashed, tone: 'text-muted-foreground' },
-  unreachable: { label: 'Unreachable', Icon: CircleX, tone: 'text-destructive' },
-  unauthorized: { label: 'Token rejected', Icon: CircleX, tone: 'text-destructive' },
-  forbidden: { label: 'Address not allowed', Icon: CircleX, tone: 'text-destructive' },
+  claude_missing: { label: 'Claude CLI missing', icon: 'triangle-exclamation-point', tone: 'text-warning' },
+  not_configured: { label: 'Not connected', icon: 'circle-dashed', tone: 'text-muted-foreground' },
+  unreachable: { label: 'Unreachable', icon: 'circle-x', tone: 'text-destructive' },
+  unauthorized: { label: 'Token rejected', icon: 'circle-x', tone: 'text-destructive' },
+  forbidden: { label: 'Address not allowed', icon: 'circle-x', tone: 'text-destructive' },
 }
 
 const BRIDGE_ATTENTION: HealthState[] = ['not_configured', 'unreachable', 'unauthorized', 'forbidden']
 
-function Row({ Icon, tone, name, summary, chip, onClick }: { Icon: LucideIcon; tone: IconTone; name: string; summary: string; chip: Chip; onClick: () => void }) {
+function Row({ icon, tone, name, summary, chip, onClick }: { icon: IconName; tone: IconTone; name: string; summary: string; chip: Chip; onClick: () => void }) {
   return (
     <button
       type="button"
@@ -59,20 +47,22 @@ function Row({ Icon, tone, name, summary, chip, onClick }: { Icon: LucideIcon; t
     >
       <RippleLayer fillClassName="text-accent" />
       <span className="grid size-8 shrink-0 place-items-center rounded-md bg-muted">
-        <Icon aria-hidden="true" className={cn('size-4', ICON_TONE[tone])} />
+        <Icon name={icon} aria-hidden="true" className={cn('size-4', ICON_TONE[tone])} />
       </span>
       <span className="min-w-0 flex-1">
         <span className="block font-medium">{name}</span>
         <span className="block truncate text-xs text-muted-foreground">{summary}</span>
       </span>
       <span className={cn('inline-flex shrink-0 items-center gap-1 text-xs font-medium', chip.tone)}>
-        <chip.Icon
+        <Icon
+          name={chip.icon}
           aria-hidden="true"
-          className={cn('size-3.5', chip.spin && 'animate-spin', chip.pop && 'animate-in zoom-in-80 duration-200')}
+          play={chip.spin ? 'loop' : chip.pop ? undefined : 'once'}
+          className={cn('size-3.5', chip.pop && 'animate-in zoom-in-80 duration-200')}
         />
         {chip.label}
       </span>
-      <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+      <Icon name="chevron-right" aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
     </button>
   )
 }
@@ -132,7 +122,7 @@ export function SettingsMenu({ bridgeOpen: bridgeOpenProp, onBridgeOpenChange }:
             <PopoverTrigger asChild>
               <SidebarMenuButton ref={triggerRef} tooltip={tooltip} className={cn('relative isolate', NAV_ICON_TONE.blue)}>
                 <RippleLayer fillClassName="text-sidebar-accent" />
-                <Settings aria-hidden="true" />
+                <Icon name="settings" aria-hidden="true" play="hover" />
                 <span>Settings</span>
               </SidebarMenuButton>
             </PopoverTrigger>
@@ -152,7 +142,7 @@ export function SettingsMenu({ bridgeOpen: bridgeOpenProp, onBridgeOpenChange }:
               </h2>
               <p className="px-2 pb-1 text-xs text-muted-foreground">Connections</p>
               <Row
-                Icon={Database}
+                icon="database"
                 tone="green"
                 name="Supabase"
                 summary={supabase ? new URL(supabase.url).host : 'Not connected'}
@@ -165,7 +155,7 @@ export function SettingsMenu({ bridgeOpen: bridgeOpenProp, onBridgeOpenChange }:
               />
               {__BRIDGE_ENABLED__ && (
                 <Row
-                  Icon={Cable}
+                  icon="cable"
                   tone="teal"
                   name="Bridge"
                   summary={bridgeSummary}
@@ -181,7 +171,7 @@ export function SettingsMenu({ bridgeOpen: bridgeOpenProp, onBridgeOpenChange }:
           </Popover>
           {attention > 0 && (
             <SidebarMenuBadge>
-              <CircleAlert aria-hidden="true" className="size-4 text-warning" />
+              <Icon name="circle-exclamation-point" aria-hidden="true" className="size-4 text-warning" />
               <span className="sr-only">needs attention</span>
             </SidebarMenuBadge>
           )}

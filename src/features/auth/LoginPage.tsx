@@ -1,5 +1,5 @@
+import { Icon } from '@/components/Icon'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { CircleAlert, Eye, EyeOff, SquareTerminal } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Navigate, useSearchParams } from 'react-router'
@@ -50,7 +50,7 @@ export function LoginPage() {
     <main className="flex min-h-svh flex-col items-center justify-center bg-sidebar p-6">
       <div className="mb-6 flex items-center gap-2">
         <span className="grid size-7 shrink-0 place-items-center rounded-md bg-foreground text-background">
-          <SquareTerminal aria-hidden="true" className="size-4" />
+          <Icon name="square-terminal" aria-hidden="true" className="size-4" />
         </span>
         <span className="text-sm font-semibold">Prompt Store</span>
       </div>
@@ -69,7 +69,7 @@ export function LoginPage() {
               )}
               {error && (
                 <Alert variant="destructive">
-                  <CircleAlert aria-hidden="true" />
+                  <Icon name="circle-exclamation-point" aria-hidden="true" />
                   <AlertDescription>{ERROR_MESSAGES[error]}</AlertDescription>
                 </Alert>
               )}
@@ -115,7 +115,7 @@ export function LoginPage() {
                         aria-pressed={showPassword}
                         onClick={() => setShowPassword((v) => !v)}
                       >
-                        {showPassword ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+                        {showPassword ? <Icon name="eye-off" play="hover" aria-hidden="true" /> : <Icon name="eye" play="hover" aria-hidden="true" />}
                       </Button>
                     </div>
                     <FormMessage />

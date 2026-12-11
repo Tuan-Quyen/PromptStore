@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { Icon } from '@/components/Icon'
 import { Button } from '@/components/ui/button'
 
 type Props = {
@@ -21,7 +21,7 @@ export function Pager({ page, pageCount, onPageChange }: Props) {
         disabled={page <= 1}
         onClick={() => onPageChange(page - 1)}
       >
-        <ChevronLeft aria-hidden="true" />
+        <Icon name="chevron-left" play="hover" aria-hidden="true" />
       </Button>
       <span aria-current="page" className="text-sm text-muted-foreground tabular-nums">
         Page {page} of {pageCount}
@@ -34,7 +34,7 @@ export function Pager({ page, pageCount, onPageChange }: Props) {
         disabled={page >= pageCount}
         onClick={() => onPageChange(page + 1)}
       >
-        <ChevronRight aria-hidden="true" />
+        <Icon name="chevron-right" play="hover" aria-hidden="true" />
       </Button>
     </nav>
   )

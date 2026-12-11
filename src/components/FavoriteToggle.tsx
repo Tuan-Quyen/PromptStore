@@ -1,4 +1,4 @@
-import { Heart } from 'lucide-react'
+import { Icon } from '@/components/Icon'
 import { useState, type ComponentProps } from 'react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -30,10 +30,15 @@ export function FavoriteToggle({ pressed, title, onToggle, className, ...props }
       className={className}
       {...props}
     >
-      <Heart
+      <Icon
+        name="heart"
+        variant={pressed ? 'filled' : 'outline'}
+        play="hover"
         aria-hidden="true"
         className={cn(
-          pressed ? 'fill-current text-icon-pink' : 'text-muted-foreground hover:text-icon-pink',
+          pressed
+            ? 'text-icon-pink'
+            : 'text-muted-foreground hover:text-icon-pink',
           pressed && popped && 'motion-pop'
         )}
       />

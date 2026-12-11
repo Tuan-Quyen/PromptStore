@@ -1,4 +1,4 @@
-import { Braces, Plus, X } from 'lucide-react'
+import { Icon } from '@/components/Icon'
 import { memo, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -206,7 +206,7 @@ export function VariablePanel({ variables, defaults, meta, errors, onDefault, on
           </div>
           {!adding && (
             <Button ref={opener} type="button" variant="outline" size="sm" onClick={open}>
-              <Plus aria-hidden="true" />
+              <Icon name="plus" play="hover" aria-hidden="true" />
               Add variable
             </Button>
           )}
@@ -237,7 +237,7 @@ export function VariablePanel({ variables, defaults, meta, errors, onDefault, on
                 Add
               </Button>
               <Button type="button" variant="ghost" size="icon-sm" aria-label="Cancel adding a variable" onClick={cancel}>
-                <X aria-hidden="true" />
+                <Icon name="x" aria-hidden="true" />
               </Button>
             </div>
             {message && (
@@ -253,7 +253,7 @@ export function VariablePanel({ variables, defaults, meta, errors, onDefault, on
         {variables.length === 0 ? (
           <div className="flex flex-col items-center gap-2 px-2 py-8 text-center">
             <div className="grid size-10 place-items-center rounded-lg border bg-card shadow-xs inset-shadow-glass">
-              <Braces aria-hidden="true" className="size-5 text-muted-foreground" />
+              <Icon name="braces" aria-hidden="true" className="size-5 text-muted-foreground" />
             </div>
             <p className="max-w-60 text-sm text-muted-foreground">
               No variables yet. Type <code className="font-mono">{'{{name}}'}</code> in the content or use Add variable.

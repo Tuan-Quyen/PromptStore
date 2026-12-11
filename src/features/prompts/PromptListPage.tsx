@@ -1,4 +1,4 @@
-import { Bot, FilterX, FolderX, Heart, Inbox, Plus, SearchX } from 'lucide-react'
+import { Icon } from '@/components/Icon'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { EmptyState } from '@/components/EmptyState'
@@ -305,7 +305,7 @@ export function PromptListPage() {
           <PromptSearch value={searchText} onChange={typeSearch} onClear={clearSearch} inputRef={searchInput} />
           <Button asChild>
             <Link to={newPromptTo}>
-              <Plus aria-hidden="true" />
+              <Icon name="plus" play="hover" aria-hidden="true" />
               New prompt
             </Link>
           </Button>
@@ -318,7 +318,7 @@ export function PromptListPage() {
   if (gate === 'unknown') {
     body = (
       <EmptyState
-        icon={FolderX}
+        icon="folder-x"
         title="This category doesn't exist"
         action={
           <Button asChild variant="outline">
@@ -350,7 +350,7 @@ export function PromptListPage() {
   } else if (prompts.length === 0 && filtersOn > 0) {
     body = q ? (
       <EmptyState
-        icon={SearchX}
+        icon="search-x"
         title={`No prompts match "${q}"`}
         hint={filtersOn === 1 ? '1 filter is on.' : `${filtersOn} filters are on.`}
         action={
@@ -361,7 +361,7 @@ export function PromptListPage() {
       />
     ) : (
       <EmptyState
-        icon={FilterX}
+        icon="funnel-x"
         title="No prompts match these filters"
         hint={describeFacets(facets)}
         action={
@@ -374,7 +374,7 @@ export function PromptListPage() {
   } else if (prompts.length === 0) {
     body = q ? (
       <EmptyState
-        icon={SearchX}
+        icon="search-x"
         title={`No prompts match "${q}"`}
         action={
           <Button type="button" variant="outline" onClick={clearSearch}>
@@ -383,10 +383,10 @@ export function PromptListPage() {
         }
       />
     ) : favorites ? (
-      <EmptyState icon={Heart} title="No favorites yet" hint="Click the heart on a prompt to keep it here." />
+      <EmptyState icon="heart" title="No favorites yet" hint="Click the heart on a prompt to keep it here." />
     ) : category ? (
       <EmptyState
-        icon={Inbox}
+        icon="inbox"
         title={`No prompts in ${category.name}`}
         action={
           <Button asChild variant="outline">
@@ -396,7 +396,7 @@ export function PromptListPage() {
       />
     ) : (
       <EmptyState
-        icon={Inbox}
+        icon="inbox"
         title="No prompts yet"
         hint="Create one or generate it from an idea."
         action={
@@ -406,7 +406,7 @@ export function PromptListPage() {
             </Button>
             <Button asChild variant="outline">
               <Link to="/generator">
-                <Bot aria-hidden="true" />
+                <Icon name="bot" play="hover" aria-hidden="true" />
                 Open Generator
               </Link>
             </Button>

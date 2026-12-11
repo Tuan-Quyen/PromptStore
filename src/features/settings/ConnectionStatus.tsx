@@ -1,4 +1,4 @@
-import { CircleAlert, CircleCheck, Loader2 } from 'lucide-react'
+import { Icon } from '@/components/Icon'
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
@@ -15,11 +15,11 @@ export function ConnectionStatus({ tone, children }: { tone: Tone; children?: Re
         tone === 'error' && 'border-destructive/50 text-destructive',
       )}
     >
-      {tone === 'busy' && <Loader2 aria-hidden="true" className="mt-0.5 size-4 shrink-0 animate-spin" />}
+      {tone === 'busy' && <Icon name="loader-circle" play="loop" aria-hidden="true" className="mt-0.5 size-4 shrink-0" />}
       {tone === 'success' && (
-        <CircleCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 animate-in zoom-in-80 duration-200" />
+        <Icon name="circle-check" aria-hidden="true" className="mt-0.5 size-4 shrink-0 animate-in zoom-in-80 duration-200" />
       )}
-      {tone === 'error' && <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />}
+      {tone === 'error' && <Icon name="circle-exclamation-point" play="once" aria-hidden="true" className="mt-0.5 size-4 shrink-0" />}
       <span>{children}</span>
     </div>
   )

@@ -1,7 +1,7 @@
+import { Icon } from '@/components/Icon'
 import { useId, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
-import { Bot } from "lucide-react";
 import { toast } from "sonner";
 import {
   checkFiles,
@@ -350,7 +350,7 @@ export function SaveToStoreDialog({
                 id={hintId}
                 className="flex items-center gap-1.5 text-sm text-muted-foreground"
               >
-                <Bot aria-hidden className="size-4 shrink-0 text-icon-green" />
+                <Icon name="bot" aria-hidden className="size-4 shrink-0 text-icon-green" />
                 {TAGS_HINT}
               </p>
             )}

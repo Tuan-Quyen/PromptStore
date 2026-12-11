@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react'
+import { Icon } from '@/components/Icon'
 import { useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { ErrorState } from '@/components/ErrorState'
@@ -65,7 +65,7 @@ export function CategorySidebar() {
         className="top-2 right-2 size-6"
         onClick={() => setDialog({ kind: 'create', opener: addRef.current })}
       >
-        <Plus aria-hidden="true" />
+        <Icon name="plus" play="hover" aria-hidden="true" />
       </SidebarGroupAction>
       <SidebarGroupContent>
         {(status === 'seeding' || status === 'loading') && (

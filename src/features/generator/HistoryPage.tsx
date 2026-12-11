@@ -1,5 +1,5 @@
+import { Icon } from '@/components/Icon'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ExternalLink, History, MoreHorizontal, Plus, Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { PageHeader } from '@/app/PageHeader'
@@ -64,7 +64,7 @@ function SessionRow({ session, onDelete }: { session: SessionSummary; onDelete: 
   const excerpt = excerptOf(session.intent)
   const href = `/generator/${session.id}`
   return (
-    <TableRow>
+    <TableRow data-icon-host>
       <TableCell className="w-full max-w-0 px-4 whitespace-normal">
         <Link
           to={href}
@@ -92,7 +92,7 @@ function SessionRow({ session, onDelete }: { session: SessionSummary; onDelete: 
               size="icon-sm"
               aria-label={`More actions for session "${excerpt}"`}
             >
-              <MoreHorizontal aria-hidden="true" />
+              <Icon name="ellipsis" aria-hidden="true" play="hover" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent
@@ -105,7 +105,7 @@ function SessionRow({ session, onDelete }: { session: SessionSummary; onDelete: 
           >
             <DropdownMenuItem asChild>
               <Link to={href}>
-                <ExternalLink aria-hidden="true" />
+                <Icon name="external-link" aria-hidden="true" play="hover" />
                 Open
               </Link>
             </DropdownMenuItem>
@@ -116,7 +116,7 @@ function SessionRow({ session, onDelete }: { session: SessionSummary; onDelete: 
                 onDelete(triggerRef.current)
               }}
             >
-              <Trash2 aria-hidden="true" />
+              <Icon name="trash-2" aria-hidden="true" play="hover" />
               Delete
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -162,7 +162,7 @@ export function HistoryPage() {
   const newSession = (
     <Button asChild>
       <Link to="/generator">
-        <Plus aria-hidden="true" />
+        <Icon name="plus" play="hover" aria-hidden="true" />
         New generator session
       </Link>
     </Button>
@@ -190,7 +190,7 @@ export function HistoryPage() {
   } else if (sessions.length === 0) {
     body = (
       <EmptyState
-        icon={History}
+        icon="rotate-ccw-clock"
         title="No sessions yet"
         hint="Sessions appear here after you generate a prompt."
         action={newSession}

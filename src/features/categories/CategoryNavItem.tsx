@@ -1,4 +1,4 @@
-import { Folder, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
+import { Icon } from '@/components/Icon'
 import { useRef } from 'react'
 import { Link } from 'react-router'
 import {
@@ -33,7 +33,7 @@ export function CategoryNavItem({ category, active, onRename, onDelete }: Props)
       <SidebarMenuButton asChild isActive={active} tooltip={category.name} className={cn('relative isolate', NAV_ICON_TONE.amber)}>
         <Link to={categoryHref(category.id)} aria-current={active ? 'page' : undefined}>
           {!active && <RippleLayer fillClassName="text-sidebar-accent" />}
-          <Folder aria-hidden="true" />
+          <Icon name="folder" aria-hidden="true" play="hover" />
           <span>{category.name}</span>
         </Link>
       </SidebarMenuButton>
@@ -41,7 +41,7 @@ export function CategoryNavItem({ category, active, onRename, onDelete }: Props)
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <SidebarMenuAction ref={triggerRef} aria-label={`More actions for ${category.name}`}>
-              <MoreHorizontal aria-hidden="true" />
+              <Icon name="ellipsis" aria-hidden="true" play="hover" />
             </SidebarMenuAction>
           </DropdownMenuTrigger>
           <DropdownMenuContent
@@ -59,7 +59,7 @@ export function CategoryNavItem({ category, active, onRename, onDelete }: Props)
                 onRename(category, triggerRef.current)
               }}
             >
-              <Pencil aria-hidden="true" />
+              <Icon name="pencil" aria-hidden="true" play="hover" />
               Rename
             </DropdownMenuItem>
             <DropdownMenuItem
@@ -69,7 +69,7 @@ export function CategoryNavItem({ category, active, onRename, onDelete }: Props)
                 onDelete(category, triggerRef.current)
               }}
             >
-              <Trash2 aria-hidden="true" />
+              <Icon name="trash-2" aria-hidden="true" play="hover" />
               Delete
             </DropdownMenuItem>
           </DropdownMenuContent>

@@ -1,5 +1,5 @@
+import { Icon } from '@/components/Icon'
 import { useState } from 'react'
-import { ChevronDown, Trash2 } from 'lucide-react'
 import { RippleLayer } from '@/components/RippleLayer'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -27,6 +27,7 @@ function Entry({ index, row, selected, ticked, onSelect, onToggle, onDelete }: E
   const checked = ticked.has(row.id)
   return (
     <li
+      data-icon-host
       className="flex animate-in fade-in-0 fill-mode-backwards duration-(--motion-duration-base) [--tw-enter-translate-y:var(--motion-shift)]"
       style={{ animationDelay: `calc(${Math.min(index, 8)} * var(--motion-stagger))` }}
     >
@@ -68,7 +69,7 @@ function Entry({ index, row, selected, ticked, onSelect, onToggle, onDelete }: E
           className={cn('mt-1.5 text-muted-foreground hover:text-destructive', REVEAL)}
           onClick={(event) => onDelete(row, event.currentTarget)}
         >
-          <Trash2 aria-hidden="true" />
+          <Icon name="trash-2" aria-hidden="true" play="hover" />
         </Button>
       </div>
     </li>
@@ -120,8 +121,8 @@ export function LibraryList({ view, counts, type = 'all', selectedId, onSelect, 
                 onClick={() => toggleSection(id)}
                 className="flex w-full items-center gap-1 rounded-md px-3 py-1 text-left outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <ChevronDown
-                  aria-hidden="true"
+                <Icon name="chevron-down"
+                  aria-hidden="true" play="hover"
                   className={cn('size-3.5 shrink-0 transition-transform motion-reduce:transition-none', !open && '-rotate-90')}
                 />
                 {title} ({total})

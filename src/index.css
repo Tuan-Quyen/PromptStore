@@ -51,6 +51,9 @@
   --icon-amber: oklch(0.55 0.12 75);
   --icon-teal: oklch(0.52 0.09 190);
   --icon-green: oklch(0.52 0.13 140);
+  --icon-smoke: oklch(0.52 0.03 255);
+  --icon-bolt: oklch(0.58 0.13 95);
+  --icon-coral: oklch(0.55 0.16 25);
   --elev-shadow-xs: 0 1px 2px oklch(0.3 0.02 60 / 0.06);
   --elev-shadow-sm: 0 1px 3px oklch(0.3 0.02 60 / 0.08), 0 1px 2px oklch(0.3 0.02 60 / 0.05);
   --elev-shadow-md: 0 4px 12px oklch(0.3 0.02 60 / 0.1), 0 1px 3px oklch(0.3 0.02 60 / 0.06);
@@ -102,6 +105,9 @@
   --icon-amber: oklch(0.82 0.13 80);
   --icon-teal: oklch(0.8 0.1 190);
   --icon-green: oklch(0.8 0.13 140);
+  --icon-smoke: oklch(0.8 0.03 255);
+  --icon-bolt: oklch(0.86 0.15 95);
+  --icon-coral: oklch(0.8 0.12 25);
   --elev-shadow-xs: 0 1px 2px oklch(0 0 0 / 0.15);
   --elev-shadow-sm: 0 1px 3px oklch(0 0 0 / 0.2), 0 1px 2px oklch(0 0 0 / 0.12);
   --elev-shadow-md: 0 4px 12px oklch(0 0 0 / 0.25), 0 1px 3px oklch(0 0 0 / 0.15);
@@ -157,6 +163,9 @@
   --color-icon-amber: var(--icon-amber);
   --color-icon-teal: var(--icon-teal);
   --color-icon-green: var(--icon-green);
+  --color-icon-smoke: var(--icon-smoke);
+  --color-icon-bolt: var(--icon-bolt);
+  --color-icon-coral: var(--icon-coral);
   --inset-shadow-glass: inset 0 1px 0 var(--glass-edge);
   --shadow-xs: var(--elev-shadow-xs);
   --shadow-sm: var(--elev-shadow-sm);
@@ -241,10 +250,11 @@
   }
 }
 
+/* Icons (.lucide and their descendants) ignore the system reduced-motion setting (VIVID, user decision 2026-12-11). */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  ::before,
-  ::after {
+  *:not(.lucide, .lucide *),
+  :not(.lucide, .lucide *)::before,
+  :not(.lucide, .lucide *)::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

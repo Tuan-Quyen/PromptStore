@@ -17,6 +17,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "check": "npm run typecheck && npm run lint && npm test",
     "prompt:send": "tsx scripts/promptSend.ts",
+    "icons:gen": "tsx scripts/genIcons.ts",
     "verify:dist": "tsx scripts/verifyDist.ts"
   },
   "dependencies": {
@@ -29,7 +30,6 @@
     "clsx": "^2.1.1",
     "cmdk": "1.1.1",
     "hono": "^4.13.23",
-    "lucide-react": "^1.85.0",
     "radix-ui": "^1.8.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

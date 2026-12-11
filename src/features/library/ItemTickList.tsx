@@ -1,5 +1,5 @@
+import { Icon } from '@/components/Icon'
 import { useState } from 'react'
-import { ChevronDown, CircleCheck } from 'lucide-react'
 import { Checkbox } from '@/components/ui/checkbox'
 
 export type TickType = 'command' | 'skill'
@@ -45,15 +45,15 @@ const SECTIONS: { type: TickType; title: string }[] = [
 const TYPE_LABEL: Record<TickType, string> = { command: 'Command', skill: 'Skill' }
 const TYPE_ORDER: TickType[] = ['command', 'skill']
 
-/** Green = the user's own ticks (checked or mixed), readable in light and dark. */
+/** Green = the user's own ticks (checked or mixed); colours the icon only, readable in light and dark. */
 const TICK_GREEN =
-  'data-[state=checked]:border-emerald-700 data-[state=checked]:bg-emerald-700 data-[state=checked]:text-white data-[state=indeterminate]:border-emerald-700 data-[state=indeterminate]:bg-emerald-700 data-[state=indeterminate]:text-white'
+  'data-[state=checked]:text-emerald-700 data-[state=indeterminate]:text-emerald-700 dark:data-[state=checked]:text-emerald-400 dark:data-[state=indeterminate]:text-emerald-400'
 
 /** The "already in the Library" mark after a name. */
 function InListIcon({ label }: { label: string }) {
   return (
     <span title={label} className="ml-2 inline-flex align-middle text-emerald-600 dark:text-emerald-400">
-      <CircleCheck aria-hidden="true" className="size-3.5" />
+      <Icon name="circle-check" aria-hidden="true" play="hover" className="size-3.5" />
       <span className="sr-only">{label}</span>
     </span>
   )
@@ -70,7 +70,7 @@ function CollapseToggle({ label, open, controls, onClick, children }: { label?: 
       onClick={onClick}
       className="inline-flex items-center gap-1 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <ChevronDown aria-hidden="true" className={`size-4 shrink-0 transition-transform motion-reduce:transition-none ${open ? '' : '-rotate-90'}`} />
+      <Icon name="chevron-down" aria-hidden="true" play="hover" className={`size-4 shrink-0 transition-transform motion-reduce:transition-none ${open ? '' : '-rotate-90'}`} />
       {children}
     </button>
   )
@@ -131,7 +131,7 @@ export function ItemTickList({ entries, invalid = [], selected, onToggle, disabl
   /** One tickable item; inside a plugin group it shows its type, and its accessible name always does (names stay unique). */
   function renderItem(entry: TickEntry, showType = false) {
     return (
-      <li key={entry.key}>
+      <li key={entry.key} data-icon-host>
         <label className="flex items-start gap-2 text-sm">
           <Checkbox
             className={`mt-0.5 ${TICK_GREEN}`}

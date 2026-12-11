@@ -1,0 +1,82 @@
+{
+  "v": 2,
+  "key": "ICON",
+  "slug": "ui-icon-artifact",
+  "area": "UI",
+  "title": "Artifact icons replace lucide-react",
+  "pipeline": "feature",
+  "status": "done",
+  "gates": [
+    "code-reviewer",
+    "security",
+    "dba",
+    "qa"
+  ],
+  "contract": {
+    "scope": "Every lucide-react icon renders through one <Icon> built from the artifact's Lucide v1.87 shapes, fill roles and CSS motion; filled by default; motion per the agreed policy; lucide-react removed; size, color and aria labels unchanged.",
+    "accept": [
+      "src/components/Icon.test.tsx::renders the named icon with class lucide lucide-<key>, currentColor and filled shapes by default",
+      "src/components/Icon.test.tsx::outline icons and variant=outline render strokes only",
+      "src/components/Icon.test.tsx::mask ids are unique when the same icon renders twice",
+      "src/components/Icon.test.tsx::decorative by default (aria-hidden); a label gives role=img and aria-label",
+      "src/components/Icon.test.tsx::motion is off by default; play=hover|once|loop sets the matching class; reduced motion disables it",
+      "src/components/FavoriteToggle.test.tsx::heart is outline when not pressed and filled when pressed",
+      "scripts/noLucide.test.ts::no source file imports lucide-react and package.json does not list it",
+      "qa: every screen shows its icons, none blank or missing (light and dark)"
+    ],
+    "out": [
+      "Layout or spacing changes",
+      "New icons or icon changes beyond the approved mapping",
+      "Unrelated refactors",
+      "Story PAGE (pagination)"
+    ]
+  },
+  "decisions": [
+    "2026-12-11 user: \"Đồng ý cả ba\" — (a) replace all and remove lucide-react; (c) FavoriteToggle outline when not pressed, filled when pressed; (d) static by default, play once on hover/focus for buttons and nav, on state change, only the loader loops, off under prefers-reduced-motion",
+    "2026-12-11 user: artifact detail view offers Copy SVG / Download, so fill.json and the animation CSS may be used; keep the Lucide ISC + Feather MIT notice",
+    "2026-12-11 user: mapping table (old lucide-react name -> artifact key) approved; 53 artifact icons, no unmatched",
+    "2026-12-11 user: \"Chọn hướng A\" — wait until story PAGE is committed, then run ICON-T2 on all call sites; add chevron-left (Pager.tsx ChevronLeft) -> 54 icons"
+  ],
+  "tickets": [
+    {
+      "id": "ICON-T1",
+      "title": "Icon component, generator and icon data",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "scripts/genIcons.ts",
+        "scripts/icons/source.json",
+        "src/components/icons/data.ts",
+        "src/components/icons/motion.css",
+        "src/components/icons/LICENSE",
+        "src/components/Icon.tsx",
+        "src/components/Icon.test.tsx",
+        "package.json"
+      ],
+      "depends": [],
+      "group": 1,
+      "closed": "2026-12-11"
+    },
+    {
+      "id": "ICON-T2",
+      "title": "Move call sites to Icon, drop lucide-react",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "src/app/",
+        "src/components/",
+        "src/features/",
+        "scripts/noLucide.test.ts",
+        "package.json",
+        "package-lock.json"
+      ],
+      "depends": [
+        "ICON-T1"
+      ],
+      "group": 2,
+      "closed": "2026-12-11"
+    }
+  ],
+  "suggest": [],
+  "closed": "2026-12-11"
+}

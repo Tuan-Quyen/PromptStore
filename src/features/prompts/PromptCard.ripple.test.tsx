@@ -62,3 +62,38 @@ describe('PromptCard icon colours and hover ripple (UISET-AC5, AC6)', () => {
     expect(card.querySelector('.lucide-folder')).toHaveClass('text-icon-amber')
   })
 })
+
+describe('PromptCard icons play on hover (VIVID-T2)', () => {
+  const PLAY = 'icon-play-hover'
+
+  it('the folder, the ellipsis and the badge icons carry icon-play-hover; the heart too (it keeps its press pop)', () => {
+    const rich = { ...prompt, is_template: true, source_session_id: 's1', refs: [{ type: 'skill', plugin: '', name: 'x' }] } as unknown as PromptListItem
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <PromptCard
+            prompt={rich}
+            categoryName="Writing"
+            selection={{ selected: false, anySelected: false, onSelect: vi.fn() }}
+            onToggleFavorite={vi.fn()}
+            onDelete={vi.fn()}
+          />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const card = screen.getByRole('heading', { name: 'SEO brief' }).closest('[data-slot="card"]') as HTMLElement
+    for (const name of ['folder', 'braces', 'bot', 'library']) {
+      expect(card.querySelector(`.lucide-${name}`), name).toHaveClass(PLAY)
+    }
+    expect(screen.getByRole('button', { name: 'More actions for "SEO brief"' }).querySelector('svg')).toHaveClass(PLAY)
+    expect(screen.getByRole('button', { name: 'Add "SEO brief" to favorites' }).querySelector('svg')).toHaveClass(PLAY)
+  })
+
+  it('the menu items Edit and Delete icons carry icon-play-hover', async () => {
+    renderCard()
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for "SEO brief"' }))
+    for (const name of ['Edit', 'Delete']) {
+      expect((await screen.findByRole('menuitem', { name })).querySelector('svg'), name).toHaveClass(PLAY)
+    }
+  })
+})

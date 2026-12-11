@@ -1,6 +1,6 @@
+import { Icon } from '@/components/Icon'
 import * as React from "react"
 import { cn } from "@/lib/utils"
-import { XIcon } from "lucide-react"
 import { Dialog as DialogPrimitive } from "radix-ui"
 
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -70,7 +70,7 @@ function DialogContent({
             data-slot="dialog-close"
             className={cn(buttonVariants({ variant: "ghost", size: "icon-xs" }), "absolute top-3 right-3 text-muted-foreground hover:text-foreground")}
           >
-            <XIcon className="size-4" />
+            <Icon name="x" className="size-4" />
             <span className="sr-only">Close</span>
           </DialogPrimitive.Close>
         )}

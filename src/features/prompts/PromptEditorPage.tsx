@@ -1,4 +1,3 @@
-import { FileQuestion } from 'lucide-react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { PageHeader } from '@/app/PageHeader'
 import { EmptyState } from '@/components/EmptyState'
@@ -41,7 +40,7 @@ function EditorScreen({ id }: { id: string | undefined }) {
         <>
           <PageHeader title="Edit prompt" />
           <EmptyState
-            icon={FileQuestion}
+            icon="file-question-mark"
             title="Prompt not found"
             action={
               <Button asChild>

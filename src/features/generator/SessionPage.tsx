@@ -1,5 +1,5 @@
+import { Icon } from '@/components/Icon'
 import { useQuery } from '@tanstack/react-query'
-import { History, SearchX } from 'lucide-react'
 import { useEffect, useMemo, useRef } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { PageHeader } from '@/app/PageHeader'
@@ -32,7 +32,7 @@ function Heading() {
       actions={
         <Button asChild variant="outline" size="sm">
           <Link to="/generator/history">
-            <History aria-hidden="true" />
+            <Icon name="rotate-ccw-clock" play="hover" aria-hidden="true" />
             History
           </Link>
         </Button>
@@ -66,7 +66,7 @@ function Session({ sessionId }: { sessionId: string }) {
       <>
         <Heading />
         <EmptyState
-          icon={SearchX}
+          icon="search-x"
           title="Session not found"
           hint="It may have been deleted."
           action={

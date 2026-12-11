@@ -1,10 +1,10 @@
-import { Bot, FileText, Heart, History, Inbox, Library, type LucideIcon } from 'lucide-react'
+import type { IconName } from '@/components/Icon'
 import { type IconTone } from '@/lib/iconTone'
 
 export type NavItem = {
   label: string
   to: string
-  Icon: LucideIcon
+  icon: IconName
   /** Icon colour token (DESIGN.md Icon colours). */
   tone: IconTone
   /** Exactly one item matches a location, so `aria-current="page"` is never on two links. */
@@ -17,12 +17,12 @@ const isFavorites = (search: string) => new URLSearchParams(search).get('view') 
 
 /** Bridge-backed screens; absent from the hosted build (ADR-0009). */
 const BRIDGE_NAV_ITEMS: NavItem[] = [
-      { label: 'Inbox', to: '/inbox', Icon: Inbox, tone: 'teal', isActive: (pathname) => pathname === '/inbox' },
-      { label: 'Generator', to: '/generator', Icon: Bot, tone: 'green', isActive: (pathname) => pathname === '/generator' },
+      { label: 'Inbox', to: '/inbox', icon: 'inbox', tone: 'teal', isActive: (pathname) => pathname === '/inbox' },
+      { label: 'Generator', to: '/generator', icon: 'bot', tone: 'green', isActive: (pathname) => pathname === '/generator' },
       {
         label: 'Generator history',
         to: '/generator/history',
-        Icon: History,
+        icon: 'rotate-ccw-clock',
         tone: 'green',
         isActive: (pathname) => pathname === '/generator/history',
       },
@@ -39,14 +39,14 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         label: 'All prompts',
         to: '/prompts',
-        Icon: FileText,
+        icon: 'file-text',
         tone: 'blue',
         isActive: (pathname, search) => pathname === '/prompts' && !isFavorites(search),
       },
       {
         label: 'Favorites',
         to: '/prompts?view=favorites',
-        Icon: Heart,
+        icon: 'heart',
         tone: 'pink',
         isActive: (pathname, search) => pathname === '/prompts' && isFavorites(search),
       },
@@ -55,7 +55,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Tools',
     items: [
-      { label: 'Library', to: '/library', Icon: Library, tone: 'violet', isActive: (pathname) => pathname === '/library' },
+      { label: 'Library', to: '/library', icon: 'library', tone: 'violet', isActive: (pathname) => pathname === '/library' },
       ...(__BRIDGE_ENABLED__ ? BRIDGE_NAV_ITEMS : []),
     ],
   },

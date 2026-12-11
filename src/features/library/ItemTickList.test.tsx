@@ -72,10 +72,14 @@ describe('ItemTickList', () => {
     expect(onToggle).not.toHaveBeenCalled()
   })
 
-  it('a ticked box and a ticked or mixed group box are green; an unticked one is not', () => {
+  it('a ticked box and a ticked or mixed group box are green by icon colour only; an unticked one is not', () => {
     renderList({ selected: new Set(['c', 'free']) })
-    expect(screen.getByRole('checkbox', { name: 'Command ship' }).className).toMatch(/data-\[state=checked\]:bg-emerald/)
-    expect(screen.getByRole('checkbox', { name: 'acme' }).className).toMatch(/data-\[state=checked\]:bg-emerald/)
+    for (const name of ['Command ship', 'acme']) {
+      const cls = screen.getByRole('checkbox', { name }).className
+      expect(cls).toMatch(/data-\[state=checked\]:text-emerald-700/)
+      expect(cls).toMatch(/data-\[state=indeterminate\]:text-emerald-700/)
+      expect(cls).not.toMatch(/bg-emerald|border-emerald|text-white/)
+    }
     expect(screen.getByRole('checkbox', { name: 'Skill github' })).not.toBeChecked()
   })
 
@@ -167,5 +171,20 @@ describe('ItemTickList: collapsible groups', () => {
     ]
     renderList({ entries })
     expect(screen.queryByText('disabled')).not.toBeInTheDocument()
+  })
+})
+
+describe('ItemTickList icons play on hover (VIVID-T2)', () => {
+  it('the collapse chevrons and the "in your list" check carry icon-play-hover', () => {
+    renderList({
+      entries: [
+        entry({ key: 'p', type: 'skill', plugin: 'acme', name: 'here', disabled: true, present: true }),
+        entry({ key: 'q', type: 'skill', name: 'loose' }),
+      ],
+    })
+    const chevrons = document.querySelectorAll('button[aria-expanded] svg.lucide')
+    expect(chevrons.length).toBeGreaterThan(0)
+    for (const svg of chevrons) expect(svg).toHaveClass('icon-play-hover')
+    expect(screen.getByTitle('Already in your list').querySelector('svg')).toHaveClass('icon-play-hover')
   })
 })

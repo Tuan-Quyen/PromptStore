@@ -1,6 +1,6 @@
+import { Icon } from '@/components/Icon'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import { Check, Library } from 'lucide-react'
 import { LIBRARY_MAX_ITEMS_PER_TURN, refKey, referenceText, type LibraryItemInput, type PromptRef } from '@shared/library'
 import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
@@ -112,7 +112,7 @@ function PickerBody(props: LibraryPickerProps) {
         <ErrorState title="Couldn't load the Library" onRetry={() => void library.refetch()} retrying={library.isFetching} />
       ) : sections.length === 0 ? (
         <EmptyState
-          icon={Library}
+          icon="library"
           title="Nothing in the Library yet"
           hint="Add commands and skills on the Library page."
           action={
@@ -155,7 +155,7 @@ function PickerBody(props: LibraryPickerProps) {
                       <RefLabel reference={item} />
                       {mode === 'multi' && isChosen && (
                         <>
-                          <Check aria-hidden="true" className="ml-auto order-last text-primary" />
+                          <Icon name="check" aria-hidden="true" className="ml-auto order-last text-primary" />
                           <span className="sr-only">selected</span>
                         </>
                       )}

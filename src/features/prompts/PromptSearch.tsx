@@ -1,4 +1,4 @@
-import { Search, X } from 'lucide-react'
+import { Icon } from '@/components/Icon'
 import type { Ref } from 'react'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
@@ -20,7 +20,7 @@ export function PromptSearch({ value, onChange, onClear, inputRef }: Props) {
       <Label htmlFor="prompt-search" className="sr-only">
         Search prompts
       </Label>
-      <Search
+      <Icon name="search"
         aria-hidden="true"
         className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
       />
@@ -59,7 +59,7 @@ export function PromptSearch({ value, onChange, onClear, inputRef }: Props) {
             document.getElementById('prompt-search')?.focus()
           }}
         >
-          <X aria-hidden="true" />
+          <Icon name="x" play="hover" aria-hidden="true" />
         </Button>
       )}
     </form>
