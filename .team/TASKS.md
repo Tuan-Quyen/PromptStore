@@ -51,6 +51,13 @@ Sprint: none open
 | LNOMCP-T1 | Drop mcp from schema, bridge, generator | developer | done | – | – | shared/library.ts shared/library.test.ts shared/libraryFiles.ts bridge/src/library/scan.ts bridge/src/library/scan.test. |
 | LNOMCP-T2 | Drop MCP from Library UI | developer | done | – | LNOMCP-T1 | src/features/library/ImportDialog.tsx src/features/library/AddItemDialog.tsx src/features/library/LibraryList.tsx src/fe |
 
+## [LIBRARY] LSKILL — Library adds skills from .skill files · done
+
+| Ticket | Title | Owner | Status | Sprint | Depends on | Files |
+|---|---|---|---|---|---|---|
+| LSKILL-T1 | Read .skill zip in Add item | developer | done | – | – | src/features/library/skillArchive.ts src/features/library/skillArchive.test.ts src/features/library/dropFiles.ts src/fea |
+| LSKILL-T2 | Nested SKILL.md and missing archive tests | developer | done | – | – | src/features/library/skillArchive.ts src/features/library/skillArchive.test.ts src/features/library/dropFiles.test.ts |
+
 ## [PAGE] PAGE — Server-side pagination for prompts and library · done
 
 | Ticket | Title | Owner | Status | Sprint | Depends on | Files |

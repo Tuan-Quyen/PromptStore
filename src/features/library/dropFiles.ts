@@ -4,6 +4,7 @@
  */
 import { LIBRARY_MAX_DROP_ENTRIES, LIBRARY_MAX_FILE_BYTES } from '@shared/library'
 import type { VFile } from '@shared/libraryFiles'
+import { readSkillArchive } from './skillArchive'
 
 export type Refused = { name: string; reason: string }
 /**
@@ -40,6 +41,12 @@ class Collector {
   async add(path: string, file: File, wanted: Wanted): Promise<void> {
     if (!wanted(path)) {
       this.out.skipped.push(path)
+      return
+    }
+    if (/\.skill$/i.test(path)) {
+      const r = await readSkillArchive(file)
+      if (r.ok) this.out.files.push(r.file)
+      else this.out.refused.push({ name: path.split('/').pop() ?? path, reason: r.reason })
       return
     }
     if (file.size > LIBRARY_MAX_FILE_BYTES) {

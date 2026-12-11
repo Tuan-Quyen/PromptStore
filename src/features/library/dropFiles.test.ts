@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { LIBRARY_MAX_DROP_ENTRIES, LIBRARY_MAX_FILE_BYTES } from '@shared/library'
 import { TOO_LARGE, readDropped, readPicked } from './dropFiles'
+import { zip } from './skillArchive.testkit'
 
-type Node = { name: string; text?: string; size?: number; children?: Node[] }
+type Node = { name: string; text?: string; bytes?: Uint8Array<ArrayBuffer>; size?: number; children?: Node[] }
 
 const file = (name: string, text = ''): Node => ({ name, text })
 const dir = (name: string, ...children: Node[]): Node => ({ name, children })
@@ -35,7 +36,7 @@ function entryOf(n: Node, parent: string, reads: string[], batch = 2): FileSyste
     name: n.name,
     fullPath,
     file: (ok: (f: File) => void) => {
-      const f = new File([n.text ?? ''], n.name)
+      const f = new File([n.bytes ?? n.text ?? ''], n.name)
       if (n.size !== undefined) Object.defineProperty(f, 'size', { value: n.size })
       const text = f.text.bind(f)
       f.text = () => {
@@ -60,6 +61,14 @@ describe('readDropped (LMAN-AC27, AC32)', () => {
     expect(paths(r)).toEqual(['tt/a.md', 'tt/b.md', 'tt/c.md', 'tt/skills/x/SKILL.md'])
     expect(r.files.find((f) => f.path === 'tt/a.md')?.text).toBe('A')
     expect(r.note).toBeNull()
+  })
+
+  it('reads a .skill file inside a dropped folder through the archive path', async () => {
+    const bytes = new Uint8Array(zip([{ name: 'demo/SKILL.md', data: 'from zip' }]))
+    const bad = { name: 'bad.skill', text: 'not a zip' }
+    const r = await readDropped(items([dir('pack', { name: 'demo.skill', bytes }, bad)]))
+    expect(r.files).toEqual([{ path: 'demo/SKILL.md', text: 'from zip' }])
+    expect(r.refused).toEqual([{ name: 'bad.skill', reason: expect.stringMatching(/not a valid \.skill/i) }])
   })
 
   it('keeps loose dropped files as bare names', async () => {

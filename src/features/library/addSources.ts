@@ -15,7 +15,7 @@ const invalid = (name: string, reason: string): Built => ({ ok: false, name, rea
 const PLUGIN_FILE = /^[^/]+\/(?:commands\/[^/]+\.md|skills\/[^/]+\/SKILL\.md|\.claude-plugin\/plugin\.json)$/i
 
 const WANTED: Record<SourceType, Wanted> = {
-  skill: (p) => /\.md$/i.test(p),
+  skill: (p) => /\.(?:md|skill)$/i.test(p),
   plugin: (p) => PLUGIN_FILE.test(p),
 }
 

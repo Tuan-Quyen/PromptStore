@@ -30,7 +30,7 @@ const TYPES: { value: SourceType; label: string }[] = [
 ]
 const DROP_HINT: Record<SourceType, string> = {
   plugin: 'Drop a plugin folder here',
-  skill: 'Drop skill .md files or a folder here',
+  skill: 'Drop skill .md or .skill files, or a folder, here',
 }
 const STATUS_LABEL = { new: 'New', update: 'Update', unchanged: 'Unchanged' } as const
 const READ_ERROR = "Couldn't read the files. Try again."
@@ -241,7 +241,7 @@ function AddBody({ rows, onClose }: Omit<Props, 'open'>) {
             )}
           </div>
           {filesPicker && (
-            <input ref={files} type="file" multiple={type === 'skill'} accept=".md" aria-label="Choose files" tabIndex={-1} className="sr-only" onChange={onPick} />
+            <input ref={files} type="file" multiple={type === 'skill'} accept=".md,.skill" aria-label="Choose files" tabIndex={-1} className="sr-only" onChange={onPick} />
           )}
           {folderPicker && <input ref={folder} type="file" multiple aria-label="Choose folder" tabIndex={-1} className="sr-only" onChange={onPick} {...FOLDER_ATTRS} />}
         </div>

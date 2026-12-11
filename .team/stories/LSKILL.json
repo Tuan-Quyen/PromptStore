@@ -1,0 +1,62 @@
+{
+  "v": 2,
+  "key": "LSKILL",
+  "slug": "library-skill-archive",
+  "title": "Library adds skills from .skill files",
+  "area": "LIBRARY",
+  "status": "done",
+  "pipeline": "feature",
+  "gates": [
+    "code-reviewer",
+    "security"
+  ],
+  "contract": {
+    "scope": "Add item (type Skill): pick or drop a *.skill zip; its <name>/SKILL.md becomes a skill candidate like a dropped SKILL.md. Read in the browser, capped, nothing run.",
+    "accept": [
+      "src/features/library/skillArchive.test.ts::a .skill zip yields its <name>/SKILL.md as a VFile",
+      "src/features/library/addSources.test.ts::a .skill file becomes one skill candidate named from SKILL.md",
+      "src/features/library/skillArchive.test.ts::refuses a corrupt zip, a zip with no SKILL.md, and entries over the size cap"
+    ],
+    "out": [
+      "Storing references/*.md content in the Library",
+      "Plugin type and ImportDialog (bridge scan)",
+      "Exporting skills as .skill"
+    ]
+  },
+  "tickets": [
+    {
+      "id": "LSKILL-T1",
+      "title": "Read .skill zip in Add item",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "src/features/library/skillArchive.ts",
+        "src/features/library/skillArchive.test.ts",
+        "src/features/library/dropFiles.ts",
+        "src/features/library/dropFiles.test.ts",
+        "src/features/library/addSources.ts",
+        "src/features/library/addSources.test.ts",
+        "src/features/library/AddItemDialog.tsx",
+        "src/features/library/AddItemDialog.test.tsx"
+      ],
+      "closed": "2026-12-11"
+    },
+    {
+      "id": "LSKILL-T2",
+      "title": "Nested SKILL.md and missing archive tests",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "src/features/library/skillArchive.ts",
+        "src/features/library/skillArchive.test.ts",
+        "src/features/library/dropFiles.test.ts"
+      ],
+      "closed": "2026-12-11"
+    }
+  ],
+  "decisions": [
+    "+security: zip parsing of a user-supplied file (orchestrator, 2026-12-11)",
+    "User 2026-12-11: \"Sửa F1 + F3\""
+  ],
+  "closed": "2026-12-11"
+}

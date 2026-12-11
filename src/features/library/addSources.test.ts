@@ -3,6 +3,7 @@ import { LIBRARY_MAX_FILE_BYTES } from '@shared/library'
 import type { Built } from '@shared/libraryFiles'
 import { buildCandidates, wantedFor, type SourceType } from './addSources'
 import { readPicked } from './dropFiles'
+import { skillFile, zip } from './skillArchive.testkit'
 
 const candidatesFromFiles = async (type: SourceType, files: File[]) => buildCandidates(type, await readPicked(files, wantedFor(type)))
 
@@ -121,5 +122,34 @@ describe('MCP files are never read (ADR-0019)', () => {
   it('a folder holding only an .mcp.json has nothing to add', async () => {
     const out = await candidatesFromFiles('plugin', [picked('p/.mcp.json', '{"mcpServers":{"db":{"command":"npx"}}}')])
     expect(summary(out)).toEqual(['invalid:p:Nothing to add in this folder'])
+  })
+})
+
+describe('.skill archive (LSKILL)', () => {
+  it('a .skill file becomes one skill candidate named from SKILL.md', async () => {
+    const bytes = zip([
+      { name: 'demo-skill/SKILL.md', data: fm('demo-skill', 'Does things') },
+      { name: 'demo-skill/references/a.md', data: 'ref' },
+    ])
+    const out = await candidatesFromFiles('skill', [skillFile('demo-skill.skill', bytes)])
+    expect(summary(out)).toEqual(['skill::demo-skill'])
+  })
+
+  it('names from the folder without frontmatter name; a bad archive is one invalid row; .md still works beside it', async () => {
+    const out = await candidatesFromFiles('skill', [
+      skillFile('f.skill', zip([{ name: 'folder-name/SKILL.md', data: 'no fm' }])),
+      skillFile('bad.skill', Buffer.from('nope')),
+      picked('one.md', fm('one', 'First')),
+    ])
+    expect(summary(out)).toEqual([
+      'skill::folder-name',
+      'skill::one',
+      expect.stringMatching(/^invalid:bad\.skill:.*not a valid/i),
+    ])
+  })
+
+  it('a .skill is not a plugin file', async () => {
+    const out = await candidatesFromFiles('plugin', [skillFile('demo.skill', zip([{ name: 'd/SKILL.md', data: 'x' }]))])
+    expect(summary(out)).toEqual(['invalid:demo.skill:Drop a plugin folder'])
   })
 })

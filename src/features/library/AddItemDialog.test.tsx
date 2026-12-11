@@ -8,6 +8,7 @@ import { saveItems } from './api'
 import { AddItemDialog } from './AddItemDialog'
 import { GithubError, readGithubRepo } from './github'
 import type { LibraryRow } from './model'
+import { skillFile, zip } from './skillArchive.testkit'
 
 vi.mock('./api', () => ({ list: vi.fn(), saveItems: vi.fn() }))
 vi.mock('./github', async (importOriginal) => ({ ...(await importOriginal<typeof import('./github')>()), readGithubRepo: vi.fn() }))
@@ -216,6 +217,20 @@ describe('AddItemDialog preview', () => {
     const d = await dialog()
     await user.upload(within(d).getByLabelText('Choose files'), new File([md('picked', 'By picker')], 'picked.md'))
     expect(await within(d).findByRole('checkbox', { name: 'Skill picked' })).toBeChecked()
+  })
+
+  it('picking a .skill archive adds its SKILL.md as a skill; a corrupt one is a refused row', async () => {
+    const user = userEvent.setup()
+    renderDialog()
+    await pick('Skill')
+    const d = await dialog()
+    const input = within(d).getByLabelText('Choose files')
+    expect(input).toHaveAttribute('accept', '.md,.skill')
+    const good = skillFile('arch.skill', zip([{ name: 'arch/SKILL.md', data: md('arch', 'From a zip') }]))
+    await user.upload(input, [good, skillFile('broken.skill', Buffer.from('nope'))])
+    expect(await within(d).findByRole('checkbox', { name: 'Skill arch' })).toBeChecked()
+    const bad = await within(d).findByRole('region', { name: 'Not added' })
+    expect(within(bad).getByText('broken.skill')).toBeInTheDocument()
   })
 
   it('shows the drop cap note once', async () => {
