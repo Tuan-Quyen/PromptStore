@@ -2,7 +2,7 @@
 
 Status: accepted · Date: 2026-12-09 · Story: DEPLOY
 
-> Owner: **team-architect**. File: `.team/adr/ADR-0009-hosted-build-without-bridge.md`. Extends ADR-0001 (no-deploy assumption lifted for the SPA only); ADR-0002 and ADR-0003 stay in force for local dev, unchanged. Story: `.team/stories/DEPLOY.json`.
+> Owner: **team-architect**. File: `.team/adr/ADR-0009-hosted-build-without-bridge.md`. Extends ADR-0001 (no-deploy assumption lifted for the SPA only); ADR-0002 and ADR-0003 stay in force for local dev, unchanged. Story: `.team/stories/DEPLOY.json`. Amended by ADR-0022: no Library on hosted.
 
 ## Context
 - The user wants the SPA reachable on Vercel (static, Production only) against the existing Supabase project `prompt-store` (user decision 2026-12-09, verbatim "OK, làm theo đề xuất").
@@ -37,3 +37,4 @@ Status: accepted · Date: 2026-12-09 · Story: DEPLOY
 ## Decision log
 - 2026-12-09 · Hosted Library allows Delete (row + multi-select), Sync stays dev-only · user decision "Hiện cả trên Vercel" (UISET); delete is Supabase-only under `library_items_delete` RLS, no migration
 - 2026-12-09 · `ADMIN_EMAIL` dropped from Vercel env; Bridge settings row hidden on hosted · ADR-0011, ADR-0010
+- 2026-12-19 · Amended by ADR-0022: hosted has no Library (route, nav item, picker, scan code); `/library` redirects to `/prompts`; stored refs show as plain chips (status `unknown`); the Library Delete above no longer applies · LLOCAL, user approved 2026-12-19

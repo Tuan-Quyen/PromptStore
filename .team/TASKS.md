@@ -8,7 +8,7 @@ Sprint: none open
 
 | Story | Title | Status | Step | Round | Open blockers | Next |
 |---|---|---|---|---|---|---|
-| – | | | | | | nothing open |
+| [LIBRARY] LLOCAL | Library mirrors this machine only | blocked | tickets | 0 of 3 | – | pm splits the 5 plan steps into tickets |
 
 ## [GENERATOR] GLINK — Generator session saves update its linked prompt · done
 
@@ -43,6 +43,17 @@ Sprint: none open
 |---|---|---|---|---|---|---|
 | ICON-T1 | Icon component, generator and icon data | developer | done | – | – | scripts/genIcons.ts scripts/icons/source.json src/components/icons/data.ts src/components/icons/motion.css src/component |
 | ICON-T2 | Move call sites to Icon, drop lucide-react | developer | done | – | ICON-T1 | src/app/ src/components/ src/features/ scripts/noLucide.test.ts package.json package-lock.json |
+
+## [LIBRARY] LLOCAL — Library mirrors this machine only · blocked
+
+| Ticket | Title | Owner | Status | Sprint | Depends on | Files |
+|---|---|---|---|---|---|---|
+| LLOCAL-T1 | Scan contract and bridge reader | developer | blocked | – | – | shared/library.ts shared/libraryFiles.ts shared/library.test.ts shared/libraryFiles.test.ts bridge/src/library/scan.ts b |
+| LLOCAL-T2 | Library from scan, mirror page | developer | doing | – | LLOCAL-T1 | src/features/library/hooks.ts src/features/library/model.ts src/features/library/index.ts src/features/library/LibraryPa |
+| LLOCAL-T3 | Generator copy and flow on scan | developer | doing | – | LLOCAL-T2 | src/features/generator/IdeaPage.tsx src/features/generator/SessionPage.tsx src/features/generator/BridgeProgress.tsx src |
+| LLOCAL-T4 | Editor picker and chips on scan | developer | doing | – | LLOCAL-T2 | src/features/library/LibraryPicker.tsx src/features/library/LibraryPicker.test.tsx src/features/prompts/PromptEditor.tsx |
+| LLOCAL-T5 | Hosted: no Library route or nav | developer | doing | – | LLOCAL-T2 | src/app/router.tsx src/app/navigation.ts src/app/router.test.tsx src/components/HealthBadge.tsx src/components/HealthBad |
+| LLOCAL-T6 | Cleanup gate leftovers | developer | doing | – | LLOCAL-T5 | src/features/generator/BridgeProgress.tsx src/features/generator/tests/clarify/BridgeProgress.test.tsx src/features/libr |
 
 ## [LIBRARY] LNOMCP — Remove MCP type from Library · done
 

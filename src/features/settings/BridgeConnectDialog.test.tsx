@@ -240,7 +240,7 @@ describe('BridgeConnectDialog, paired', () => {
     const { invalidate } = renderDialog()
     await userEvent.click(screen.getByRole('button', { name: 'Disconnect' }))
     const confirm = await screen.findByRole('alertdialog', { name: 'Disconnect the bridge?' })
-    expect(within(confirm).getByText('Import, the Generator and the Inbox stop until you connect again.')).toBeInTheDocument()
+    expect(within(confirm).getByText('The Library, the Generator and the Inbox stop until you connect again.')).toBeInTheDocument()
     await userEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }))
     expect(readBridgeConfig()).not.toBeNull()
     expect(invalidatedKeys(invalidate)).not.toContainEqual(queryKeys.health)

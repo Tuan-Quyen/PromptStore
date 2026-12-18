@@ -1,8 +1,9 @@
-export { useLibrary } from './hooks'
+export { useLibrary, useLibraryScan } from './hooks'
 export {
   buildLibraryView,
   copiedMessage,
   countMissing,
+  flattenScan,
   refStatus,
   usedRefs,
   type LibraryRow,

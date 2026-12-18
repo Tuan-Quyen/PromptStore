@@ -11,22 +11,17 @@ export const LIBRARY_MAX_CONFIG_BYTES = 5 * 1024 * 1024
 export const LIBRARY_MAX_FILE_BYTES = 100 * 1024
 export const LIBRARY_MAX_FILES_READ = 2000
 export const LIBRARY_MAX_REFS = 50
-/** Add by drop: entries visited in a dropped folder, plugins and raw files read from one GitHub repo. */
-export const LIBRARY_MAX_DROP_ENTRIES = 500
-export const LIBRARY_MAX_REPO_PLUGINS = 50
-export const LIBRARY_MAX_REPO_FILES = 300
 export const LIBRARY_MAX_ITEMS_PER_TURN = 10
-/** Import scan: origins shown per row, chars of a shown folder path. */
-export const LIBRARY_MAX_ORIGINS = 20
-export const LIBRARY_MAX_PATH = 1024
+/** A claude.ai connector display name, e.g. "claude.ai Google Drive". */
+export const LIBRARY_MAX_CONNECTOR_NAME = 128
 
 /** Identity text of a plugin, marketplace, command, skill or server; keeps inserted text and quotes safe. */
 export const LIBRARY_NAME = /^[A-Za-z0-9][A-Za-z0-9._:@-]{0,127}$/
 
-const Name = z.string().regex(LIBRARY_NAME)
+export const Name = z.string().regex(LIBRARY_NAME)
 /** '' = none. */
 const OptionalName = z.union([z.literal(''), Name])
-const Description = z.string().max(LIBRARY_MAX_DESCRIPTION).nullable()
+export const Description = z.string().max(LIBRARY_MAX_DESCRIPTION).nullable()
 /** Absent in rows and sessions saved before argument_hint existed; null = none. */
 const ArgumentHint = z.string().max(LIBRARY_MAX_ARGUMENT_HINT).nullable().optional()
 
@@ -60,83 +55,10 @@ export const LibraryItemDraft = z
   .refine((i) => i.type !== 'command' || i.plugin !== '', commandNeedsPlugin)
 export type LibraryItemDraft = z.infer<typeof LibraryItemDraft>
 
-/** Where a scanned item was found. Shown in the Import dialog only; never stored. */
-/** Control (Cc) and format (Cf: bidi marks, zero-width, soft hyphen) characters can disguise a path. */
-const hasControlChar = (v: string) => /[\p{Cc}\p{Cf}]/u.test(v)
+/** Control (Cc) and format (Cf: bidi marks, zero-width, soft hyphen) characters can disguise text. */
+export const hasControlChar = (v: string) => /[\p{Cc}\p{Cf}]/u.test(v)
 
-export const ScanOrigin = z
-  .strictObject({
-    scope: z.enum(['user', 'local', 'project']),
-    /** Project folder, home prefix shortened to `~`; null for user. */
-    path: z
-      .string()
-      .min(1)
-      .max(LIBRARY_MAX_PATH)
-      .refine((v) => !hasControlChar(v), { message: 'no control characters' })
-      .nullable(),
-    /** The folder does not exist. */
-    missing: z.boolean(),
-  })
-  .refine((o) => (o.scope === 'local' || o.scope === 'project' ? o.path !== null : o.path === null && !o.missing), {
-    message: 'a local or project origin has a path; user has none',
-    path: ['path'],
-  })
-export type ScanOrigin = z.infer<typeof ScanOrigin>
-
-const originKey = (o: ScanOrigin) => `${o.scope}|${o.path ?? ''}|${o.missing}`
-
-/**
- * One item the bridge offers for import: one row per identity with every origin. Strict: an unknown key (url,
- * command, args, env, headers) is an error, so a secret cannot pass through this shape (AC14, AC20).
- * `origins` and `disabled` exist in the scan response only; the saved draft has neither.
- */
-export const ScannedItem = z
-  .strictObject({
-    ...itemFields,
-    origins: z
-      .array(ScanOrigin)
-      .min(1)
-      .max(LIBRARY_MAX_ORIGINS)
-      .refine((l) => new Set(l.map(originKey)).size === l.length, {
-        message: 'duplicate origin',
-      }),
-    /** The plugin is switched off in the user's settings. Always false without a plugin. */
-    disabled: z.boolean(),
-  })
-  .refine((i) => i.type !== 'command' || i.plugin !== '', commandNeedsPlugin)
-  .refine((i) => i.plugin !== '' || i.origins.every((o) => o.scope === 'user'), {
-    message: 'a standalone skill has only user origins',
-    path: ['origins'],
-  })
-  .refine((i) => i.plugin !== '' || !i.disabled, {
-    message: 'disabled needs a plugin',
-    path: ['disabled'],
-  })
-export type ScannedItem = z.infer<typeof ScannedItem>
-
-export const SkipReason = z.enum([
-  'unreadable',
-  'not_found',
-  'too_large',
-  'invalid',
-  'outside_root',
-  'symlink',
-])
-export type SkipReason = z.infer<typeof SkipReason>
-
-/** A source the scan could not read; the rest of the scan is still returned. */
-export const SkippedEntry = z.strictObject({
-  source: z.enum(['installed_plugins', 'user_skills', 'claude_settings']),
-  reason: SkipReason,
-})
-export type SkippedEntry = z.infer<typeof SkippedEntry>
-
-export const ScanResponse = z.strictObject({
-  items: z.array(ScannedItem).max(LIBRARY_MAX_ITEMS),
-  skipped: z.array(SkippedEntry).max(LIBRARY_MAX_SKIPPED),
-  truncated: z.boolean(),
-})
-export type ScanResponse = z.infer<typeof ScanResponse>
+export type * from './libraryScan'
 
 /** A reference stored in a prompt (a legacy `mcp` one still parses). Plugins are not referenceable; marketplace is not part of identity. */
 export const PromptRef = z.object({

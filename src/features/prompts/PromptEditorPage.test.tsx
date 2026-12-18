@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeSupabase } from '@/features/auth/fakeSupabase'
+import * as bridge from '@/lib/bridge'
+import { scanOfRows } from '@/features/library/fakeScan'
 import { createFakePromptsDb, networkError, type FakePromptsDb, type PromptRow } from './fakePromptsDb'
 import { PromptEditorPage } from './PromptEditorPage'
 
@@ -839,7 +841,7 @@ describe('Library references (LIB-AC13-AC18, AC32, E9, E10, E13)', () => {
     renderEditor([`/prompts/${ID}`])
     await editHeading()
     await user.click(screen.getByRole('button', { name: 'Insert from Library' }))
-    expect(await screen.findByText("Couldn't load the Library")).toBeInTheDocument()
+    expect(await screen.findByText("Couldn't reach the bridge")).toBeInTheDocument()
     await user.keyboard('{Escape}')
     expect(area()).toHaveValue('keep')
     expect(chips()).toHaveLength(0)
@@ -869,6 +871,61 @@ describe('Library references (LIB-AC13-AC18, AC32, E9, E10, E13)', () => {
     expect(screen.queryByRole('option', { name: /old-skill/ })).not.toBeInTheDocument()
     await user.keyboard('{Enter}')
     expect(area()).toHaveValue('x')
+  })
+})
+
+describe('Library references on the scan (LLOCAL-AC4)', () => {
+  const gone = { type: 'skill', plugin: '', name: 'removed' } as const
+  const mcp = { type: 'mcp', plugin: '', name: 'playwright' } as const
+  const scanWith = (extra: Partial<Parameters<typeof scanOfRows>[1]> = {}) =>
+    vi.spyOn(bridge, 'scanLibrary').mockResolvedValue(scanOfRows([{ type: 'mcp', plugin: '', name: 'playwright' }], extra))
+
+  it('chips show missing only after a complete scan; MCP can be inserted', async () => {
+    const user = userEvent.setup()
+    scanWith()
+    addPrompt({ content: 'Use the "removed" skill.', refs: [gone] })
+    renderEditor([`/prompts/${ID}`])
+    await editHeading()
+    expect(await screen.findByText('1 referenced item is missing from the Library. The prompt text still names it.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Insert from Library' }))
+    await user.type(await screen.findByLabelText('Search Library items'), 'playwright')
+    await user.keyboard('{Enter}')
+    const area = field('Content') as HTMLTextAreaElement
+    await waitFor(() => expect(area).toHaveValue('Use the "removed" skill.Use the "playwright" MCP server.'))
+    await user.click(save())
+    await waitFor(() => expect(db.sent).toHaveLength(1))
+    expect(db.sent[0].payload.refs).toEqual([gone, mcp])
+  })
+
+  it.each([
+    ['skipped', { skipped: [{ source: 'user_skills' as const, reason: 'unreadable' as const }] }],
+    ['truncated', { truncated: true }],
+  ])('a %s scan shows no missing chip and a plain Copied toast', async (_name, extra) => {
+    const user = userEvent.setup()
+    const spy = scanWith(extra)
+    addPrompt({ content: 'Use the "removed" skill.', refs: [gone] })
+    renderEditor([`/prompts/${ID}`])
+    await editHeading()
+    await waitFor(() => expect(spy).toHaveBeenCalled())
+    await screen.findByText('removed')
+    expect(screen.queryByText('missing')).not.toBeInTheDocument()
+    expect(screen.queryByText(/is missing from the Library/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Copy "SEO brief"' }))
+    await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith('Copied'))
+  })
+
+  it('hosted build: no Insert from Library, a hint instead, never missing', async () => {
+    vi.stubGlobal('__BRIDGE_ENABLED__', false)
+    try {
+      addPrompt({ content: 'x', refs: [gone] })
+      renderEditor([`/prompts/${ID}`])
+      await editHeading()
+      expect(screen.queryByRole('button', { name: 'Insert from Library' })).not.toBeInTheDocument()
+      expect(screen.getByText('Insert from Library works in the app on your machine.')).toBeInTheDocument()
+      expect(screen.queryByText('missing')).not.toBeInTheDocument()
+    } finally {
+      vi.stubGlobal('__BRIDGE_ENABLED__', true)
+    }
   })
 })
 

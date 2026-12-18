@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { parseAllowedOrigin } from '@shared/allowedOrigin'
-import { ScanResponse } from '@shared/library'
+import { LibraryScan } from '@shared/libraryScan'
 import { createApp } from '../app'
 import { setupFixture } from '../library/testFixture'
 import { scanLibrary, type ScanOutcome } from '../library/scan'
@@ -11,7 +11,8 @@ const allowed = parseAllowedOrigin('http://localhost:5199')
 const BRIDGE_PORT = 8799
 const headers = { host: 'localhost:8799', authorization: `Bearer ${TOKEN}` }
 
-const empty: ScanOutcome = { found: true, response: { items: [], skipped: [], truncated: false } }
+const emptyScan: LibraryScan = { skills: [], plugins: [], mcpServers: [], claudeAiConnectors: [], skipped: [], truncated: false }
+const empty: ScanOutcome = { found: true, response: emptyScan }
 
 describe('GET /api/library/scan guard (LIB-AC9)', () => {
   it.each([
@@ -50,20 +51,22 @@ describe('GET /api/library/scan guard (LIB-AC9)', () => {
 
 describe('GET /api/library/scan result (LIB-AC8)', () => {
   it('200 with the scan response', async () => {
-    const response: ScanResponse = {
-      items: [
+    const response: LibraryScan = {
+      ...emptyScan,
+      skills: [{ name: 'review', description: 'Review' }],
+      plugins: [
         {
-          type: 'skill',
-          plugin: '',
-          name: 'review',
-          description: 'Review',
-          argument_hint: null,
-          origins: [{ scope: 'user', path: null, missing: false }],
+          name: 'acme',
+          marketplace: 'mk',
+          description: null,
           disabled: false,
+          commands: [{ name: 'ship', description: null, argument_hint: null }],
+          skills: [],
+          mcpServers: [{ name: 'db' }],
         },
       ],
-      skipped: [],
-      truncated: false,
+      mcpServers: [{ name: 'github' }],
+      claudeAiConnectors: [{ name: 'claude.ai Canva' }],
     }
     const app = createApp({ token: TOKEN, allowed, port: BRIDGE_PORT, libraryScan: async () => ({ found: true, response }) })
     const res = await app.request('/api/library/scan', { headers })
@@ -98,7 +101,7 @@ describe('GET /api/library/scan result (LIB-AC8)', () => {
 describe('GET /api/library/scan end to end on a temp home', () => {
   const get = setupFixture()
 
-  it('returns metadata only and no mcp item, never url, command, args, env or headers (AC3, E16)', async () => {
+  it('the serialized scan response has no MCP command, url, env or header value', async () => {
     const f = get()
     await f.write(f.home + '/.claude.json', {
       mcpServers: {
@@ -116,9 +119,12 @@ describe('GET /api/library/scan end to end on a temp home', () => {
     const res = await app.request('/api/library/scan', { headers })
     expect(res.status).toBe(200)
     const text = await res.text()
-    const body = ScanResponse.parse(JSON.parse(text))
-    expect(body.items.map((i) => `${i.type}:${i.name}`).sort()).toEqual(['skill:review'])
-    for (const secret of ['abc', 't9', 'v7', 'mcp.example.com', 'node', 'Bearer', 'SECRET']) expect(text).not.toContain(secret)
+    const body = LibraryScan.parse(JSON.parse(text))
+    expect(body.skills.map((s) => s.name)).toEqual(['review'])
+    expect(body.mcpServers).toEqual([{ name: 'local' }, { name: 'remote' }])
+    for (const secret of ['abc', 't9', 'v7', 'mcp.example.com', 'node', 'Bearer', 'SECRET', 'command', 'args', 'headers', 'url']) {
+      expect(text, secret).not.toContain(secret)
+    }
   })
 
   it('404 for a home without .claude', async () => {

@@ -22,7 +22,7 @@ const VIEWS: Record<HealthState, StateView> = {
     label: 'Bridge not connected',
     icon: 'circle-dashed',
     tone: 'text-muted-foreground',
-    reason: 'Connect the bridge to use Import, the Generator and the Inbox.',
+    reason: 'Connect the bridge to use the Library, the Generator and the Inbox.',
   },
   unreachable: {
     label: 'Bridge unreachable',

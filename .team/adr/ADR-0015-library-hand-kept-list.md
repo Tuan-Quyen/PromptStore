@@ -1,6 +1,6 @@
 # ADR 0015 — Library is a hand-kept list with a one-shot user-scope import; no sync
 
-Status: accepted (user approved the plan 2026-12-09) · Date: 2026-12-09 · Story: LMAN
+Status: Superseded by ADR-0022 (2026-12-19) · Date: 2026-12-09 · Story: LMAN
 
 > Owner: **team-architect**. Detail: `.team/system-design/library-manual-list.md`.
 

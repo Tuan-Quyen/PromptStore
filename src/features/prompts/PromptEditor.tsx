@@ -25,7 +25,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { useCategories } from '@/features/categories'
-import { copiedMessage, LibraryPicker, RefChip, refStatus, useLibrary } from '@/features/library'
+import { copiedMessage, LibraryPicker, RefChip, refStatus, useLibrary, useLibraryScan } from '@/features/library'
 import type { PromptRow } from './api'
 import { DeletePromptDialog } from './DeletePromptDialog'
 import {
@@ -96,6 +96,7 @@ export function PromptEditor({ row, defaultCategoryId = null }: Props) {
   const createPrompt = useCreatePrompt()
   const updatePrompt = useUpdatePrompt()
   const library = useLibrary()
+  const scan = useLibraryScan()
   const form = useForm<PromptFormValues>({
     resolver,
     defaultValues: toFormValues(row, defaultCategoryId),
@@ -150,8 +151,9 @@ export function PromptEditor({ row, defaultCategoryId = null }: Props) {
     })
     return byName
   }, [variableMeta, metaErrors])
-  // Missing is known only once the Library list has loaded (LIB-AC32): `refStatus` is `unknown` before that.
-  const missingCount = refs.filter((ref) => refStatus(ref, library.data) === 'missing').length
+  // Missing is known only after a complete scan (LIB-AC32, ADR-0022): `refStatus` is `unknown` while it loads, after a
+  // failed scan, on the hosted build, or when the scan skipped the ref's source or was truncated.
+  const missingCount = refs.filter((ref) => refStatus(ref, library.data, scan.data) === 'missing').length
 
   // After an insert the controlled field has taken the new value: put focus back in Content with the caret after the
   // inserted text. The dialog does not return focus itself (it has no trigger element to return it to).
@@ -467,10 +469,12 @@ export function PromptEditor({ row, defaultCategoryId = null }: Props) {
                       <FormItem>
                         <div className="flex items-center justify-between gap-2">
                           <FormLabel>Content</FormLabel>
-                          <Button type="button" variant="outline" size="sm" onClick={openPicker}>
-                            <Icon name="library" play="hover" aria-hidden="true" />
-                            Insert from Library
-                          </Button>
+                          {__BRIDGE_ENABLED__ && (
+                            <Button type="button" variant="outline" size="sm" onClick={openPicker}>
+                              <Icon name="library" play="hover" aria-hidden="true" />
+                              Insert from Library
+                            </Button>
+                          )}
                         </div>
                         <FormControl>
                           <Textarea
@@ -497,7 +501,9 @@ export function PromptEditor({ row, defaultCategoryId = null }: Props) {
                       Library references
                     </h2>
                     {refs.length === 0 ? (
-                      <p className="text-sm text-muted-foreground">No references. Use Insert from Library to add one.</p>
+                      <p className="text-sm text-muted-foreground">
+                        {__BRIDGE_ENABLED__ ? 'No references. Use Insert from Library to add one.' : 'No references.'}
+                      </p>
                     ) : (
                       <ul aria-label="Library references" className="flex flex-wrap gap-1.5">
                         {refs.map((ref) => (
@@ -505,7 +511,7 @@ export function PromptEditor({ row, defaultCategoryId = null }: Props) {
                             {/* Chips change only by insert or remove, never by editing the text (LIB-AC18). */}
                             <RefChip
                               reference={ref}
-                              missing={refStatus(ref, library.data) === 'missing'}
+                              missing={refStatus(ref, library.data, scan.data) === 'missing'}
                               onRemove={() =>
                                 form.setValue('refs', removeRef(form.getValues('refs'), ref), { shouldDirty: true, shouldValidate: true })
                               }
@@ -513,6 +519,9 @@ export function PromptEditor({ row, defaultCategoryId = null }: Props) {
                           </li>
                         ))}
                       </ul>
+                    )}
+                    {!__BRIDGE_ENABLED__ && (
+                      <p className="text-xs text-muted-foreground">Insert from Library works in the app on your machine.</p>
                     )}
                     {missingCount > 0 && (
                       <p className="text-sm text-warning">
@@ -546,7 +555,6 @@ export function PromptEditor({ row, defaultCategoryId = null }: Props) {
       </form>
 
       <LibraryPicker
-        mode="single"
         open={picking}
         onOpenChange={setPicking}
         onPick={insertReference}

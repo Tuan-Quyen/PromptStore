@@ -1,5 +1,5 @@
 // `npm run verify:dist [dist-dir]`: post-build gate for the hosted (Vercel) bundle. Run after `npm run build`.
-// Fails on: a Supabase secret key, bridge code leftovers (BRIDGE_TOKEN, bridge-only /api routes, the bridge storage key), the plain
+// Fails on: a Supabase secret key, bridge code leftovers (BRIDGE_TOKEN, the library_items table (Library is bridge-only), bridge-only /api routes, the bridge storage key), the plain
 // ADMIN_EMAIL, or an inline <script> whose sha256 is missing from the CSP in vercel.json. On a Vercel build
 // (process.env.VERCEL set) it also fails on blank VITE_SUPABASE_* and on a Supabase host missing from the CSP connect-src. The admin gate is an account role: no admin value
 // is built in, so there is no admin hash to look for.
@@ -18,7 +18,7 @@ const INLINE_SCRIPT = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi
 const BRIDGE_STORAGE_KEY = 'promptstore.bridge'
 // The default bridge address (bridgeConfig.ts:DEFAULT_BRIDGE_URL, port BRIDGE_DEFAULT_PORT); the dev port 4717 is not shipped either.
 const BRIDGE_DEFAULT_ORIGIN = '127.0.0.1:8787'
-const BRIDGE_LEFTOVERS = ['BRIDGE_TOKEN', '/api/generator/turn', '/api/generator/cancel', '/api/inbox', '/api/library/scan', '/api/health', '/api/settings', BRIDGE_STORAGE_KEY, BRIDGE_DEFAULT_ORIGIN]
+const BRIDGE_LEFTOVERS = ['BRIDGE_TOKEN', '/api/generator/turn', '/api/generator/cancel', '/api/inbox', '/api/library/scan', '/api/health', '/api/settings', 'library_items', 'claudeAiConnectors', BRIDGE_STORAGE_KEY, BRIDGE_DEFAULT_ORIGIN]
 const REQUIRED_VERCEL_ENV = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_PUBLISHABLE_KEY']
 
 export interface DistFile {

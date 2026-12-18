@@ -6,11 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // Hosted build (ADR-0009): `__BRIDGE_ENABLED__` is false. `routes` and `NAV_GROUPS` read it at import, so every
 // module is imported fresh after the stub, all in one batch so the mocked Supabase is the same instance.
 vi.mock('@/lib/supabase', async () => ({ supabase: (await import('@/features/auth/fakeSupabase')).fakeSupabase }))
-const libraryRows = vi.hoisted(() => ({ current: [] as unknown[] }))
-vi.mock('@/features/library/api', () => ({
-  list: vi.fn(async () => libraryRows.current),
-  listPage: vi.fn(async (args: unknown) => (await import('@/features/library/servePage')).servePage(libraryRows.current as never, args as never)),
-}))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() }, Toaster: () => null }))
 
 async function load(bridge: boolean) {
@@ -42,7 +37,6 @@ const nav = () => screen.getByRole('navigation', { name: 'Main' })
 const fetchMock = vi.fn(async () => new Response('{}', { headers: { 'Content-Type': 'application/json' } }))
 
 beforeEach(() => {
-  libraryRows.current = []
   document.cookie = 'sidebar_state=; max-age=0; path=/'
   fetchMock.mockClear()
   vi.stubGlobal('fetch', fetchMock)
@@ -50,12 +44,12 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('hosted build: bridge features are off', () => {
-  it('the sidebar has no Inbox, Generator or Generator history, and no bridge badge', async () => {
+  it('the sidebar has no Library, Inbox, Generator or Generator history, and no bridge badge', async () => {
     const app = await load(false)
     app.render('/prompts')
     await screen.findByRole('link', { name: 'Engineer' })
     const labels = within(nav()).getAllByRole('link').map((l) => l.textContent)
-    expect(labels).toContain('Library')
+    expect(labels).not.toContain('Library')
     expect(labels).not.toContain('Inbox')
     expect(labels).not.toContain('Generator')
     expect(labels).not.toContain('Generator history')
@@ -81,7 +75,7 @@ describe('hosted build: bridge features are off', () => {
     expect(screen.queryByRole('dialog', { name: /Bridge/ })).not.toBeInTheDocument()
   })
 
-  it.each(['/generator', '/generator/history', '/generator/some-session-id', '/inbox'])(
+  it.each(['/generator', '/generator/history', '/generator/some-session-id', '/inbox', '/library', '/library?item=x'])(
     '%s redirects to /prompts',
     async (url) => {
       const app = await load(false)
@@ -91,30 +85,6 @@ describe('hosted build: bridge features are off', () => {
     },
   )
 
-  it('Library offers Add item but no Sync or Import from Claude, and no import hint', async () => {
-    const app = await load(false)
-    app.render('/library')
-    expect(await screen.findByRole('heading', { name: 'Add your first item' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Add item' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /^sync/i })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /import/i })).not.toBeInTheDocument()
-    expect(screen.queryByText(/import/i)).not.toBeInTheDocument()
-  })
-})
-
-describe('hosted build: Library rows', () => {
-  it('an item shows no Not found warning, no Sync or Import, no Edit, and Add item works', async () => {
-    libraryRows.current = [{ id: 'i1', type: 'skill', plugin: '', name: 'old-skill', description: null, transport: null }]
-    const app = await load(false)
-    app.render('/library?item=i1')
-    expect((await screen.findAllByText('old-skill')).length).toBeGreaterThan(0)
-    expect(screen.queryByText('Not found on last sync')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /^remove/i })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /^sync/i })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /import/i })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Add item' })).toBeInTheDocument()
-  })
 })
 
 describe('dev build: bridge features stay on', () => {

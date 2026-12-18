@@ -1,8 +1,8 @@
 # ADR 0019 — The Library has no MCP item type; Import reads plugins and skills only
 
-Status: accepted · Date: 2026-12-10 · Story: LNOMCP
+Status: accepted, amended by ADR-0022 · Date: 2026-12-10 · Story: LNOMCP
 
-> Owner: **team-architect**. Supersedes ADR-0018. Detail: `.team/system-design/library-drop-mcp.md`.
+> Owner: **team-architect**. Supersedes ADR-0018. Amended by ADR-0022: MCP is back as names only, the scan reads user scope only. Detail: `.team/system-design/library-drop-mcp.md`.
 
 ## Context
 - The Library cannot get MCP descriptions: ADR-0016 (run a server to read its tools) stays rejected, claude.ai connectors have no token, a registry lookup is a risk.
@@ -28,3 +28,6 @@ Status: accepted · Date: 2026-12-10 · Story: LNOMCP
 - Prompts with old MCP sentences keep their text; their chips show missing.
 - DB still accepts `mcp` and `transport` (no UI path writes them); a later check migration is optional.
 - Browser and bridge must be the same build (strict `ScanResponse`).
+
+## Decision log
+- 2026-12-19 · Amended by ADR-0022: `mcp` is a live ref type again (user `~/.claude.json` `mcpServers` keys and user-plugin MCP names, never values); origins and local/project scope dropped; Import removed · LLOCAL, user approved 2026-12-19

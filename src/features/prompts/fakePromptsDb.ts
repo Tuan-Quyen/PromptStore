@@ -1,6 +1,9 @@
+import { vi } from 'vitest'
 import { fakeSupabase } from '@/features/auth/fakeSupabase'
 import { createFakeCategoriesDb, networkError, type FakeError } from '@/features/categories/fakeCategoriesDb'
+import { scanOfRows } from '@/features/library/fakeScan'
 import type { LibraryRow } from '@/features/library/model'
+import * as bridge from '@/lib/bridge'
 import type { PromptListItem } from './api'
 
 // In-memory stand-in for `public.prompts`, patched at the `supabase.from('prompts')` boundary (the `fakeSupabase`
@@ -8,7 +11,8 @@ import type { PromptListItem } from './api'
 // It models what the list relies on: `search_text` = lower(title || ' ' || content) matched by ILIKE with the
 // default `\` escape, order starred first then `updated_at` desc, `update ... select` returning the touched rows.
 // A row without `variables` gets `{}`, as the migration default does (PTE-E12).
-// `library_items` (the Library list the editor and cards read for missing references) is a plain row list.
+// The Library (what the editor and cards read for missing references) is the bridge scan, patched at `scanLibrary`:
+// `library` is a plain row list served as the scan it flattens to.
 
 export { networkError }
 
@@ -19,7 +23,7 @@ export type PromptRow = PromptListItem & { created_at: string }
 let nextId = 1
 let nextLibraryId = 1
 
-/** A `library_items` row; a plugin-less skill by default. */
+/** A Library entry; a plugin-less skill by default. */
 export function makeLibraryRow(overrides: Partial<LibraryRow> = {}): LibraryRow {
   return {
     id: `lib${nextLibraryId++}`,
@@ -27,6 +31,7 @@ export function makeLibraryRow(overrides: Partial<LibraryRow> = {}): LibraryRow 
     plugin: '',
     name: 'sql-review',
     description: null,
+    disabled: false,
     ...overrides,
   }
 }
@@ -72,7 +77,7 @@ export function createFakePromptsDb() {
   const db = {
     categories,
     rows: [] as PromptRow[],
-    /** `library_items` rows; empty = no items. */
+    /** Library entries; empty = nothing installed. */
     library: [] as LibraryRow[],
     /** What the UI asked for, e.g. `list`, `favorite:p1:true`, `delete:p1`, in call order. */
     calls: [] as string[],
@@ -118,8 +123,13 @@ export function createFakePromptsDb() {
       categories.install()
       const categoriesFrom = fakeSupabase.from.getMockImplementation()
       fakeSupabase.from.mockImplementation((table: string) =>
-        table === 'prompts' ? new PromptQuery() : table === 'library_items' ? new LibraryQuery() : categoriesFrom?.(table),
+        table === 'prompts' ? new PromptQuery() : categoriesFrom?.(table),
       )
+      vi.spyOn(bridge, 'scanLibrary').mockImplementation(async () => {
+        const { error } = await run('library', 'library', () => ({}))
+        if (error) throw new bridge.BridgeError('internal_error', 500, 'scan failed')
+        return scanOfRows(db.library)
+      })
     },
   }
 
@@ -130,25 +140,6 @@ export function createFakePromptsDb() {
     const error = failures.get(key)?.shift()
     if (error) return { data: null, error }
     return { data: null, error: null, ...action() }
-  }
-
-  /** `from('library_items').select(...)`: every row, awaitable. */
-  class LibraryQuery implements PromiseLike<unknown> {
-    private onlyTypes: string[] | null = null
-    select() {
-      return this
-    }
-    /** The api lists commands and skills only: legacy `plugin` and `mcp` rows are skipped. */
-    in(column: string, values: string[]) {
-      if (column === 'type') this.onlyTypes = values
-      return this
-    }
-    then<R1 = unknown, R2 = never>(
-      onfulfilled?: ((value: unknown) => R1 | PromiseLike<R1>) | null,
-      onrejected?: ((reason: unknown) => R2 | PromiseLike<R2>) | null,
-    ) {
-      return run('library', 'library', () => ({ data: db.library.filter((r) => this.onlyTypes === null || this.onlyTypes.includes(r.type)).map((r) => ({ ...r })) })).then(onfulfilled, onrejected)
-    }
   }
 
   /** Just enough of the PostgREST builder for the prompts api: chainable and awaitable. */

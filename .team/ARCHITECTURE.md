@@ -2,7 +2,7 @@
 
 > Owner: **team-architect**. The system as it is now; decisions and reasons live in `.team/adr/`, linked by number, never copied.
 > **Budget:** ≤ 200 lines. Change → rewrite the section; cite `file:symbol`, never copy constants.
-> State: MVP built (milestones M1–M5, tickets PROM-T1..T25 done and passed); DEPLOY and UISET (runtime connections, bridge pairing, admin role) built; LMAN (hand-kept Library with a one-shot user-scope import, ADR-0015) built; LFOLD and LPROJ dropped; GLINK, GVIET, UIMF (prompt tags, motion, ADR-0021), GSPLIT (three-call generate, ADR-0020), PTAG (bulk tags, generator tag suggestions), TAGU (tags by use, tag-only filter), PAGE (server-side paging of both lists) built.
+> State: MVP built (milestones M1–M5, tickets PROM-T1..T25 done and passed); DEPLOY and UISET (runtime connections, bridge pairing, admin role) built; LMAN (ADR-0015) replaced by LLOCAL (Library = live user-scope mirror, ADR-0022); LFOLD and LPROJ dropped; GLINK, GVIET, UIMF (prompt tags, motion, ADR-0021), GSPLIT (three-call generate, ADR-0020), PTAG (bulk tags, generator tag suggestions), TAGU (tags by use, tag-only filter), PAGE (server-side paging of both lists) built.
 
 ## Purpose and context
 - Web app for one admin to store, categorise, template and generate prompts, Claude Code skills, plugins and MCP configs (`.team/PRODUCT.md`).
@@ -36,7 +36,7 @@ Browser (Vercel origin) ── supabase-js ────────────�
 | inbox | Drafts from `npm run prompt:send` or an intent (bridge), saved to prompts or discarded; dev build only, polled every 15 s | TanStack Query | `src/features/inbox/` |
 | Shared | `shared/generator/`: Zod schemas, safe-path rule, single-file `checkFiles` / `mainContent`, JSON Schema; `tags.ts` (tag normal form, `TAG_TASKS` / `TAG_DOMAINS` vocabulary); `library.ts`, `inbox.ts`, `bridgeSettings.ts`, `allowedOrigin.ts`, `constants.ts` | Zod 4 | `shared/` |
 | Bridge | Config file, guard chain + CORS, `/api/health`, generator, inbox, library scan, settings, Claude runner, prompt templates | Hono, `@hono/node-server`, `child_process` | `bridge/src/` |
-| library | Hand-kept list page, Add item and Import dialogs, bulk delete, picker + ref chips (§ Library) | TanStack Query | `src/features/library/` |
+| library | Live mirror page of the bridge scan, picker + ref chips; dev build only (§ Library) | TanStack Query | `src/features/library/` |
 | Database | Tables, RLS, triggers, RPC | Postgres (Supabase) | `supabase/migrations/` |
 
 Bridge files under `bridge/src/`:
@@ -54,7 +54,7 @@ Bridge files under `bridge/src/`:
   - Refresh failure (`SIGNED_OUT` event or 401 from PostgREST) → toast "Session expired" + redirect (PROM-AC7). The gate is UX; data isolation is RLS plus sign-up disabled in Supabase (PROM-AC8).
 - **Default categories**: after the gate passes, call RPC `ensure_default_categories()` once per session, then load categories (ADR-0005, PROM-AC19); RPC failure → Categories group error + Retry; creating a category is disabled until the RPC succeeded, so every app-made category set holds "Other".
 - **Prompt list** (PAGE): URL holds the view: `category=<id>` or `view=favorites`, `q`, repeated `tag=`, `page=` (PROM-AC18, D1); `api.ts:listPage` = one page by `.range` + exact count, every filter server-side; order `is_favorite desc, updated_at desc, id`.
-  - Search = one ilike on the generated search_text column, % _ \ escaped (src/lib/searchPattern.ts). Never build .or() strings by hand; the one exception is the Library list, where user text goes through library/api.ts:orSearch only (toIlike pattern, double-quoted per PostgREST, backslash and double quote backslash-escaped, tested) (PROM-AC17, E9).
+  - Search = one ilike on the generated search_text column, % _ \ escaped (src/lib/searchPattern.ts). Never build .or() strings by hand (PROM-AC17, E9).
   - Tags (UIMF, TAGU) AND via `.contains('tags', api.ts:tagsLiteral(tags))`; chip counts from `api.ts:listViewTags` (view filters, no tags, no range); past the end → last page, written back to `page=`; filter change → page 1; old `kind`/`source`/`refs`/`fav` params dropped (`withFacets`).
 - **Star**: optimistic update with rollback (PROM-AC15); per-prompt mutation, last click wins (PROM-E6); DB keeps `updated_at` on star-only updates (PROM-AC16).
 - **Generator turn** (ADR-0004): frontend writes the user message + status in one `appendMessage` (a trailing user message is replaced, not doubled) → `POST /api/generator/turn` → bridge runs Claude, validates `structured_output`.
@@ -67,7 +67,7 @@ Bridge files under `bridge/src/`:
   - `/cancel` answers only after the run has settled (child closed, registry entry gone, at most `runs.ts:SETTLE_TIMEOUT_MS`), so a following `/turn` never gets 409.
 - **Save result** (PROM-AC38, LIB-AC23): `SaveToStoreDialog` runs `checkFiles` (exactly 1 file), then inserts one `prompts` row through the editor's create path: `content` = `mainContent` (the single file), `refs` = selected Library items the text uses, `tags`, `source_session_id`; `kind` is the DB default `prompt`. A session already linked to a prompt updates that prompt instead (GLINK; `api.ts:update` guarded by `source_session_id`).
 - **Editor save**: `editorModel.ts:toCreateInput` / `toUpdatePatch` send title, description, category, `is_template`, content, `refs`, `variables` (`toStoredVariables`), `tags` (`tags.ts` normal form, Zod `schema.ts`); never `is_favorite`, `kind` or files. A DB check refusal (23514) shows `tags.ts:TAGS_SAVE_REFUSED`. No export anywhere (ADR-0007).
-- **Bulk delete** (prompts, Library; both builds): `chunkedDelete.ts:deleteInChunks`, ≤ 100 ids per request; an id is deleted only if returned or confirmed absent by one follow-up `select`. Detail: `.team/archive/app-ui-settings/system-design/app-ui-settings.md`.
+- **Bulk delete** (prompts; both builds): `chunkedDelete.ts:deleteInChunks`, ≤ 100 ids per request; an id is deleted only if returned or confirmed absent by one follow-up `select`. Detail: `.team/archive/app-ui-settings/system-design/app-ui-settings.md`.
 - **Bulk tags** (PTAG): `BulkTagsDialog` from the selection bar → `api.ts:editTagsMany` = fresh `select id, tags` per 100 ids, then one `update({ tags })` per changed prompt (`bulkTags.ts:applyTagEdit`; over `TAGS_MAX` → prompt untouched); not atomic, outcome per prompt; order kept.
 - **Generator history** (PROM-AC60–AC64): `/generator/history` lists the newest 100 sessions (`updated_at desc`); open → `/generator/:sessionId`; delete = one RLS delete, 0 rows treated as success (E22). Unknown or malformed `:sessionId` (Zod uuid check first) → "Session not found", no bridge call (AC64).
 
@@ -125,7 +125,7 @@ Supabase Postgres; schema in `supabase/migrations/` (0001–0007 on the remote; 
 - CI `.github/workflows/ci.yml`: on push, pull_request, workflow_dispatch; `ubuntu-latest`, `permissions: contents: read`, Node from `.nvmrc`. Steps: `npm ci` → typecheck → lint → `npm test`; no secrets, never `test:live`.
 - Env names (in `.env.example`), all optional for `npm run dev`: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (build default connection; also `admin:create`, `test:live`); `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `SUPABASE_SECRET_KEY` (only `npm run admin:create`); `LIVE_TEST_USER_{A,B}_{EMAIL,PASSWORD}`. `BRIDGE_*` and `LIBRARY_EXTRA_PLUGIN_DIRS` moved to `.data/bridge.json`.
 - Hosted build (ADR-0009): `vite build` → Vercel static, Production only; `vite.config.ts` sets `server` only for `command === 'serve'` and defines `__BRIDGE_ENABLED__`, so the bundle carries no bridge code (checked by `npm run verify:dist`).
-  - Bridge off: Generator, Inbox, `HealthBadge`, Library Import from Claude, Bridge settings hidden; the rest of the Library (Add item, delete) stays (Supabase only); `/generator*`, `/inbox` redirect to `/prompts`. SPA rewrites and security headers in `vercel.json`.
+  - Bridge off: Library, Generator, Inbox, `HealthBadge`, Bridge settings hidden; `/library`, `/generator*`, `/inbox` redirect to `/prompts` (ADR-0022). SPA rewrites and security headers in `vercel.json`.
   - CSP `connect-src` pinned to the Supabase project of the build-time `VITE_SUPABASE_URL`; the runtime connection may only use that host (ADR-0011); `verify:dist` checks they match.
   - Vercel env (build-time): `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`; never `SUPABASE_SECRET_KEY` or `BRIDGE_*`. Creating the project, env and pushes are user actions.
 
@@ -141,38 +141,38 @@ Supabase Postgres; schema in `supabase/migrations/` (0001–0007 on the remote; 
 - No Claude child inherits the bridge env: every spawn/execFile passes `env: childEnv(process.env)` (case-insensitive allowlist; `CLAUDE_CODE_*` only an explicit list; ADR-0003 §7); bridge secrets never use `CLAUDE_` / `ANTHROPIC_` prefixes.
 
 ## Library
-The admin's own list of Commands and Skills (no MCP type, ADR-0019) in Supabase `library_items`, filled by Add item (dropped files, folder or a public GitHub repo; no form, no Edit); prompts reference its items. A one-shot "Import from Claude" copies commands and skills of plugins installed at any scope, plus `~/.claude/skills`, from the local Claude install. No sync state. ADR-0015 (decision), ADR-0006 (scan route), ADR-0007 (schema, refs); design `.team/system-design/library-manual-list.md`, requirements `.team/requirements/library-manual-list.md`.
+A live, read-only mirror of Claude Code **user scope** on this machine, read from the bridge on each use; nothing stored in Supabase or the browser. Dev build only. ADR-0022 (decision), ADR-0006 (scan route); design `.team/system-design/library-local-scan.md`, story `.team/stories/LLOCAL.json`.
 - Building blocks:
-  - Bridge: `routes/library.ts:libraryRoute` (`GET /api/library/scan`, reads nothing from the request, 404 `claude_dir_not_found`, 500 fixed text); `library/scan.ts` (read-only user-scope reader, fixed roots, field-by-field projection, caps), `library/frontmatter.ts` (own `name`/`description` reader).
-  - Shared: `shared/library.ts` (`LibraryItemDraft` for Add item and import, `libraryFiles.ts` frontmatter parsers and item builders shared with the bridge, strict `ScannedItem` and `ScanResponse`, `PromptRef`, `refKey`, limits, `LIBRARY_NAME`, `referenceText`).
-  - Frontend `src/features/library/`: `api.ts` (`list`, `listPage`, `orSearch`, `saveItems`, `importItems`, `removeItems`), `hooks.ts`, `model.ts` (`refStatus`, `splitPage`, `LibraryFullError`), `LibraryPage`/`LibraryList`/`LibraryDetail`, `AddItemDialog` (+ `dropFiles.ts`, `addSources.ts`, `github.ts`), `ImportDialog`, `LibraryPicker` + `RefChip`.
-  - Data (`0002_library_catalog.sql`; 0005 adds `argument_hint`): `library_items` (identity `(user_id, marketplace, plugin, type, name)`, RLS, no `search_text` column), `prompts.refs`, `generator_sessions.library_items` (jsonb, `library_refs_valid`). `sync_library`, `missing`, `last_seen_at`, `details` are dead.
-- **List paging** (PAGE): `api.ts:listPage` pages by `.range` + exact count, type / plugin / `orSearch` search server-side, order `type, name, plugin, id`; one merged `Pager`, section totals from counts; page in local state. The full `useLibrary()` list stays for refs, picker, plugin chips, detail.
-- **Add item** (both builds, no bridge): `AddItemDialog` reads dropped/picked files (`dropFiles.ts`: ≤ 100 KB per file, `LIBRARY_MAX_DROP_ENTRIES` 500, depth 3) or a public GitHub repo (`github.ts`: browser `fetch`, no credentials, 2 API calls + raw files, ≤ 50 plugins / 300 files, 60 API requests/hour unauthenticated), builds items with `shared/libraryFiles.ts` (name/description from frontmatter; `.mcp.json` not read; no bridge route runs MCP servers, ADR-0016 rejected), previews each as New / Update / Unchanged / Not added (2+ repo plugins start unticked), then `api.ts:saveItems` = one `upsert(..., { onConflict: user_id,marketplace,plugin,type,name })` (insert on conflict do update: atomic, same `id` kept so refs survive). Rows carry `marketplace: ''`, so the stored identity equals `refKey`. A command needs a plugin; legacy `plugin` and `mcp` rows are filtered out of `list` (`.in('type', ['command','skill'])`). Cap `LIBRARY_MAX_ITEMS` (500) is client-only (`useSaveItems`). Hosted CSP `connect-src` allows `api.github.com` and `raw.githubusercontent.com` (`vercel.json`).
-- **Import from Claude** (dev build only, `__BRIDGE_ENABLED__`): `ImportDialog` → `GET /api/library/scan` via `src/lib/bridge.ts` → the user ticks (one tick per plugin group selects all its items not yet in the list; items without a plugin under Skills and Connectors) → `api.ts:importItems` = one `upsert(..., { onConflict: user_id,marketplace,plugin,type,name; ignoreDuplicates })` (insert on conflict do nothing: atomic, existing items skipped, never updated). The bridge never writes to Supabase (ADR-0004 pattern).
-- **Scan sources** (`scan.ts`, ADR-0019): `~/.claude/plugins/installed_plugins.json` entries of any scope (commands and skills; origins user/local/project and `disabled` from `enabledPlugins`; one plugin name offered once), `~/.claude/skills` (not `synced/`). Not read: `~/.claude.json`, `.mcp.json`, `plugin.json` (no MCP source), synced plugins, blocklist. An unreadable source goes to `skipped`; the strict `ScannedItem` rejects url, command, args, env, headers, `transport`. Data: old `mcp` rows stay in the table (hidden); `library_refs_valid` keeps `'mcp'` so stored refs parse (`RefType`), no migration (`.team/system-design/library-drop-mcp.md`).
-- **Hosted build**: the Import button and `ImportDialog` are behind `__BRIDGE_ENABLED__`, so `npm run verify:dist` (which now forbids the string `/api/library/scan` in the hosted dist) finds no scan code; the HealthBadge copy says "Connect the bridge to use Import, the Generator and the Inbox"; add, edit and delete work.
-- **Delete** (both builds): `api.ts:removeItems` → `chunkedDelete.ts:deleteInChunks` by id, plain chunks, no transaction. Prompts keep refs to deleted items and show them missing (`model.ts:refStatus`: present iff a row has the ref's `refKey`).
+  - Bridge: `routes/library.ts:libraryRoute` (`GET /api/library/scan`, reads nothing from the request, 404 `claude_dir_not_found`, 500 fixed text); `library/scan.ts` (read-only user-scope reader, fixed roots, field-by-field projection, caps), `library/frontmatter.ts`.
+  - Shared: `shared/library.ts` (strict `LibraryScan`, `ScanConnector`, `SkippedEntry`, `scanEntryCount`, `PromptRef`, `refKey`, `LIBRARY_NAME`, `referenceText`, limits), `shared/libraryFiles.ts` (frontmatter parsers, `cleanDescription`).
+  - Frontend `src/features/library/`: `hooks.ts` (`libraryScanQuery`, `useLibraryScan`, `useLibrary`), `model.ts` (`flattenScan`, `refStatus`, `buildMirror`, `mirrorCounts`, `usedRefs`), `LibraryPage`/`LibraryList`/`LibraryDetail`, `LibraryPicker`, `RefChip`.
+  - Never read: `~/.claude.json` `projects`, project `.mcp.json`, local/project plugins. MCP values (command, args, url, env, headers) never enter the result (strict schema). Unreadable source → `skipped`; over `LIBRARY_MAX_ITEMS` → `truncated`.
+  - Never read: `~/.claude.json` `projects`, project `.mcp.json`, local/project plugins. MCP values (command, args, url, env, headers) never enter the result; the strict schema rejects unknown keys. Unreadable source → `skipped`; over `LIBRARY_MAX_ITEMS` → `truncated`.
+- **Response** (`LibraryScan`): `skills`, `plugins` (with `commands`, `skills`, `mcpServers`), `mcpServers`, `claudeAiConnectors` ("claude.ai, seen before": history names, display only, not referenceable), `skipped`, `truncated`. Breaking shape: browser and bridge run the same build.
+- **Query**: one TanStack query `['library','scan']` (`staleTime` 30 s, refetch on focus) for page, picker, chips and Generator catalog (`catalog.ts`: enabled commands and skills, no MCP; ADR-0020); the page scans on open and on Scan again.
+- **References**: types `command | skill | mcp` by `refKey`; no plugin-level ref (ADR-0022 Q2a). `refStatus` = `unknown` while loading, on error or on hosted; `missing` only after a complete scan whose source was not skipped.
+- **Hosted build**: no Library route (`/library` → `/prompts`), nav item, picker or scan code (`__BRIDGE_ENABLED__`; `npm run verify:dist` forbids `/api/library/scan` and `library_items`); stored refs render as plain chips. CSP has no GitHub hosts.
+- **Data**: `library_items` (0002, 0005) and `sync_library` (0004) stay in the DB, unread and unwritten; dropping them needs a user OK and a dba plan. `prompts.refs` and `generator_sessions.library_items` (`library_refs_valid`, allows `mcp`) unchanged; new sessions store `[]`.
 
 ## Decision index
 | ADR | Title | Status |
 |---|---|---|
 | 0001 | Stack fixed by the user | accepted |
-| 0002, 0012–0014, 0016, 0018 | Vite-proxy token (→ 0010); extra plugin folders, plugin identity/prune, project-row removal (→ 0015); MCP tool-name run (rejected); every-scope import (→ 0019) | superseded / rejected |
+| 0002, 0012–0016, 0018 | Vite-proxy token (→ 0010); extra plugin folders, plugin identity/prune, project-row removal (→ 0015); hand-kept list (→ 0022); MCP tool-name run (rejected); every-scope import (→ 0019) | superseded / rejected |
 | 0003 | Bridge guard chain and locked-down Claude CLI invocation | accepted |
 | 0004 | Generator session state written by the frontend; bridge stateless | accepted |
 | 0005 | Category invariants enforced in Postgres | accepted |
 | 0006 | Read-only Library scan route on the bridge | accepted |
 | 0007 | Fresh-start schema, Library table and prompt refs as jsonb | accepted |
 | 0008 | Template variable metadata in prompts.variables jsonb; defaults stay in the text | accepted |
-| 0009 | Hosted Vercel build of the SPA without the bridge | accepted |
+| 0009 | Hosted Vercel build of the SPA without the bridge (amended by 0022) | accepted |
 | 0010 | Bridge config in a generated local file; the browser pairs by URL + token | accepted |
 | 0011 | Supabase connection chosen at runtime while signed out; admin gate by app_metadata role | accepted |
-| 0015 | Library is a hand-kept list with a one-shot user-scope import; no sync | accepted |
 | 0017 | Generator turns read the Library only through the bridge-hosted prompt-store MCP, authorised by the user's JWT per turn (amends 0003, 0004, 0006) | proposed |
-| 0019 | The Library has no MCP item type; Import reads plugins (any scope) and skills only; stored refs keep a legacy `mcp` (supersedes 0018) | accepted |
+| 0019 | The Library has no MCP item type; Import reads plugins (any scope) and skills only (supersedes 0018; amended by 0022: MCP names back, user scope only) | accepted |
 | 0020 | Step generate runs three Claude calls; only the first owns the Claude session | accepted |
 | 0021 | Prompt tags are a checked text[] column on prompts; tags only organise | accepted |
+| 0022 | The Library is a live, read-only mirror of Claude user scope on this machine (supersedes 0015) | accepted |
 
 ## Decision log
 - 2026-12-02 · Stack recorded from the user request · ADR-0001
@@ -198,3 +198,4 @@ The admin's own list of Commands and Skills (no MCP type, ADR-0019) in Supabase 
 - 2026-12-11 · Prompt tags = checked `prompts.tags text[]` (0007, organising: no `updated_at` bump), client-side facets with AND across tags; motion tokens in one file; ADR-0021 accepted as built (drift: client also refuses `\p{Cf}`) · UIMF built, 0007 applied 2026-12-10, live 24/24
 - 2026-12-11 · Tags by use from shared `TAG_TASKS` / `TAG_DOMAINS` (generator rule, `TagInput`); only `tag=` filters stay, derived facets and their params dropped; PTAG bulk tags and result tag suggestions built; GSPLIT closed · user: derived facets mean nothing to users (TAGU)
 - 2026-12-11 · Both lists page server-side (range + exact count); prompt tag filter in the DB; Library search via the tested `library/api.ts:orSearch`, no migration, the one PROM-E9 exception · user decisions (PAGE); `.team/archive/list-pagination/system-design.md`
+- 2026-12-19 · Library = live read-only mirror of user scope via the bridge scan; Supabase Library, Add item, Import removed; no Library on hosted; claude.ai connectors as "seen before" names; no plugin ref · user decisions 2026-12-18, 2026-12-19 "Duyệt Q1b và Q2a"; ADR-0022

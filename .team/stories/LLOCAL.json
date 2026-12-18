@@ -1,0 +1,250 @@
+{
+  "v": 2,
+  "key": "LLOCAL",
+  "slug": "library-local-scan",
+  "title": "Library mirrors this machine only",
+  "area": "LIBRARY",
+  "status": "blocked",
+  "pipeline": "feature",
+  "step": "tickets",
+  "next": "pm splits the 5 plan steps into tickets",
+  "round": 0,
+  "gates": [
+    "code-reviewer",
+    "security",
+    "dba",
+    "qa"
+  ],
+  "contract": {
+    "scope": "Library is a live, read-only mirror of skills, plugins and MCP server names installed in Claude user scope on this machine, read through the bridge. No Library reads or writes in Supabase; no Library on the hosted build.",
+    "accept": [
+      "bridge/src/library/scan.test.ts::user scope only: skills, plugins and MCP server names, never project or local origins",
+      "bridge/src/library/scan.test.ts::an MCP entry carries only its name, never command, args, url, env or headers",
+      "bridge/src/library/scan.test.ts::claude.ai connectors come from claudeAiMcpEverConnected names only, labelled seen before",
+      "src/features/library/LibraryPage.test.tsx::lists the bridge scan grouped as Skill, Plugin, MCP with Scan again; no Supabase call",
+      "src/features/generator/tests/core/catalog.test.ts::the generator catalog comes from the scan, not library_items",
+      "src/app/hosted.test.tsx::hosted build has no Library nav item and /library redirects to /prompts"
+    ],
+    "out": [
+      "Deleting library_items rows or table (needs a separate user OK)",
+      "Dictionary, keyword matching, Workflow, title-only skill lines (design only)",
+      "Installing or uninstalling anything"
+    ]
+  },
+  "tickets": [
+    {
+      "id": "LLOCAL-T1",
+      "title": "Scan contract and bridge reader",
+      "owner": "developer",
+      "status": "blocked",
+      "desc": "LibraryScan contract, user-scope reader incl. claudeAiMcpEverConnected names (names only); drop Import dialogs.",
+      "files": [
+        "shared/library.ts",
+        "shared/libraryFiles.ts",
+        "shared/library.test.ts",
+        "shared/libraryFiles.test.ts",
+        "bridge/src/library/scan.ts",
+        "bridge/src/library/scan.test.ts",
+        "bridge/src/library/library.qa.test.ts",
+        "bridge/src/routes/library.ts",
+        "bridge/src/routes/library.test.ts",
+        "src/lib/bridge.ts",
+        "src/lib/bridge.test.ts",
+        "src/features/library/ImportDialog.tsx",
+        "src/features/library/ItemTickList.tsx",
+        "src/features/library/LibraryPage.tsx",
+        "src/components/Icon.test.tsx"
+      ],
+      "depends": [],
+      "acs": [
+        "LLOCAL-AC1",
+        "LLOCAL-AC2",
+        "LLOCAL-AC3"
+      ],
+      "priority": "P1",
+      "group": "G1",
+      "tests": [
+        "bridge/src/routes/library.test.ts::the serialized scan response has no MCP command, url, env or header value"
+      ],
+      "built": false
+    },
+    {
+      "id": "LLOCAL-T2",
+      "title": "Library from scan, mirror page",
+      "owner": "developer",
+      "status": "doing",
+      "desc": "Scan query, flattened entries, mirror page, refStatus; delete the Supabase Library code. Deletes: api.ts, servePage.ts, AddItemDialog, ImportDialog, ItemTickList, DeleteLibraryItemsDialog, skillArchive*, github.ts, addSources.ts, dropFiles.ts, lman tests.",
+      "files": [
+        "src/features/library/hooks.ts",
+        "src/features/library/model.ts",
+        "src/features/library/index.ts",
+        "src/features/library/LibraryPage.tsx",
+        "src/features/library/LibraryList.tsx",
+        "src/features/library/LibraryDetail.tsx",
+        "src/features/library/RefChip.tsx",
+        "src/features/library/LibraryPage.test.tsx",
+        "src/lib/queryKeys.ts",
+        "vercel.json",
+        "src/features/generator/catalog.ts",
+        "src/features/generator/tests/core/catalog.test.ts",
+        "src/features/generator/tests/flow/fakeLibraryDb.ts",
+        "src/features/generator/tests/clarify/IdeaPage.test.tsx",
+        "src/features/prompts/useMissingRefs.ts",
+        "src/features/prompts/fakePromptsDb.ts",
+        "src/app/hosted.test.tsx"
+      ],
+      "depends": [
+        "LLOCAL-T1"
+      ],
+      "acs": [
+        "LLOCAL-AC4",
+        "LLOCAL-AC5"
+      ],
+      "priority": "P1",
+      "group": "G2",
+      "built": true
+    },
+    {
+      "id": "LLOCAL-T3",
+      "title": "Generator copy and flow on scan",
+      "owner": "developer",
+      "status": "doing",
+      "desc": "Idea line copy and flow tests read the scan catalog; turned-off items and MCP names stay out.",
+      "files": [
+        "src/features/generator/IdeaPage.tsx",
+        "src/features/generator/SessionPage.tsx",
+        "src/features/generator/BridgeProgress.tsx",
+        "src/features/generator/tests/flow/generatorFlow.test.tsx",
+        "src/features/generator/tests/clarify/BridgeProgress.test.tsx"
+      ],
+      "depends": [
+        "LLOCAL-T2"
+      ],
+      "acs": [
+        "LLOCAL-AC5"
+      ],
+      "priority": "P2",
+      "group": "G3",
+      "tests": [
+        "src/features/generator/tests/core/catalog.test.ts::turned-off plugin items and MCP names are not in the catalog"
+      ],
+      "built": true
+    },
+    {
+      "id": "LLOCAL-T4",
+      "title": "Editor picker and chips on scan",
+      "owner": "developer",
+      "status": "doing",
+      "desc": "Picker and chips read the scan; Insert local only; remove unused multi mode.",
+      "files": [
+        "src/features/library/LibraryPicker.tsx",
+        "src/features/library/LibraryPicker.test.tsx",
+        "src/features/prompts/PromptEditor.tsx",
+        "src/features/prompts/PromptEditorPage.test.tsx"
+      ],
+      "depends": [
+        "LLOCAL-T2"
+      ],
+      "acs": [
+        "LLOCAL-AC4"
+      ],
+      "priority": "P2",
+      "group": "G3",
+      "tests": [
+        "src/features/prompts/PromptEditorPage.test.tsx::chips show missing only after a complete scan; MCP can be inserted"
+      ],
+      "built": true
+    },
+    {
+      "id": "LLOCAL-T5",
+      "title": "Hosted: no Library route or nav",
+      "owner": "developer",
+      "status": "doing",
+      "desc": "Library route and nav bridge-only; copy Import to the Library; verifyDist forbids library_items.",
+      "files": [
+        "src/app/router.tsx",
+        "src/app/navigation.ts",
+        "src/app/router.test.tsx",
+        "src/components/HealthBadge.tsx",
+        "src/components/HealthBadge.test.tsx",
+        "src/features/settings/BridgeConnectDialog.tsx",
+        "src/features/settings/BridgeConnectDialog.test.tsx",
+        "scripts/verifyDist.ts",
+        "scripts/verifyDist.test.ts"
+      ],
+      "depends": [
+        "LLOCAL-T2"
+      ],
+      "acs": [
+        "LLOCAL-AC6"
+      ],
+      "priority": "P2",
+      "group": "G3",
+      "tests": [
+        "scripts/verifyDist.test.ts::hosted dist has no library_items"
+      ],
+      "built": true
+    },
+    {
+      "id": "LLOCAL-T6",
+      "title": "Cleanup gate leftovers",
+      "owner": "developer",
+      "status": "doing",
+      "desc": "Non-blocking gate findings: stale Import copy, dead AUTH_CODES, unused constants, LibraryScan schema out of hosted bundle.",
+      "files": [
+        "src/features/generator/BridgeProgress.tsx",
+        "src/features/generator/tests/clarify/BridgeProgress.test.tsx",
+        "src/features/library/LibraryPage.tsx",
+        "shared/library.ts",
+        "shared/library.test.ts",
+        "src/lib/bridge.ts",
+        "scripts/verifyDist.ts",
+        "scripts/verifyDist.test.ts"
+      ],
+      "depends": [
+        "LLOCAL-T5"
+      ],
+      "acs": [],
+      "priority": "P3",
+      "group": "G4",
+      "built": true
+    }
+  ],
+  "questions": [],
+  "decisions": [
+    {
+      "date": "2026-12-18",
+      "by": "user",
+      "text": "change logic library that don't be work on vecel or superbase anymore. This library only work when user ran on local machine that will be mimic list skills, plugins, mcps that user already installed in userscope."
+    },
+    {
+      "date": "2026-12-18",
+      "by": "orchestrator",
+      "text": "+security: reads ~/.claude.json, which may hold MCP tokens"
+    },
+    {
+      "date": "2026-12-19",
+      "by": "user",
+      "text": "Duyệt Q1b và Q2a — plan + ADR-0022 approved; Q1 (b): list claude.ai connector names from claudeAiMcpEverConnected labelled \"claude.ai, seen before\"; Q2 (a): no plugin-level reference, use its commands and skills"
+    },
+    {
+      "date": "2026-12-19",
+      "by": "user",
+      "text": "Dọn rồi commit — fix the 4 non-blocking findings, update ADRs, then commit"
+    }
+  ],
+  "notes": [],
+  "suggest": [
+    "devops"
+  ],
+  "verdicts": {
+    "code-reviewer": {
+      "v": "PASS",
+      "round": 0
+    },
+    "security": {
+      "v": "PASS",
+      "round": 0
+    }
+  }
+}

@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { parseAllowedOrigin } from '@shared/allowedOrigin'
-import { ScanResponse } from '@shared/library'
+import { LibraryScan } from '@shared/libraryScan'
 import { createApp } from '../app'
 import { parseFrontmatter } from '@shared/libraryFiles'
 import { scanLibrary } from './scan'
@@ -18,6 +18,7 @@ const allowed = parseAllowedOrigin('http://localhost:5199')
 const BRIDGE_PORT = 8799
 const headers = { host: 'localhost:8799', authorization: `Bearer ${TOKEN}` }
 const get = setupFixture()
+const emptyScan = { skills: [], plugins: [], mcpServers: [], claudeAiConnectors: [], skipped: [], truncated: false }
 
 const fm = (d: string) => `---\ndescription: ${d}\n---\nbody`
 
@@ -42,7 +43,7 @@ describe('QA: guard matrix on the scan route (no scan on a rejected request)', (
     ['Bearer with empty token', { host: headers.host, authorization: 'Bearer ' }, 401],
     ['Basic scheme', { host: headers.host, authorization: `Basic ${TOKEN}` }, 401],
   ])('%s -> %i', async (_l, hdrs, status) => {
-    const libraryScan = vi.fn(async () => ({ found: true as const, response: { items: [], skipped: [], truncated: false } }))
+    const libraryScan = vi.fn(async () => ({ found: true as const, response: emptyScan }))
     const res = await createApp({ token: TOKEN, allowed, port: BRIDGE_PORT, libraryScan }).request('/api/library/scan', { headers: hdrs })
     expect(res.status).toBe(status)
     expect(libraryScan).not.toHaveBeenCalled()
@@ -52,13 +53,13 @@ describe('QA: guard matrix on the scan route (no scan on a rejected request)', (
     const f = get()
     await f.write(path.join(f.outside, 'evil', 'skills', 'x', 'SKILL.md'), fm('x'))
     const res = await app(f).request(`/api/library/scan?path=${encodeURIComponent(f.outside)}&root=${f.outside}`, { headers })
-    const body = ScanResponse.parse(await res.json())
-    expect(body.items).toEqual([])
+    const body = LibraryScan.parse(await res.json())
+    expect(body.skills).toEqual([])
   })
 })
 
 describe('QA AC14, E16: secret sweep over the whole serialized response', () => {
-  it('no secret, url, command, arg, env, header or install path appears anywhere; no mcp item (ADR-0019)', async () => {
+  it('no secret, url, command, arg, env, header or install path appears anywhere; MCP is names only (ADR-0022)', async () => {
     const f = get()
     const dir = f.claude('plugins', 'cache', 'mk', 'technical-team', '1.0.0')
     await f.write(path.join(dir, 'commands', 'feature.md'), fm('Feature'))
@@ -78,8 +79,9 @@ describe('QA AC14, E16: secret sweep over the whole serialized response', () => 
     })
     const { res, text } = await scanVia(f)
     expect(res.status).toBe(200)
-    const body = ScanResponse.parse(JSON.parse(text))
-    expect(body.items.map((i) => `${i.type}:${i.plugin}:${i.name}`)).toEqual(['command:technical-team:feature'])
+    const body = LibraryScan.parse(JSON.parse(text))
+    expect(body.plugins.map((p) => `${p.name}:${p.commands.map((c) => c.name)}:${p.mcpServers.map((m) => m.name)}`)).toEqual(['technical-team:feature:db'])
+    expect(body.mcpServers.map((m) => m.name)).toEqual(['github', 'sentry'])
     for (const s of ['abc', 't9', 'v7', 'w5', 'x.example', 'psql-cmd', 'npx', 'PGPASSWORD', 'Bearer', 'Authorization', '--token']) {
       expect(text, `leaked ${s}`).not.toContain(s)
     }
@@ -92,7 +94,7 @@ describe('QA AC14, E16: secret sweep over the whole serialized response', () => 
     await f.write(path.join(f.home, '.claude.json'), { mcpServers: { only: { url: 'https://h/?secret=zz9top' } } })
     const { text } = await scanVia(f)
     expect(text).not.toContain('zz9top')
-    expect(JSON.parse(text).items).toEqual([])
+    expect(JSON.parse(text).mcpServers).toEqual([{ name: 'only' }])
   })
 })
 
@@ -103,7 +105,7 @@ describe('QA E8, R11: a junction out of the root is not followed (Windows)', () 
     await f.junction(path.join(f.outside, 'secret-skill'), f.claude('skills', 'linked'))
     const { text } = await scanVia(f)
     expect(text).not.toContain('LEAK-MARKER')
-    expect(JSON.parse(text).items).toEqual([])
+    expect(JSON.parse(text).skills).toEqual([])
   })
 })
 
@@ -111,7 +113,7 @@ describe('QA findings (F2 open, non-blocking; F4 fixed)', () => {
   known('F2: two concurrent GET /api/library/scan run the scanner once', async () => {
     const libraryScan = vi.fn(async () => {
       await new Promise((r) => setTimeout(r, 20))
-      return { found: true as const, response: { items: [], skipped: [], truncated: false } }
+      return { found: true as const, response: emptyScan }
     })
     const a = createApp({ token: TOKEN, allowed, port: BRIDGE_PORT, libraryScan })
     await Promise.all([a.request('/api/library/scan', { headers }), a.request('/api/library/scan', { headers })])

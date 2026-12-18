@@ -84,7 +84,7 @@ export function BridgeConnectDialog({ open, onOpenChange, onCloseAutoFocus }: Pr
       >
         <DialogHeader>
           <DialogTitle>Local bridge</DialogTitle>
-          <DialogDescription>The bridge runs Claude Code on this computer for Import, the Generator and the Inbox.</DialogDescription>
+          <DialogDescription>The bridge runs Claude Code on this computer for the Library, the Generator and the Inbox.</DialogDescription>
         </DialogHeader>
         {/* Mounted only while open, so every open starts from the stored pairing with an empty token. */}
         <BridgeDialogBody onClose={() => onOpenChange(false)} />
@@ -324,7 +324,7 @@ function BridgeDialogBody({ onClose }: { onClose: () => void }) {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Disconnect the bridge?</AlertDialogTitle>
-            <AlertDialogDescription>Import, the Generator and the Inbox stop until you connect again.</AlertDialogDescription>
+            <AlertDialogDescription>The Library, the Generator and the Inbox stop until you connect again.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>

@@ -160,15 +160,12 @@ export function cutLabel(label: string): string {
 
 /** A file read in the browser or on disk. `path` is relative to the dropped or scanned root, `/`-separated. */
 export type VFile = { path: string; text: string }
-/** A plugin folder: its name and the files under it (paths relative to the plugin root). */
-export type PluginSource = { name: string; files: VFile[] }
 
 /** A built item, or the reason it cannot be added (`name` labels the invalid row). `note` = a preview note. */
 export type Built =
   | { ok: true; item: LibraryItemDraft; note: string | null }
   | { ok: false; name: string; reason: string }
 
-const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 const CUT_NOTE = `Description cut to ${LIBRARY_MAX_DESCRIPTION} characters`
 
 function built(item: unknown, label: string, note: string | null = null): Built {
@@ -213,13 +210,4 @@ export function commandItem(file: VFile, plugin: string): Built {
     name,
     d.cut ? CUT_NOTE : null,
   )
-}
-
-/** Commands (`commands/*.md`) and skills (`skills/<dir>/SKILL.md`) of one plugin folder. */
-export function pluginItems(src: PluginSource): Built[] {
-  const files = [...src.files].sort((a, b) => cmp(a.path, b.path))
-  const out: Built[] = []
-  for (const f of files) if (/^commands\/[^/]+\.md$/i.test(f.path)) out.push(commandItem(f, src.name))
-  for (const f of files) if (/^skills\/[^/]+\/SKILL\.md$/i.test(f.path)) out.push(skillItem(f, src.name))
-  return out
 }

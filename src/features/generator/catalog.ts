@@ -14,24 +14,23 @@ import {
   type Category,
 } from "@/features/categories/api";
 import { categoryKeys } from "@/features/categories/keys";
-import { list } from "@/features/library/api";
 import { listTags } from "@/features/prompts/api";
 import { promptKeys } from "@/features/prompts/keys";
 import { normalizeTag } from "@/features/prompts/tags";
-import type { LibraryRow } from "@/features/library";
-import { queryKeys } from "@/lib/queryKeys";
+import { flattenScan, type LibraryRow } from "@/features/library";
+import { libraryScanQuery } from "@/features/library/hooks";
 
 /**
- * The Library as the turn's catalog: command and skill rows only (a stray `plugin` or legacy `mcp` row would fail the request),
- * one entry per identity, at most LIBRARY_MAX_ITEMS.
+ * The scan as the turn's catalog: command and skill entries only (an MCP name has no description and would fail the
+ * request), none from a plugin that is turned off (Claude cannot call it), one entry per identity, at most LIBRARY_MAX_ITEMS.
  */
 export function toCatalog(
   rows: readonly LibraryRow[] | undefined,
 ): LibraryCatalogItem[] {
   const seen = new Set<string>();
   const out: LibraryCatalogItem[] = [];
-  for (const { type, plugin, name, description, argument_hint } of rows ?? []) {
-    if (type !== "command" && type !== "skill") continue;
+  for (const { type, plugin, name, description, argument_hint, disabled } of rows ?? []) {
+    if ((type !== "command" && type !== "skill") || disabled) continue;
     const item: LibraryCatalogItem = { type, plugin, name, description };
     if (argument_hint) item.argument_hint = argument_hint;
     const key = refKey(item);
@@ -43,18 +42,12 @@ export function toCatalog(
   return out;
 }
 
-/** The whole Library for a turn: waits for a load in flight, and is `[]` when it fails (the turn still runs). */
+/** The scan for a turn: reuses one under 30 s old, waits for a scan in flight, and is `[]` when it fails (the turn still runs). */
 export async function loadCatalog(
   client: QueryClient,
 ): Promise<LibraryCatalogItem[]> {
   try {
-    return toCatalog(
-      await client.fetchQuery({
-        queryKey: queryKeys.library,
-        queryFn: list,
-        staleTime: 30_000,
-      }),
-    );
+    return toCatalog(flattenScan(await client.fetchQuery(libraryScanQuery())));
   } catch {
     return [];
   }

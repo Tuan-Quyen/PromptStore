@@ -17,6 +17,7 @@ const isFavorites = (search: string) => new URLSearchParams(search).get('view') 
 
 /** Bridge-backed screens; absent from the hosted build (ADR-0009). */
 const BRIDGE_NAV_ITEMS: NavItem[] = [
+      { label: 'Library', to: '/library', icon: 'library', tone: 'violet', isActive: (pathname) => pathname === '/library' },
       { label: 'Inbox', to: '/inbox', icon: 'inbox', tone: 'teal', isActive: (pathname) => pathname === '/inbox' },
       { label: 'Generator', to: '/generator', icon: 'bot', tone: 'green', isActive: (pathname) => pathname === '/generator' },
       {
@@ -55,7 +56,6 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Tools',
     items: [
-      { label: 'Library', to: '/library', icon: 'library', tone: 'violet', isActive: (pathname) => pathname === '/library' },
       ...(__BRIDGE_ENABLED__ ? BRIDGE_NAV_ITEMS : []),
     ],
   },

@@ -52,7 +52,7 @@ export function IdeaPage() {
 
   const count = library.isSuccess ? toCatalog(library.data).length : 0
   const libraryLine = library.isPending ? (
-    'Loading your Library…'
+    'Scanning Claude on this machine…'
   ) : library.isError ? (
     "Couldn't load your Library. Claude will work without it."
   ) : count === 0 ? (
@@ -64,7 +64,7 @@ export function IdeaPage() {
       to add items Claude can use.
     </>
   ) : (
-    `Claude checks your Library (${count} ${count === 1 ? 'item' : 'items'}) and uses only what fits.`
+    `Claude checks what is installed on this machine (${count} ${count === 1 ? 'item' : 'items'}) and uses only what fits.`
   )
   const blocked = health !== 'ok'
   const reason = health === 'ok' ? null : healthCopy(health)

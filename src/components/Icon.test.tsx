@@ -357,7 +357,6 @@ describe("Icon hover host (VIVID-T2 F1)", () => {
     for (const f of [
       "src/features/prompts/PromptCard.tsx",
       "src/features/library/LibraryList.tsx",
-      "src/features/library/ItemTickList.tsx",
       "src/features/library/RefChip.tsx",
       "src/features/generator/HistoryPage.tsx",
     ]) {

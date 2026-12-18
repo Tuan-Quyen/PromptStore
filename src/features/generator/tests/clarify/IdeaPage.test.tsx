@@ -3,16 +3,17 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { list } from '@/features/library/api'
+import { emptyScan, scanOfRows } from '@/features/library/fakeScan'
 import type { LibraryRow } from '@/features/library'
+import { scanLibrary } from '@/lib/bridge'
 import { createSession } from '../../api'
 import { IdeaPage } from '../../IdeaPage'
 
 vi.mock('../../api', () => ({ createSession: vi.fn() }))
 const createMock = vi.mocked(createSession)
-// Patched at the Supabase boundary of the Library feature; the real hook, picker and cmdk run.
-vi.mock('@/features/library/api', () => ({ list: vi.fn() }))
-const listMock = vi.mocked(list)
+// Patched at the bridge boundary of the Library (the scan); the real hook, picker and cmdk run.
+vi.mock('@/lib/bridge', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/bridge')>()), scanLibrary: vi.fn() }))
+const listMock = vi.mocked(scanLibrary)
 
 const json = (body: unknown) =>
   new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
@@ -26,6 +27,7 @@ const row = (over: Partial<LibraryRow> & Pick<LibraryRow, 'type' | 'name'>): Lib
   id: `id-${n++}`,
   plugin: '',
   description: null,
+  disabled: false,
   ...over,
 })
 const tt = { plugin: 'technical-team' }
@@ -59,7 +61,7 @@ const ready = () => waitFor(() => expect(analyze()).toBeEnabled())
 beforeEach(() => {
   createMock.mockReset()
   listMock.mockReset()
-  listMock.mockResolvedValue(library())
+  listMock.mockResolvedValue(scanOfRows(library()))
   vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(json(healthy))))
 })
 afterEach(() => vi.unstubAllGlobals())
@@ -113,7 +115,7 @@ describe('IdeaPage validation (PROM-AC30)', () => {
 describe('IdeaPage Library line (GLIB)', () => {
   it('idea page has no Library picker and says Claude checks the whole Library', async () => {
     renderIdea()
-    expect(await screen.findByText('Claude checks your Library (2 items) and uses only what fits.')).toBeInTheDocument()
+    expect(await screen.findByText('Claude checks what is installed on this machine (2 items) and uses only what fits.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Add Library items' })).not.toBeInTheDocument()
     expect(screen.queryByText('Library items (optional)')).not.toBeInTheDocument()
     expect(screen.queryByText('No items selected.')).not.toBeInTheDocument()
@@ -122,15 +124,15 @@ describe('IdeaPage Library line (GLIB)', () => {
   })
 
   it('says "1 item" for one item', async () => {
-    listMock.mockResolvedValue(library().slice(0, 1))
+    listMock.mockResolvedValue(scanOfRows(library().slice(0, 1)))
     renderIdea()
-    expect(await screen.findByText('Claude checks your Library (1 item) and uses only what fits.')).toBeInTheDocument()
+    expect(await screen.findByText('Claude checks what is installed on this machine (1 item) and uses only what fits.')).toBeInTheDocument()
   })
 
   it('while the Library loads: a quiet loading line, Generate is not blocked by it', async () => {
     listMock.mockReturnValue(new Promise(() => {}))
     renderIdea()
-    expect(screen.getByText('Loading your Library…')).toBeInTheDocument()
+    expect(screen.getByText('Scanning Claude on this machine…')).toBeInTheDocument()
     await ready()
   })
 
@@ -147,7 +149,7 @@ describe('IdeaPage Library line (GLIB)', () => {
   })
 
   it('empty Library: hint with a link to Library', async () => {
-    listMock.mockResolvedValue([])
+    listMock.mockResolvedValue(emptyScan())
     renderIdea()
     expect(await screen.findByText(/Your Library is empty\./)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open Library' })).toHaveAttribute('href', '/library')

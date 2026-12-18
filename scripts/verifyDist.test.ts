@@ -36,6 +36,20 @@ describe('F2: bridge leftovers', () => {
   })
 })
 
+describe('LLOCAL-AC6: hosted dist has no library_items', () => {
+  it('hosted dist has no library_items', () => {
+    const { problems } = run(clean('sb.from("library_items").select()'))
+    expect(problems.some((p) => p.startsWith('assets/index.js:') && p.includes('library_items'))).toBe(true)
+  })
+})
+
+describe('LLOCAL F4: hosted dist has no scan schema', () => {
+  it('fails on claudeAiConnectors', () => {
+    const { problems } = run(clean('z.object({claudeAiConnectors:z.array(z.string())})'))
+    expect(problems.some((p) => p.startsWith('assets/index.js:') && p.includes('claudeAiConnectors'))).toBe(true)
+  })
+})
+
 describe('F3: Vercel build env', () => {
   it.each(['VITE_SUPABASE_URL', 'VITE_SUPABASE_PUBLISHABLE_KEY'])('fails on Vercel when %s is blank', (name) => {
     const { problems } = run(clean(), { ...goodEnv, [name]: '  ' }, true)

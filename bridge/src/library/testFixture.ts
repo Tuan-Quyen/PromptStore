@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach } from 'vitest'
-import { ScanResponse } from '@shared/library'
+import { LibraryScan } from '@shared/libraryScan'
 import { scanLibrary } from './scan'
 
 /** A throw-away home folder for scanner tests; the real ~/.claude is never read. */
@@ -16,7 +16,7 @@ export type Fixture = {
   /** Directory junction (no admin rights needed on Windows; a plain dir symlink elsewhere). */
   junction: (target: string, link: string) => Promise<void>
   /** Scans the fake home exactly as production does. */
-  scan: () => Promise<ScanResponse>
+  scan: () => Promise<LibraryScan>
 }
 
 /** Registers hooks that create a fixture before each test and remove it after. */
@@ -46,7 +46,7 @@ export function setupFixture(): () => Fixture {
       scan: async () => {
         const out = await scanLibrary({ claudeHome: home })
         if (!out.found) throw new Error('claude dir not found')
-        return ScanResponse.parse(out.response)
+        return LibraryScan.parse(out.response)
       },
     }
   })

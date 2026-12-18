@@ -437,13 +437,23 @@ describe('runTurn / cancelTurn', () => {
   })
 })
 
-describe('scanLibrary (LMAN-AC8, LMAN-AC14, LMAN-AC16)', () => {
+describe('scanLibrary (LLOCAL-AC1, ADR-0022)', () => {
   const scan = {
-    items: [
-      { type: 'command', plugin: 'technical-team', name: 'feature', description: 'Build', origins: [{ scope: 'user', path: null, missing: false }], disabled: false },
-      { type: 'skill', plugin: 'acme', name: 'pdf', description: null, origins: [{ scope: 'local', path: '~/work/api', missing: false }], disabled: false },
+    skills: [{ name: 'pdf', description: null }],
+    plugins: [
+      {
+        name: 'technical-team',
+        marketplace: 'mk',
+        description: 'Team',
+        disabled: false,
+        commands: [{ name: 'feature', description: 'Build', argument_hint: null }],
+        skills: [],
+        mcpServers: [{ name: 'db' }],
+      },
     ],
-    skipped: [{ source: 'installed_plugins', reason: 'unreadable' }],
+    mcpServers: [{ name: 'github' }],
+    claudeAiConnectors: [{ name: 'claude.ai Canva' }],
+    skipped: [{ source: 'claude_json', reason: 'unreadable' }],
     truncated: false,
   }
   const fail = async (signal?: AbortSignal) =>
@@ -462,26 +472,25 @@ describe('scanLibrary (LMAN-AC8, LMAN-AC14, LMAN-AC16)', () => {
     expect(init?.signal).toBe(controller.signal)
   })
 
-  it('rejects a body whose item carries url, command, args, env or a transport, so a secret never reaches the caller (AC14)', async () => {
-    const dirty = {
-      ...scan,
-      items: [{ ...scan.items[1], url: 'https://x?key=abc', command: 'npx', args: ['--token', 't9'], env: { K: 'v7' }, transport: 'http' }],
-    }
-    stubFetch(async () => json(dirty))
+  it('rejects a body whose MCP entry carries url, command, args, env or headers, so a secret never reaches the caller', async () => {
+    const secret = { url: 'https://x?key=abc', command: 'npx', args: ['--token', 't9'], env: { K: 'v7' }, headers: { A: 'b' } }
+    stubFetch(async () => json({ ...scan, mcpServers: [{ name: 'github', ...secret }] }))
+    expect(await fail()).toMatchObject({ code: 'unreachable', status: 200 })
+    stubFetch(async () => json({ ...scan, plugins: [{ ...scan.plugins[0], mcpServers: [{ name: 'db', ...secret }] }] }))
     expect(await fail()).toMatchObject({ code: 'unreachable', status: 200 })
   })
 
-  it('rejects the old response shape (plugin items, marketplace, details, scoped skipped entries)', async () => {
+  it('rejects the old flat response (items with origins) from a bridge that was not restarted', async () => {
     const old = {
-      items: [{ type: 'plugin', plugin: 'tt', marketplace: 'mk', name: 'tt', description: null, transport: null, details: {} }],
-      skipped: [{ name: 'broken', reason: 'unreadable', scope: { kind: 'plugin', marketplace: 'mk', plugin: 'broken' } }],
+      items: [{ type: 'skill', plugin: '', name: 'pdf', description: null, origins: [{ scope: 'user', path: null, missing: false }], disabled: false }],
+      skipped: [],
       truncated: false,
     }
     stubFetch(async () => json(old))
     expect(await fail()).toMatchObject({ code: 'unreachable' })
-    stubFetch(async () => json({ ...scan, skipped: old.skipped }))
-    expect(await fail()).toMatchObject({ code: 'unreachable' })
-    stubFetch(async () => json({ items: scan.items, skipped: [] }))
+    const partial: Record<string, unknown> = { ...scan }
+    delete partial['claudeAiConnectors']
+    stubFetch(async () => json(partial))
     expect(await fail()).toMatchObject({ code: 'unreachable' })
   })
 
@@ -513,7 +522,7 @@ describe('scanLibrary (LMAN-AC8, LMAN-AC14, LMAN-AC16)', () => {
     expect(await fail()).toMatchObject({ code: 'unreachable', status: 200 })
     stubFetch(async () => json({ items: 'nope' }))
     expect(await fail()).toMatchObject({ code: 'unreachable' })
-    stubFetch(async () => json({ ...scan, items: [{ ...scan.items[1], name: 'bad name!' }] }))
+    stubFetch(async () => json({ ...scan, skills: [{ name: 'bad name!', description: null }] }))
     expect(await fail()).toMatchObject({ code: 'unreachable' })
   })
 

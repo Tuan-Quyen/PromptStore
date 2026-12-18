@@ -4,7 +4,6 @@ import {
   cleanDescription,
   commandItem,
   parseFrontmatter,
-  pluginItems,
   skillItem,
 } from './libraryFiles'
 
@@ -229,32 +228,5 @@ describe('commandItem', () => {
     })
     expect(commandItem({ path: 'run.md', text: '' }, '')).toMatchObject({ ok: false })
     expect(commandItem({ path: 'bad name.md', text: '' }, 'p')).toMatchObject({ ok: false, reason: "Name isn't valid" })
-  })
-})
-
-describe('pluginItems', () => {
-  it('builds commands and skills of a plugin folder; others are ignored', () => {
-    const items = pluginItems({
-      name: 'p',
-      files: [
-        { path: 'commands/go.md', text: '---\ndescription: Go\n---\n' },
-        { path: 'skills/s/SKILL.md', text: '---\ndescription: S\n---\n' },
-        { path: 'README.md', text: 'x' },
-        { path: 'commands/sub/deep.md', text: 'x' },
-      ],
-    })
-    expect(items.map((i) => (i.ok ? `${i.item.type}:${i.item.name}` : 'bad'))).toEqual(['command:go', 'skill:s'])
-  })
-
-  it('never reads an .mcp.json: no mcp item, no invalid row, no secret (ADR-0019)', () => {
-    const files = [
-      { path: 'commands/go.md', text: '---\ndescription: Go\n---\n' },
-      { path: '.mcp.json', text: JSON.stringify({ mcpServers: { m: { url: 'https://secret' } } }) },
-    ]
-    const items = pluginItems({ name: 'p', files })
-    expect(items.map((i) => (i.ok ? `${i.item.type}:${i.item.name}` : 'bad'))).toEqual(['command:go'])
-    expect(JSON.stringify(items)).not.toContain('secret')
-    expect(pluginItems({ name: 'p', files: [{ path: '.mcp.json', text: '{ nope' }] })).toEqual([])
-    expect(pluginItems({ name: 'p', files: [] })).toEqual([])
   })
 })

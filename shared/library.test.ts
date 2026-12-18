@@ -1,14 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
-  LIBRARY_MAX_DROP_ENTRIES,
   LIBRARY_MAX_ARGUMENT_HINT,
   LIBRARY_MAX_ITEMS,
   LIBRARY_MAX_ITEMS_PER_TURN,
-  LIBRARY_MAX_ORIGINS,
-  LIBRARY_MAX_PATH,
+  LIBRARY_MAX_CONNECTOR_NAME,
   LIBRARY_MAX_REFS,
-  LIBRARY_MAX_REPO_FILES,
-  LIBRARY_MAX_REPO_PLUGINS,
   LIBRARY_MAX_SKIPPED,
   LIBRARY_NAME,
   LibraryItemDraft,
@@ -19,28 +15,23 @@ import {
   RefType,
   PromptRef,
   PromptRefs,
-  ScanResponse,
-  ScannedItem,
   referenceText,
   refKey,
   type PromptRef as PromptRefT,
 } from './library'
+import { LibraryScan, scanEntryCount } from './libraryScan'
 
-const user = { scope: 'user', path: null, missing: false }
-const scanned = { origins: [user], disabled: false }
 const commandItem = {
   type: 'command',
   plugin: 'technical-team',
   name: 'feature',
   description: null,
-  ...scanned,
 }
 const skillItem = {
   type: 'skill',
   plugin: '',
   name: 'sql-review',
   description: 'Review SQL',
-  ...scanned,
 }
 /** A stored or sent mcp item: the Library no longer produces or accepts one (ADR-0019). */
 const mcpItem = {
@@ -48,10 +39,7 @@ const mcpItem = {
   plugin: '',
   name: 'github',
   description: null,
-  ...scanned,
 }
-const local = { scope: 'local', path: '~/code/app', missing: false }
-const project = { scope: 'project', path: '~/code/app', missing: true }
 
 describe('referenceText (AC13-AC15)', () => {
   it('command -> /<plugin>:<name> (AC13)', () => {
@@ -172,176 +160,93 @@ describe('LibraryItemDraft (AC2, AC4)', () => {
   })
 })
 
-describe('ScannedItem (AC14)', () => {
-  it.each([commandItem, skillItem])('accepts a valid $type', (item) => {
-    expect(ScannedItem.safeParse(item).success).toBe(true)
+describe('LibraryScan (ADR-0022)', () => {
+  const plugin = {
+    name: 'technical-team',
+    marketplace: 'mk',
+    description: null,
+    disabled: false,
+    commands: [{ name: 'feature', description: null, argument_hint: '<ticket>' }],
+    skills: [{ name: 'sql-review', description: 'Review SQL' }],
+    mcpServers: [{ name: 'db' }],
+  }
+  const ok = {
+    skills: [{ name: 'sql-review', description: 'Review SQL' }],
+    plugins: [plugin],
+    mcpServers: [{ name: 'github' }],
+    claudeAiConnectors: [{ name: 'claude.ai Google Drive' }],
+    skipped: [],
+    truncated: false,
+  }
+
+  it('accepts a valid scan and an empty one', () => {
+    expect(LibraryScan.safeParse(ok).success).toBe(true)
+    expect(LibraryScan.safeParse({ ...ok, skills: [], plugins: [], mcpServers: [], claudeAiConnectors: [] }).success).toBe(true)
   })
 
-  it('rejects type mcp', () => {
-    expect(ScannedItem.safeParse(mcpItem).success).toBe(false)
-    expect(ScannedItem.safeParse({ ...mcpItem, plugin: 'p' }).success).toBe(false)
+  it.each(['url', 'command', 'args', 'env', 'headers', 'type', 'transport'])('an MCP entry carrying %s is rejected', (key) => {
+    const secret = { name: 'github', [key]: 'https://x?key=abc' }
+    expect(LibraryScan.safeParse({ ...ok, mcpServers: [secret] }).success).toBe(false)
+    expect(LibraryScan.safeParse({ ...ok, plugins: [{ ...plugin, mcpServers: [secret] }] }).success).toBe(false)
   })
 
-  it.each(['url', 'command', 'args', 'env', 'headers', 'marketplace', 'details', 'transport'])(
-    'rejects an item carrying %s',
-    (key) => {
-      expect(ScannedItem.safeParse({ ...skillItem, [key]: 'https://x?key=abc' }).success).toBe(false)
-    },
-  )
-
-  it('rejects an unknown type (plugin rows are gone), a bad name and a bad plugin', () => {
-    expect(ScannedItem.safeParse({ ...skillItem, type: 'hook' }).success).toBe(false)
-    expect(ScannedItem.safeParse({ ...skillItem, type: 'plugin' }).success).toBe(false)
-    expect(ScannedItem.safeParse({ ...skillItem, name: 'bad name' }).success).toBe(false)
-    expect(ScannedItem.safeParse({ ...skillItem, plugin: 'a/b' }).success).toBe(false)
+  it('every object is strict: an unknown key is an error', () => {
+    expect(LibraryScan.safeParse({ ...ok, items: [] }).success).toBe(false)
+    expect(LibraryScan.safeParse({ ...ok, skills: [{ ...ok.skills[0], origins: [] }] }).success).toBe(false)
+    expect(LibraryScan.safeParse({ ...ok, plugins: [{ ...plugin, installPath: '/x' }] }).success).toBe(false)
+    expect(LibraryScan.safeParse({ ...ok, claudeAiConnectors: [{ name: 'claude.ai X', url: 'u' }] }).success).toBe(false)
   })
 
-  it('rejects a command without a plugin', () => {
-    expect(ScannedItem.safeParse({ ...commandItem, plugin: '' }).success).toBe(false)
-  })
-
-  it('bounds the description at 500 and allows null', () => {
-    expect(ScannedItem.safeParse({ ...skillItem, description: 'x'.repeat(500) }).success).toBe(true)
-    expect(ScannedItem.safeParse({ ...skillItem, description: 'x'.repeat(501) }).success).toBe(false)
-    expect(ScannedItem.safeParse({ ...skillItem, description: null }).success).toBe(true)
-  })
-})
-
-describe('ScannedItem origins and disabled (LCOL AC11-AC17, AC20)', () => {
-  const ok = (extra: object) => ScannedItem.safeParse({ ...commandItem, ...extra }).success
-
-  it('limits are 20 origins, 1024 path chars', () => {
-    expect(LIBRARY_MAX_ORIGINS).toBe(20)
-    expect(LIBRARY_MAX_PATH).toBe(1024)
-  })
-
-  it('requires origins and disabled', () => {
-    const noOrigins = { ...commandItem, origins: undefined }
-    const noDisabled = { ...commandItem, disabled: undefined }
-    expect(ScannedItem.safeParse(noOrigins).success).toBe(false)
-    expect(ScannedItem.safeParse(noDisabled).success).toBe(false)
-    expect(ok({ disabled: 'no' })).toBe(false)
-  })
-
-  it('accepts every scope with its path rule', () => {
-    expect(ok({ origins: [user, local, project] })).toBe(true)
-    expect(ok({ origins: [local] })).toBe(true)
-    expect(ok({ origins: [project] })).toBe(true)
-    expect(ok({ origins: [{ ...local, missing: true }] })).toBe(true)
-  })
-
-  it('needs a path for local/project and no path or missing for user', () => {
-    expect(ok({ origins: [{ ...local, path: null }] })).toBe(false)
-    expect(ok({ origins: [{ ...project, path: null }] })).toBe(false)
-    expect(ok({ origins: [{ ...user, path: '~/x' }] })).toBe(false)
-    expect(ok({ origins: [{ ...user, missing: true }] })).toBe(false)
-  })
-
-  it('rejects bidi and zero-width format characters in an origin path', () => {
-    for (const bad of ['/tmp/\u202Eevil', '/tmp/a\u200Bb', '/tmp/a\u2066b', '/tmp/a\u00ADb'])
-      expect(ok({ origins: [{ ...local, path: bad }] })).toBe(false)
-  })
-
-  it('bounds the path at 1024 and rejects control characters and an empty path', () => {
-    expect(LIBRARY_MAX_PATH).toBe(1024)
-    expect(
-      ok({
-        origins: [{ ...local, path: '~/' + 'a'.repeat(LIBRARY_MAX_PATH - 2) }],
-      }),
-    ).toBe(true)
-    expect(
-      ok({
-        origins: [{ ...local, path: '~/' + 'a'.repeat(LIBRARY_MAX_PATH - 1) }],
-      }),
-    ).toBe(false)
-    expect(ok({ origins: [{ ...local, path: '~/a\nb' }] })).toBe(false)
-    expect(ok({ origins: [{ ...local, path: '~/a\u0000b' }] })).toBe(false)
-    expect(ok({ origins: [{ ...local, path: '' }] })).toBe(false)
-  })
-
-  it('rejects an unknown scope (claude.ai included) and any extra key on an origin (strict)', () => {
-    expect(ok({ origins: [{ ...user, scope: 'global' }] })).toBe(false)
-    expect(ok({ origins: [{ ...user, scope: 'claude.ai' }] })).toBe(false)
-    for (const key of ['url', 'env', 'command', 'args', 'headers']) {
-      expect(ok({ origins: [{ ...user, [key]: 'x' }] })).toBe(false)
+  it('requires every group and truncated', () => {
+    for (const key of ['skills', 'plugins', 'mcpServers', 'claudeAiConnectors', 'skipped', 'truncated']) {
+      const rest: Record<string, unknown> = { ...ok }
+      delete rest[key]
+      expect(LibraryScan.safeParse(rest).success, key).toBe(false)
     }
   })
 
-  it('needs 1 to 20 origins and no two equal', () => {
-    expect(ok({ origins: [] })).toBe(false)
-    const many = (n: number) => Array.from({ length: n }, (_, i) => ({ ...local, path: `~/p${i}` }))
-    expect(ok({ origins: many(LIBRARY_MAX_ORIGINS) })).toBe(true)
-    expect(ok({ origins: many(LIBRARY_MAX_ORIGINS + 1) })).toBe(false)
-    expect(ok({ origins: [local, { ...local }] })).toBe(false)
-    expect(ok({ origins: [local, { ...local, missing: true }] })).toBe(true)
+  it('names are Library names, descriptions are <= 500, a command hint <= 200', () => {
+    expect(LibraryScan.safeParse({ ...ok, skills: [{ name: 'bad name', description: null }] }).success).toBe(false)
+    expect(LibraryScan.safeParse({ ...ok, plugins: [{ ...plugin, marketplace: 'a/b' }] }).success).toBe(false)
+    expect(LibraryScan.safeParse({ ...ok, skills: [{ name: 's', description: 'x'.repeat(501) }] }).success).toBe(false)
+    const cmd = (argument_hint: string | null) => ({ ...plugin, commands: [{ name: 'c', description: null, argument_hint }] })
+    expect(LibraryScan.safeParse({ ...ok, plugins: [cmd('x'.repeat(200))] }).success).toBe(true)
+    expect(LibraryScan.safeParse({ ...ok, plugins: [cmd('x'.repeat(201))] }).success).toBe(false)
   })
 
-  it('a standalone skill has only user origins', () => {
-    expect(ScannedItem.safeParse({ ...skillItem, origins: [local] }).success).toBe(false)
-    expect(ScannedItem.safeParse({ ...skillItem, origins: [user, project] }).success).toBe(false)
-    expect(ScannedItem.safeParse({ ...skillItem, origins: [user] }).success).toBe(true)
+  it('a connector is a trimmed printable display name <= 128; spaces are allowed', () => {
+    const c = (name: string) => LibraryScan.safeParse({ ...ok, claudeAiConnectors: [{ name }] }).success
+    expect(c('claude.ai Mermaid Chart')).toBe(true)
+    expect(c('x'.repeat(LIBRARY_MAX_CONNECTOR_NAME))).toBe(true)
+    expect(c('x'.repeat(LIBRARY_MAX_CONNECTOR_NAME + 1))).toBe(false)
+    for (const bad of ['', ' lead', 'trail ', 'a\x00b', 'a' + String.fromCharCode(0x202e) + 'b']) expect(c(bad), JSON.stringify(bad)).toBe(false)
   })
 
-  it('a plugin command or skill may have any scope origin', () => {
-    expect(ScannedItem.safeParse({ ...commandItem, origins: [user, local, project] }).success).toBe(true)
-  })
-
-  it('disabled is false for an item without a plugin (standalone)', () => {
-    expect(ScannedItem.safeParse({ ...skillItem, disabled: true }).success).toBe(false)
-    expect(ScannedItem.safeParse({ ...commandItem, disabled: true }).success).toBe(true)
-  })
-
-  it('stays strict at the item level', () => {
-    expect(ok({ scope: 'user' })).toBe(false)
-    expect(ok({ path: '~/x' })).toBe(false)
-  })
-})
-
-describe('ScanResponse', () => {
-  const ok = { items: [commandItem, skillItem], skipped: [], truncated: false }
-
-  it('accepts a valid response', () => {
-    expect(ScanResponse.safeParse(ok).success).toBe(true)
-  })
-
-  it('accepts a skipped entry with a source and reason, rejects an unknown source or reason', () => {
-    const entry = { source: 'installed_plugins', reason: 'not_found' }
-    expect(ScanResponse.safeParse({ ...ok, skipped: [entry] }).success).toBe(true)
-    const sources = ['installed_plugins', 'user_skills', 'claude_settings']
-    for (const source of sources) {
-      expect(ScanResponse.safeParse({ ...ok, skipped: [{ ...entry, source }] }).success).toBe(true)
+  it('skipped sources include claude_json; unknown source or reason is rejected', () => {
+    const entry = { source: 'claude_json', reason: 'invalid' }
+    expect(LibraryScan.safeParse({ ...ok, skipped: [entry] }).success).toBe(true)
+    for (const source of ['installed_plugins', 'user_skills', 'claude_settings']) {
+      expect(LibraryScan.safeParse({ ...ok, skipped: [{ ...entry, source }] }).success).toBe(true)
     }
-    for (const source of ['claude_json', 'projects', 'plugin_json']) {
-      expect(ScanResponse.safeParse({ ...ok, skipped: [{ ...entry, source }] }).success).toBe(false)
+    for (const source of ['projects', 'plugin_json', 'extra_dirs']) {
+      expect(LibraryScan.safeParse({ ...ok, skipped: [{ ...entry, source }] }).success).toBe(false)
     }
-    expect(ScanResponse.safeParse({ ...ok, skipped: [{ ...entry, source: 'extra_dirs' }] }).success).toBe(false)
-    expect(ScanResponse.safeParse({ ...ok, skipped: [{ ...entry, reason: 'boom' }] }).success).toBe(false)
-    expect(ScanResponse.safeParse({ ...ok, skipped: [{ source: 'user_skills' }] }).success).toBe(false)
+    expect(LibraryScan.safeParse({ ...ok, skipped: [{ ...entry, reason: 'boom' }] }).success).toBe(false)
+    expect(LibraryScan.safeParse({ ...ok, skipped: [{ source: 'user_skills' }] }).success).toBe(false)
   })
 
-  it('caps items at 500 and skipped at 100', () => {
-    const items = (n: number) => Array.from({ length: n }, () => skillItem)
-    expect(LIBRARY_MAX_ITEMS).toBe(500)
-    expect(ScanResponse.safeParse({ ...ok, items: items(500) }).success).toBe(true)
-    expect(ScanResponse.safeParse({ ...ok, items: items(501) }).success).toBe(false)
+  it('caps skipped at 100 and all entries together at 500', () => {
     const skip = { source: 'user_skills', reason: 'invalid' }
-    const skipped = (n: number) => Array.from({ length: n }, () => skip)
     expect(LIBRARY_MAX_SKIPPED).toBe(100)
-    expect(ScanResponse.safeParse({ ...ok, skipped: skipped(100) }).success).toBe(true)
-    expect(ScanResponse.safeParse({ ...ok, skipped: skipped(101) }).success).toBe(false)
-  })
-
-  it('rejects an mcp item in items', () => {
-    expect(ScanResponse.safeParse({ ...ok, items: [mcpItem] }).success).toBe(false)
-  })
-
-  it('rejects an unknown top-level key', () => {
-    expect(ScanResponse.safeParse({ ...ok, found: true }).success).toBe(false)
-    expect(ScanResponse.safeParse({ ...ok, plugins: [] }).success).toBe(false)
-  })
-
-  it('requires truncated to be a boolean', () => {
-    expect(ScanResponse.safeParse({ ...ok, truncated: undefined }).success).toBe(false)
+    expect(LibraryScan.safeParse({ ...ok, skipped: Array.from({ length: 100 }, () => skip) }).success).toBe(true)
+    expect(LibraryScan.safeParse({ ...ok, skipped: Array.from({ length: 101 }, () => skip) }).success).toBe(false)
+    const skills = (n: number) => Array.from({ length: n }, (_, i) => ({ name: 's' + i, description: null }))
+    const servers = (n: number) => Array.from({ length: n }, (_, i) => ({ name: 'm' + i }))
+    expect(LIBRARY_MAX_ITEMS).toBe(500)
+    const base = { ...ok, plugins: [], claudeAiConnectors: [] }
+    expect(LibraryScan.safeParse({ ...base, skills: skills(300), mcpServers: servers(200) }).success).toBe(true)
+    expect(LibraryScan.safeParse({ ...base, skills: skills(300), mcpServers: servers(201) }).success).toBe(false)
+    expect(scanEntryCount({ ...ok, skills: skills(2), mcpServers: servers(3) })).toBe(2 + 3 + 1 + 3)
   })
 })
 
@@ -381,8 +286,8 @@ describe('PromptRef and LibraryItemInput', () => {
 
 describe('argument_hint (AC3)', () => {
   it('limit is 200', () => expect(LIBRARY_MAX_ARGUMENT_HINT).toBe(200))
-  it('draft, scanned item and catalog item accept null, absent and <= 200', () => {
-    for (const schema of [LibraryItemDraft, ScannedItem, LibraryItemInput]) {
+  it('draft and catalog item accept null, absent and <= 200', () => {
+    for (const schema of [LibraryItemDraft, LibraryItemInput]) {
       const ok = (extra: object) => schema.safeParse({ ...skillItem, ...extra }).success
       expect(ok({ argument_hint: null })).toBe(true)
       expect(ok({ argument_hint: '[file]' })).toBe(true)
@@ -391,9 +296,6 @@ describe('argument_hint (AC3)', () => {
       expect(ok({ argument_hint: 'x'.repeat(201) })).toBe(false)
       expect(ok({ argument_hint: 5 })).toBe(false)
     }
-  })
-  it('ScannedItem stays strict', () => {
-    expect(ScannedItem.safeParse({ ...skillItem, argument_hint: null, url: 'https://x' }).success).toBe(false)
   })
   it('LibraryItemInput keeps argument_hint when parsed', () => {
     const out = LibraryItemInput.parse({ type: 'command', plugin: 'p', name: 'n', description: null, argument_hint: '[a]' })
@@ -446,11 +348,5 @@ describe('PromptRefs and LibraryItemInputs', () => {
         { type: 'skill', plugin: 'p', name: 'x' },
       ]).success,
     ).toBe(true)
-  })
-})
-
-describe('Add-by-drop caps', () => {
-  it('names the drop and repo limits of the design', () => {
-    expect([LIBRARY_MAX_DROP_ENTRIES, LIBRARY_MAX_REPO_PLUGINS, LIBRARY_MAX_REPO_FILES]).toEqual([500, 50, 300])
   })
 })

@@ -1,45 +1,41 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { refKey, type ScanResponse } from '@shared/library'
-import { scanLibrary } from '@/lib/bridge'
-import { importItems, list, listPage, removeItems, saveItems } from './api'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { LibraryScan } from '@shared/library'
+import { BridgeError, scanLibrary } from '@/lib/bridge'
+import { emptyScan } from './fakeScan'
 import { LibraryPage } from './LibraryPage'
-import type { LibraryRow } from './model'
-import { servePage } from './servePage'
 
-// Patched at the module boundaries: `./api` (Supabase) and `scanLibrary` (bridge fetch). Hooks, model and UI are real.
-vi.mock('./api', () => ({ list: vi.fn(), listPage: vi.fn(), saveItems: vi.fn(), importItems: vi.fn(), removeItems: vi.fn() }))
+// Patched at the bridge boundary only (`scanLibrary`). Supabase must never be asked (LLOCAL-AC4). Hooks, model and UI are real.
 vi.mock('@/lib/bridge', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/bridge')>()), scanLibrary: vi.fn() }))
-const toastMock = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }))
-vi.mock('sonner', () => ({ toast: toastMock, Toaster: () => null }))
+const supabase = vi.hoisted(() => ({ from: vi.fn(), rpc: vi.fn() }))
+vi.mock('@/lib/supabase', () => ({ supabase }))
 
-const listMock = vi.mocked(list)
-const listPageMock = vi.mocked(listPage)
-const saveMock = vi.mocked(saveItems)
-const importMock = vi.mocked(importItems)
-const removeMock = vi.mocked(removeItems)
 const scanMock = vi.mocked(scanLibrary)
 
-const row = (over: Partial<LibraryRow> & Pick<LibraryRow, 'id' | 'type' | 'name'>): LibraryRow => ({
-  plugin: '',
-  description: null,
-  argument_hint: null,
-  ...over,
-})
-const tt = { plugin: 'technical-team' }
-
-const library = (): LibraryRow[] => [
-  row({ id: 'c1', type: 'command', name: 'feature', ...tt, description: 'Run a feature' }),
-  row({ id: 's1', type: 'skill', name: 'review', ...tt, description: 'Review code' }),
-  row({ id: 's2', type: 'skill', name: 'sql-review', description: 'Review SQL' }),
-  row({ id: 's3', type: 'skill', name: 'pdf', description: 'Read PDFs' }),
-  row({ id: 'm1', type: 'skill', name: 'github' }),
-]
-
-const scan = (items: ScanResponse['items'] = []): ScanResponse => ({ items, skipped: [], truncated: false })
+const SCAN: LibraryScan = {
+  ...emptyScan(),
+  skills: [
+    { name: 'pdf', description: 'Read PDFs' },
+    { name: 'sql-review', description: null },
+  ],
+  plugins: [
+    {
+      name: 'technical-team',
+      marketplace: 'market',
+      description: 'A team of agents',
+      disabled: false,
+      commands: [{ name: 'feature', description: 'Run a feature', argument_hint: '[idea]' }],
+      skills: [{ name: 'review', description: 'Review code' }],
+      mcpServers: [{ name: 'playwright' }],
+    },
+    { name: 'old-tools', marketplace: 'market', description: null, disabled: true, commands: [], skills: [{ name: 'legacy', description: null }], mcpServers: [] },
+  ],
+  mcpServers: [{ name: 'github' }],
+  claudeAiConnectors: [{ name: 'claude.ai Google Drive' }],
+}
 
 function Where() {
   const { pathname, search } = useLocation()
@@ -47,7 +43,7 @@ function Where() {
 }
 
 function renderPage(url = '/library') {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[url]}>
@@ -60,577 +56,219 @@ function renderPage(url = '/library') {
   )
 }
 
-
-const USER = [{ scope: 'user' as const, path: null, missing: false }]
-
-/** A dropped loose file, as the browser hands it to `webkitGetAsEntry`. */
-const dropFile = (name: string, text: string) => ({
-  dataTransfer: {
-    types: ['Files'],
-    files: [],
-    items: [
-      {
-        kind: 'file',
-        webkitGetAsEntry: () => ({ isFile: true, isDirectory: false, name, fullPath: `/${name}`, file: (ok: (f: File) => void) => ok(new File([text], name)) }),
-      },
-    ],
-  },
-})
-const skillMd = (name: string, description: string, hint?: string) =>
-  `---\nname: ${name}\ndescription: ${description}\n${hint ? `argument-hint: ${hint}\n` : ''}---\nBody`
-
 const where = () => screen.getByTestId('where').textContent
-
-const flag = globalThis as { __BRIDGE_ENABLED__?: boolean }
-let db: LibraryRow[] = []
+const heading = (name: string | RegExp) => screen.findByRole('heading', { level: 2, name })
+const pane = () => screen.getByTestId('library-detail-pane')
 
 beforeEach(() => {
-  for (const mock of [listMock, listPageMock, saveMock, importMock, removeMock, scanMock]) mock.mockReset()
-  toastMock.error.mockReset()
-  toastMock.success.mockReset()
-  db = library()
-  listMock.mockImplementation(async () => [...db])
-  listPageMock.mockImplementation(async (args) => servePage(db, args))
-  scanMock.mockResolvedValue(scan())
-  // The merge upsert: a draft with a known refKey updates that row (id kept), the others are inserted.
-  saveMock.mockImplementation(async (drafts) => {
-    const written = drafts.map((d, i) => {
-      const existing = db.find((r) => refKey(r) === refKey(d))
-      return existing ? { ...existing, ...d } : row({ id: `new-${db.length + i}`, ...d })
-    })
-    db = [...db.filter((r) => !written.some((w) => w.id === r.id)), ...written]
-    return written
-  })
-  importMock.mockImplementation(async (drafts) => {
-    const added = drafts.map((d, i) => row({ id: `imp-${i}`, ...d }))
-    db = [...db, ...added]
-    return added
-  })
-  removeMock.mockImplementation(async (ids: string[]) => {
-    db = db.filter((r) => !ids.includes(r.id))
-    return { deleted: ids, failed: [] }
+  scanMock.mockReset()
+  supabase.from.mockReset()
+  supabase.rpc.mockReset()
+  scanMock.mockResolvedValue(SCAN)
+})
+
+describe('acceptance (LLOCAL-AC4)', () => {
+  it('lists the bridge scan grouped as Skill, Plugin, MCP with Scan again; no Supabase call', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    expect(await heading('Skills (2)')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Plugins (2)' })).toBeInTheDocument()
+    // The user MCP and the plugin's one are both MCP servers.
+    expect(screen.getByRole('heading', { level: 2, name: 'MCP servers (2)' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'claude.ai, seen before (1)' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /pdf/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /github/ })).toBeInTheDocument()
+    expect(screen.getByText('claude.ai Google Drive')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Add item|Import|Delete/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+
+    scanMock.mockResolvedValue({ ...SCAN, skills: [...SCAN.skills, { name: 'new-skill', description: null }] })
+    await user.click(screen.getByRole('button', { name: 'Scan again' }))
+    expect(await heading('Skills (3)')).toBeInTheDocument()
+    expect(scanMock).toHaveBeenCalledTimes(2)
+    expect(await screen.findByText('Scanned again. 8 items found.')).toBeInTheDocument()
+    expect(supabase.from).not.toHaveBeenCalled()
+    expect(supabase.rpc).not.toHaveBeenCalled()
   })
 })
 
-afterEach(() => {
-  flag.__BRIDGE_ENABLED__ = true
-})
-
-const confirmDelete = async (user: ReturnType<typeof userEvent.setup>, name = 'Delete from Library') =>
-  user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name }))
-
-describe('acceptance (LMAN-AC1, AC3, AC6, AC9, AC12, AC16, AC18)', () => {
-  it('user adds a skill by dropping its file, re-drops it to update the description, and deletes it', async () => {
-    const user = userEvent.setup()
-    db = []
-    renderPage()
-    expect(await screen.findByRole('heading', { name: 'Add your first item' })).toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: 'Add item' }))
-    let dialog = await screen.findByRole('dialog', { name: 'Add item' })
-    await user.click(within(dialog).getByRole('radio', { name: 'Skill' }))
-    fireEvent.drop(within(dialog).getByRole('group', { name: 'Drop zone' }), dropFile('sql-review.md', skillMd('sql-review', 'Review SQL', '<query>')))
-    expect(await within(dialog).findByRole('checkbox', { name: 'Skill sql-review' })).toBeChecked()
-    expect(within(dialog).getByText('New')).toBeInTheDocument()
-    await user.click(within(dialog).getByRole('button', { name: 'Add 1 item' }))
-    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1))
-    expect(saveMock).toHaveBeenLastCalledWith([{ type: 'skill', plugin: '', name: 'sql-review', description: 'Review SQL', argument_hint: '<query>' }])
-    expect(toastMock.success).toHaveBeenLastCalledWith('Added 1, updated 0')
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add item' })).not.toBeInTheDocument())
-    expect(await screen.findByRole('heading', { level: 2, name: 'Skills (1)' })).toBeInTheDocument()
-
-    // Re-drop the same skill with a new description: an Update that keeps the row (and its id).
-    await user.click(screen.getByRole('button', { name: 'Add item' }))
-    dialog = await screen.findByRole('dialog', { name: 'Add item' })
-    await user.click(within(dialog).getByRole('radio', { name: 'Skill' }))
-    fireEvent.drop(within(dialog).getByRole('group', { name: 'Drop zone' }), dropFile('sql-review.md', skillMd('sql-review', 'Review SQL, v2', '<query> [--fix]')))
-    await within(dialog).findByRole('checkbox', { name: 'Skill sql-review' })
-    expect(within(dialog).getByText('Update')).toBeInTheDocument()
-    await user.click(within(dialog).getByRole('button', { name: 'Add 1 item' }))
-    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(2))
-    expect(saveMock).toHaveBeenLastCalledWith([
-      { type: 'skill', plugin: '', name: 'sql-review', description: 'Review SQL, v2', argument_hint: '<query> [--fix]' },
-    ])
-    expect(db[0]?.argument_hint).toBe('<query> [--fix]')
-    expect(toastMock.success).toHaveBeenLastCalledWith('Added 0, updated 1')
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add item' })).not.toBeInTheDocument())
-    expect(db).toHaveLength(1)
-    await user.click(await screen.findByRole('button', { name: /^sql-review/ }))
-    expect(await within(screen.getByTestId('library-detail-pane')).findByText('Review SQL, v2')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: 'Delete "sql-review" from the Library' }))
-    await confirmDelete(user)
-    await waitFor(() => expect(removeMock).toHaveBeenCalledWith(['new-0']))
-    expect(toastMock.success).toHaveBeenCalledWith('Deleted from Library')
-    expect(await screen.findByRole('heading', { name: 'Add your first item' })).toBeInTheDocument()
-  })
-
-  it('Import from Claude copies only the ticked items, once', async () => {
-    const user = userEvent.setup()
-    scanMock.mockResolvedValue(
-      scan([
-        { type: 'command', plugin: 'acme', name: 'ship', description: 'Ship it', origins: USER, disabled: false },
-        { type: 'skill', plugin: '', name: 'fresh', description: 'A new skill', origins: USER, disabled: false },
-        { type: 'skill', plugin: '', name: 'pdf', description: 'Read PDFs', origins: USER, disabled: false },
-      ]),
-    )
-    renderPage()
-    await user.click(await screen.findByRole('button', { name: 'Import from Claude' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Import from Claude' })
-    await within(dialog).findByRole('checkbox', { name: 'Skill fresh' })
-    // An item already in the Library is shown but cannot be ticked.
-    expect(within(dialog).getByRole('checkbox', { name: 'Skill pdf' })).toBeDisabled()
-    await user.click(within(dialog).getByRole('checkbox', { name: 'Skill fresh' }))
-    await user.click(within(dialog).getByRole('button', { name: 'Import' }))
-    await waitFor(() => expect(importMock).toHaveBeenCalledTimes(1))
-    expect(importMock).toHaveBeenCalledWith([{ type: 'skill', plugin: '', name: 'fresh', description: 'A new skill' }])
-    expect(scanMock).toHaveBeenCalledTimes(1)
-    expect(toastMock.success).toHaveBeenCalledWith('Imported 1 item')
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Import from Claude' })).not.toBeInTheDocument())
-    expect(await screen.findByRole('heading', { level: 2, name: 'Skills (5)' })).toBeInTheDocument()
-    expect(importMock).toHaveBeenCalledTimes(1)
-  })
-
-  it('without a bridge the Library works and the import button is hidden', async () => {
-    flag.__BRIDGE_ENABLED__ = false
-    const user = userEvent.setup()
-    renderPage()
-    expect(await screen.findByRole('heading', { level: 2, name: 'Skills (4)' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Add item' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Import from Claude' })).not.toBeInTheDocument()
-    expect(scanMock).not.toHaveBeenCalled()
-    await user.click(screen.getByRole('button', { name: 'Add item' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Add item' })
-    await user.click(within(dialog).getByRole('radio', { name: 'Skill' }))
-    fireEvent.drop(within(dialog).getByRole('group', { name: 'Drop zone' }), dropFile('fresh.md', skillMd('fresh', 'A new skill')))
-    await user.click(await within(dialog).findByRole('button', { name: 'Add 1 item' }))
-    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1))
-    expect(await screen.findByRole('button', { name: /^fresh/ })).toBeInTheDocument()
-    expect(scanMock).not.toHaveBeenCalled()
-  })
-})
-
-describe('list and search (LMAN-AC19)', () => {
-  it('shows Commands and Skills with counts, and no sync line or Sync button', async () => {
-    renderPage()
-    expect(await screen.findByRole('heading', { level: 1, name: 'Library' })).toBeInTheDocument()
-    expect(await screen.findByRole('heading', { level: 2, name: 'Commands (1)' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'Skills (4)' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { level: 2, name: /^Connectors/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /sync/i })).not.toBeInTheDocument()
-    expect(screen.queryByText(/synced|Not found/i)).not.toBeInTheDocument()
-  })
-
-  it('search "REV" is case-insensitive and hides the rest', async () => {
-    const user = userEvent.setup()
-    renderPage()
-    await user.type(await screen.findByLabelText('Search Library'), 'REV')
-    expect(await screen.findByRole('heading', { level: 2, name: 'Skills (2)' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { level: 2, name: /^Commands/ })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^sql-review/ })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /^pdf/ })).not.toBeInTheDocument()
-    expect(screen.getByText('2 items match')).toHaveAttribute('aria-live', 'polite')
-  })
-
-  it('a search with no match says so and Clear search restores the list', async () => {
-    const user = userEvent.setup()
-    renderPage()
-    await user.type(await screen.findByLabelText('Search Library'), 'zzz')
-    expect(await screen.findByText('No items match "zzz"')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Clear search' }))
-    expect(await screen.findByRole('heading', { level: 2, name: 'Skills (4)' })).toBeInTheDocument()
-  })
-
-  it('"/" focuses the search field, but not while typing in it', async () => {
-    const user = userEvent.setup()
-    renderPage()
-    const input = await screen.findByLabelText('Search Library')
-    await user.keyboard('/')
-    expect(input).toHaveFocus()
-    expect(input).toHaveValue('')
-    await user.keyboard('a/b')
-    expect(input).toHaveValue('a/b')
-  })
-})
-
-const pluginLibrary = (): LibraryRow[] => [
-  row({ id: 'c1', type: 'command', name: 'run', plugin: 'alpha' }),
-  row({ id: 's1', type: 'skill', name: 'lint', plugin: 'alpha' }),
-  row({ id: 's2', type: 'skill', name: 'fmt', plugin: 'beta' }),
-  row({ id: 's3', type: 'skill', name: 'pdf' }),
-  row({ id: 'm1', type: 'skill', name: 'github', plugin: 'beta' }),
-  row({ id: 'm2', type: 'skill', name: 'local' }),
-]
-
-describe('LNOMCP', () => {
-  it('type filter has no MCP option and list has no MCP section', async () => {
-    db = pluginLibrary()
-    renderPage()
-    const group = await screen.findByRole('radiogroup', { name: 'Type' })
-    expect(within(group).getAllByRole('radio').map((r) => r.textContent)).toEqual(['All', 'Commands', 'Skills'])
-    expect(screen.queryByRole('heading', { level: 2, name: /^Connectors/ })).not.toBeInTheDocument()
-    expect(screen.queryByText(/mcp|connector/i)).not.toBeInTheDocument()
-  })
-})
-
-describe('type filter, plugin chips and plugin tag (LMAN-AC47, AC48, AC49)', () => {
-  it('type filter shows only that type\'s section; All shows both; counts follow; search still applies (LMAN-AC47)', async () => {
-    db = pluginLibrary()
-    const user = userEvent.setup()
-    renderPage()
-    const group = await screen.findByRole('radiogroup', { name: 'Type' })
-    await user.click(within(group).getByRole('radio', { name: 'Skills' }))
-    expect(screen.getByRole('heading', { level: 2, name: 'Skills (5)' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { level: 2, name: /^Commands/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('heading', { level: 2, name: /^Connectors/ })).not.toBeInTheDocument()
-    await user.type(screen.getByLabelText('Search Library'), 'pdf')
-    expect(await screen.findByRole('heading', { level: 2, name: 'Skills (1)' })).toBeInTheDocument()
-    await user.clear(screen.getByLabelText('Search Library'))
-    await user.click(within(group).getByRole('radio', { name: 'All' }))
-    expect(await screen.findByRole('heading', { level: 2, name: 'Commands (1)' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'Skills (5)' })).toBeInTheDocument()
-  })
-
-  it('plugin chips list every plugin sorted with counts, filter as multi-select toggles, and clear the selection (LMAN-AC48)', async () => {
-    db = pluginLibrary()
-    const user = userEvent.setup()
-    renderPage()
-    const chips = await screen.findByRole('group', { name: 'Plugins' })
-    expect(within(chips).getAllByRole('button').map((b) => b.textContent)).toEqual(['alpha2', 'beta2'])
-    const alpha = within(chips).getByRole('button', { name: /^alpha/ })
-    const beta = within(chips).getByRole('button', { name: /^beta/ })
-    expect(alpha).toHaveAttribute('aria-pressed', 'false')
-    await user.click(alpha)
-    expect(alpha).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('heading', { level: 2, name: 'Commands (1)' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'Skills (1)' })).toBeInTheDocument()
-    await user.click(beta)
-    expect(screen.getByRole('heading', { level: 2, name: 'Skills (3)' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /^pdf/ })).not.toBeInTheDocument()
-    await user.click(screen.getByRole('checkbox', { name: 'Select "lint"' }))
-    expect(screen.getByText('1 selected')).toBeInTheDocument()
-    await user.click(alpha)
-    expect(screen.queryByText('1 selected')).not.toBeInTheDocument()
-    await user.click(beta)
-    expect(screen.getByRole('heading', { level: 2, name: 'Skills (5)' })).toBeInTheDocument()
-  })
-
-  it('plugin chips use the shared chip pattern: selected classes, aria-pressed, count text not faded (UIMF-T12)', async () => {
-    db = pluginLibrary()
-    const user = userEvent.setup()
-    renderPage()
-    const chips = await screen.findByRole('group', { name: 'Plugins' })
-    const alpha = within(chips).getByRole('button', { name: /^alpha/ })
-    for (const cls of ['data-[state=on]:border-primary', 'data-[state=on]:bg-primary/10', 'data-[state=on]:font-semibold', 'bg-control']) {
-      expect(alpha.className).toContain(cls)
-    }
-    expect(alpha).toHaveAttribute('aria-pressed', 'false')
-    await user.click(alpha)
-    expect(alpha).toHaveAttribute('aria-pressed', 'true')
-    expect(alpha).toHaveAttribute('data-state', 'on')
-    const count = within(alpha).getByText('2')
-    expect(count).toBeVisible()
-    expect(count.className).toContain('text-muted-foreground')
-    expect(count.className).not.toContain('opacity')
-    const skills = screen.getByRole('radio', { name: 'Skills' })
-    expect(skills.className).toContain('data-[state=on]:border-primary')
-    expect(skills.className).toContain('data-[state=on]:font-semibold')
-  })
-
-  it('a filter that matches nothing offers Clear filters (LMAN-AC48)', async () => {
-    db = pluginLibrary()
-    const user = userEvent.setup()
-    renderPage()
-    await user.click(await screen.findByRole('radio', { name: 'Commands' }))
-    await user.click(screen.getByRole('button', { name: /^beta/ }))
-    expect(screen.getByText('No items match the filters')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Clear filters' }))
-    expect(await screen.findByRole('heading', { level: 2, name: 'Skills (5)' })).toBeInTheDocument()
-  })
-
-  it('deleting the last rows of a selected plugin drops that chip filter instead of leaving a stale one (LMAN-AC48)', async () => {
-    db = pluginLibrary()
-    const user = userEvent.setup()
-    renderPage()
-    await user.click(await screen.findByRole('button', { name: /^alpha/ }))
-    await user.click(screen.getByRole('checkbox', { name: 'Select "run"' }))
-    await user.click(screen.getByRole('button', { name: 'Select all' }))
-    await user.click(screen.getByRole('button', { name: /Delete selected/ }))
-    await confirmDelete(user, 'Delete 2 items')
-    await waitFor(() => expect(screen.queryByRole('button', { name: /^alpha/ })).not.toBeInTheDocument())
-    expect(await screen.findByRole('heading', { level: 2, name: 'Skills (4)' })).toBeInTheDocument()
-    expect(screen.queryByText('No items match the filters')).not.toBeInTheDocument()
-  })
-
-  it('a row with a plugin shows the plugin tag in the list, a row without shows none (LMAN-AC49)', async () => {
-    db = pluginLibrary()
-    renderPage()
-    const lint = await screen.findByRole('button', { name: /^lint/ })
-    expect(within(lint).getByText('alpha')).toBeInTheDocument()
-    expect(within(screen.getByRole('button', { name: /^github/ })).getByText('beta')).toBeInTheDocument()
-    const pdf = screen.getByRole('button', { name: /^pdf/ })
-    expect(pdf.querySelector('[data-slot="badge"]')).toBeNull()
-  })
-})
-
-describe('states', () => {
-  it('empty (bridge build): "Add your first item" with Add item, Import from Claude and the import hint', async () => {
-    db = []
-    renderPage()
-    expect(await screen.findByRole('heading', { name: 'Add your first item' })).toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: 'Add item' })).toHaveLength(1)
-    expect(screen.getAllByRole('button', { name: 'Import from Claude' })).toHaveLength(1)
-    expect(screen.getByText(/import/i, { selector: 'p' })).toBeInTheDocument()
-    expect(screen.queryByLabelText('Search Library')).not.toBeInTheDocument()
-  })
-
-  it('empty (hosted build): Add item only, no import button or hint', async () => {
-    flag.__BRIDGE_ENABLED__ = false
-    db = []
-    renderPage()
-    expect(await screen.findByRole('heading', { name: 'Add your first item' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Add item' })).toBeInTheDocument()
-    expect(screen.queryByText(/import/i)).not.toBeInTheDocument()
-  })
-
-  it('loading shows 3 sections of skeleton rows', async () => {
-    listMock.mockReturnValue(new Promise(() => {}))
+describe('the mirror list (ST3, ST4)', () => {
+  it('shows a skeleton and "Scanning…" during the first scan', async () => {
+    scanMock.mockReturnValue(new Promise(() => {}))
     renderPage()
     expect(await screen.findByLabelText('Loading the Library')).toHaveAttribute('aria-busy', 'true')
-    expect(document.querySelectorAll('[data-slot="skeleton"]').length).toBe(3 + 3 * 3)
+    expect(screen.getByText('Scanning Claude on this machine…')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Scanning…' })).toBeDisabled()
   })
 
-  it('a failed load is an error with Retry, then the list', async () => {
+  it('a plugin is collapsed; its disclosure shows its commands and skills; the connector is not selectable', async () => {
     const user = userEvent.setup()
-    listMock.mockRejectedValueOnce(new Error('boom'))
     renderPage()
-    expect(await screen.findByText("Couldn't load the Library")).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Retry' }))
-    expect(await screen.findByRole('heading', { level: 2, name: 'Skills (4)' })).toBeInTheDocument()
+    await heading('Plugins (2)')
+    expect(screen.queryByRole('button', { name: /\/technical-team:feature/ })).not.toBeInTheDocument()
+    const toggle = screen.getByRole('button', { name: 'Show technical-team items' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByText('1 command · 1 skill')).toBeInTheDocument()
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: /\/technical-team:feature/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^skill\s*review/ })).toBeInTheDocument()
+    expect(screen.getByText('Turned off')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Google Drive/ })).not.toBeInTheDocument()
+  })
+
+  it('search matches names and descriptions, expands a plugin with a hit inside and shows only the matching children', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await heading('Plugins (2)')
+    await user.type(screen.getByRole('searchbox', { name: 'Search the Library' }), 'review')
+    expect(screen.getByRole('button', { name: /sql-review/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /pdf/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^skill\s*review/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /\/technical-team:feature/ })).not.toBeInTheDocument()
+    expect(screen.getByText('2 of 7 items match')).toBeInTheDocument()
+    await user.clear(screen.getByRole('searchbox', { name: 'Search the Library' }))
+    await user.type(screen.getByRole('searchbox', { name: 'Search the Library' }), 'zzz')
+    expect(await screen.findByRole('heading', { name: 'No items match "zzz"' })).toBeInTheDocument()
+  })
+
+  it('type chips count the whole scan and keep one type', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await heading('Plugins (2)')
+    expect(screen.getByRole('radio', { name: /^Skills\s*2$/ })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /^Plugins\s*2$/ })).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: /^MCP servers/ }))
+    expect(screen.getByRole('heading', { level: 2, name: 'MCP servers (2)' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 2, name: /^Skills/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 2, name: /^Plugins/ })).not.toBeInTheDocument()
   })
 })
 
-describe('detail pane and URL', () => {
-  it('selecting a row puts ?item= in the URL and shows its detail', async () => {
-    const user = userEvent.setup()
+describe('the detail pane', () => {
+  it('nothing selected asks to select an item', async () => {
     renderPage()
-    await user.click(await screen.findByRole('button', { name: /^sql-review/ }))
-    expect(where()).toBe('/library?item=s2')
-    expect(within(screen.getByRole('article')).getByRole('heading', { level: 2, name: 'sql-review' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^sql-review/ })).toHaveAttribute('aria-current', 'true')
+    await heading('Skills (2)')
+    expect(within(pane()).getByText('Select an item to see the line a prompt uses.')).toBeInTheDocument()
   })
 
-  it('a stale ?item shows "Item not found" and Clear selection removes it', async () => {
+  it('a skill shows its line to copy and puts its key in ?item=', async () => {
     const user = userEvent.setup()
-    renderPage('/library?item=gone')
-    expect(await screen.findByRole('heading', { name: 'Item not found' })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Clear selection' }))
+    renderPage()
+    await heading('Skills (2)')
+    await user.click(screen.getByRole('button', { name: /pdf/ }))
+    expect(where()).toBe('/library?item=skill%7C%7Cpdf')
+    expect(within(pane()).getByRole('heading', { level: 2, name: 'pdf' })).toBeInTheDocument()
+    expect(within(pane()).getByText('Skill · in your skills')).toBeInTheDocument()
+    expect(within(pane()).getByText('Line a prompt uses')).toBeInTheDocument()
+    expect(within(pane()).getByText('Use the "pdf" skill.')).toBeInTheDocument()
+    expect(within(pane()).getByRole('button', { name: 'Copy "pdf"' })).toBeInTheDocument()
+  })
+
+  it('a plugin command shows its line and argument hint; the plugin field links to the plugin', async () => {
+    const user = userEvent.setup()
+    renderPage('/library?item=command%7Ctechnical-team%7Cfeature')
+    expect(await within(pane()).findByRole('heading', { level: 2, name: 'feature' })).toBeInTheDocument()
+    expect(within(pane()).getByText('Command · from plugin technical-team')).toBeInTheDocument()
+    expect(within(pane()).getByText('/technical-team:feature')).toBeInTheDocument()
+    expect(within(pane()).getByText('[idea]')).toBeInTheDocument()
+    await user.click(within(pane()).getByRole('button', { name: 'technical-team' }))
+    expect(where()).toBe('/library?item=plugin%7C%7Ctechnical-team')
+  })
+
+  it('a plugin has no line of its own and says so; a turned-off plugin says that', async () => {
+    renderPage('/library?item=plugin%7C%7Cold-tools')
+    expect(await within(pane()).findByRole('heading', { level: 2, name: 'old-tools' })).toBeInTheDocument()
+    expect(within(pane()).getByText('Turned off in your Claude settings')).toBeInTheDocument()
+    expect(within(pane()).getByText('A plugin has no line of its own. Use one of its commands or skills.')).toBeInTheDocument()
+    expect(within(pane()).queryByText('Line a prompt uses')).not.toBeInTheDocument()
+    expect(within(pane()).getByRole('button', { name: 'legacy' })).toBeInTheDocument()
+  })
+
+  it('an MCP server shows its name only and the line', async () => {
+    renderPage('/library?item=mcp%7C%7Cgithub')
+    expect(await within(pane()).findByRole('heading', { level: 2, name: 'github' })).toBeInTheDocument()
+    expect(within(pane()).getByText('MCP server')).toBeInTheDocument()
+    expect(within(pane()).getByText("PromptStore reads only the name. The server's command, address and keys are never read.")).toBeInTheDocument()
+    expect(within(pane()).getByText('Use the "github" MCP server.')).toBeInTheDocument()
+  })
+
+  it('an item that is not in the scan says so and can be cleared; an old uuid just asks to select', async () => {
+    const user = userEvent.setup()
+    renderPage('/library?item=skill%7C%7Cgone')
+    expect(await within(pane()).findByText('No longer installed')).toBeInTheDocument()
+    expect(within(pane()).getByText("This item wasn't found in the last scan.")).toBeInTheDocument()
+    await user.click(within(pane()).getByRole('button', { name: 'Clear selection' }))
     expect(where()).toBe('/library')
-    expect(screen.getByText('Select an item to see its details.')).toBeInTheDocument()
   })
 
-  it('the detail has no Edit button: items change by dropping them again', async () => {
-    renderPage('/library?item=s3')
-    expect(await screen.findByRole('heading', { level: 2, name: 'pdf' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
+  it('an old uuid in ?item= is a plain "Select an item" state', async () => {
+    renderPage('/library?item=3f2b6a1e-0000-4000-8000-000000000001')
+    await heading('Skills (2)')
+    expect(within(pane()).getByText('Select an item to see the line a prompt uses.')).toBeInTheDocument()
   })
 })
 
-describe('row delete and multi-select', () => {
-  it('the trash on a row opens one confirm, deletes that row and refreshes the list', async () => {
-    const user = userEvent.setup()
+describe('states (ST1, ST5-ST9)', () => {
+  it('ST1 nothing installed', async () => {
+    scanMock.mockResolvedValue(emptyScan())
     renderPage()
-    await user.click(await screen.findByRole('button', { name: 'Delete "pdf" from the Library' }))
-    await confirmDelete(user)
-    await waitFor(() => expect(removeMock).toHaveBeenCalledWith(['s3']))
-    await waitFor(() => expect(screen.queryByRole('button', { name: /^pdf/ })).not.toBeInTheDocument())
-    expect(toastMock.success).toHaveBeenCalledWith('Deleted from Library')
+    expect(await screen.findByRole('heading', { name: 'Nothing installed for your user' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Scan again' })).toBeEnabled()
   })
 
-  it('deleting the open row clears the open detail', async () => {
-    const user = userEvent.setup()
-    renderPage('/library?item=s3')
-    await user.click(await screen.findByRole('button', { name: 'Delete "pdf" from the Library' }))
-    await confirmDelete(user)
-    await waitFor(() => expect(where()).toBe('/library'))
-  })
-
-  it('ticking rows shows the bar; Delete selected opens ONE confirm for all and deletes them in one call', async () => {
-    const user = userEvent.setup()
-    renderPage()
-    expect(screen.queryByRole('button', { name: 'Delete selected' })).not.toBeInTheDocument()
-    await user.click(await screen.findByRole('checkbox', { name: 'Select "sql-review"' }))
-    await user.click(screen.getByRole('checkbox', { name: 'Select "github"' }))
-    expect(screen.getByText('2 selected')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Delete selected' }))
-    const dialog = await screen.findByRole('alertdialog', { name: 'Delete 2 items from the Library?' })
-    await user.click(within(dialog).getByRole('button', { name: 'Delete 2 items' }))
-    await waitFor(() => expect(removeMock).toHaveBeenCalledTimes(1))
-    expect(removeMock).toHaveBeenCalledWith(['s2', 'm1'])
-    expect(toastMock.success).toHaveBeenCalledWith('Deleted 2 items from the Library')
-    await waitFor(() => expect(screen.queryByText('2 selected')).not.toBeInTheDocument())
-  })
-
-  it('the "Select all" button ticks every row; Clear selection empties it', async () => {
-    const user = userEvent.setup()
-    renderPage()
-    await user.click(await screen.findByRole('checkbox', { name: 'Select "pdf"' }))
-    await user.click(screen.getByRole('button', { name: 'Select all' }))
-    expect(screen.getByText('5 selected')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Select all' })).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Clear selection' }))
-    expect(screen.queryByText('5 selected')).not.toBeInTheDocument()
-  })
-
-  it('the bar checkbox with every row ticked clears the selection', async () => {
-    const user = userEvent.setup()
-    renderPage()
-    await user.click(await screen.findByRole('checkbox', { name: 'Select "pdf"' }))
-    await user.click(screen.getByRole('checkbox', { name: 'Select all 5' }))
-    expect(screen.getByRole('checkbox', { name: 'Select all 5' })).toBeChecked()
-    await user.click(screen.getByRole('checkbox', { name: 'Select all 5' }))
-    expect(screen.queryByText(/selected$/)).not.toBeInTheDocument()
-  })
-
-  it('Shift+click ticks the range of rows between the last click and this one', async () => {
-    const user = userEvent.setup()
-    renderPage()
-    await user.click(await screen.findByRole('checkbox', { name: 'Select "pdf"' }))
-    await user.keyboard('{Shift>}')
-    await user.click(screen.getByRole('checkbox', { name: 'Select "sql-review"' }))
-    await user.keyboard('{/Shift}')
-    expect(screen.getByText('3 selected')).toBeInTheDocument()
-    expect(screen.getByRole('checkbox', { name: 'Select "review"' })).toBeChecked()
-    // Shift+click on a ticked end unticks the range.
-    await user.keyboard('{Shift>}')
-    await user.click(screen.getByRole('checkbox', { name: 'Select "pdf"' }))
-    await user.keyboard('{/Shift}')
-    expect(screen.queryByText(/selected$/)).not.toBeInTheDocument()
-  })
-
-  it("after deleting a row, focus goes to the next row's trash, else its section heading", async () => {
-    const user = userEvent.setup()
-    renderPage()
-    await user.click(await screen.findByRole('button', { name: 'Delete "pdf" from the Library' }))
-    await confirmDelete(user)
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Delete "review" from the Library' })).toHaveFocus())
-
-    await user.click(screen.getByRole('button', { name: 'Delete "sql-review" from the Library' }))
-    await confirmDelete(user)
-    await waitFor(() => expect(screen.getByRole('heading', { name: /^Skills/ })).toHaveFocus())
-  })
-
-  it('cancelling the confirm returns focus to the trash; a bulk delete ends on the page heading', async () => {
-    const user = userEvent.setup()
-    renderPage()
-    const trash = await screen.findByRole('button', { name: 'Delete "pdf" from the Library' })
-    await user.click(trash)
-    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Cancel' }))
-    await waitFor(() => expect(trash).toHaveFocus())
-    await user.click(screen.getByRole('checkbox', { name: 'Select "pdf"' }))
-    await user.click(screen.getByRole('button', { name: 'Delete selected' }))
-    await confirmDelete(user)
-    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Library' })).toHaveFocus())
-  })
-
-  it('a new search drops the selection', async () => {
-    const user = userEvent.setup()
-    renderPage()
-    await user.click(await screen.findByRole('checkbox', { name: 'Select "pdf"' }))
-    expect(screen.getByText('1 selected')).toBeInTheDocument()
-    await user.type(screen.getByLabelText('Search Library'), 'sql')
-    await waitFor(() => expect(screen.queryByText('1 selected')).not.toBeInTheDocument())
-  })
-
-  it('a partial failure removes the deleted rows from the selection; the failed one stays ticked', async () => {
-    const user = userEvent.setup()
-    removeMock.mockImplementation(async () => {
-      db = db.filter((r) => r.id !== 's2')
-      return { deleted: ['s2'], failed: ['m1'] }
+  it('ST5 and ST6 partly unreadable and truncated: one warning with a line per source, the list stays', async () => {
+    scanMock.mockResolvedValue({
+      ...SCAN,
+      skipped: [
+        { source: 'installed_plugins', reason: 'unreadable' },
+        { source: 'claude_json', reason: 'too_large' },
+      ],
+      truncated: true,
     })
     renderPage()
-    await user.click(await screen.findByRole('checkbox', { name: 'Select "sql-review"' }))
-    await user.click(screen.getByRole('checkbox', { name: 'Select "github"' }))
-    await user.click(screen.getByRole('button', { name: 'Delete selected' }))
-    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete 2 items' }))
-    await waitFor(() => expect(toastMock.error).toHaveBeenCalled())
-    // The dialog is modal: the page behind it is hidden from the role queries.
-    const hidden = { hidden: true }
-    await waitFor(() => expect(screen.queryByRole('checkbox', { name: 'Select "sql-review"', ...hidden })).not.toBeInTheDocument())
-    expect(screen.getByRole('checkbox', { name: 'Select "github"', ...hidden })).toBeChecked()
-    expect(screen.getByText('1 selected')).toBeInTheDocument()
-    expect(screen.getByRole('alertdialog', { name: 'Delete "github" from the Library?' })).toBeInTheDocument()
-  })
-})
-
-/** 5 commands + 40 skills = 45 rows = 3 pages: page 1 holds the 5 commands and 15 skills, page 2 skills 16-35, page 3 skills 36-40. */
-const bigLibrary = (): LibraryRow[] => [
-  ...Array.from({ length: 5 }, (_, i) => row({ id: `c${i + 1}`, type: 'command', name: `cmd-${String(i + 1).padStart(2, '0')}`, ...tt })),
-  ...Array.from({ length: 40 }, (_, i) => row({ id: `k${i + 1}`, type: 'skill', name: `skl-${String(i + 1).padStart(2, '0')}` })),
-]
-const pager = () => screen.getByRole('navigation', { name: 'Pagination' })
-const skillRows = () => screen.queryAllByRole('checkbox', { name: /^Select "skl-/ })
-
-describe('pagination (PAGE-8, PAGE-9)', () => {
-  it('one pager below the merged Commands and Skills list moves between pages', async () => {
-    const user = userEvent.setup()
-    db = bigLibrary()
-    renderPage()
-    expect(await screen.findByText('Page 1 of 3')).toBeInTheDocument()
-    expect(screen.getAllByRole('navigation', { name: 'Pagination' })).toHaveLength(1)
-    // Below the merged list: after the Skills section, inside the list pane.
-    const skills = screen.getByRole('heading', { level: 2, name: /^Skills/ }).closest('section')!
-    expect(skills.compareDocumentPosition(pager()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(screen.getByTestId('library-list-pane')).toContainElement(pager())
-    expect(listPageMock).toHaveBeenLastCalledWith({ q: '', type: 'all', plugins: [], page: 1 })
-
-    await user.click(screen.getByRole('button', { name: 'Next page' }))
-    expect(await screen.findByText('Page 2 of 3')).toBeInTheDocument()
-    expect(listPageMock).toHaveBeenLastCalledWith({ q: '', type: 'all', plugins: [], page: 2 })
-    expect(await screen.findByRole('button', { name: /^skl-16/ })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Next page' }))
-    expect(await screen.findByText('Page 3 of 3')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Next page' })).toBeDisabled()
-    await user.click(screen.getByRole('button', { name: 'Previous page' }))
-    expect(await screen.findByText('Page 2 of 3')).toBeInTheDocument()
-
-    // A changed filter goes back to page 1.
-    await user.click(screen.getByRole('radio', { name: 'Skills' }))
-    expect(await screen.findByText('Page 1 of 2')).toBeInTheDocument()
-    expect(listPageMock).toHaveBeenLastCalledWith({ q: '', type: 'skill', plugins: [], page: 1 })
-
-    // So does a new search, once it has settled (300 ms).
-    await user.click(screen.getByRole('button', { name: 'Next page' }))
-    expect(await screen.findByText('Page 2 of 2')).toBeInTheDocument()
-    await user.type(screen.getByLabelText('Search Library'), 'skl-1')
-    await waitFor(() => expect(listPageMock).toHaveBeenLastCalledWith({ q: 'skl-1', type: 'skill', plugins: [], page: 1 }))
-    expect(screen.queryByRole('navigation', { name: 'Pagination' })).not.toBeInTheDocument()
+    expect(await screen.findByText('Some of your Claude setup couldn\'t be read')).toBeInTheDocument()
+    expect(screen.getByText('Installed plugins: couldn\'t be read. Items from it may be missing below.')).toBeInTheDocument()
+    expect(screen.getByText('MCP servers: file too large. Items from it may be missing below.')).toBeInTheDocument()
+    expect(screen.getByText(/Not everything is listed/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /pdf/ })).toBeInTheDocument()
   })
 
-  it('sections show only the rows on the page with total counts in their headings', async () => {
-    const user = userEvent.setup()
-    db = bigLibrary()
+  it.each([
+    ['not_configured', 'Bridge not connected'],
+    ['unreachable', "Can't reach the bridge"],
+    ['internal_error', "Couldn't scan Claude"],
+  ])('ST7 %s: a destructive alert with Scan again', async (code, title) => {
+    scanMock.mockRejectedValue(new BridgeError(code, 500, 'x'))
     renderPage()
-    expect(await screen.findByRole('heading', { level: 2, name: 'Commands (5)' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'Skills (40)' })).toBeInTheDocument()
-    expect(screen.getAllByRole('checkbox', { name: /^Select "cmd-/ })).toHaveLength(5)
-    expect(skillRows()).toHaveLength(15)
+    // 'unreachable' is retried once after a second (as the health check is).
+    expect(await screen.findByText(title, {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 2, name: /^Skills/ })).not.toBeInTheDocument()
+  })
 
-    // Select all ticks the rows of this page only, and a page change drops the ticks.
-    await user.click(screen.getByRole('checkbox', { name: 'Select "cmd-01"' }))
-    await user.click(screen.getByRole('button', { name: 'Select all' }))
-    expect(screen.getByText('20 selected')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Next page' }))
-    expect(await screen.findByText('Page 2 of 3')).toBeInTheDocument()
-    await waitFor(() => expect(screen.queryByText(/selected$/)).not.toBeInTheDocument())
+  it('ST7 a failed rescan keeps the last list under the alert', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await heading('Skills (2)')
+    scanMock.mockRejectedValue(new BridgeError('unreachable', 0, 'x'))
+    await user.click(screen.getByRole('button', { name: 'Scan again' }))
+    expect(await screen.findByText("Can't reach the bridge", {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Skills (2)' })).toBeInTheDocument()
+  })
 
-    // Page 2 has skills only: the Commands section is not shown, the Skills heading keeps the total.
-    expect(screen.queryByRole('heading', { level: 2, name: /^Commands/ })).not.toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'Skills (40)' })).toBeInTheDocument()
-    expect(skillRows()).toHaveLength(20)
-    await user.click(screen.getByRole('checkbox', { name: 'Select "skl-16"' }))
-    await user.click(screen.getByRole('button', { name: 'Select all' }))
-    expect(screen.getByText('20 selected')).toBeInTheDocument()
+  it('ST8 no Claude folder', async () => {
+    scanMock.mockRejectedValue(new BridgeError('claude_dir_not_found', 404, 'x'))
+    renderPage()
+    expect(await screen.findByRole('heading', { name: "Claude Code isn't set up for your user" })).toBeInTheDocument()
+  })
+
+  it.each([
+    ['unauthorized', 'The bridge rejected the token. Reconnect it in Settings.'],
+    ['forbidden', "The bridge doesn't accept this page's address."],
+  ])('ST9 %s: the bridge reason, no list', async (code, reason) => {
+    scanMock.mockRejectedValue(new BridgeError(code, 401, 'x'))
+    renderPage()
+    expect(await screen.findByText(reason)).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('heading', { level: 2, name: /^Skills/ })).not.toBeInTheDocument())
   })
 })

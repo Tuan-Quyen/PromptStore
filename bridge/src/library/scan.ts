@@ -6,34 +6,35 @@ import {
   LIBRARY_MAX_FILE_BYTES,
   LIBRARY_MAX_FILES_READ,
   LIBRARY_MAX_ITEMS,
-  LIBRARY_MAX_ORIGINS,
-  LIBRARY_MAX_PATH,
   LIBRARY_MAX_SKIPPED,
   LIBRARY_NAME,
-  refKey,
-  ScannedItem,
-  type LibraryItemDraft,
-  type ScanOrigin,
-  type ScanResponse,
+  type LibraryScan,
+  type ScanCommand,
+  type ScanConnector as Connector,
+  type ScanMcpServer,
+  type ScanPlugin,
+  type ScanSkill,
   type SkipReason,
   type SkippedEntry,
 } from '@shared/library'
-import { commandItem, skillItem, type Built } from '@shared/libraryFiles'
+import { ScanConnector } from '@shared/libraryScan'
+import { cleanDescription, commandItem, skillItem, type Built } from '@shared/libraryFiles'
 
 /**
- * Read-only scanner of the local Claude Code install (ADR-0006, ADR-0015, ADR-0019): user skills
- * (`~/.claude/skills`) and the commands and skills of plugins installed at any scope (user, local, project). It
- * reads no MCP source: not `~/.claude.json`, `.mcp.json` or `plugin.json`. It uses only lstat, stat, realpath,
- * readdir and readFile, never follows a link, and builds every item field by field, so a file body cannot reach
- * the result (AC14, LCOL-AC20). One row per identity carries every origin; it does not know what is enabled
- * beyond `disabled`: the user ticks what to import.
+ * Read-only scanner of Claude Code user scope on this machine (ADR-0022, ADR-0006): `~/.claude/skills`, plugins
+ * with a `scope: "user"` install (commands, skills, MCP server names), the top-level `mcpServers` and
+ * `claudeAiMcpEverConnected` of `~/.claude.json`. It never reads that file's `projects` section, a project
+ * `.mcp.json` or a local or project plugin entry. An MCP server leaves here as its key only: only
+ * `Object.keys` of `mcpServers` is taken, never a command, args, url, env or header. It uses only lstat, stat,
+ * realpath, readdir and readFile, never follows a link, and builds every field by hand, so a file body cannot
+ * reach the result.
  */
 export type ScanOptions = {
-  /** Folder that holds `.claude/` (os.homedir() in production). */
+  /** Folder that holds `.claude/` and `.claude.json` (os.homedir() in production). */
   claudeHome: string
 }
 
-export type ScanOutcome = { found: false } | { found: true; response: ScanResponse }
+export type ScanOutcome = { found: false } | { found: true; response: LibraryScan }
 
 type Source = SkippedEntry['source']
 type Fail = SkipReason | 'budget'
@@ -41,22 +42,20 @@ type Read = { ok: true; text: string } | { ok: false; reason: Fail }
 type Listing = { ok: true; entries: Dirent[] } | { ok: false; reason: SkipReason }
 type Obj = Record<string, unknown>
 
-/** A found item before the merge: the draft, where it came from, and the source that reports it when invalid. */
-type Found = { draft: LibraryItemDraft; origins: ScanOrigin[]; source: Source }
-
 type Ctx = {
-  /** Folder that holds `.claude/`; shown as `~` in origin paths. */
-  home: string
-  /** Plugin names that `enabledPlugins` switches off. */
-  disabled: Set<string>
-  /** Project folders already looked at: path -> does not exist. */
-  folders: Map<string, boolean>
+  /** `<name>@<marketplace>` keys that `enabledPlugins` switches off. */
+  off: Set<string>
   files: number
+  /** Entries kept so far, against LIBRARY_MAX_ITEMS. */
+  count: number
   /** The file budget ran out: stop reading and report `truncated`. */
   stop: boolean
   truncated: boolean
   skipped: SkippedEntry[]
-  found: Found[]
+  skills: ScanSkill[]
+  plugins: ScanPlugin[]
+  mcpServers: ScanMcpServer[]
+  connectors: Connector[]
 }
 
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
@@ -147,152 +146,159 @@ function parseJson(text: string): unknown {
   }
 }
 
-/** Keeps a built item with its origins; an item that cannot be built is skipped as invalid. */
-function add(ctx: Ctx, source: Source, built: Built, origins: ScanOrigin[]): void {
-  if (built.ok) ctx.found.push({ draft: built.item, origins, source })
-  else skip(ctx, source, 'invalid')
-}
-
-const USER: ScanOrigin = { scope: 'user', path: null, missing: false }
-const RANK: Record<ScanOrigin['scope'], number> = { user: 0, local: 1, project: 2 }
-
-const originCmp = (a: ScanOrigin, b: ScanOrigin) =>
-  RANK[a.scope] - RANK[b.scope] || cmp(a.path ?? '', b.path ?? '') || Number(a.missing) - Number(b.missing)
-
-/** A project folder path we are willing to look at: absolute, within the cap, no control or format character (bidi, zero-width). */
-function usablePath(p: unknown): p is string {
-  return (
-    typeof p === 'string' &&
-    p.length <= LIBRARY_MAX_PATH &&
-    path.isAbsolute(p) &&
-    !/[\p{Cc}\p{Cf}]/u.test(p)
-  )
-}
-
-/** The path shown to the user: the home folder replaced by `~`. */
-function shown(home: string, p: string): string {
-  const rel = path.relative(home, p)
-  if (rel === '') return '~'
-  return inside(home, p) ? `~${path.sep}${rel}` : p
-}
-
-/** An origin for a project folder; one lstat per folder per scan. ENOENT/ENOTDIR = the folder is gone (E3). */
-async function folderOrigin(ctx: Ctx, scope: 'local' | 'project', folder: string): Promise<ScanOrigin> {
-  let missing = ctx.folders.get(folder)
-  if (missing === undefined) {
-    try {
-      await lstat(folder)
-      missing = false
-    } catch (e) {
-      missing = failFrom(e) === 'not_found'
-    }
-    ctx.folders.set(folder, missing)
+/** Room for one more entry; a full scan is cut and reported `truncated`. */
+function take(ctx: Ctx): boolean {
+  if (ctx.count >= LIBRARY_MAX_ITEMS) {
+    ctx.truncated = true
+    return false
   }
-  return { scope, path: shown(ctx.home, folder), missing }
+  ctx.count++
+  return true
+}
+
+const byName = (a: { name: string }, b: { name: string }) => cmp(a.name, b.name)
+
+/** Server names of an `mcpServers` object: its keys only, the values are never touched. */
+function mcpNames(ctx: Ctx, source: Source, servers: unknown): ScanMcpServer[] {
+  const out: ScanMcpServer[] = []
+  if (!isObj(servers)) return out
+  for (const name of Object.keys(servers).sort(cmp)) {
+    if (!validName(name)) skip(ctx, source, 'invalid')
+    else if (take(ctx)) out.push({ name })
+  }
+  return out
+}
+
+/** Reads a JSON file inside `root`; `undefined` when absent, unreadable or malformed (skipped with the reason). */
+async function readJsonFile(ctx: Ctx, source: Source, file: string, root: string | null, max: number): Promise<unknown> {
+  const r = await readText(ctx, file, root, max)
+  if (!r.ok) {
+    skipFail(ctx, source, r.reason, true)
+    return undefined
+  }
+  const json = parseJson(r.text)
+  if (json === undefined) skip(ctx, source, 'invalid')
+  return json
+}
+
+type Built1 = Extract<Built, { ok: true }>['item']
+const keep = (ctx: Ctx, source: Source, built: Built): Built1 | undefined => {
+  if (!built.ok) {
+    skip(ctx, source, 'invalid')
+    return undefined
+  }
+  return take(ctx) ? built.item : undefined
 }
 
 /** Commands and skills of one plugin folder (`dir` is its real path). */
-async function loadPluginChildren(ctx: Ctx, plugin: string, dir: string, origins: ScanOrigin[]): Promise<void> {
+async function loadPluginChildren(ctx: Ctx, plugin: string, dir: string): Promise<{ commands: ScanCommand[]; skills: ScanSkill[] }> {
   const source: Source = 'installed_plugins'
+  const commands: ScanCommand[] = []
+  const skills: ScanSkill[] = []
 
-  const commands = await listDir(path.join(dir, 'commands'), dir)
-  if (!commands.ok) skipFail(ctx, source, commands.reason, true)
+  const cmds = await listDir(path.join(dir, 'commands'), dir)
+  if (!cmds.ok) skipFail(ctx, source, cmds.reason, true)
   else {
-    for (const e of commands.entries) {
-      if (ctx.stop) return
+    for (const e of cmds.entries) {
+      if (ctx.stop) break
       if (!/\.md$/i.test(e.name)) continue
       if (e.isSymbolicLink()) skip(ctx, source, 'symlink')
       else if (e.isFile()) {
         const r = await readText(ctx, path.join(dir, 'commands', e.name), dir, LIBRARY_MAX_FILE_BYTES)
         if (!r.ok) skipFail(ctx, source, r.reason)
         else {
-          add(ctx, source, commandItem({ path: e.name, text: r.text }, plugin), origins)
+          const item = keep(ctx, source, commandItem({ path: e.name, text: r.text }, plugin))
+          if (item) commands.push({ name: item.name, description: item.description, argument_hint: item.argument_hint ?? null })
         }
       }
     }
   }
 
-  const skills = await listDir(path.join(dir, 'skills'), dir)
-  if (!skills.ok) skipFail(ctx, source, skills.reason, true)
+  const dirs = await listDir(path.join(dir, 'skills'), dir)
+  if (!dirs.ok) skipFail(ctx, source, dirs.reason, true)
   else {
-    for (const e of skills.entries) {
-      if (ctx.stop) return
+    for (const e of dirs.entries) {
+      if (ctx.stop) break
       if (e.isSymbolicLink()) skip(ctx, source, 'symlink')
       else if (e.isDirectory()) {
         const r = await readText(ctx, path.join(dir, 'skills', e.name, 'SKILL.md'), dir, LIBRARY_MAX_FILE_BYTES)
         if (!r.ok) skipFail(ctx, source, r.reason, true)
         else {
-          add(ctx, source, skillItem({ path: `${e.name}/SKILL.md`, text: r.text }, plugin), origins)
+          const item = keep(ctx, source, skillItem({ path: `${e.name}/SKILL.md`, text: r.text }, plugin))
+          if (item) skills.push({ name: item.name, description: item.description })
         }
       }
     }
   }
+  return { commands: commands.sort(byName), skills: skills.sort(byName) }
 }
 
-type Entry = { raw: Obj; scope: 'user' | 'local' | 'project'; projectPath: string | null }
+/** Description and MCP names of a plugin: `.claude-plugin/plugin.json` and `.mcp.json` (`mcpServers` keys only). */
+async function loadPluginMeta(ctx: Ctx, dir: string): Promise<{ description: string | null; mcpServers: ScanMcpServer[] }> {
+  const source: Source = 'installed_plugins'
+  const manifest = await readJsonFile(ctx, source, path.join(dir, '.claude-plugin', 'plugin.json'), dir, LIBRARY_MAX_FILE_BYTES)
+  const mcpFile = await readJsonFile(ctx, source, path.join(dir, '.mcp.json'), dir, LIBRARY_MAX_FILE_BYTES)
+  const description = isObj(manifest) ? cleanDescription(manifest['description']).text : null
+  const names = new Map<string, ScanMcpServer>()
+  for (const json of [manifest, mcpFile]) {
+    if (isObj(json)) for (const m of mcpNames(ctx, source, json['mcpServers'])) names.set(m.name, m)
+  }
+  return { description, mcpServers: [...names.values()].sort(byName) }
+}
 
-/** The entries of one plugin key at any scope; a local or project entry needs a usable `projectPath`. */
-function entriesOf(ctx: Ctx, raw: unknown): Entry[] {
-  const out: Entry[] = []
-  for (const e of Array.isArray(raw) ? (raw as unknown[]).filter(isObj) : []) {
-    const scope = e['scope']
-    if (scope === 'user') out.push({ raw: e, scope, projectPath: null })
-    else if (scope === 'local' || scope === 'project') {
-      if (usablePath(e['projectPath'])) out.push({ raw: e, scope, projectPath: e['projectPath'] })
-      else skip(ctx, 'installed_plugins', 'invalid')
+/** The newest `scope: "user"` entry of one plugin key; local, project and other scopes are not user scope. */
+function newestUserEntry(raw: unknown): Obj | undefined {
+  const time = (e: Obj) => (typeof e['lastUpdated'] === 'string' ? Date.parse(e['lastUpdated']) : NaN)
+  let best: Obj | undefined
+  for (const e of Array.isArray(raw) ? (raw as unknown[]) : []) {
+    if (!isObj(e) || e['scope'] !== 'user') continue
+    if (best === undefined) best = e
+    else {
+      const [a, b] = [time(e), time(best)]
+      if (!Number.isNaN(a) && (Number.isNaN(b) || a > b)) best = e
     }
   }
-  return out
-}
-
-/** The entry with the newest `lastUpdated`; the array order breaks ties. */
-function newestEntry(entries: Entry[]): Entry | undefined {
-  const time = (e: Entry) => (typeof e.raw['lastUpdated'] === 'string' ? Date.parse(e.raw['lastUpdated']) : NaN)
-  return entries.reduce<Entry | undefined>((best, e) => {
-    if (best === undefined) return e
-    const [a, b] = [time(e), time(best)]
-    return !Number.isNaN(a) && (Number.isNaN(b) || a > b) ? e : best
-  }, undefined)
-}
-
-/** One origin per entry: user once, each project folder once, at most LIBRARY_MAX_ORIGINS folders looked at. */
-async function pluginOrigins(ctx: Ctx, entries: Entry[]): Promise<ScanOrigin[]> {
-  const out: ScanOrigin[] = entries.some((e) => e.scope === 'user') ? [USER] : []
-  const folders = new Map<string, 'local' | 'project'>()
-  for (const e of entries) if (e.projectPath !== null && e.scope !== 'user') folders.set(`${e.scope}|${e.projectPath}`, e.scope)
-  const keys = [...folders.keys()].sort(cmp)
-  if (keys.length > LIBRARY_MAX_ORIGINS) ctx.truncated = true
-  for (const k of keys.slice(0, LIBRARY_MAX_ORIGINS)) {
-    const scope = folders.get(k)
-    if (scope !== undefined) out.push(await folderOrigin(ctx, scope, k.slice(scope.length + 1)))
-  }
-  return out
+  return best
 }
 
 /** `enabledPlugins` of `~/.claude/settings.json`: `<name>@<marketplace>` set to `false` = disabled. Nothing else is read. */
-async function loadSettings(ctx: Ctx, settings: string): Promise<Set<string>> {
-  const off = new Set<string>()
-  const r = await readText(ctx, settings, null, LIBRARY_MAX_CONFIG_BYTES)
-  if (!r.ok) {
-    skipFail(ctx, 'claude_settings', r.reason, true)
-    return off
-  }
-  const json = parseJson(r.text)
-  if (!isObj(json)) {
-    skip(ctx, 'claude_settings', 'invalid')
-    return off
-  }
+async function loadSettings(ctx: Ctx, settings: string): Promise<void> {
+  const json = await readJsonFile(ctx, 'claude_settings', settings, null, LIBRARY_MAX_CONFIG_BYTES)
+  if (json === undefined) return
+  if (!isObj(json)) return skip(ctx, 'claude_settings', 'invalid')
   const enabled = json['enabledPlugins']
-  if (isObj(enabled)) for (const [k, v] of Object.entries(enabled)) if (v === false) off.add(k)
-  return off
+  if (isObj(enabled)) for (const [k, v] of Object.entries(enabled)) if (v === false) ctx.off.add(k)
 }
 
-async function loadInstalled(ctx: Ctx, claudeDir: string, off: Set<string>): Promise<void> {
+/**
+ * `~/.claude.json`: the top-level `mcpServers` keys and the `claudeAiMcpEverConnected` names. Nothing else is
+ * read from it, in particular not `projects` (local scope).
+ */
+async function loadClaudeJson(ctx: Ctx, file: string): Promise<void> {
+  const source: Source = 'claude_json'
+  const json = await readJsonFile(ctx, source, file, null, LIBRARY_MAX_CONFIG_BYTES)
+  if (json === undefined) return
+  if (!isObj(json)) return skip(ctx, source, 'invalid')
+  ctx.mcpServers.push(...mcpNames(ctx, source, json['mcpServers']))
+  const ever = json['claudeAiMcpEverConnected']
+  if (!Array.isArray(ever)) return
+  const seen = new Set<string>()
+  for (const raw of ever as unknown[]) {
+    const parsed = ScanConnector.safeParse({ name: raw })
+    if (!parsed.success) skip(ctx, source, 'invalid')
+    else if (!seen.has(parsed.data.name)) {
+      if (!take(ctx)) break
+      seen.add(parsed.data.name)
+      ctx.connectors.push({ name: parsed.data.name })
+    }
+  }
+}
+
+async function loadInstalled(ctx: Ctx, claudeDir: string): Promise<void> {
   const source: Source = 'installed_plugins'
   const pluginsDir = path.join(claudeDir, 'plugins')
-  const r = await readText(ctx, path.join(pluginsDir, 'installed_plugins.json'), null, LIBRARY_MAX_CONFIG_BYTES)
-  if (!r.ok) return skipFail(ctx, source, r.reason, true)
-  const json = parseJson(r.text)
+  const json = await readJsonFile(ctx, source, path.join(pluginsDir, 'installed_plugins.json'), null, LIBRARY_MAX_CONFIG_BYTES)
+  if (json === undefined) return
   if (!isObj(json)) return skip(ctx, source, 'invalid')
   const plugins = isObj(json['plugins']) ? json['plugins'] : {}
   let pluginsReal: string
@@ -302,29 +308,34 @@ async function loadInstalled(ctx: Ctx, claudeDir: string, off: Set<string>): Pro
     return skip(ctx, source, 'unreadable')
   }
 
-  // One plugin name is offered once, even when two marketplaces carry it: the first read is kept (E5).
+  // One plugin name is offered once, even when two marketplaces carry it: the first key read is kept.
   const done = new Set<string>()
   for (const key of Object.keys(plugins).sort(cmp)) {
     if (ctx.stop) break
-    const entries = entriesOf(ctx, plugins[key])
-    const entry = newestEntry(entries)
+    const entry = newestUserEntry(plugins[key])
     if (entry === undefined) continue
     const at = key.lastIndexOf('@')
     const name = key.slice(0, at)
-    const installPath = entry.raw['installPath']
-    if (at < 1 || !validName(name) || !validName(key.slice(at + 1)) || typeof installPath !== 'string' || !path.isAbsolute(installPath)) {
+    const marketplace = key.slice(at + 1)
+    const installPath = entry['installPath']
+    if (at < 1 || !validName(name) || !validName(marketplace) || typeof installPath !== 'string' || !path.isAbsolute(installPath)) {
       skip(ctx, source, 'invalid')
       continue
     }
     if (done.has(name)) continue
+    if (ctx.plugins.length >= LIBRARY_MAX_ITEMS) {
+      ctx.truncated = true
+      break
+    }
     const info = await dirInfo(installPath, pluginsReal)
     if (typeof info === 'string') {
       skip(ctx, source, info)
       continue
     }
     done.add(name)
-    if (off.has(key)) ctx.disabled.add(name)
-    await loadPluginChildren(ctx, name, info.real, await pluginOrigins(ctx, entries))
+    const meta = await loadPluginMeta(ctx, info.real)
+    const children = await loadPluginChildren(ctx, name, info.real)
+    ctx.plugins.push({ name, marketplace, description: meta.description, disabled: ctx.off.has(key), ...children, mcpServers: meta.mcpServers })
   }
 }
 
@@ -350,45 +361,11 @@ async function loadSkills(ctx: Ctx, claudeDir: string): Promise<void> {
       const r = await readText(ctx, path.join(skillsDir, e.name, 'SKILL.md'), rootReal, LIBRARY_MAX_FILE_BYTES)
       if (!r.ok) skipFail(ctx, source, r.reason, true)
       else {
-        add(ctx, source, skillItem({ path: `${e.name}/SKILL.md`, text: r.text }, ''), [USER])
+        const item = keep(ctx, source, skillItem({ path: `${e.name}/SKILL.md`, text: r.text }, ''))
+        if (item) ctx.skills.push({ name: item.name, description: item.description })
       }
     }
   }
-}
-
-/** One row per identity: fields from the first origin (User, Local, Project), every origin kept. */
-function merge(ctx: Ctx): { rows: ScannedItem[]; cut: boolean } {
-  type Row = { draft: LibraryItemDraft; origins: ScanOrigin[]; source: Source; best: number }
-  const rows = new Map<string, Row>()
-  for (const f of ctx.found) {
-    const key = refKey(f.draft)
-    const best = Math.min(...f.origins.map((o) => RANK[o.scope]))
-    const row = rows.get(key)
-    if (row === undefined) rows.set(key, { draft: f.draft, origins: [...f.origins], source: f.source, best })
-    else {
-      row.origins.push(...f.origins)
-      if (best < row.best) Object.assign(row, { draft: f.draft, best, source: f.source })
-    }
-  }
-  let cut = false
-  const out: ScannedItem[] = []
-  for (const row of rows.values()) {
-    const seen = new Set<string>()
-    let origins = row.origins
-      .filter((o) => {
-        const k = `${o.scope}|${o.path ?? ''}|${o.missing}`
-        return !seen.has(k) && seen.add(k)
-      })
-      .sort(originCmp)
-    if (origins.length > LIBRARY_MAX_ORIGINS) {
-      origins = origins.slice(0, LIBRARY_MAX_ORIGINS)
-      cut = true
-    }
-    const parsed = ScannedItem.safeParse({ ...row.draft, origins, disabled: row.draft.plugin !== '' && ctx.disabled.has(row.draft.plugin) })
-    if (parsed.success) out.push(parsed.data)
-    else skip(ctx, row.source, 'invalid')
-  }
-  return { rows: out, cut }
 }
 
 export async function scanLibrary(opts: ScanOptions): Promise<ScanOutcome> {
@@ -400,20 +377,31 @@ export async function scanLibrary(opts: ScanOptions): Promise<ScanOutcome> {
   }
 
   const ctx: Ctx = {
-    home: opts.claudeHome,
-    disabled: new Set(),
-    folders: new Map(),
+    off: new Set(),
     files: 0,
+    count: 0,
     stop: false,
     truncated: false,
     skipped: [],
-    found: [],
+    skills: [],
+    plugins: [],
+    mcpServers: [],
+    connectors: [],
   }
-  const off = await loadSettings(ctx, path.join(claudeDir, 'settings.json'))
-  await loadInstalled(ctx, claudeDir, off)
+  await loadSettings(ctx, path.join(claudeDir, 'settings.json'))
+  await loadClaudeJson(ctx, path.join(opts.claudeHome, '.claude.json'))
+  await loadInstalled(ctx, claudeDir)
   await loadSkills(ctx, claudeDir)
 
-  const { rows, cut } = merge(ctx)
-  const truncated = ctx.truncated || cut || rows.length > LIBRARY_MAX_ITEMS
-  return { found: true, response: { items: rows.slice(0, LIBRARY_MAX_ITEMS), skipped: ctx.skipped, truncated } }
+  return {
+    found: true,
+    response: {
+      skills: ctx.skills.sort(byName),
+      plugins: ctx.plugins.sort(byName),
+      mcpServers: ctx.mcpServers.sort(byName),
+      claudeAiConnectors: ctx.connectors.sort(byName),
+      skipped: ctx.skipped,
+      truncated: ctx.truncated,
+    },
+  }
 }

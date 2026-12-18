@@ -6,7 +6,7 @@ import {
   TurnRequest,
 } from '@shared/generator'
 import { InboxDraft } from '@shared/inbox'
-import { ScanResponse } from '@shared/library'
+import type { LibraryScan } from '@shared/library'
 import { BridgeSettingsPatch, BridgeSettingsView, describePatchIssue } from '@shared/bridgeSettings'
 import { healthSchema, readBridgeConfig, type Health } from '@/lib/connection/bridgeConfig'
 import { queryKeys } from '@/lib/queryKeys'
@@ -160,10 +160,11 @@ export async function cancelTurn(sessionId: string): Promise<{ canceled: boolean
  * shape) is rejected as `unreachable`, never passed on (LMAN-AC14). Throws `BridgeError`: `claude_dir_not_found`
  * (404), `internal_error` (500), `unreachable`, `aborted`, `forbidden`, `unauthorized`.
  */
-export async function scanLibrary(signal?: AbortSignal): Promise<ScanResponse> {
+export async function scanLibrary(signal?: AbortSignal): Promise<LibraryScan> {
   const res = await bridgeFetch('/api/library/scan', { headers: { Accept: 'application/json' } }, signal)
   if (!res.ok) throw await toBridgeError(res)
-  const parsed = ScanResponse.safeParse(await readJson(res, signal))
+  const { LibraryScan: schema } = await import('@shared/libraryScan')
+  const parsed = schema.safeParse(await readJson(res, signal))
   if (!parsed.success) throw new BridgeError('unreachable', res.status, 'Bridge unreachable')
   return parsed.data
 }

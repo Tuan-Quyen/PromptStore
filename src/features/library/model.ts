@@ -1,37 +1,84 @@
-import type { Built } from '@shared/libraryFiles'
-import { LIBRARY_MAX_ITEMS, refKey, referenceText, type LibraryItemDraft, type PromptRef } from '@shared/library'
+import { LIBRARY_MAX_ITEMS, refKey, referenceText, type LibraryScan, type PromptRef, type RefType, type ScanConnector, type ScanPlugin, type SkippedEntry } from '@shared/library'
 
-/** A `library_items` row as the browser reads it (RLS scopes it to the signed-in admin). */
+/** One referenceable entry of the scan: a skill, a plugin's command or skill, or an MCP server name. A plugin is not an entry. */
 export type LibraryRow = {
+  /** `refKey`: type + plugin + name. */
   id: string
-  type: LibraryItemDraft['type']
-  /** '' = none. A command always has one. */
+  type: RefType
+  /** '' = not from a plugin. A command always has one. */
   plugin: string
   name: string
   description: string | null
-  /** Optional only so fixtures that predate the column still type; the table always returns it (null = none). */
+  /** Optional only so fixtures that omit it still type; null = none. */
   argument_hint?: string | null
+  /** Its plugin is switched off in the user's Claude settings. */
+  disabled: boolean
+}
+
+const row = (type: RefType, plugin: string, name: string, description: string | null, disabled: boolean, argument_hint?: string | null): LibraryRow => ({
+  id: refKey({ type, plugin, name }),
+  type,
+  plugin,
+  name,
+  description,
+  ...(argument_hint ? { argument_hint } : {}),
+  disabled,
+})
+
+const skillRow = (s: LibraryScan['skills'][number]) => row('skill', '', s.name, s.description, false)
+const mcpRow = (name: string, plugin = '', disabled = false) => row('mcp', plugin, name, null, disabled)
+const commandRow = (p: ScanPlugin, c: ScanPlugin['commands'][number]) => row('command', p.name, c.name, c.description, p.disabled, c.argument_hint)
+const pluginSkillRow = (p: ScanPlugin, s: ScanPlugin['skills'][number]) => row('skill', p.name, s.name, s.description, p.disabled)
+
+const TYPE_ORDER: Record<RefType, number> = { command: 0, skill: 1, mcp: 2 }
+
+/**
+ * The scan as referenceable entries (ADR-0022): your skills, each plugin's commands and skills, and every MCP server
+ * name; ordered by type (commands, skills, MCP), name, plugin. One per identity, at most LIBRARY_MAX_ITEMS. Plugins and
+ * claude.ai connectors are not entries.
+ */
+export function flattenScan(scan: LibraryScan): LibraryRow[] {
+  const all = [
+    ...scan.skills.map(skillRow),
+    ...scan.plugins.flatMap((p) => [...p.commands.map((c) => commandRow(p, c)), ...p.skills.map((s) => pluginSkillRow(p, s)), ...p.mcpServers.map((m) => mcpRow(m.name, p.name, p.disabled))]),
+    ...scan.mcpServers.map((m) => mcpRow(m.name)),
+  ]
+  const seen = new Set<string>()
+  return all
+    .filter((r) => !seen.has(r.id) && seen.add(r.id))
+    .sort((a, b) => TYPE_ORDER[a.type] - TYPE_ORDER[b.type] || byName(a, b))
+    .slice(0, LIBRARY_MAX_ITEMS)
 }
 
 // --- Reference status (LMAN-AC22) -----------------------------------------------------------------
 
-/** `unknown` until the Library list has loaded: no missing badge, no chip warning, plain "Copied" toast. */
+/** `unknown` until the scan has loaded (or when it failed, or on the hosted build): no missing badge, plain "Copied" toast. */
 export type RefStatus = 'unknown' | 'present' | 'missing'
 
+type Completeness = Pick<LibraryScan, 'skipped' | 'truncated'>
+
+/** The scan source a reference would come from; a scan that skipped it cannot say the reference is missing. */
+function sourceOf(ref: PromptRef): SkippedEntry['source'] {
+  if (ref.type === 'mcp') return ref.plugin ? 'installed_plugins' : 'claude_json'
+  return ref.plugin ? 'installed_plugins' : 'user_skills'
+}
+
 /**
- * `library` is the loaded list, or `undefined` while it loads or after a load that failed (then nothing is known).
- * `present` iff some row has the ref's `refKey` (type + plugin + name); any other state of a loaded list is `missing`.
- * Columns an old row may still carry (`missing`, `marketplace`) are not read.
+ * `library` = the scan's entries, or `undefined` while it loads or after a failed scan (nothing is known).
+ * `present` iff an entry has the ref's `refKey`. Absent is `missing` only when the scan was complete: not truncated and
+ * the ref's source was not skipped; given no `scan` it is taken as complete. Otherwise `unknown`.
  */
-export function refStatus(ref: PromptRef, library: readonly LibraryRow[] | undefined): RefStatus {
+export function refStatus(ref: PromptRef, library: readonly LibraryRow[] | undefined, scan?: Completeness): RefStatus {
   if (!library) return 'unknown'
   const key = refKey(ref)
-  return library.some((row) => refKey(row) === key) ? 'present' : 'missing'
+  if (library.some((entry) => entry.id === key)) return 'present'
+  if (scan && (scan.truncated || scan.skipped.some((s) => s.source === sourceOf(ref)))) return 'unknown'
+  return 'missing'
 }
 
 /** How many refs are missing; 0 while the status is unknown. */
-export function countMissing(refs: readonly PromptRef[], library: readonly LibraryRow[] | undefined): number {
-  return refs.filter((ref) => refStatus(ref, library) === 'missing').length
+export function countMissing(refs: readonly PromptRef[], library: readonly LibraryRow[] | undefined, scan?: Completeness): number {
+  return refs.filter((ref) => refStatus(ref, library, scan) === 'missing').length
 }
 
 /** Copy toast (LIB-AC17); plain "Copied" when nothing is known to be missing (LIB-AC32). */
@@ -40,7 +87,7 @@ export function copiedMessage(missing: number): string {
   return missing === 1 ? 'Copied. 1 referenced item is missing' : `Copied. ${missing} referenced items are missing`
 }
 
-// --- List view: two flat sections, search -------------------------------------------------------
+// --- List view for the picker: two flat sections, search ------------------------------------------------
 
 export type LibraryView = {
   commands: LibraryRow[]
@@ -52,131 +99,96 @@ export type LibraryView = {
 const byName = (a: LibraryRow, b: LibraryRow) =>
   a.name.localeCompare(b.name) || a.plugin.localeCompare(b.plugin) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
 
-function matcher(query: string): (row: LibraryRow) => boolean {
+function matcher(query: string): (text: { name: string; description?: string | null }) => boolean {
   const q = query.trim().toLowerCase()
   if (!q) return () => true
-  return (row) => row.name.toLowerCase().includes(q) || (row.description ?? '').toLowerCase().includes(q)
+  return (item) => item.name.toLowerCase().includes(q) || (item.description ?? '').toLowerCase().includes(q)
 }
 
-export type TypeFilter = 'all' | 'command' | 'skill'
-
-export type LibraryFilters = {
-  /** One type's section only; default 'all'. */
-  type?: TypeFilter
-  /** Keep rows of any of these plugins (OR); none = no plugin filter. */
-  plugins?: readonly string[]
-}
-
-/**
- * Commands and Skills for the list pane, each sorted by name. Search is case-insensitive on name +
- * description; `filters` narrow it further (type AND plugin, LMAN-AC47/48). The plugin is a field of a row, not a
- * section; a row of any other type (a legacy `plugin` row) is in none.
- */
-export function buildLibraryView(rows: readonly LibraryRow[], query = '', filters: LibraryFilters = {}): LibraryView {
+/** Commands and Skills, each sorted by name; search is case-insensitive on name + description. Any other type is in neither. */
+export function buildLibraryView(rows: readonly LibraryRow[], query = ''): LibraryView {
   const matches = matcher(query)
-  const { type = 'all', plugins = [] } = filters
-  const kept = rows.filter((row) => matches(row) && (plugins.length === 0 || plugins.includes(row.plugin)))
-  const of = (t: LibraryRow['type']) => (type === 'all' || type === t ? kept.filter((row) => row.type === t).sort(byName) : [])
+  const kept = rows.filter(matches)
+  const of = (t: LibraryRow['type']) => kept.filter((r) => r.type === t).sort(byName)
   const view = { commands: of('command'), skills: of('skill') }
   return { ...view, matches: view.commands.length + view.skills.length }
 }
 
-// --- One server page (PAGE) ---------------------------------------------------------------------------
+// --- The Library page: Skills, Plugins, MCP servers, claude.ai ------------------------------------------
 
-/** What `listPage` asks for: the filters of the list pane plus the 1-based page. `q` is raw user text. */
-export type LibraryPageArgs = { q: string; type: TypeFilter; plugins: readonly string[]; page: number }
+export type MirrorType = 'all' | 'skill' | 'plugin' | 'mcp' | 'claude_ai'
 
-/** One page of rows in server order (type, name, plugin, id), with the totals of the whole filtered view. */
-export type LibraryPage = {
-  rows: LibraryRow[]
-  total: number
-  /** Commands in the whole filtered view, not only on this page. */
-  commands: number
-  skills: number
-  /** The page served; differs from the one asked for when it was past the end. */
-  page: number
+export type MirrorPlugin = {
+  /** `plugin||<name>`: the `?item=` key of a plugin. */
+  id: string
+  name: string
+  description: string | null
+  disabled: boolean
+  /** Children that match the search (all of them without one). */
+  commands: LibraryRow[]
+  skills: LibraryRow[]
+  /** Counts of the whole plugin, for its meta line. */
+  commandTotal: number
+  skillTotal: number
+  /** A search hit inside it: the list opens it. */
+  hit: boolean
 }
 
-/** The rows of one page as the two sections, each keeping the server order. */
-export function splitPage(rows: readonly LibraryRow[]): { commands: LibraryRow[]; skills: LibraryRow[] } {
-  return { commands: rows.filter((row) => row.type === 'command'), skills: rows.filter((row) => row.type === 'skill') }
+export type Mirror = {
+  skills: LibraryRow[]
+  plugins: MirrorPlugin[]
+  /** User MCP servers and the ones plugins bring. */
+  mcp: LibraryRow[]
+  connectors: ScanConnector[]
+  /** Things listed: skills, plugins, MCP servers and connectors that match (children of plugins are not counted). */
+  matches: number
 }
 
-/** Every distinct non-empty plugin with its row count, sorted. Counts cover the whole Library, not the search or filters, so chips do not jump while filtering. */
-export function pluginCounts(rows: readonly LibraryRow[]): { plugin: string; count: number }[] {
-  const counts = new Map<string, number>()
-  for (const row of rows) if (row.plugin) counts.set(row.plugin, (counts.get(row.plugin) ?? 0) + 1)
-  return [...counts].map(([plugin, count]) => ({ plugin, count })).sort((a, b) => a.plugin.localeCompare(b.plugin))
+/** What each type chip counts: the whole scan, not the search. */
+export type MirrorCounts = { all: number; skill: number; plugin: number; mcp: number; claude_ai: number }
+
+export const pluginId = (name: string) => `plugin||${name}`
+
+/** Count of things the page lists (see `Mirror.matches`). */
+export function mirrorCounts(scan: LibraryScan): MirrorCounts {
+  const mcp = flattenScan(scan).filter((r) => r.type === 'mcp').length
+  const counts = { skill: scan.skills.length, plugin: scan.plugins.length, mcp, claude_ai: scan.claudeAiConnectors.length }
+  return { ...counts, all: counts.skill + counts.plugin + counts.mcp + counts.claude_ai }
 }
-
-// --- The 500 cap (LMAN-AC7, LMAN-AC17) ---------------------------------------------------------------
-
-/** The Library has no room for what was asked; `slots` = how many more items fit. */
-export class LibraryFullError extends Error {
-  readonly slots: number
-  constructor(slots: number) {
-    super(slots <= 0 ? `The Library holds up to ${LIBRARY_MAX_ITEMS} items` : `Only ${slots} more ${slots === 1 ? 'item fits' : 'items fit'}`)
-    this.name = 'LibraryFullError'
-    this.slots = Math.max(0, slots)
-  }
-}
-
-/** Throws `LibraryFullError` unless `adding` more items fit beside the `have` that exist. The table has no cap of its own. */
-export function checkRoom(have: number, adding: number): void {
-  const slots = LIBRARY_MAX_ITEMS - have
-  if (adding > slots) throw new LibraryFullError(slots)
-}
-
-// --- Preview: New / Update / Unchanged / Invalid (LMAN-AC30, AC34, E1) -----------------------------------
-
-/** One preview row. `update` carries the id of the row it refreshes; `item` is what gets saved. */
-export type Classified =
-  | { status: 'new' | 'unchanged'; item: LibraryItemDraft; note: string | null }
-  | { status: 'update'; id: string; item: LibraryItemDraft; note: string | null }
-  | { status: 'invalid'; name: string; reason: string }
 
 /**
- * Each candidate against the loaded rows; identity = `refKey` (type + plugin + name). Update = a non-empty new
- * description or argument_hint that differs, A null or empty incoming description or argument_hint never overwrites a stored one. A repeated `refKey` keeps the first and shows the rest as Invalid. Order kept.
+ * The page's sections, filtered by search (name + description of every item, plus plugin names) and by type chip.
+ * A plugin stays when it or any child matches; with a child hit only matching children are shown (the plugin opens).
  */
-export function classify(candidates: readonly Built[], rows: readonly LibraryRow[]): Classified[] {
-  const byKey = new Map(rows.map((row) => [refKey(row), row]))
-  const seen = new Set<string>()
-  const out: Classified[] = []
-  for (const c of candidates) {
-    if (!c.ok) {
-      out.push({ status: 'invalid', name: c.name, reason: c.reason })
-      continue
+export function buildMirror(scan: LibraryScan, query = '', type: MirrorType = 'all'): Mirror {
+  const matches = matcher(query)
+  const searching = query.trim() !== ''
+  const rows = flattenScan(scan)
+  const skills = type === 'all' || type === 'skill' ? rows.filter((r) => r.type === 'skill' && !r.plugin && matches(r)).sort(byName) : []
+  const mcp = type === 'all' || type === 'mcp' ? rows.filter((r) => r.type === 'mcp' && matches(r)).sort(byName) : []
+  const connectors = type === 'all' || type === 'claude_ai' ? scan.claudeAiConnectors.filter(matches) : []
+  const plugins: MirrorPlugin[] = []
+  if (type === 'all' || type === 'plugin') {
+    for (const p of [...scan.plugins].sort((a, b) => a.name.localeCompare(b.name))) {
+      const own = matches(p)
+      const children = rows.filter((r) => r.plugin === p.name && r.type !== 'mcp')
+      const hitChildren = children.filter(matches)
+      if (!own && hitChildren.length === 0) continue
+      const shown = searching && hitChildren.length > 0 && !own ? hitChildren : children
+      plugins.push({
+        id: pluginId(p.name),
+        name: p.name,
+        description: p.description,
+        disabled: p.disabled,
+        commands: shown.filter((r) => r.type === 'command').sort(byName),
+        skills: shown.filter((r) => r.type === 'skill').sort(byName),
+        commandTotal: p.commands.length,
+        skillTotal: p.skills.length,
+        hit: searching && hitChildren.length > 0,
+      })
     }
-    const key = refKey(c.item)
-    if (seen.has(key)) {
-      out.push({ status: 'invalid', name: c.item.name, reason: 'Duplicate in this drop' })
-      continue
-    }
-    seen.add(key)
-    const existing = byKey.get(key)
-    if (!existing) {
-      out.push({ status: 'new', item: c.item, note: c.note })
-      continue
-    }
-    const incoming = c.item.description || null
-    const descriptionChanged = incoming !== null && incoming !== existing.description
-    const incomingHint = c.item.argument_hint || null
-    const hintChanged = incomingHint !== null && incomingHint !== (existing.argument_hint ?? null)
-    if (!descriptionChanged && !hintChanged) {
-      out.push({ status: 'unchanged', item: c.item, note: c.note })
-      continue
-    }
-    const item = { ...c.item, description: incoming ?? existing.description, argument_hint: incomingHint ?? existing.argument_hint ?? null }
-    out.push({ status: 'update', id: existing.id, item, note: c.note })
   }
-  return out
-}
-
-/** How many of the drafts are not in the list yet: only those take a slot under the 500 cap. */
-export function countNew(drafts: readonly LibraryItemDraft[], rows: readonly LibraryRow[]): number {
-  const have = new Set(rows.map(refKey))
-  return drafts.filter((d) => !have.has(refKey(d))).length
+  return { skills, plugins, mcp, connectors, matches: skills.length + plugins.length + mcp.length + connectors.length }
 }
 
 // --- Used references (rule for the Generator save, LIB-AC23 / AC24) --------------------------------------
