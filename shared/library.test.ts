@@ -9,13 +9,15 @@ import {
   LIBRARY_NAME,
   LibraryItemDraft,
   LibraryItemInput,
-  LibraryCatalog,
   LibraryItemInputs,
   LibraryType,
   RefType,
   PromptRef,
   PromptRefs,
   referenceText,
+  callLine,
+  LinkRef,
+  LinkRefs,
   refKey,
   type PromptRef as PromptRefT,
 } from './library'
@@ -320,19 +322,16 @@ describe('PromptRefs and LibraryItemInputs', () => {
     expect(LibraryItemInputs.safeParse([]).success).toBe(true)
   })
 
-  it('LibraryCatalog allows 500 and rejects 501 and duplicates', () => {
-    const item = (i: number) => ({ ...ref(i), description: null })
-    expect(LibraryCatalog.safeParse(Array.from({ length: 500 }, (_, i) => item(i))).success).toBe(true)
-    expect(LibraryCatalog.safeParse(Array.from({ length: 501 }, (_, i) => item(i))).success).toBe(false)
-    expect(LibraryCatalog.safeParse([item(1), item(1)]).success).toBe(false)
-  })
-
-  it('stored mcp refs and session items still parse; a turn catalog rejects them', () => {
+  it('stored mcp refs and session items still parse', () => {
     const legacy = { type: 'mcp', plugin: '', name: 'github' }
     expect(PromptRefs.safeParse([legacy]).success).toBe(true)
     expect(LibraryItemInputs.safeParse([{ ...legacy, description: null }]).success).toBe(true)
-    expect(LibraryCatalog.safeParse([{ ...legacy, description: null }]).success).toBe(false)
-    expect(LibraryCatalog.safeParse([{ type: 'skill', plugin: '', name: 'x', description: null }]).success).toBe(true)
+  })
+
+  it('the turn catalog is gone from the module (ADR-0023)', async () => {
+    const mod: Record<string, unknown> = await import('./library')
+    expect('LibraryCatalog' in mod).toBe(false)
+    expect('LibraryCatalogItem' in mod).toBe(false)
   })
 
   it('rejects a duplicate identity in both lists', () => {
@@ -348,5 +347,32 @@ describe('PromptRefs and LibraryItemInputs', () => {
         { type: 'skill', plugin: 'p', name: 'x' },
       ]).success,
     ).toBe(true)
+  })
+})
+
+describe('LinkRef and callLine (DICT-AC4)', () => {
+  it('LinkRef takes skill, plugin and mcp, never a command, and carries no description', () => {
+    expect(LinkRef.safeParse({ type: 'skill', plugin: '', name: 'sql-review' }).success).toBe(true)
+    expect(LinkRef.safeParse({ type: 'skill', plugin: 'tt', name: 'x' }).success).toBe(true)
+    expect(LinkRef.safeParse({ type: 'plugin', plugin: '', name: 'technical-team' }).success).toBe(true)
+    expect(LinkRef.safeParse({ type: 'mcp', plugin: '', name: 'github' }).success).toBe(true)
+    expect(LinkRef.safeParse({ type: 'command', plugin: 'tt', name: 'feature' }).success).toBe(false)
+    expect(LinkRef.safeParse({ type: 'skill', plugin: '', name: 'x', description: 'd' }).success).toBe(false)
+    expect(LinkRef.safeParse({ type: 'skill', plugin: '', name: 'bad name' }).success).toBe(false)
+  })
+  it('LinkRefs: at most 5, no duplicate identity', () => {
+    const s = (i: number) => ({ type: 'skill', plugin: '', name: `s${i}` })
+    expect(LinkRefs.safeParse(Array.from({ length: 5 }, (_, i) => s(i))).success).toBe(true)
+    expect(LinkRefs.safeParse(Array.from({ length: 6 }, (_, i) => s(i))).success).toBe(false)
+    expect(LinkRefs.safeParse([s(1), s(1)]).success).toBe(false)
+  })
+  it('callLine is one line per form', () => {
+    expect(callLine({ type: 'skill', plugin: '', name: 'sql-review' })).toBe('Use the Skill tool: sql-review')
+    expect(callLine({ type: 'skill', plugin: 'tt', name: 'sql-review' })).toBe('Use the Skill tool: tt:sql-review')
+    expect(callLine({ type: 'plugin', plugin: '', name: 'technical-team' })).toBe('Use the plugin: technical-team')
+    expect(callLine({ type: 'mcp', plugin: '', name: 'github' })).toBe('Use the MCP server: github')
+  })
+  it('callLine never contains a newline for any valid name', () => {
+    for (const type of ['skill', 'plugin', 'mcp'] as const) expect(callLine({ type, plugin: 'p', name: 'n' })).not.toMatch(/[\r\n]/)
   })
 })

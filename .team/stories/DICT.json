@@ -1,0 +1,590 @@
+{
+  "v": 2,
+  "key": "DICT",
+  "slug": "dictionary-generator",
+  "title": "Dictionary page and keyword Generator",
+  "area": "GENERATOR",
+  "status": "blocked",
+  "pipeline": "feature",
+  "step": "build",
+  "next": "T16, T17 built, gates PASS; prompt now rewrites slop wording into domain-expert terms with a Keywords section; not committed",
+  "round": 2,
+  "gates": [
+    "code-reviewer",
+    "security",
+    "dba",
+    "qa"
+  ],
+  "contract": {
+    "scope": "Dictionary page: keyword tags in 32 domains; a click shows the Vietnamese meaning. Generator: the user enters only an idea; it chooses dictionary keywords and links installed items itself, by title plus one call line.",
+    "accept": [
+      "shared/dictionary.test.ts::32 domains, Core technical first in Technical, every keyword has a Vietnamese meaning and only meanings are Vietnamese",
+      "src/features/dictionary/DictionaryPage.test.tsx::clicking a keyword tag shows its meaning",
+      "src/features/generator/tests/core/keywords.test.ts::\"làm app bán bánh online\" generates with chosen keywords and no user pick",
+      "src/features/generator/tests/core/installedRefs.test.ts::installed skills, plugins and MCP go to Claude as title plus one call line only, never a list or description",
+      "bridge/src/prompts/generate.test.ts::P2 gets the chosen keywords as a private checklist: never named, never one bullet each, no unasked sign-up, offline, multi-language or framework",
+      "bridge/src/routes/generator.test.ts::every Claude call gets linked items as one call line each and no Library list or description",
+      "supabase/tests/dictionary.sql::authenticated reads, anon reads nothing, no app role writes or runs replace_dictionary; seeding twice gives 32 domains and 1,299 keywords; a bad count rolls back",
+      "src/features/dictionary/api.test.ts::loads every keyword past the 1,000-row cap and fails on a short read",
+      "scripts/dictionarySeed.test.ts::writes nothing without --apply and fails when returned counts differ",
+      "bridge/src/routes/generator.test.ts::a Vietnamese idea with no dictionary term gets keywords only from the names sent, at most 12",
+      "src/features/generator/tests/flow/generatorFlow.test.tsx::generates without keywords when the dictionary is missing or the keyword step fails",
+      "src/features/generator/tests/clarify/IdeaPage.test.tsx::an idea alone is enough: no keyword or link picker",
+      "src/features/generator/tests/result/ResultView.test.tsx::the result page shows no keyword list"
+    ],
+    "out": [
+      "Workflow (join prompts) board",
+      "Editing the dictionary inside the app",
+      "Library scan changes (LLOCAL)"
+    ]
+  },
+  "tickets": [
+    {
+      "id": "DICT-T1",
+      "title": "Dictionary seed JSON and shared module",
+      "owner": "developer",
+      "status": "doing",
+      "desc": "Seed JSON from board structure plus defs meanings; DictionarySeed schema; findKeywords and searchKeywords take the loaded dictionary. No bundled data.",
+      "files": [
+        "supabase/seed/dictionary.json",
+        "shared/dictionary.ts",
+        "shared/dictionary.test.ts"
+      ],
+      "depends": [],
+      "acs": [
+        "DICT-AC1"
+      ],
+      "priority": "P1",
+      "built": true
+    },
+    {
+      "id": "DICT-T2",
+      "title": "Generator shared contracts: keywords and links",
+      "owner": "developer",
+      "status": "doing",
+      "desc": "KeywordPick (shape check only), LinkRef, callLine, caps; TurnRequest swaps libraryItems for keywords/links; remove LibraryChoice/LibraryCatalog.",
+      "files": [
+        "shared/generator/schemas.ts",
+        "shared/generator/jsonSchema.ts",
+        "shared/generator/index.ts",
+        "shared/generator/schemas.test.ts",
+        "shared/generator/jsonSchema.test.ts",
+        "shared/library.ts",
+        "shared/library.test.ts"
+      ],
+      "depends": [
+        "DICT-T1"
+      ],
+      "acs": [
+        "DICT-AC3",
+        "DICT-AC4"
+      ],
+      "priority": "P1",
+      "built": true
+    },
+    {
+      "id": "DICT-T3",
+      "title": "Dictionary read path, page, route, nav, icon",
+      "owner": "developer",
+      "status": "doing",
+      "desc": "Supabase loadDictionary (paged past 1,000 rows), query, page with loading/error/empty states, /dictionary route and nav in both builds, icon.",
+      "files": [
+        "src/features/dictionary/api.ts",
+        "src/features/dictionary/keys.ts",
+        "src/features/dictionary/hooks.ts",
+        "src/features/dictionary/api.test.ts",
+        "src/features/dictionary/DictionaryPage.tsx",
+        "src/features/dictionary/DomainList.tsx",
+        "src/features/dictionary/KeywordSection.tsx",
+        "src/features/dictionary/MeaningPanel.tsx",
+        "src/features/dictionary/model.ts",
+        "src/features/dictionary/index.ts",
+        "src/features/dictionary/DictionaryPage.test.tsx",
+        "src/app/router.tsx",
+        "src/app/navigation.ts",
+        "src/app/router.test.tsx",
+        "src/app/hosted.test.tsx",
+        "scripts/genIcons.ts",
+        "src/components/Icon*"
+      ],
+      "depends": [
+        "DICT-T1"
+      ],
+      "acs": [
+        "DICT-AC2",
+        "DICT-AC8"
+      ],
+      "tests": [
+        "src/app/hosted.test.tsx::hosted build shows the Dictionary nav item and route"
+      ],
+      "group": "G1",
+      "priority": "P1",
+      "built": true
+    },
+    {
+      "id": "DICT-T4",
+      "title": "Bridge: drop P1, keyword rules, call lines",
+      "owner": "developer",
+      "status": "doing",
+      "desc": "Remove P1 and Library block; shape-only keyword check; P2 keyword/linked rules in English output; bridge prepends call lines; refine keeps them.",
+      "files": [
+        "bridge/src/prompts/generate.ts",
+        "bridge/src/prompts/refine.ts",
+        "bridge/src/prompts/shared.ts",
+        "bridge/src/prompts/index.ts",
+        "bridge/src/prompts/generate.test.ts",
+        "bridge/src/prompts/library.qa.test.ts",
+        "bridge/src/prompts/__snapshots__/**",
+        "bridge/src/routes/generator.ts",
+        "bridge/src/routes/generator.test.ts",
+        "bridge/src/test/chainRunner.ts",
+        "bridge/src/integration-generator.test.ts",
+        "bridge/src/prompts/refine.test.ts",
+        "bridge/src/prompts/prompts.qa.test.ts",
+        "bridge/src/routes/settings.test.ts"
+      ],
+      "depends": [
+        "DICT-T2"
+      ],
+      "acs": [
+        "DICT-AC5",
+        "DICT-AC6"
+      ],
+      "group": "G1",
+      "priority": "P1",
+      "built": true
+    },
+    {
+      "id": "DICT-T5",
+      "title": "Generator core: picks, links, session payload",
+      "owner": "developer",
+      "status": "doing",
+      "desc": "matchLinks, picks in SUBMIT_IDEA and user message, catalog loader and libraryDigest removed, bridge client types.",
+      "files": [
+        "src/features/generator/links.ts",
+        "src/features/generator/machine.ts",
+        "src/features/generator/useGeneratorSession.ts",
+        "src/features/generator/catalog.ts",
+        "src/features/generator/libraryDigest.ts",
+        "src/features/generator/libraryDigest.test.ts",
+        "src/features/generator/tests/core/keywords.test.ts",
+        "src/features/generator/tests/core/installedRefs.test.ts",
+        "src/features/generator/tests/core/links.test.ts",
+        "src/lib/bridge.test.ts",
+        "src/features/generator/tests/core/catalog.test.ts",
+        "src/features/generator/tests/core/machine.test.ts",
+        "src/features/generator/tests/core/qa.machine.test.ts"
+      ],
+      "depends": [
+        "DICT-T2"
+      ],
+      "acs": [
+        "DICT-AC3",
+        "DICT-AC4"
+      ],
+      "tests": [
+        "src/features/generator/tests/core/links.test.ts::matchLinks matches whole-word names and never sends turned-off items"
+      ],
+      "group": "G1",
+      "priority": "P1",
+      "built": true
+    },
+    {
+      "id": "DICT-T6",
+      "title": "Generator UI: keyword and link pickers",
+      "owner": "developer",
+      "status": "doing",
+      "desc": "KeywordPicker (loading/error/empty from the query), LinkPicker, SentPreview on idea and session pages; save-to-store refs from links; no Library catalog UI.",
+      "files": [
+        "src/features/generator/IdeaPage.tsx",
+        "src/features/generator/SessionPage.tsx",
+        "src/features/generator/ResultView.tsx",
+        "src/features/generator/SaveToStoreDialog.tsx",
+        "src/features/generator/KeywordPicker.tsx",
+        "src/features/generator/LinkPicker.tsx",
+        "src/features/generator/SentPreview.tsx",
+        "src/features/generator/tests/clarify/IdeaPage.test.tsx",
+        "src/features/generator/tests/flow/generatorFlow.test.tsx",
+        "src/features/generator/tests/flow/stubResultView.tsx",
+        "src/features/generator/tests/result/ResultView.test.tsx",
+        "src/features/generator/tests/result/SaveToStoreDialog.test.tsx",
+        "src/features/generator/SaveToStoreDialog.test.tsx"
+      ],
+      "depends": [
+        "DICT-T5",
+        "DICT-T3"
+      ],
+      "acs": [
+        "DICT-AC3",
+        "DICT-AC4"
+      ],
+      "priority": "P1",
+      "built": true
+    },
+    {
+      "id": "DICT-T7",
+      "title": "Dictionary tables, RLS and replace function",
+      "owner": "dba",
+      "status": "doing",
+      "desc": "Migration 0008, rollback, SQL and live tests; tested on a local or throwaway database only, never hosted.",
+      "files": [
+        "supabase/migrations/0008_dictionary.sql",
+        "supabase/rollback/0008_dictionary.down.sql",
+        "supabase/tests/dictionary.sql",
+        "supabase/tests/rls.live.test.ts"
+      ],
+      "depends": [
+        "DICT-T1"
+      ],
+      "acs": [
+        "DICT-AC7"
+      ],
+      "group": "G1",
+      "priority": "P1",
+      "built": true
+    },
+    {
+      "id": "DICT-T8",
+      "title": "Dictionary seed script, dist gate, runbook",
+      "owner": "developer",
+      "status": "doing",
+      "desc": "npm run dictionary:seed (dry run unless --apply, counts checked); verify:dist rejects dictionary data; runbook and README steps.",
+      "files": [
+        "scripts/seedDictionary.ts",
+        "scripts/dictionarySeed.ts",
+        "scripts/dictionarySeed.test.ts",
+        "scripts/verifyDist.ts",
+        "scripts/verifyDist.test.ts",
+        "package.json",
+        "docs/runbook.md",
+        "README.md"
+      ],
+      "depends": [
+        "DICT-T7"
+      ],
+      "acs": [
+        "DICT-AC9"
+      ],
+      "tests": [
+        "scripts/verifyDist.test.ts::fails when the bundle contains dictionary data"
+      ],
+      "priority": "P1",
+      "built": true
+    },
+    {
+      "id": "DICT-T9",
+      "title": "Apply 0008, seed and live-test on hosted",
+      "owner": "dba",
+      "status": "todo",
+      "desc": "Apply 0008 by connector, run the seed, run test:live on the hosted project. Starts only after the user gives a separate OK.",
+      "files": [
+        "supabase/migrations/0008_dictionary.sql"
+      ],
+      "depends": [
+        "DICT-T8"
+      ],
+      "acs": [
+        "DICT-AC7"
+      ],
+      "priority": "P1"
+    },
+    {
+      "id": "DICT-T10",
+      "title": "Gate fixes: search, seed script, pickers",
+      "owner": "developer",
+      "desc": "Search keeps fast typing; seed key and https checks; link match noise; saved refs; lost picks notice; small-screen domain disclosure.",
+      "files": [
+        "src/features/dictionary/DictionaryPage.tsx",
+        "src/features/dictionary/DictionaryPage.test.tsx",
+        "src/features/dictionary/DictionaryPage.qa.test.tsx",
+        "src/features/dictionary/DomainList.tsx",
+        "scripts/dictionarySeed.ts",
+        "scripts/dictionarySeed.test.ts",
+        "src/features/generator/links.ts",
+        "src/features/generator/tests/core/links.test.ts",
+        "src/features/generator/SaveToStoreDialog.tsx",
+        "src/features/generator/SaveToStoreDialog.test.tsx",
+        "src/features/generator/SessionPage.tsx",
+        "src/features/generator/tests/flow/generatorFlow.test.tsx"
+      ],
+      "tests": [
+        "src/features/dictionary/DictionaryPage.qa.test.tsx::keeps every character typed in quick succession"
+      ],
+      "status": "doing",
+      "depends": [
+        "DICT-T6"
+      ],
+      "acs": [],
+      "priority": "P1",
+      "group": "G2",
+      "built": true
+    },
+    {
+      "id": "DICT-T11",
+      "title": "Tighten 0008 checks to the reader",
+      "owner": "dba",
+      "desc": "Meaning and note checks match DictionarySeed; replace_dictionary rejects a section without keywords; runbook line for dashboard edits.",
+      "files": [
+        "supabase/migrations/0008_dictionary.sql",
+        "supabase/tests/dictionary.sql",
+        "docs/runbook.md"
+      ],
+      "status": "doing",
+      "depends": [
+        "DICT-T7"
+      ],
+      "acs": [],
+      "priority": "P1",
+      "group": "G2",
+      "built": true
+    },
+    {
+      "id": "DICT-T12",
+      "title": "Bridge chooses keywords from the idea",
+      "owner": "developer",
+      "status": "blocked",
+      "desc": "New keywords route and prompt: Claude picks up to 12 from the names sent; output checked; reworded notices; summary in the idea's language.",
+      "files": [
+        "shared/generator/schemas.ts",
+        "shared/generator/schemas.test.ts",
+        "shared/generator/jsonSchema.ts",
+        "shared/generator/jsonSchema.test.ts",
+        "bridge/src/prompts/keywords.ts",
+        "bridge/src/prompts/keywords.test.ts",
+        "bridge/src/prompts/generate.ts",
+        "bridge/src/prompts/generate.test.ts",
+        "bridge/src/routes/generator.ts",
+        "bridge/src/routes/generator.test.ts"
+      ],
+      "depends": [
+        "DICT-T4"
+      ],
+      "acs": [
+        "DICT-AC5",
+        "DICT-AC6",
+        "DICT-AC10"
+      ],
+      "priority": "P1",
+      "group": "G3",
+      "built": false
+    },
+    {
+      "id": "DICT-T13",
+      "title": "Generator: idea only, no pickers",
+      "owner": "developer",
+      "status": "doing",
+      "desc": "Automatic first turn, link matching, Keywords used with meanings on the result page; pickers and router-state picks removed.",
+      "files": [
+        "src/lib/bridge.ts",
+        "src/lib/bridge.test.ts",
+        "src/features/generator/IdeaPage.tsx",
+        "src/features/generator/SessionPage.tsx",
+        "src/features/generator/ResultView.tsx",
+        "src/features/generator/links.ts",
+        "src/features/generator/useGeneratorSession.ts",
+        "src/features/generator/machine.ts",
+        "src/features/generator/BridgeProgress.tsx",
+        "src/features/generator/KeywordPicker.tsx",
+        "src/features/generator/LinkPicker.tsx",
+        "src/features/generator/SentPreview.tsx",
+        "src/features/generator/tests/**"
+      ],
+      "depends": [
+        "DICT-T12",
+        "DICT-T10"
+      ],
+      "acs": [
+        "DICT-AC3",
+        "DICT-AC4",
+        "DICT-AC11",
+        "DICT-AC12",
+        "DICT-AC13"
+      ],
+      "priority": "P1",
+      "group": "G4",
+      "built": true
+    },
+    {
+      "id": "DICT-T14",
+      "title": "Remove Keywords used from the result page",
+      "owner": "developer",
+      "status": "doing",
+      "desc": "Delete KeywordsUsed and its remove flow; keywords stay in the turn and stored message; Retry unchanged.",
+      "files": [
+        "src/features/generator/KeywordsUsed.tsx",
+        "src/features/generator/ResultView.tsx",
+        "src/features/generator/SessionPage.tsx",
+        "src/features/generator/keywords.ts",
+        "src/features/generator/tests/**",
+        "src/features/dictionary/index.ts"
+      ],
+      "depends": [
+        "DICT-T13"
+      ],
+      "acs": [
+        "DICT-AC13"
+      ],
+      "priority": "P1",
+      "group": "G5",
+      "built": true
+    },
+    {
+      "id": "DICT-T15",
+      "title": "Refine summary language, no unnamed vendors",
+      "owner": "developer",
+      "status": "doing",
+      "desc": "Refine summary follows the conversation's idea language; keyword step never picks a vendor or paid service the idea does not name.",
+      "files": [
+        "bridge/src/prompts/refine.ts",
+        "bridge/src/prompts/refine.test.ts",
+        "bridge/src/prompts/shared.ts",
+        "bridge/src/prompts/keywords.ts",
+        "bridge/src/prompts/keywords.test.ts",
+        "bridge/src/prompts/__snapshots__/**"
+      ],
+      "depends": [
+        "DICT-T12"
+      ],
+      "acs": [],
+      "priority": "P2",
+      "group": "G5",
+      "built": true
+    },
+    {
+      "id": "DICT-T16",
+      "title": "Keywords guide the prompt, never become features",
+      "owner": "developer",
+      "status": "doing",
+      "desc": "Keywords only guide P2; requirements are visible outcomes; nothing unasked is added; a non-technical person can run the result.",
+      "files": [
+        "bridge/src/prompts/generate.ts",
+        "bridge/src/prompts/generate.test.ts",
+        "bridge/src/prompts/shared.ts",
+        "bridge/src/prompts/keywords.ts",
+        "bridge/src/prompts/keywords.test.ts",
+        "bridge/src/prompts/refine.test.ts",
+        "bridge/src/prompts/prompts.qa.test.ts",
+        "bridge/src/prompts/__snapshots__/**"
+      ],
+      "depends": [
+        "DICT-T15"
+      ],
+      "acs": [
+        "DICT-AC5"
+      ],
+      "priority": "P1",
+      "group": "G6",
+      "built": true
+    },
+    {
+      "id": "DICT-T17",
+      "title": "Keywords as builder references in the prompt",
+      "owner": "developer",
+      "status": "doing",
+      "desc": "P2 adds a Keywords section: applicable terms with how each applies, as guidance only; Requirements stay plain outcomes; refine keeps it.",
+      "files": [
+        "bridge/src/prompts/generate.ts",
+        "bridge/src/prompts/generate.test.ts",
+        "bridge/src/prompts/shared.ts",
+        "bridge/src/prompts/refine.test.ts",
+        "bridge/src/prompts/__snapshots__/**"
+      ],
+      "depends": [
+        "DICT-T16"
+      ],
+      "acs": [
+        "DICT-AC5"
+      ],
+      "priority": "P1",
+      "group": "G7",
+      "built": true
+    }
+  ],
+  "questions": [],
+  "decisions": [
+    {
+      "date": "2026-12-19",
+      "by": "user",
+      "text": "Mở story mới — build Dictionary and the new Generator from the approved design artifact"
+    },
+    {
+      "date": "2026-12-18",
+      "by": "user",
+      "text": "Design rules: dictionary keyword-only, click shows meaning; Core technical shared scope at top of Technical; everything English except keyword meanings (Vietnamese); skills/plugins/MCP linked by title + one-line call only, no list or description"
+    },
+    {
+      "date": "2026-12-19",
+      "by": "user",
+      "text": "Duyệt cả 4 (a) — plan + ADR-0023 approved; Q1a local whole-word suggestions + Add a keyword; Q2a plugin link is prompt text only; Q3a generated prompts in English (Goal/Context/Requirements/Constraints/Done when); Q4a editor/Library insert wording unchanged"
+    },
+    {
+      "date": "2026-12-19",
+      "by": "user",
+      "text": "dictionary phải lưu ở supabase chứ. — overrides the bundled-file storage in the plan; Q1a-Q4a stay approved"
+    },
+    {
+      "date": "2026-12-19",
+      "by": "orchestrator",
+      "text": "Revised plan carries out the user's Supabase decision; local build proceeds. Applying 0008 and the seed on the hosted project waits for the user's separate OK"
+    },
+    {
+      "date": "2026-12-19",
+      "by": "user",
+      "text": "the generator don't need user choose the keywords from dictionary, take a view an user amateur don't know anydomain and vibe coding don't know any keyword field. Fix it. — replaces Q1a; the Generator picks domains and keywords itself"
+    },
+    {
+      "date": "2026-12-19",
+      "by": "orchestrator",
+      "text": "The short summary above the generated prompt follows the language of the idea; the prompt itself stays English (Q3a)"
+    },
+    {
+      "date": "2026-12-20",
+      "by": "user",
+      "text": "don't need show keyword used list UI in generator prompt. — keywords are chosen and used silently"
+    },
+    {
+      "date": "2026-12-20",
+      "by": "user",
+      "text": "Sửa Generator — after the blind comparison: keywords are background for Claude only, the prompt states only what the user can see; no sign-in, technology or feature the idea does not need; then re-run the same comparison (keep at least 4/5, not harder to use than the raw idea)"
+    },
+    {
+      "date": "2026-12-21",
+      "by": "user",
+      "text": "Thêm luật và so sánh — three general rules (finish the whole job, enough sample content, no invented locks or forced order), then a blind comparison on 5 new ideas"
+    },
+    {
+      "date": "2026-12-21",
+      "by": "user",
+      "text": "keywords phải được cho agents tham khảo sử dụng chứ — the generated prompt gives the builder agent the chosen keywords as professional references"
+    },
+    {
+      "date": "2026-12-21",
+      "by": "user",
+      "text": "Ultimate goal: the agent enhances a slop prompt and replaces everyday wording with the domain's professional keywords, so another agent session knows what to do, what to use and how, from the domain expert's view"
+    }
+  ],
+  "notes": [
+    "Design inputs copied to .team/research/dictionary-generator/ (defs/out1-6.json = keyword meanings; *.dc.html = boards)",
+    "Branch feat/library-local-scan holds LLOCAL (9647b7d), not merged to master",
+    "T2, T4, T5, T6 land together: typecheck is red between them; run the full npm run check after T6. Builders run sequentially.",
+    "T9 done 2026-12-20 on the user's OK (\"Chạy migration\"): 0008 and seed applied, test:live 26/26",
+    "Lost ideas: trip splitting (no way to mark a debt paid), grade-3 vocabulary (30 sample words, locked topics, parent editor). Test the next change on new ideas, not these five"
+  ],
+  "suggest": [
+    "writer"
+  ],
+  "verdicts": {
+    "code-reviewer": {
+      "v": "PASS",
+      "round": 2
+    },
+    "qa": {
+      "v": "PASS",
+      "round": 2
+    },
+    "security": {
+      "v": "PASS",
+      "round": 2
+    }
+  }
+}

@@ -15,6 +15,19 @@
     0
    ]
   },
+  "book-a": {
+   "els": [
+    "<path d=\"m8 13 4-7 4 7\"/>",
+    "<path d=\"M9.1 11h5.7\"/>",
+    "<path d=\"M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20\"/>"
+   ],
+   "fill": "KKF",
+   "fx": [
+    "twinkle",
+    2.2,
+    0
+   ]
+  },
   "book-open": {
    "els": [
     "<path d=\"M12 5v16\"/>",
@@ -743,6 +756,9 @@
     "",
     "-1,0"
    ]
+  },
+  "book-a": {
+   "css": "@>*{transform-origin:12px 12px;animation:%o 2.2s cubic-bezier(.3,.7,.2,1) infinite both}@keyframes %o{0%,5%{transform:scaleX(.12)}40%{transform:scaleX(1.05)}50%,100%{transform:scaleX(1)}}"
   },
   "book-open": {
    "css": "@>*{transform-origin:12px 12px;animation:%o 2.2s cubic-bezier(.3,.7,.2,1) infinite both}@keyframes %o{0%,5%{transform:scaleX(.12)}40%{transform:scaleX(1.05)}50%,100%{transform:scaleX(1)}}"

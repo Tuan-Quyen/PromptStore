@@ -1,0 +1,894 @@
+{
+ "Database": {
+  "PostgreSQL": {
+   "m": "Hệ quản trị cơ sở dữ liệu quan hệ mã nguồn mở, mạnh về chuẩn SQL và khả năng mở rộng.",
+   "i": "Hỗ trợ JSONB, extension như pgvector, PostGIS; thường là lựa chọn mặc định cho ứng dụng cần giao dịch chặt chẽ."
+  },
+  "MySQL": {
+   "m": "Hệ quản trị cơ sở dữ liệu quan hệ mã nguồn mở phổ biến, thường dùng cho ứng dụng web.",
+   "i": "Hay gặp trong stack LAMP và WordPress; engine InnoDB hỗ trợ giao dịch và khóa ngoại."
+  },
+  "MongoDB": {
+   "m": "Cơ sở dữ liệu NoSQL lưu dữ liệu dạng document giống JSON, không bắt buộc schema cố định.",
+   "i": "Phù hợp dữ liệu lồng nhau, thay đổi cấu trúc thường xuyên; truy vấn quan hệ phức tạp kém thuận tiện hơn SQL."
+  },
+  "Redis": {
+   "m": "Kho dữ liệu key-value lưu chủ yếu trong bộ nhớ RAM, truy cập rất nhanh.",
+   "i": "Dùng làm cache, session, hàng đợi, rate limit; dữ liệu có thể mất nếu không bật cơ chế lưu xuống đĩa."
+  },
+  "SQLite": {
+   "m": "Cơ sở dữ liệu quan hệ nhúng, toàn bộ dữ liệu nằm trong một file, không cần server riêng.",
+   "i": "Phổ biến trong ứng dụng mobile, desktop và thử nghiệm; không phù hợp khi nhiều tiến trình ghi đồng thời nặng."
+  },
+  "SQL Server": {
+   "m": "Hệ quản trị cơ sở dữ liệu quan hệ thương mại của Microsoft, dùng ngôn ngữ T-SQL.",
+   "i": "Tích hợp tốt với hệ sinh thái .NET và Windows; thường gặp trong doanh nghiệp."
+  },
+  "Oracle": {
+   "m": "Hệ quản trị cơ sở dữ liệu quan hệ thương mại của Oracle, dùng nhiều trong doanh nghiệp lớn.",
+   "i": "Mạnh về độ ổn định, tính năng bảo mật và hệ thống giao dịch lớn; ngôn ngữ thủ tục là PL/SQL."
+  },
+  "DynamoDB": {
+   "m": "Cơ sở dữ liệu NoSQL key-value và document do AWS quản lý hoàn toàn, tự mở rộng.",
+   "i": "Độ trễ thấp ổn định ở quy mô lớn; cần thiết kế partition key và mẫu truy cập từ đầu."
+  },
+  "Elasticsearch": {
+   "m": "Công cụ tìm kiếm và phân tích phân tán dựa trên Lucene, lưu dữ liệu dạng document.",
+   "i": "Dùng cho full-text search, log và phân tích; không nên là nguồn dữ liệu chính cho giao dịch."
+  },
+  "Supabase": {
+   "m": "Nền tảng backend mã nguồn mở xây trên PostgreSQL, kèm auth, storage và API tự sinh.",
+   "i": "Thường được dùng như lựa chọn thay thế Firebase nhưng dựa trên SQL; bảo mật dữ liệu dựa nhiều vào Row Level Security."
+  },
+  "Firebase": {
+   "m": "Nền tảng backend của Google gồm cơ sở dữ liệu NoSQL, auth, hosting và đồng bộ dữ liệu thời gian thực.",
+   "i": "Phù hợp phát triển nhanh ứng dụng mobile/web; truy vấn hạn chế hơn SQL và khó di chuyển khỏi nền tảng."
+  },
+  "Prisma": {
+   "m": "ORM cho Node.js và TypeScript, định nghĩa mô hình dữ liệu trong file schema riêng và sinh client có kiểu.",
+   "i": "Có công cụ migration tích hợp; được ưa chuộng nhờ type-safety và trải nghiệm phát triển tốt."
+  },
+  "Drizzle": {
+   "m": "ORM nhẹ cho TypeScript, viết truy vấn gần với cú pháp SQL và định nghĩa schema bằng code.",
+   "i": "Ít lớp trừu tượng hơn Prisma, kiểm soát câu SQL sinh ra tốt hơn và chạy được ở môi trường edge."
+  },
+  "TypeORM": {
+   "m": "ORM cho TypeScript và JavaScript dùng decorator để ánh xạ class sang bảng.",
+   "i": "Hỗ trợ cả mẫu Active Record và Data Mapper; phổ biến trong dự án NestJS."
+  },
+  "SQLAlchemy": {
+   "m": "Thư viện ORM và bộ công cụ SQL phổ biến nhất của Python.",
+   "i": "Có hai tầng là Core viết SQL linh hoạt và ORM ánh xạ đối tượng; thường đi cùng Alembic để migration."
+  },
+  "Hibernate": {
+   "m": "Framework ORM của Java triển khai chuẩn JPA, ánh xạ đối tượng sang bảng quan hệ.",
+   "i": "Là nền của Spring Data JPA; cần chú ý lazy loading để tránh lỗi N+1."
+  },
+  "Entity Framework": {
+   "m": "ORM của Microsoft cho .NET, cho phép truy vấn cơ sở dữ liệu bằng LINQ và class C#.",
+   "i": "Hỗ trợ hai hướng code-first và database-first, kèm migration; thường dùng với SQL Server."
+  },
+  "Schema": {
+   "m": "Cấu trúc định nghĩa của cơ sở dữ liệu gồm bảng, cột, kiểu dữ liệu và các quan hệ.",
+   "i": "Trong PostgreSQL, schema còn là không gian tên nhóm các bảng; thiết kế tốt giúp dữ liệu nhất quán và dễ mở rộng."
+  },
+  "ERD": {
+   "m": "Entity Relationship Diagram, sơ đồ biểu diễn các thực thể, thuộc tính và quan hệ giữa chúng trong cơ sở dữ liệu.",
+   "i": "Dùng để thống nhất thiết kế dữ liệu với team trước khi tạo bảng, và làm tài liệu về sau."
+  },
+  "Normalization": {
+   "m": "Quá trình tổ chức bảng để giảm dữ liệu trùng lặp và tránh lỗi cập nhật không nhất quán.",
+   "i": "Chuẩn hóa quá mức làm truy vấn cần nhiều JOIN; đôi khi cố ý denormalize để tăng tốc đọc."
+  },
+  "Primary key": {
+   "m": "Cột hoặc nhóm cột định danh duy nhất mỗi dòng trong bảng và không được null.",
+   "i": "Thường là id tự tăng hoặc UUID; các bảng khác tham chiếu tới nó qua foreign key."
+  },
+  "Foreign key": {
+   "m": "Cột trong một bảng tham chiếu tới primary key của bảng khác để ràng buộc quan hệ giữa dữ liệu.",
+   "i": "Ngăn dòng mồ côi; có thể cấu hình hành vi khi xóa như CASCADE hoặc RESTRICT."
+  },
+  "Index": {
+   "m": "Cấu trúc dữ liệu phụ giúp tìm dòng nhanh theo cột mà không phải quét toàn bảng.",
+   "i": "Làm đọc nhanh hơn nhưng ghi chậm hơn và tốn dung lượng, nên chỉ tạo cho cột hay lọc hoặc sắp xếp."
+  },
+  "Constraint": {
+   "m": "Quy tắc do cơ sở dữ liệu thực thi để đảm bảo dữ liệu hợp lệ, như NOT NULL, UNIQUE, CHECK.",
+   "i": "Bảo vệ tính toàn vẹn ngay ở tầng dữ liệu, không phụ thuộc vào việc code ứng dụng có kiểm tra hay không."
+  },
+  "View": {
+   "m": "Truy vấn được lưu tên và dùng như một bảng ảo trong cơ sở dữ liệu.",
+   "i": "Giúp đơn giản hóa truy vấn phức tạp và giới hạn cột được xem; materialized view còn lưu sẵn kết quả."
+  },
+  "Migration": {
+   "m": "Tập lệnh có phiên bản dùng để thay đổi schema cơ sở dữ liệu một cách có kiểm soát.",
+   "i": "Được lưu cùng mã nguồn để mọi môi trường cùng cấu trúc; thay đổi lớn cần tính đến việc không gây gián đoạn."
+  },
+  "Backup": {
+   "m": "Bản sao dữ liệu cơ sở dữ liệu được lưu riêng để khôi phục khi mất hoặc hỏng dữ liệu.",
+   "i": "Chỉ có giá trị khi đã thử restore thành công; cần định kỳ, lưu ở nơi tách biệt và có thời gian lưu giữ."
+  },
+  "Restore": {
+   "m": "Quá trình đưa dữ liệu từ bản backup trở lại cơ sở dữ liệu để phục hồi trạng thái trước đó.",
+   "i": "Nên diễn tập định kỳ để biết thời gian khôi phục thực tế; point-in-time recovery cho phép về một thời điểm cụ thể."
+  },
+  "Replication": {
+   "m": "Sao chép liên tục dữ liệu từ máy chủ cơ sở dữ liệu chính sang một hoặc nhiều bản sao.",
+   "i": "Dùng để chia tải đọc và dự phòng khi sự cố; bản sao bất đồng bộ có thể trả dữ liệu hơi cũ."
+  },
+  "Sharding": {
+   "m": "Chia dữ liệu theo một khóa thành nhiều phần nằm trên các máy chủ cơ sở dữ liệu khác nhau.",
+   "i": "Giúp mở rộng ghi theo chiều ngang nhưng làm truy vấn chéo shard và giao dịch phức tạp hơn nhiều."
+  },
+  "Partitioning": {
+   "m": "Chia một bảng lớn thành nhiều phần nhỏ theo khoảng, danh sách hoặc hash trong cùng một cơ sở dữ liệu.",
+   "i": "Giúp truy vấn quét ít dữ liệu hơn và xóa dữ liệu cũ nhanh; khác sharding ở chỗ vẫn nằm trên một máy chủ."
+  },
+  "Connection pool": {
+   "m": "Nhóm kết nối cơ sở dữ liệu được tạo sẵn và tái sử dụng thay vì mở mới cho mỗi yêu cầu.",
+   "i": "Tránh làm cạn số kết nối tối đa của database, nhất là với serverless; công cụ phổ biến là PgBouncer."
+  },
+  "Query optimization": {
+   "m": "Quá trình viết lại và tinh chỉnh truy vấn cùng index để chạy nhanh và tốn ít tài nguyên hơn.",
+   "i": "Bắt đầu bằng việc đọc kế hoạch thực thi, ví dụ EXPLAIN ANALYZE, thay vì đoán nguyên nhân."
+  },
+  "Slow query": {
+   "m": "Truy vấn chạy lâu vượt ngưỡng cho phép, thường do thiếu index hoặc quét quá nhiều dữ liệu.",
+   "i": "Được phát hiện qua slow query log hoặc công cụ giám sát; thường là nguyên nhân hàng đầu khiến ứng dụng chậm."
+  },
+  "N+1 query": {
+   "m": "Lỗi hiệu năng khi lấy N bản ghi con bằng N truy vấn riêng sau một truy vấn lấy danh sách.",
+   "i": "Thường do ORM tải lazy; khắc phục bằng JOIN, eager loading hoặc gom truy vấn theo lô."
+  },
+  "Transaction": {
+   "m": "Nhóm các thao tác cơ sở dữ liệu được thực hiện trọn vẹn hoặc hủy toàn bộ.",
+   "i": "Kết thúc bằng COMMIT hoặc ROLLBACK; giữ giao dịch quá lâu gây khóa và làm các truy vấn khác phải chờ."
+  },
+  "Deadlock": {
+   "m": "Tình huống hai giao dịch chờ khóa của nhau nên không bên nào tiếp tục được.",
+   "i": "Cơ sở dữ liệu thường tự hủy một giao dịch; giảm bằng cách khóa tài nguyên theo thứ tự nhất quán."
+  },
+  "Row Level Security": {
+   "m": "Cơ chế giới hạn từng dòng dữ liệu mà người dùng được đọc hoặc ghi, định nghĩa bằng policy trong cơ sở dữ liệu.",
+   "i": "Là nền tảng bảo mật của Supabase và PostgreSQL; quên bật hoặc viết sai policy có thể làm lộ dữ liệu."
+  },
+  "Row lock": {
+   "m": "Khóa áp dụng trên từng dòng dữ liệu để các giao dịch khác không sửa cùng dòng đó cùng lúc.",
+   "i": "Thường dùng SELECT ... FOR UPDATE; ít gây tranh chấp hơn khóa cả bảng nhưng vẫn có thể dẫn đến deadlock."
+  },
+  "Optimistic locking": {
+   "m": "Cách kiểm soát đồng thời không khóa trước, mà kiểm tra phiên bản dòng dữ liệu khi cập nhật để phát hiện xung đột.",
+   "i": "Thường dùng cột version; hợp khi xung đột hiếm, nếu xung đột thì giao dịch phải thử lại."
+  },
+  "Pessimistic locking": {
+   "m": "Cách kiểm soát đồng thời khóa dữ liệu ngay khi đọc để người khác không thể sửa cho đến khi xong.",
+   "i": "Đảm bảo không xung đột nhưng giảm thông lượng và dễ deadlock; hợp khi tranh chấp cao."
+  },
+  "Isolation level": {
+   "m": "Mức độ cô lập giữa các giao dịch chạy song song, quyết định giao dịch thấy được thay đổi nào của nhau.",
+   "i": "Gồm Read Committed, Repeatable Read, Serializable; mức càng cao càng an toàn nhưng càng dễ xung đột và chậm."
+  },
+  "MVCC": {
+   "m": "Multi-Version Concurrency Control, giữ nhiều phiên bản của dòng dữ liệu để đọc và ghi không chặn nhau.",
+   "i": "PostgreSQL dùng MVCC nên cần VACUUM dọn các phiên bản cũ; mỗi giao dịch đọc từ một snapshot nhất quán."
+  },
+  "ACID": {
+   "m": "Bộ bốn tính chất của giao dịch: Atomicity, Consistency, Isolation, Durability.",
+   "i": "Là cam kết cốt lõi của cơ sở dữ liệu quan hệ; nhiều hệ NoSQL nới lỏng vài tính chất để dễ mở rộng."
+  }
+ },
+ "AI engineer": {
+  "Claude": {
+   "m": "Họ mô hình ngôn ngữ lớn do Anthropic phát triển, truy cập qua API hoặc ứng dụng.",
+   "i": "Mạnh về viết code, suy luận và làm việc với ngữ cảnh dài; được dùng nhiều trong agent và tool use."
+  },
+  "GPT": {
+   "m": "Họ mô hình ngôn ngữ lớn của OpenAI, tên viết tắt của Generative Pre-trained Transformer.",
+   "i": "Là nền của ChatGPT và API OpenAI; kiến trúc GPT cũng là cách gọi chung cho mô hình transformer sinh văn bản."
+  },
+  "Gemini": {
+   "m": "Họ mô hình AI đa phương thức của Google, xử lý văn bản, hình ảnh, âm thanh và video.",
+   "i": "Truy cập qua Google AI Studio và Vertex AI; nổi bật ở cửa sổ ngữ cảnh lớn."
+  },
+  "Llama": {
+   "m": "Họ mô hình ngôn ngữ lớn trọng số mở do Meta phát hành.",
+   "i": "Có thể tự chạy trên hạ tầng riêng hoặc fine-tune; giấy phép có điều khoản riêng cần đọc kỹ."
+  },
+  "Mistral": {
+   "m": "Họ mô hình ngôn ngữ do công ty Mistral AI của Pháp phát triển, gồm cả bản trọng số mở.",
+   "i": "Thường được chọn khi cần mô hình gọn, chi phí thấp hoặc muốn tự triển khai tại châu Âu."
+  },
+  "Qwen": {
+   "m": "Họ mô hình ngôn ngữ và đa phương thức của Alibaba, nhiều bản có trọng số mở.",
+   "i": "Hỗ trợ tốt tiếng Trung và đa ngôn ngữ; có nhiều kích cỡ để chạy cục bộ."
+  },
+  "Embedding model": {
+   "m": "Mô hình biến văn bản hoặc dữ liệu khác thành vector số biểu diễn ý nghĩa.",
+   "i": "Là nền tảng của semantic search và RAG; vector của hai nội dung gần nghĩa sẽ nằm gần nhau."
+  },
+  "Vision model": {
+   "m": "Mô hình AI hiểu hoặc phân tích hình ảnh, như mô tả ảnh, đọc chữ, nhận diện đối tượng.",
+   "i": "Nhiều mô hình ngôn ngữ lớn nay nhận ảnh làm đầu vào; chất lượng giảm với ảnh nhỏ, mờ hoặc chữ dày đặc."
+  },
+  "LangChain": {
+   "m": "Framework giúp ghép nối mô hình ngôn ngữ với prompt, công cụ, bộ nhớ và nguồn dữ liệu.",
+   "i": "Có hệ sinh thái tích hợp rộng; cũng bị chê là nhiều lớp trừu tượng khi ứng dụng đơn giản."
+  },
+  "LangGraph": {
+   "m": "Thư viện xây agent và workflow nhiều bước dưới dạng đồ thị trạng thái, thuộc hệ sinh thái LangChain.",
+   "i": "Cho phép vòng lặp, rẽ nhánh, lưu trạng thái và human-in-the-loop; kiểm soát luồng tốt hơn chuỗi tuyến tính."
+  },
+  "LlamaIndex": {
+   "m": "Framework tập trung vào kết nối dữ liệu riêng với mô hình ngôn ngữ, đặc biệt cho RAG.",
+   "i": "Mạnh ở nạp tài liệu, lập chỉ mục và truy xuất; thường dùng khi bài toán xoay quanh tìm kiếm trong dữ liệu."
+  },
+  "Claude Agent SDK": {
+   "m": "Bộ thư viện của Anthropic để xây agent dùng cùng vòng lặp và công cụ như Claude Code.",
+   "i": "Cung cấp sẵn công cụ file, shell, MCP, quản lý ngữ cảnh và quyền, thay vì tự viết vòng lặp agent."
+  },
+  "Vercel AI SDK": {
+   "m": "Bộ thư viện TypeScript của Vercel để tích hợp mô hình AI vào ứng dụng web qua giao diện thống nhất.",
+   "i": "Hỗ trợ streaming, tool calling và structured output; có hook sẵn cho React và Next.js."
+  },
+  "Hugging Face": {
+   "m": "Nền tảng và cộng đồng chia sẻ mô hình, dataset và thư viện như Transformers.",
+   "i": "Là nơi tải phần lớn mô hình mã nguồn mở; cũng cung cấp dịch vụ chạy mô hình và demo."
+  },
+  "Ollama": {
+   "m": "Công cụ chạy mô hình ngôn ngữ mã nguồn mở ngay trên máy cá nhân qua dòng lệnh và API cục bộ.",
+   "i": "Dễ cài, phù hợp thử nghiệm và dữ liệu riêng tư; hiệu năng phụ thuộc phần cứng máy."
+  },
+  "vLLM": {
+   "m": "Engine suy luận mã nguồn mở tối ưu thông lượng khi phục vụ mô hình ngôn ngữ lớn.",
+   "i": "Dùng kỹ thuật như PagedAttention và continuous batching; phù hợp triển khai production trên GPU."
+  },
+  "RAG": {
+   "m": "Retrieval-Augmented Generation, kỹ thuật truy xuất tài liệu liên quan rồi đưa vào prompt để mô hình trả lời dựa trên đó.",
+   "i": "Giúp cập nhật kiến thức và giảm hallucination mà không cần huấn luyện lại; chất lượng phụ thuộc nhiều vào bước truy xuất."
+  },
+  "AI agent": {
+   "m": "Hệ thống dùng mô hình ngôn ngữ tự quyết định bước tiếp theo và gọi công cụ để hoàn thành mục tiêu.",
+   "i": "Khác chatbot ở chỗ lặp qua nhiều bước hành động; cần giới hạn quyền và điểm dừng để kiểm soát rủi ro."
+  },
+  "Multi-agent": {
+   "m": "Kiến trúc dùng nhiều agent, mỗi agent có vai trò riêng, phối hợp hoặc giao việc cho nhau.",
+   "i": "Chia nhỏ việc phức tạp và chạy song song được, nhưng tăng chi phí token và độ phức tạp điều phối."
+  },
+  "Prompt engineering": {
+   "m": "Việc thiết kế và tinh chỉnh chỉ dẫn gửi cho mô hình để đạt kết quả ổn định và đúng ý.",
+   "i": "Gồm vai trò, ví dụ, định dạng đầu ra và ràng buộc; cần đo bằng evals thay vì cảm tính."
+  },
+  "Context engineering": {
+   "m": "Việc chọn và sắp xếp thông tin đưa vào cửa sổ ngữ cảnh của mô hình ở mỗi bước.",
+   "i": "Rộng hơn prompt engineering: gồm truy xuất, bộ nhớ, lịch sử, kết quả công cụ; ngữ cảnh thừa làm giảm chất lượng và tăng chi phí."
+  },
+  "Tool use": {
+   "m": "Khả năng mô hình yêu cầu gọi hàm hoặc API bên ngoài, rồi dùng kết quả trả về để tiếp tục.",
+   "i": "Còn gọi là function calling; ứng dụng chịu trách nhiệm thực thi và kiểm tra tham số mô hình đưa ra."
+  },
+  "MCP": {
+   "m": "Model Context Protocol, giao thức mở chuẩn hóa cách ứng dụng AI kết nối với công cụ và nguồn dữ liệu bên ngoài.",
+   "i": "Một MCP server viết một lần có thể dùng với nhiều client; cần kiểm soát quyền vì server có thể thực thi hành động."
+  },
+  "Structured output": {
+   "m": "Ràng buộc mô hình trả kết quả đúng định dạng có cấu trúc như JSON theo một schema.",
+   "i": "Giúp code phía sau phân tích đáng tin cậy; vẫn nên kiểm tra giá trị, vì đúng định dạng không có nghĩa đúng nội dung."
+  },
+  "Fine-tuning": {
+   "m": "Huấn luyện thêm một mô hình có sẵn trên dữ liệu riêng để thay đổi phong cách hoặc chuyên môn hóa tác vụ.",
+   "i": "Thường không phải cách thêm kiến thức mới hiệu quả, RAG phù hợp hơn; đáng cân nhắc khi cần định dạng hoặc giọng điệu ổn định."
+  },
+  "Streaming": {
+   "m": "Trả kết quả của mô hình từng phần ngay khi được sinh ra thay vì chờ xong toàn bộ.",
+   "i": "Cải thiện cảm giác phản hồi cho người dùng; thường dùng Server-Sent Events, và cần xử lý lỗi giữa chừng."
+  },
+  "Vector database": {
+   "m": "Cơ sở dữ liệu chuyên lưu và tìm các vector embedding theo độ tương đồng.",
+   "i": "Dùng thuật toán tìm lân cận gần đúng như HNSW; là thành phần chính trong hệ thống RAG."
+  },
+  "pgvector": {
+   "m": "Extension của PostgreSQL thêm kiểu dữ liệu vector và tìm kiếm theo độ tương đồng.",
+   "i": "Cho phép lưu embedding cạnh dữ liệu quan hệ, không cần hệ thống riêng; hợp với quy mô vừa."
+  },
+  "Pinecone": {
+   "m": "Dịch vụ vector database được quản lý hoàn toàn trên đám mây.",
+   "i": "Không phải tự vận hành hạ tầng; đổi lại phụ thuộc nhà cung cấp và tính phí theo sử dụng."
+  },
+  "Qdrant": {
+   "m": "Vector database mã nguồn mở viết bằng Rust, có thể tự host hoặc dùng bản cloud.",
+   "i": "Hỗ trợ lọc theo metadata cùng lúc với tìm kiếm vector, rất hay dùng trong RAG."
+  },
+  "Chunking": {
+   "m": "Việc chia tài liệu dài thành các đoạn nhỏ trước khi tạo embedding và lưu để truy xuất.",
+   "i": "Kích thước và độ chồng lấn ảnh hưởng mạnh đến chất lượng RAG; đoạn quá nhỏ mất ngữ cảnh, quá lớn gây nhiễu."
+  },
+  "Reranking": {
+   "m": "Bước sắp xếp lại các kết quả truy xuất ban đầu bằng mô hình chính xác hơn để chọn đoạn liên quan nhất.",
+   "i": "Thêm độ trễ và chi phí nhưng thường cải thiện rõ độ chính xác so với chỉ dùng tìm kiếm vector."
+  },
+  "Hybrid search": {
+   "m": "Kết hợp tìm kiếm từ khóa như BM25 với tìm kiếm vector và gộp kết quả.",
+   "i": "Bắt tốt cả từ khóa chính xác như mã, tên riêng lẫn ý nghĩa tương đồng; thường tốt hơn dùng riêng một loại."
+  },
+  "Semantic search": {
+   "m": "Tìm kiếm theo ý nghĩa của câu hỏi dựa trên embedding, không chỉ khớp từ khóa.",
+   "i": "Tìm được tài liệu khác từ ngữ nhưng cùng nghĩa; có thể kém với mã định danh hoặc từ hiếm."
+  },
+  "Evals": {
+   "m": "Bộ bài kiểm tra có hệ thống để đo chất lượng đầu ra của mô hình hoặc ứng dụng AI.",
+   "i": "Giúp biết thay đổi prompt hay mô hình tốt lên hay tệ đi; gồm dữ liệu mẫu, tiêu chí chấm và người chấm."
+  },
+  "Guardrails": {
+   "m": "Các lớp kiểm soát đầu vào và đầu ra để giữ hệ thống AI trong phạm vi an toàn và đúng chính sách.",
+   "i": "Gồm lọc nội dung, kiểm tra định dạng, giới hạn chủ đề; không thay thế được việc giới hạn quyền của công cụ."
+  },
+  "Hallucination": {
+   "m": "Hiện tượng mô hình sinh thông tin sai hoặc bịa đặt nhưng trình bày rất tự tin.",
+   "i": "Giảm bằng RAG, yêu cầu trích nguồn và kiểm chứng; không thể loại bỏ hoàn toàn."
+  },
+  "Prompt injection": {
+   "m": "Tấn công chèn chỉ dẫn độc hại vào nội dung mô hình đọc để điều khiển hành vi ngoài ý muốn.",
+   "i": "Đặc biệt nguy hiểm với agent có công cụ; nội dung từ web hay tài liệu cần được coi là không đáng tin."
+  },
+  "Tracing": {
+   "m": "Ghi lại toàn bộ chuỗi bước của một yêu cầu AI, gồm prompt, lời gọi công cụ, kết quả và thời gian.",
+   "i": "Giúp gỡ lỗi agent nhiều bước và theo dõi chi phí, độ trễ cho từng bước."
+  },
+  "Langfuse": {
+   "m": "Nền tảng mã nguồn mở để quan sát ứng dụng LLM: tracing, đánh giá, quản lý prompt và theo dõi chi phí.",
+   "i": "Có thể tự host hoặc dùng cloud; thường dùng để phân tích lỗi và đo chất lượng trên dữ liệu thật."
+  },
+  "Prompt caching": {
+   "m": "Cơ chế lưu tạm phần đầu prompt đã xử lý để các lần gọi sau dùng lại, nhanh và rẻ hơn.",
+   "i": "Hiệu quả khi phần đầu prompt lặp lại và giống hệt nhau; thay đổi một ký tự ở phần đầu có thể làm mất cache."
+  },
+  "Latency": {
+   "m": "Thời gian từ lúc gửi yêu cầu đến lúc nhận được phản hồi từ hệ thống AI.",
+   "i": "Thường đo thêm thời gian đến token đầu tiên; bị ảnh hưởng bởi cỡ mô hình, độ dài prompt và số bước gọi công cụ."
+  },
+  "Token cost": {
+   "m": "Chi phí tính theo số token đầu vào và đầu ra khi gọi mô hình.",
+   "i": "Token đầu ra thường đắt hơn đầu vào; agent nhiều bước và ngữ cảnh dài làm chi phí tăng nhanh."
+  },
+  "Human-in-the-loop": {
+   "m": "Thiết kế để con người xem xét hoặc phê duyệt tại các bước quan trọng của quy trình AI.",
+   "i": "Dùng cho hành động rủi ro như xóa dữ liệu, thanh toán; đánh đổi giữa an toàn và tốc độ tự động hóa."
+  }
+ },
+ "Machine learning": {
+  "Python": {
+   "m": "Ngôn ngữ lập trình thống trị trong học máy nhờ cú pháp dễ đọc và hệ sinh thái thư viện phong phú.",
+   "i": "Phần lớn framework ML đều có API Python; phần tính toán nặng thực chất chạy bằng mã C/C++ hoặc CUDA bên dưới."
+  },
+  "PyTorch": {
+   "m": "Framework học sâu mã nguồn mở của Meta, tính toán trên tensor với đồ thị động.",
+   "i": "Phổ biến nhất trong nghiên cứu và nhiều hệ thống production; dễ gỡ lỗi nhờ chạy như code Python thông thường."
+  },
+  "TensorFlow": {
+   "m": "Framework học máy mã nguồn mở của Google để xây và triển khai mô hình, đặc biệt mạng nơ-ron.",
+   "i": "Mạnh về hệ sinh thái triển khai như TF Serving và TF Lite cho mobile; nay ít được dùng trong nghiên cứu hơn PyTorch."
+  },
+  "scikit-learn": {
+   "m": "Thư viện Python cho học máy cổ điển với API thống nhất: phân loại, hồi quy, phân cụm, tiền xử lý.",
+   "i": "Phù hợp dữ liệu dạng bảng và mô hình truyền thống; không dùng cho học sâu quy mô lớn."
+  },
+  "XGBoost": {
+   "m": "Thư viện gradient boosting trên cây quyết định, tối ưu về tốc độ và độ chính xác.",
+   "i": "Thường cho kết quả rất tốt với dữ liệu dạng bảng và hay thắng các cuộc thi như Kaggle."
+  },
+  "Pandas": {
+   "m": "Thư viện Python để xử lý và phân tích dữ liệu dạng bảng thông qua cấu trúc DataFrame.",
+   "i": "Dùng để làm sạch và biến đổi dữ liệu trước khi huấn luyện; dữ liệu quá lớn so với RAM sẽ gặp khó khăn."
+  },
+  "NumPy": {
+   "m": "Thư viện Python cho tính toán số trên mảng nhiều chiều với tốc độ cao.",
+   "i": "Là nền tảng của Pandas, scikit-learn và nhiều thư viện khoa học dữ liệu khác."
+  },
+  "Keras": {
+   "m": "API bậc cao để xây mạng nơ-ron bằng vài dòng code, chạy trên nhiều backend như TensorFlow hoặc PyTorch.",
+   "i": "Phù hợp để dựng nhanh và thử nghiệm mô hình; ít linh hoạt hơn khi cần tùy biến sâu."
+  },
+  "Classification": {
+   "m": "Bài toán dự đoán nhãn rời rạc cho dữ liệu đầu vào, ví dụ thư rác hay không.",
+   "i": "Có thể là nhị phân hoặc nhiều lớp; khác regression ở chỗ đầu ra là nhóm chứ không phải số liên tục."
+  },
+  "Regression": {
+   "m": "Bài toán dự đoán một giá trị số liên tục, ví dụ giá nhà hay doanh thu.",
+   "i": "Đánh giá bằng sai số như MAE, RMSE; khác classification vì đầu ra không phải nhãn."
+  },
+  "Clustering": {
+   "m": "Bài toán nhóm các điểm dữ liệu giống nhau lại với nhau mà không cần nhãn có sẵn.",
+   "i": "Là học không giám sát; thuật toán phổ biến gồm K-means và DBSCAN, kết quả khó đánh giá khách quan."
+  },
+  "Recommendation": {
+   "m": "Bài toán gợi ý sản phẩm hoặc nội dung phù hợp cho từng người dùng.",
+   "i": "Hướng chính là collaborative filtering và content-based; gặp khó với người dùng hoặc mục mới chưa có dữ liệu."
+  },
+  "Computer vision": {
+   "m": "Lĩnh vực dạy máy hiểu hình ảnh và video, như nhận diện vật thể, phân đoạn, đọc chữ.",
+   "i": "Thường dùng mạng tích chập hoặc vision transformer; chất lượng phụ thuộc nhiều vào dữ liệu ảnh gán nhãn."
+  },
+  "NLP": {
+   "m": "Natural Language Processing, lĩnh vực xử lý và hiểu ngôn ngữ tự nhiên của con người.",
+   "i": "Gồm phân loại văn bản, dịch, hỏi đáp, trích xuất thực thể; nay phần lớn dựa trên mô hình transformer."
+  },
+  "Time series": {
+   "m": "Bài toán làm việc với dữ liệu thu theo thời gian như doanh số theo ngày, thường để dự báo.",
+   "i": "Phải tách tập huấn luyện và kiểm tra theo thứ tự thời gian, không xáo trộn ngẫu nhiên để tránh rò rỉ dữ liệu."
+  },
+  "Anomaly detection": {
+   "m": "Bài toán phát hiện điểm dữ liệu bất thường khác hẳn phần còn lại, như giao dịch gian lận.",
+   "i": "Thường thiếu nhãn vì sự kiện bất thường hiếm; dùng cách thống kê hoặc mô hình như Isolation Forest."
+  },
+  "Training": {
+   "m": "Quá trình mô hình học tham số từ dữ liệu bằng cách giảm dần hàm mất mát.",
+   "i": "Tốn tài nguyên tính toán; cần tách dữ liệu huấn luyện, kiểm định và kiểm tra để đánh giá đúng."
+  },
+  "Fine-tuning": {
+   "m": "Huấn luyện tiếp một mô hình đã được huấn luyện trước trên dữ liệu của bài toán cụ thể.",
+   "i": "Cần ít dữ liệu và tài nguyên hơn huấn luyện từ đầu; học tập trước đó giúp tận dụng đặc trưng đã học."
+  },
+  "LoRA": {
+   "m": "Low-Rank Adaptation, kỹ thuật fine-tune chỉ huấn luyện các ma trận nhỏ thêm vào thay vì toàn bộ trọng số.",
+   "i": "Tiết kiệm bộ nhớ GPU và cho file điều chỉnh nhỏ, dễ hoán đổi giữa nhiều tác vụ."
+  },
+  "Feature engineering": {
+   "m": "Việc tạo, chọn và biến đổi đặc trưng từ dữ liệu thô để mô hình học tốt hơn.",
+   "i": "Với dữ liệu bảng thường ảnh hưởng đến kết quả nhiều hơn việc đổi thuật toán; cần tránh dùng thông tin không có lúc dự đoán."
+  },
+  "Hyperparameter tuning": {
+   "m": "Việc tìm giá trị tốt cho siêu tham số, như learning rate hay độ sâu cây, được đặt trước khi huấn luyện.",
+   "i": "Phương pháp gồm grid search, random search và Bayesian optimization; nên đánh giá bằng tập kiểm định."
+  },
+  "Data augmentation": {
+   "m": "Kỹ thuật tạo thêm dữ liệu huấn luyện bằng cách biến đổi dữ liệu có sẵn, như lật, xoay ảnh.",
+   "i": "Giúp giảm overfitting khi dữ liệu ít; biến đổi phải giữ nguyên ý nghĩa của nhãn."
+  },
+  "Cross-validation": {
+   "m": "Cách đánh giá mô hình bằng chia dữ liệu thành nhiều phần và luân phiên dùng từng phần để kiểm tra.",
+   "i": "Cho ước lượng ổn định hơn một lần chia duy nhất, nhất là khi dữ liệu ít; K-fold là dạng phổ biến."
+  },
+  "Accuracy": {
+   "m": "Tỷ lệ dự đoán đúng trên tổng số dự đoán của mô hình phân loại.",
+   "i": "Gây hiểu lầm khi dữ liệu mất cân bằng, ví dụ 99% là lớp phổ biến; khi đó nên xem precision và recall."
+  },
+  "Precision": {
+   "m": "Trong các mẫu mô hình dự đoán là dương tính, tỷ lệ thực sự đúng.",
+   "i": "Quan trọng khi dự đoán nhầm gây tốn kém, như đánh dấu nhầm thư quan trọng là spam."
+  },
+  "Recall": {
+   "m": "Trong các mẫu thực sự dương tính, tỷ lệ mô hình tìm ra được.",
+   "i": "Quan trọng khi bỏ sót gây hại, như chẩn đoán bệnh; thường đánh đổi với precision."
+  },
+  "F1 score": {
+   "m": "Trung bình điều hòa của precision và recall, gộp hai chỉ số thành một con số.",
+   "i": "Hữu ích với dữ liệu mất cân bằng; đạt cao chỉ khi cả precision và recall đều cao."
+  },
+  "Overfitting": {
+   "m": "Mô hình học thuộc dữ liệu huấn luyện, kể cả nhiễu, nên dự đoán kém trên dữ liệu mới.",
+   "i": "Dấu hiệu là sai số huấn luyện thấp nhưng kiểm tra cao; giảm bằng thêm dữ liệu, regularization, dừng sớm."
+  },
+  "Confusion matrix": {
+   "m": "Bảng thống kê số dự đoán đúng và sai theo từng lớp của mô hình phân loại.",
+   "i": "Từ đó tính được precision, recall; cho thấy mô hình hay nhầm lớp nào với lớp nào."
+  },
+  "MLOps": {
+   "m": "Tập hợp thực hành đưa mô hình học máy vào vận hành và duy trì ổn định, như CI/CD cho ML.",
+   "i": "Gồm quản lý phiên bản dữ liệu và mô hình, tự động huấn luyện, giám sát sau triển khai."
+  },
+  "MLflow": {
+   "m": "Nền tảng mã nguồn mở để theo dõi thử nghiệm, quản lý phiên bản mô hình và triển khai.",
+   "i": "Ghi lại tham số, chỉ số và artifact của mỗi lần chạy để so sánh và tái lập kết quả."
+  },
+  "Model serving": {
+   "m": "Việc đưa mô hình đã huấn luyện lên dịch vụ để ứng dụng gọi dự đoán qua API.",
+   "i": "Cần quan tâm độ trễ, thông lượng, quản lý phiên bản và khả năng mở rộng."
+  },
+  "Inference": {
+   "m": "Giai đoạn dùng mô hình đã huấn luyện để đưa ra dự đoán trên dữ liệu mới.",
+   "i": "Khác training ở chỗ không cập nhật trọng số; có thể chạy theo lô hoặc thời gian thực."
+  },
+  "GPU": {
+   "m": "Graphics Processing Unit, bộ xử lý đồ họa có nhiều lõi, tính toán song song rất tốt cho ma trận.",
+   "i": "Tăng tốc mạnh việc huấn luyện và suy luận học sâu; dung lượng VRAM thường là giới hạn kích cỡ mô hình."
+  },
+  "ONNX": {
+   "m": "Open Neural Network Exchange, định dạng mở để biểu diễn mô hình học máy, chuyển giữa các framework.",
+   "i": "Cho phép huấn luyện bằng PyTorch rồi chạy bằng ONNX Runtime trên nhiều nền tảng, thường nhanh hơn."
+  },
+  "Model drift": {
+   "m": "Hiện tượng chất lượng mô hình giảm dần theo thời gian vì dữ liệu thực tế thay đổi so với lúc huấn luyện.",
+   "i": "Cần giám sát dữ liệu đầu vào và chỉ số đầu ra để huấn luyện lại đúng lúc."
+  },
+  "SageMaker": {
+   "m": "Dịch vụ của AWS để xây, huấn luyện và triển khai mô hình học máy được quản lý.",
+   "i": "Cung cấp notebook, huấn luyện phân tán và endpoint suy luận; gắn chặt với hệ sinh thái AWS."
+  }
+ },
+ "3D và animation": {
+  "Blender": {
+   "m": "Phần mềm 3D mã nguồn mở miễn phí, bao gồm dựng hình, rigging, animation, render và dựng phim.",
+   "i": "Một công cụ làm trọn quy trình; được dùng rộng rãi bởi người làm độc lập và studio nhỏ."
+  },
+  "Maya": {
+   "m": "Phần mềm 3D của Autodesk, tiêu chuẩn trong ngành phim và game cho animation và rigging.",
+   "i": "Mạnh về công cụ animation và pipeline studio; là phần mềm thương mại."
+  },
+  "3ds Max": {
+   "m": "Phần mềm dựng hình 3D của Autodesk, phổ biến trong kiến trúc, thiết kế nội thất và game.",
+   "i": "Có hệ plugin phong phú và thường đi kèm render engine như V-Ray hay Corona; chỉ chạy trên Windows."
+  },
+  "Cinema 4D": {
+   "m": "Phần mềm 3D của Maxon, nổi tiếng về dễ học và mạnh về motion graphics.",
+   "i": "Tích hợp tốt với After Effects; hay dùng cho quảng cáo, đồ họa chuyển động."
+  },
+  "Houdini": {
+   "m": "Phần mềm 3D của SideFX, mạnh về hiệu ứng thủ tục và mô phỏng như khói, lửa, chất lỏng.",
+   "i": "Làm việc theo node và quy trình procedural, cho phép thay đổi tham số mà không phải làm lại từ đầu."
+  },
+  "ZBrush": {
+   "m": "Phần mềm điêu khắc số cho phép tạo mô hình chi tiết cực cao như khuôn mặt, nhân vật.",
+   "i": "Thường dùng để làm bản high poly, sau đó retopology về bản low poly dùng được trong game."
+  },
+  "Substance Painter": {
+   "m": "Phần mềm của Adobe để vẽ texture trực tiếp lên mô hình 3D với quy trình PBR.",
+   "i": "Cho phép xuất bộ map như base color, roughness, metallic, normal để dùng trong game engine và render."
+  },
+  "Spline": {
+   "m": "Công cụ thiết kế 3D trên trình duyệt, tạo cảnh tương tác để nhúng vào web.",
+   "i": "Dễ dùng cho nhà thiết kế UI; không thay thế phần mềm 3D chuyên sâu cho mô hình phức tạp."
+  },
+  "Modeling": {
+   "m": "Quá trình tạo hình dạng 3D của vật thể bằng cách chỉnh các đỉnh, cạnh và mặt đa giác.",
+   "i": "Là bước đầu của pipeline 3D; có thể là hard surface cho vật cứng hoặc organic cho sinh vật."
+  },
+  "Sculpting": {
+   "m": "Cách tạo hình 3D như nặn đất sét, dùng cọ đẩy kéo bề mặt thay vì chỉnh từng đỉnh.",
+   "i": "Phù hợp mô hình hữu cơ chi tiết; cho ra lưới rất dày nên thường cần retopology."
+  },
+  "Low poly": {
+   "m": "Mô hình 3D dùng ít đa giác, nhẹ để chạy thời gian thực, hoặc một phong cách đồ họa góc cạnh.",
+   "i": "Chi tiết thường được giả lập bằng normal map; yêu cầu bắt buộc với game mobile và web 3D."
+  },
+  "High poly": {
+   "m": "Mô hình 3D dùng rất nhiều đa giác để có chi tiết bề mặt cao.",
+   "i": "Thường dùng để bake chi tiết sang low poly hoặc cho render phim; quá nặng cho thời gian thực."
+  },
+  "Retopology": {
+   "m": "Quá trình dựng lại lưới đa giác gọn và có luồng cạnh tốt từ mô hình chi tiết hoặc điêu khắc.",
+   "i": "Cần để mô hình biến dạng đẹp khi animation và nhẹ hơn khi chạy trong game."
+  },
+  "UV mapping": {
+   "m": "Quá trình trải bề mặt 3D thành mặt phẳng 2D để biết ảnh texture dán lên đâu.",
+   "i": "UV chồng lấn hoặc kéo giãn làm texture bị méo; chất lượng UV ảnh hưởng đến bake và vẽ texture."
+  },
+  "Topology": {
+   "m": "Cách sắp xếp đỉnh, cạnh và mặt tạo nên lưới đa giác của mô hình.",
+   "i": "Topology tốt có luồng cạnh theo hình dạng và chủ yếu là quad, giúp biến dạng mượt và dễ chỉnh sửa."
+  },
+  "Texture": {
+   "m": "Hình ảnh 2D được dán lên bề mặt mô hình 3D để tạo màu sắc và chi tiết.",
+   "i": "Gồm nhiều loại map như màu, độ nhám, độ kim loại; độ phân giải ảnh hưởng chất lượng và dung lượng."
+  },
+  "PBR": {
+   "m": "Physically Based Rendering, cách mô tả vật liệu dựa trên mô phỏng ánh sáng vật lý để trông nhất quán dưới mọi ánh sáng.",
+   "i": "Dùng các map như base color, metallic, roughness; là chuẩn của hầu hết game engine hiện đại."
+  },
+  "Normal map": {
+   "m": "Ảnh lưu hướng pháp tuyến bề mặt để giả lập chi tiết nhỏ mà không thêm đa giác.",
+   "i": "Chỉ đổi cách ánh sáng tác động, không đổi hình dạng thật nên viền mô hình vẫn phẳng; thường bake từ bản high poly."
+  },
+  "Material": {
+   "m": "Tập thuộc tính xác định bề mặt vật thể phản ứng với ánh sáng thế nào, như màu, độ bóng, độ trong.",
+   "i": "Thường gồm nhiều texture map kết hợp với một shader; một mô hình có thể dùng nhiều material."
+  },
+  "HDRI": {
+   "m": "High Dynamic Range Image, ảnh môi trường 360 độ dải sáng rộng dùng để chiếu sáng và tạo phản chiếu cho cảnh.",
+   "i": "Cho ánh sáng và phản chiếu chân thực nhanh mà không cần dựng đèn thủ công."
+  },
+  "Lighting": {
+   "m": "Việc đặt và điều chỉnh nguồn sáng trong cảnh 3D để tạo hình khối, không khí và cảm xúc.",
+   "i": "Thường dùng bố cục ba điểm gồm key, fill, rim; ảnh hưởng lớn đến độ chân thực không kém mô hình."
+  },
+  "Rigging": {
+   "m": "Quá trình dựng bộ xương và điều khiển cho mô hình để animator có thể làm nó chuyển động.",
+   "i": "Rig tốt có các control dễ dùng; chất lượng rig quyết định tốc độ và độ tự nhiên khi animation."
+  },
+  "Skinning": {
+   "m": "Quá trình gán ảnh hưởng của từng xương lên các đỉnh để lưới biến dạng theo xương.",
+   "i": "Dùng weight painting để chỉnh; gán sai khiến khớp bị méo như ở vai, khuỷu."
+  },
+  "Keyframe": {
+   "m": "Khung hình đánh dấu giá trị của một thuộc tính tại thời điểm cụ thể, phần mềm tự nội suy giữa các khung.",
+   "i": "Là đơn vị cơ bản của animation thủ công; cách nội suy được điều chỉnh bằng đường cong easing."
+  },
+  "Motion capture": {
+   "m": "Kỹ thuật ghi lại chuyển động thật của người hoặc vật rồi áp lên nhân vật 3D.",
+   "i": "Cho chuyển động tự nhiên, nhanh hơn làm tay, nhưng dữ liệu thường cần dọn và chỉnh sửa."
+  },
+  "Walk cycle": {
+   "m": "Chuỗi animation lặp lại của một bước đi hoàn chỉnh, từ đó nhân vật đi liên tục.",
+   "i": "Là bài tập nền tảng của animator; gồm các tư thế chính như contact, down, passing, up."
+  },
+  "Easing": {
+   "m": "Cách thay đổi tốc độ của chuyển động theo thời gian, như bắt đầu chậm rồi nhanh dần.",
+   "i": "Làm chuyển động tự nhiên thay vì tốc độ đều; phổ biến là ease-in, ease-out và ease-in-out."
+  },
+  "Motion graphics": {
+   "m": "Đồ họa chuyển động 2D hoặc 3D dùng chữ, hình khối và biểu tượng, thường cho video giới thiệu và quảng cáo.",
+   "i": "Khác animation nhân vật ở chỗ tập trung truyền đạt thông tin và thương hiệu; công cụ phổ biến là After Effects, Cinema 4D."
+  },
+  "Rendering": {
+   "m": "Quá trình máy tính tính toán ra hình ảnh hoặc video cuối cùng từ cảnh 3D.",
+   "i": "Tốn thời gian tùy độ phức tạp, chất lượng ánh sáng và độ phân giải; có thể thực hiện bằng CPU hoặc GPU."
+  },
+  "Cycles": {
+   "m": "Render engine path tracing của Blender, cho ảnh chân thực theo vật lý ánh sáng.",
+   "i": "Chất lượng cao nhưng chậm hơn Eevee; chạy được trên CPU và GPU."
+  },
+  "Eevee": {
+   "m": "Render engine thời gian thực của Blender, dùng cách rasterization như game engine.",
+   "i": "Rất nhanh nên hợp xem trước và phong cách cách điệu; ánh sáng gián tiếp kém chính xác hơn Cycles."
+  },
+  "GLTF": {
+   "m": "Định dạng file 3D mở gọn nhẹ để truyền tải mô hình, vật liệu và animation, đặc biệt trên web.",
+   "i": "Được gọi là JPEG của 3D; có bản nhị phân GLB gói tất cả trong một file."
+  },
+  "FBX": {
+   "m": "Định dạng file 3D của Autodesk, dùng rộng rãi để trao đổi mô hình, rig và animation giữa phần mềm và game engine.",
+   "i": "Là định dạng độc quyền nên có thể khác biệt giữa các phiên bản; hỗ trợ tốt trong Unity và Unreal."
+  },
+  "USDZ": {
+   "m": "Định dạng 3D của Apple dựa trên Universal Scene Description, dùng cho trải nghiệm AR trên thiết bị Apple.",
+   "i": "Đóng gói mô hình và texture trong một file; mở trực tiếp bằng AR Quick Look trên iPhone và iPad."
+  },
+  "Ray tracing": {
+   "m": "Kỹ thuật tính ánh sáng bằng cách dõi theo đường đi của tia sáng để tạo phản chiếu, khúc xạ và bóng đổ chân thực.",
+   "i": "Từng chỉ dùng cho render offline; nay card đồ họa hiện đại hỗ trợ ray tracing thời gian thực."
+  }
+ },
+ "Solution architect": {
+  "AWS": {
+   "m": "Amazon Web Services, nền tảng điện toán đám mây của Amazon với hàng trăm dịch vụ.",
+   "i": "Nhà cung cấp cloud lớn nhất; kiến trúc sư thường chọn giữa dịch vụ quản lý và tự vận hành."
+  },
+  "Azure": {
+   "m": "Nền tảng điện toán đám mây của Microsoft.",
+   "i": "Mạnh khi doanh nghiệp đã dùng hệ sinh thái Microsoft như Active Directory và .NET."
+  },
+  "Google Cloud": {
+   "m": "Nền tảng điện toán đám mây của Google, nổi bật về dữ liệu, phân tích và AI.",
+   "i": "Là nền cho Kubernetes ban đầu; thường được chọn cho hệ thống nhiều dữ liệu và học máy."
+  },
+  "Kubernetes": {
+   "m": "Hệ thống mã nguồn mở điều phối container, tự động triển khai, mở rộng và phục hồi ứng dụng.",
+   "i": "Mạnh nhưng phức tạp để vận hành; với ứng dụng nhỏ, dịch vụ quản lý đơn giản hơn có thể hợp lý hơn."
+  },
+  "SaaS": {
+   "m": "Software as a Service, phần mềm do nhà cung cấp vận hành và bán theo gói thuê bao qua Internet.",
+   "i": "Trong kiến trúc, SaaS còn là mô hình sản phẩm nhiều khách hàng dùng chung hệ thống, cần tách biệt dữ liệu giữa các tenant."
+  },
+  "On-premise": {
+   "m": "Hệ thống đặt và vận hành trên hạ tầng của chính tổ chức, không dùng đám mây công cộng.",
+   "i": "Kiểm soát dữ liệu và tuân thủ tốt hơn nhưng phải tự chịu chi phí đầu tư và vận hành."
+  },
+  "Hybrid cloud": {
+   "m": "Kiến trúc kết hợp hạ tầng tại chỗ hoặc private cloud với đám mây công cộng.",
+   "i": "Dùng khi một phần dữ liệu phải ở lại tại chỗ vì quy định; làm tăng độ phức tạp về mạng và quản lý."
+  },
+  "Microservices": {
+   "m": "Kiến trúc chia ứng dụng thành nhiều dịch vụ nhỏ, độc lập triển khai, giao tiếp qua mạng.",
+   "i": "Giúp nhiều team làm độc lập và mở rộng riêng từng phần; đổi lại phức tạp về vận hành và nhất quán dữ liệu."
+  },
+  "Monolith": {
+   "m": "Kiến trúc đóng gói toàn bộ ứng dụng thành một khối triển khai duy nhất.",
+   "i": "Đơn giản để phát triển và vận hành ở giai đoạn đầu; có thể chia module bên trong để dễ tách sau này."
+  },
+  "Serverless": {
+   "m": "Mô hình chạy code theo sự kiện trên nền tảng tự lo hạ tầng, tính phí theo mức sử dụng.",
+   "i": "Hợp tải thất thường; cần lưu ý cold start, giới hạn thời gian chạy và phụ thuộc nhà cung cấp."
+  },
+  "Event-driven": {
+   "m": "Kiến trúc các thành phần giao tiếp bằng cách phát và xử lý sự kiện, thường qua hàng đợi hoặc message broker.",
+   "i": "Giảm phụ thuộc trực tiếp giữa dịch vụ nhưng khó theo dõi luồng và xử lý tính nhất quán cuối cùng."
+  },
+  "API gateway": {
+   "m": "Thành phần là cổng vào duy nhất cho các API, xử lý định tuyến, xác thực, giới hạn tốc độ.",
+   "i": "Gom các mối quan tâm chung ra khỏi từng dịch vụ; nếu thiết kế kém có thể thành điểm nghẽn hoặc điểm lỗi duy nhất."
+  },
+  "Integration": {
+   "m": "Việc kết nối các hệ thống riêng biệt để trao đổi dữ liệu và quy trình, qua API, hàng đợi hoặc file.",
+   "i": "Cần chọn kiểu đồng bộ hay bất đồng bộ và tính đến xử lý lỗi, thử lại, phiên bản hợp đồng dữ liệu."
+  },
+  "Solution design": {
+   "m": "Việc thiết kế giải pháp tổng thể đáp ứng yêu cầu nghiệp vụ, gồm thành phần, công nghệ và cách chúng phối hợp.",
+   "i": "Nằm ở mức cao hơn thiết kế chi tiết từng module; thường là sản phẩm chính của solution architect."
+  },
+  "System design": {
+   "m": "Việc thiết kế cấu trúc hệ thống gồm các thành phần, luồng dữ liệu và cách mở rộng để đáp ứng yêu cầu kỹ thuật.",
+   "i": "Thiên về chi tiết kỹ thuật như lưu trữ, cache, hàng đợi, phân phối tải; hay gặp trong phỏng vấn."
+  },
+  "Migration": {
+   "m": "Việc chuyển hệ thống hoặc dữ liệu sang nền tảng, hạ tầng hay kiến trúc mới.",
+   "i": "Có nhiều chiến lược như rehost, replatform, refactor; cần kế hoạch cắt chuyển và phương án quay lui."
+  },
+  "Proof of concept": {
+   "m": "Bản thử nghiệm nhỏ nhằm chứng minh một giải pháp hoặc công nghệ khả thi trước khi đầu tư lớn.",
+   "i": "Tập trung vào rủi ro lớn nhất; thường bỏ đi hoặc viết lại chứ không dùng thẳng làm sản phẩm."
+  },
+  "Build vs buy": {
+   "m": "Quyết định tự xây giải pháp hay mua hoặc thuê sản phẩm có sẵn.",
+   "i": "Cân nhắc chi phí tổng thể, độ phù hợp, thời gian, khả năng tùy biến và rủi ro phụ thuộc nhà cung cấp."
+  },
+  "Trade-off analysis": {
+   "m": "Phân tích đánh đổi giữa các lựa chọn thiết kế theo các tiêu chí như chi phí, hiệu năng, độ phức tạp.",
+   "i": "Không có giải pháp tốt nhất tuyệt đối; kết quả thường được ghi lại thành ADR để giải thích lý do chọn."
+  },
+  "Cost estimation": {
+   "m": "Việc ước tính chi phí xây dựng và vận hành giải pháp, gồm hạ tầng, giấy phép và nhân sự.",
+   "i": "Với cloud cần ước tính theo mức sử dụng; nên ghi rõ giả định và khoảng sai lệch."
+  },
+  "Scalability": {
+   "m": "Khả năng hệ thống xử lý tải tăng lên bằng cách thêm tài nguyên mà vẫn giữ hiệu năng.",
+   "i": "Mở rộng theo chiều ngang là thêm máy, theo chiều dọc là nâng cấu hình máy; thiết kế stateless giúp mở rộng ngang dễ hơn."
+  },
+  "High availability": {
+   "m": "Thiết kế để hệ thống tiếp tục hoạt động khi một thành phần gặp sự cố, giảm thời gian ngừng.",
+   "i": "Thường dùng dư thừa và chuyển đổi dự phòng tự động; mục tiêu thể hiện qua tỷ lệ uptime."
+  },
+  "Disaster recovery": {
+   "m": "Kế hoạch và cơ chế khôi phục hệ thống và dữ liệu sau sự cố lớn, như mất cả trung tâm dữ liệu.",
+   "i": "Khác high availability ở chỗ xử lý thảm họa quy mô lớn; được đo bằng RTO và RPO."
+  },
+  "Security": {
+   "m": "Các biện pháp bảo vệ hệ thống và dữ liệu khỏi truy cập trái phép và tấn công, gồm xác thực, phân quyền, mã hóa.",
+   "i": "Cần thiết kế ngay từ đầu theo nguyên tắc như quyền tối thiểu và phòng thủ nhiều lớp, không thêm vào sau."
+  },
+  "Compliance": {
+   "m": "Việc đảm bảo hệ thống tuân thủ quy định và tiêu chuẩn như GDPR, PCI DSS, ISO 27001.",
+   "i": "Ảnh hưởng đến nơi lưu dữ liệu, ghi log kiểm toán và mã hóa; thường quyết định lựa chọn kiến trúc."
+  },
+  "Performance": {
+   "m": "Mức độ nhanh và hiệu quả của hệ thống, thường đo qua độ trễ, thông lượng và mức dùng tài nguyên.",
+   "i": "Cần đặt mục tiêu đo được và kiểm tra tải; tối ưu nên dựa trên số liệu đo thay vì phỏng đoán."
+  },
+  "C4 model": {
+   "m": "Phương pháp vẽ sơ đồ kiến trúc theo bốn mức: Context, Container, Component, Code.",
+   "i": "Giúp trình bày kiến trúc từ tổng quan đến chi tiết cho từng đối tượng; thường chỉ dùng ba mức đầu."
+  },
+  "Architecture diagram": {
+   "m": "Sơ đồ thể hiện các thành phần của hệ thống và mối quan hệ, luồng dữ liệu giữa chúng.",
+   "i": "Nên rõ đối tượng đọc và mức chi tiết; sơ đồ quá nhiều thứ trở nên khó dùng để trao đổi."
+  },
+  "ADR": {
+   "m": "Architecture Decision Record, tài liệu ngắn ghi lại một quyết định kiến trúc, bối cảnh, lựa chọn và hệ quả.",
+   "i": "Giúp người sau hiểu vì sao chọn như vậy; thường lưu cùng mã nguồn, mỗi quyết định một file."
+  },
+  "RTO/RPO": {
+   "m": "RTO là thời gian tối đa chấp nhận để khôi phục dịch vụ; RPO là lượng dữ liệu tối đa chấp nhận mất.",
+   "i": "Hai chỉ số này quyết định chiến lược backup và dự phòng; mục tiêu càng thấp thì chi phí càng cao."
+  },
+  "TCO": {
+   "m": "Total Cost of Ownership, tổng chi phí sở hữu giải pháp trong suốt vòng đời, không chỉ giá mua ban đầu.",
+   "i": "Gồm hạ tầng, vận hành, nhân sự, bảo trì và đào tạo; dùng để so sánh công bằng khi build vs buy."
+  }
+ },
+ "Nhân sự và đào tạo": {
+  "Job description": {
+   "m": "Bản mô tả vị trí tuyển dụng gồm nhiệm vụ, yêu cầu, quyền lợi và thông tin về công ty.",
+   "i": "Rõ ràng và thực tế giúp thu hút đúng ứng viên, đồng thời là cơ sở để đánh giá sau này."
+  },
+  "CV screening": {
+   "m": "Bước lọc hồ sơ ứng viên theo tiêu chí của vị trí để chọn người vào vòng phỏng vấn.",
+   "i": "Nên dùng tiêu chí đã thống nhất từ trước để hạn chế thiên kiến cá nhân."
+  },
+  "Interview questions": {
+   "m": "Bộ câu hỏi dùng khi phỏng vấn để đánh giá kinh nghiệm, kỹ năng và sự phù hợp của ứng viên.",
+   "i": "Câu hỏi hành vi theo tình huống thật thường dự đoán tốt hơn câu hỏi giả định; dùng cùng bộ câu hỏi cho mọi ứng viên."
+  },
+  "Scorecard": {
+   "m": "Bảng chấm điểm ứng viên theo các tiêu chí định sẵn sau phỏng vấn.",
+   "i": "Giúp so sánh công bằng giữa các ứng viên và giữa các người phỏng vấn, giảm đánh giá cảm tính."
+  },
+  "Offer letter": {
+   "m": "Thư mời nhận việc chính thức nêu chức danh, mức lương, quyền lợi và điều kiện bắt đầu.",
+   "i": "Thường cần ghi rõ thời hạn phản hồi; nội dung nên khớp với hợp đồng lao động sau đó."
+  },
+  "Employer branding": {
+   "m": "Việc xây dựng hình ảnh công ty như một nơi làm việc hấp dẫn trong mắt ứng viên và nhân viên.",
+   "i": "Ảnh hưởng đến khả năng thu hút nhân tài và chi phí tuyển dụng; dựa trên trải nghiệm thật chứ không chỉ truyền thông."
+  },
+  "Sourcing": {
+   "m": "Hoạt động chủ động tìm kiếm ứng viên tiềm năng, kể cả người chưa nộp đơn, qua LinkedIn, mạng lưới giới thiệu.",
+   "i": "Khác tuyển dụng thụ động chờ hồ sơ; hiệu quả với vị trí khó tìm."
+  },
+  "Onboarding": {
+   "m": "Quá trình giúp nhân viên mới hòa nhập, nắm công việc, quy trình và văn hóa trong những tuần đầu.",
+   "i": "Làm tốt giúp rút ngắn thời gian bắt đầu làm việc hiệu quả và giảm nghỉ việc sớm."
+  },
+  "Performance review": {
+   "m": "Buổi đánh giá định kỳ kết quả và năng lực của nhân viên so với mục tiêu đã đặt.",
+   "i": "Thường làm cơ sở cho lương thưởng và thăng tiến; hiệu quả hơn khi đi kèm phản hồi liên tục."
+  },
+  "KPI": {
+   "m": "Key Performance Indicator, chỉ số đo lường mức độ hoàn thành một mục tiêu công việc cụ thể.",
+   "i": "Cần đo được và gắn với kết quả mong muốn; khác OKR ở chỗ theo dõi hiệu suất thường xuyên."
+  },
+  "OKR": {
+   "m": "Objectives and Key Results, phương pháp đặt mục tiêu gồm một mục tiêu định tính và vài kết quả then chốt đo được.",
+   "i": "Khuyến khích mục tiêu tham vọng và minh bạch toàn công ty; thường xét theo quý và không gắn trực tiếp với lương."
+  },
+  "1-on-1": {
+   "m": "Cuộc họp riêng định kỳ giữa quản lý và một nhân viên để trao đổi công việc, vướng mắc và phát triển.",
+   "i": "Là nơi nhân viên đặt chủ đề chính; không phải buổi báo cáo tiến độ."
+  },
+  "Feedback": {
+   "m": "Thông tin phản hồi về hành vi và kết quả công việc nhằm giúp người nhận cải thiện hoặc duy trì điều tốt.",
+   "i": "Hiệu quả khi cụ thể, kịp thời, nói về hành vi chứ không đánh giá con người."
+  },
+  "Career path": {
+   "m": "Lộ trình phát triển nghề nghiệp của nhân viên trong tổ chức qua các cấp bậc và vai trò.",
+   "i": "Cho nhân viên thấy hướng tiến và kỹ năng cần có; có thể là hướng chuyên môn hoặc quản lý."
+  },
+  "Offboarding": {
+   "m": "Quy trình khi nhân viên rời công ty: bàn giao, thu hồi tài sản và tài khoản, phỏng vấn nghỉ việc.",
+   "i": "Thực hiện tốt bảo vệ dữ liệu công ty và để lại ấn tượng tốt; phỏng vấn nghỉ việc cho thông tin cải thiện."
+  },
+  "Payroll": {
+   "m": "Quy trình tính và chi trả lương cho nhân viên, gồm thuế, bảo hiểm và các khoản khấu trừ.",
+   "i": "Cần chính xác và đúng hạn; phải tuân thủ quy định thuế và bảo hiểm tại địa phương."
+  },
+  "Benefits": {
+   "m": "Các quyền lợi ngoài lương công ty cung cấp, như bảo hiểm, nghỉ phép, hỗ trợ học tập.",
+   "i": "Là yếu tố giữ chân và thu hút nhân sự; nên được nêu rõ trong chính sách và offer."
+  },
+  "Leave policy": {
+   "m": "Quy định về các loại nghỉ như phép năm, nghỉ ốm, thai sản, và cách đăng ký, duyệt.",
+   "i": "Cần phù hợp với luật lao động; nêu rõ số ngày, điều kiện hưởng và cách tính khi nghỉ việc."
+  },
+  "Employee handbook": {
+   "m": "Tài liệu tổng hợp nội quy, chính sách, quyền lợi và quy trình của công ty dành cho nhân viên.",
+   "i": "Giúp mọi người cùng hiểu quy định; cần cập nhật khi chính sách hoặc luật thay đổi."
+  },
+  "Company culture": {
+   "m": "Hệ thống giá trị, chuẩn mực và cách làm việc chung tạo nên bản sắc của một tổ chức.",
+   "i": "Thể hiện qua hành vi hằng ngày hơn là khẩu hiệu; ảnh hưởng đến tuyển dụng và giữ chân người."
+  },
+  "Employee engagement": {
+   "m": "Mức độ gắn kết, tâm huyết và cam kết của nhân viên với công việc và tổ chức.",
+   "i": "Thường đo bằng khảo sát định kỳ; khác sự hài lòng ở chỗ phản ánh mức sẵn lòng đóng góp thêm."
+  },
+  "Training plan": {
+   "m": "Kế hoạch đào tạo xác định ai học gì, bằng hình thức nào, khi nào và đo kết quả ra sao.",
+   "i": "Nên xuất phát từ khoảng cách kỹ năng và mục tiêu công việc, có ngân sách và chỉ số đánh giá."
+  },
+  "Lesson plan": {
+   "m": "Kế hoạch chi tiết cho một buổi học gồm mục tiêu, nội dung, hoạt động, thời lượng và cách kiểm tra.",
+   "i": "Mục tiêu nên viết dưới dạng học viên làm được gì sau buổi học."
+  },
+  "Workshop": {
+   "m": "Buổi đào tạo thực hành có tương tác, người học cùng làm bài tập và thảo luận thay vì chỉ nghe.",
+   "i": "Hợp để rèn kỹ năng; số người vừa phải và cần chuẩn bị tình huống thực tế."
+  },
+  "E-learning": {
+   "m": "Hình thức học trực tuyến qua nội dung số như video, bài giảng và bài kiểm tra.",
+   "i": "Học theo tốc độ riêng và mở rộng dễ; tỷ lệ hoàn thành thấp nếu thiếu tương tác và động lực."
+  },
+  "Quiz": {
+   "m": "Bài kiểm tra ngắn để kiểm tra mức hiểu bài hoặc củng cố kiến thức của người học.",
+   "i": "Làm ngay sau khi học giúp nhớ lâu hơn; câu hỏi nên đo hiểu biết chứ không chỉ ghi nhớ."
+  },
+  "Learning path": {
+   "m": "Chuỗi khóa học và hoạt động được sắp xếp theo thứ tự để người học đạt một năng lực hoặc vai trò.",
+   "i": "Giúp người học biết bước tiếp theo; có thể cá nhân hóa theo trình độ."
+  },
+  "LMS": {
+   "m": "Learning Management System, hệ thống phần mềm để tạo, phân phối, theo dõi và báo cáo các khóa học.",
+   "i": "Lưu tiến độ và kết quả của từng học viên; ví dụ như Moodle hay Canvas."
+  },
+  "Mentoring": {
+   "m": "Hình thức người có kinh nghiệm kèm cặp và định hướng người ít kinh nghiệm hơn trong phát triển nghề nghiệp.",
+   "i": "Khác coaching ở chỗ dựa trên kinh nghiệm cá nhân của mentor và quan hệ thường dài hạn."
+  }
+ }
+}

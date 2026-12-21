@@ -1,8 +1,8 @@
 # ADR 0020 — Step generate runs three Claude calls; only the first owns the Claude session
 
-Status: accepted · Date: 2026-12-10 · Story: GSPLIT
+Status: accepted, amended by ADR-0023 (2026-12-19) · Date: 2026-12-10 · Story: GSPLIT
 
-> Owner: **team-architect**. File: `.team/adr/ADR-0020-generate-three-call-chain.md`. Detail: `.team/system-design/generator-split-generate-prompt.md` § Contracts.
+> Owner: **team-architect**. File: `.team/adr/ADR-0020-generate-three-call-chain.md`. Detail: `.team/system-design/generator-split-generate-prompt.md` § Contracts. Amended by ADR-0023: P1 and the Library block are removed; generate = P2 → P3, and P2's session id is returned.
 
 ## Context
 - User 2026-12-10 agreed to split step generate into P1 chon-library-item → P2 viet-prompt-spec → P3 dong-goi-ket-qua; "Chỉ tách và tổ chức lại, không thêm tính năng mới": HTTP contract and `PromptResult` unchanged.
@@ -23,3 +23,6 @@ Status: accepted · Date: 2026-12-10 · Story: GSPLIT
 ## Consequences
 - Good: ADR-0004 holds (bridge stateless, one response); refine and the frontend are unchanged; each prompt is focused.
 - Bad: up to 3 Claude processes per generate (latency, cost); a legacy pre-GNOCL session's clarify answers in its Claude session do not reach P2; refine resumes a session whose last turn is P1, not the full generate.
+
+## Decision log
+- 2026-12-19 · Amended by ADR-0023: no P1, no Library catalog; a separate keyword call runs before the turn; P2 and P3 still start fresh sessions · DICT, user decisions 2026-12-18 and 2026-12-19

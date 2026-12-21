@@ -5,6 +5,8 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { emptyScan, scanOfRows } from '@/features/library/fakeScan'
 import type { LibraryRow } from '@/features/library'
+import type { Dictionary } from '@shared/dictionary'
+import { loadDictionary } from '@/features/dictionary/api'
 import { scanLibrary } from '@/lib/bridge'
 import { createSession } from '../../api'
 import { IdeaPage } from '../../IdeaPage'
@@ -14,6 +16,19 @@ const createMock = vi.mocked(createSession)
 // Patched at the bridge boundary of the Library (the scan); the real hook, picker and cmdk run.
 vi.mock('@/lib/bridge', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/bridge')>()), scanLibrary: vi.fn() }))
 const listMock = vi.mocked(scanLibrary)
+// Patched at the dictionary's read boundary; the real query, pickers and cmdk run.
+vi.mock('@/features/dictionary/api', () => ({ loadDictionary: vi.fn() }))
+const loadMock = vi.mocked(loadDictionary)
+
+const kw = (keyword: string) => ({ keyword, meaning: `Nghĩa của ${keyword}`, note: 'Ghi chú' })
+const domain = (slug: string, name: string, keywords: string[]) => ({ slug, name, group: 'Technical' as const, core: [], sections: [{ name: 'All', keywords: keywords.map(kw) }] })
+const DICT: Dictionary = {
+  domains: [
+    domain('core-technical', 'Core technical', ['Cache', 'Index']),
+    domain('databases', 'Databases', ['Redis', 'PostgreSQL', 'Cache']),
+    domain('back-end', 'Back-end', ['REST']),
+  ],
+}
 
 const json = (body: unknown) =>
   new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
@@ -32,8 +47,11 @@ const row = (over: Partial<LibraryRow> & Pick<LibraryRow, 'type' | 'name'>): Lib
 })
 const tt = { plugin: 'technical-team' }
 const library = (): LibraryRow[] => [
-  row({ type: 'command', name: 'feature', ...tt, description: 'Run the feature pipeline' }),
   row({ type: 'skill', name: 'github', description: 'GitHub server' }),
+  row({ type: 'command', name: 'feature', ...tt, description: 'Run the feature pipeline' }),
+  row({ type: 'skill', name: 'feature-dev', ...tt, description: 'Build a feature' }),
+  row({ type: 'mcp', name: 'postgres' }),
+  row({ type: 'skill', name: 'cleanup', plugin: 'old-tools', disabled: true }),
 ]
 
 function renderIdea() {
@@ -62,6 +80,8 @@ beforeEach(() => {
   createMock.mockReset()
   listMock.mockReset()
   listMock.mockResolvedValue(scanOfRows(library()))
+  loadMock.mockReset()
+  loadMock.mockResolvedValue(DICT)
   vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(json(healthy))))
 })
 afterEach(() => vi.unstubAllGlobals())
@@ -112,47 +132,55 @@ describe('IdeaPage validation (PROM-AC30)', () => {
   })
 })
 
-describe('IdeaPage Library line (GLIB)', () => {
-  it('idea page has no Library picker and says Claude checks the whole Library', async () => {
+describe('IdeaPage keeps no Library catalog (DICT)', () => {
+  it('says nothing about Claude checking the whole Library and has no Library picker', async () => {
     renderIdea()
-    expect(await screen.findByText('Claude checks what is installed on this machine (2 items) and uses only what fits.')).toBeInTheDocument()
+    expect(screen.getByText('Write one idea. Claude turns it into a professional prompt.')).toBeInTheDocument()
+    expect(screen.queryByText(/Claude checks what is installed/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Your Library is empty/)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Add Library items' })).not.toBeInTheDocument()
-    expect(screen.queryByText('Library items (optional)')).not.toBeInTheDocument()
-    expect(screen.queryByText('No items selected.')).not.toBeInTheDocument()
-    expect(screen.queryByText(/names your Library items/)).not.toBeInTheDocument()
     await ready()
   })
+})
 
-  it('says "1 item" for one item', async () => {
-    listMock.mockResolvedValue(scanOfRows(library().slice(0, 1)))
-    renderIdea()
-    expect(await screen.findByText('Claude checks what is installed on this machine (1 item) and uses only what fits.')).toBeInTheDocument()
-  })
-
-  it('while the Library loads: a quiet loading line, Generate is not blocked by it', async () => {
-    listMock.mockReturnValue(new Promise(() => {}))
-    renderIdea()
-    expect(screen.getByText('Scanning Claude on this machine…')).toBeInTheDocument()
-    await ready()
-  })
-
-  it('Library load error: a quiet note, Generate still works', async () => {
+describe('IdeaPage is only the idea and Generate (DICT)', () => {
+  it('an idea alone is enough: no keyword or link picker', async () => {
     const user = userEvent.setup()
-    listMock.mockRejectedValueOnce(new Error('network'))
     createMock.mockResolvedValue({ id: SESSION_ID } as Awaited<ReturnType<typeof createSession>>)
-    renderIdea()
-    expect(await screen.findByText("Couldn't load your Library. Claude will work without it.")).toBeInTheDocument()
+    const router = renderIdea()
     await ready()
-    await user.type(idea(), 'No items today')
+    expect(screen.queryByRole('region', { name: /Keywords|From your Library|Sent with your idea/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Add a keyword|Link an item|Check again|Retry|Clear keywords/ })).not.toBeInTheDocument()
+    expect(screen.queryByText(/dictionary|keyword|installed|Library|Sent with/i)).not.toBeInTheDocument()
+    expect(screen.getByText('Use your own words, in any language. No technical terms needed.')).toBeInTheDocument()
+    expect(idea()).toHaveAttribute('placeholder', 'e.g. an app to sell cakes online')
+
+    await user.type(idea(), 'làm app bán bánh online')
     await user.click(analyze())
-    await waitFor(() => expect(createMock).toHaveBeenCalledWith({ intent: 'No items today' }))
+    await waitFor(() => expect(createMock).toHaveBeenCalledWith({ intent: 'làm app bán bánh online' }))
+    await waitFor(() => expect(router.state.location.state).toEqual({ autostart: true }))
   })
 
-  it('empty Library: hint with a link to Library', async () => {
+  it('the dictionary or the scan failing is never shown and never blocks Generate', async () => {
+    const user = userEvent.setup()
+    loadMock.mockRejectedValue(new Error('network'))
+    listMock.mockRejectedValue(new Error('network'))
+    createMock.mockResolvedValue({ id: SESSION_ID } as Awaited<ReturnType<typeof createSession>>)
+    const router = renderIdea()
+    await ready()
+    await user.type(idea(), 'Use PostgreSQL')
+    await user.click(analyze())
+    await waitFor(() => expect(createMock).toHaveBeenCalledWith({ intent: 'Use PostgreSQL' }))
+    await waitFor(() => expect(router.state.location.state).toEqual({ autostart: true }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('an unseeded dictionary and an empty Library say nothing either', async () => {
+    loadMock.mockResolvedValue({ domains: [] })
     listMock.mockResolvedValue(emptyScan())
     renderIdea()
-    expect(await screen.findByText(/Your Library is empty\./)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Open Library' })).toHaveAttribute('href', '/library')
+    await ready()
+    expect(screen.queryByText(/empty|Nothing installed|No keywords/i)).not.toBeInTheDocument()
   })
 })
 

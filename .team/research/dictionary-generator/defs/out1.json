@@ -1,0 +1,810 @@
+{
+ "Core technical": {
+  "Thread": {
+   "m": "Luồng thực thi nhỏ nhất trong một tiến trình, chia sẻ bộ nhớ với các luồng khác cùng tiến trình.",
+   "i": "Nhẹ hơn process để tạo và chuyển đổi, nhưng chia sẻ dữ liệu nên dễ gây race condition."
+  },
+  "Process": {
+   "m": "Tiến trình: chương trình đang chạy với không gian bộ nhớ và tài nguyên riêng do hệ điều hành cấp.",
+   "i": "Được cô lập với process khác nên an toàn hơn thread, nhưng giao tiếp giữa chúng tốn kém hơn."
+  },
+  "Multithreading": {
+   "m": "Kỹ thuật chạy nhiều thread trong cùng một process để xử lý nhiều công việc cùng lúc.",
+   "i": "Giúp tận dụng nhiều lõi CPU hoặc tránh chặn giao diện, đổi lại phải đồng bộ dữ liệu dùng chung."
+  },
+  "Thread pool": {
+   "m": "Tập hợp thread tạo sẵn, tái sử dụng để chạy các tác vụ được đưa vào hàng đợi.",
+   "i": "Tránh chi phí tạo thread mới liên tục và giới hạn số thread chạy đồng thời để không quá tải."
+  },
+  "Concurrency": {
+   "m": "Khả năng quản lý nhiều tác vụ tiến triển xen kẽ nhau trong cùng khoảng thời gian.",
+   "i": "Khác parallelism: concurrency nói về cấu trúc xử lý, không nhất thiết chạy thật sự đồng thời."
+  },
+  "Parallelism": {
+   "m": "Việc nhiều tác vụ thực sự chạy cùng một lúc trên nhiều lõi CPU hoặc nhiều máy.",
+   "i": "Dùng để tăng tốc tính toán nặng; cần chia được bài toán thành các phần độc lập."
+  },
+  "Mutex": {
+   "m": "Mutual exclusion lock: khóa chỉ cho phép một thread vào vùng găng (critical section) tại một thời điểm.",
+   "i": "Dùng bảo vệ dữ liệu dùng chung; thread nào khóa thì chính thread đó phải mở khóa."
+  },
+  "Semaphore": {
+   "m": "Bộ đếm điều khiển số lượng thread được truy cập đồng thời vào một tài nguyên hữu hạn.",
+   "i": "Khác mutex ở chỗ cho phép nhiều thread cùng vào, ví dụ giới hạn số kết nối đang dùng."
+  },
+  "Lock": {
+   "m": "Cơ chế khóa ngăn nhiều thread cùng truy cập một tài nguyên hoặc đoạn mã dùng chung.",
+   "i": "Khóa quá rộng làm giảm hiệu năng, khóa sai thứ tự có thể gây deadlock."
+  },
+  "Atomic operation": {
+   "m": "Thao tác không thể chia nhỏ: hoặc hoàn tất trọn vẹn, hoặc chưa xảy ra với các thread khác.",
+   "i": "Cho phép cập nhật bộ đếm hay cờ an toàn mà không cần khóa, thường nhờ hỗ trợ từ phần cứng."
+  },
+  "Race condition": {
+   "m": "Lỗi khi kết quả phụ thuộc thứ tự thực thi không kiểm soát của các thread dùng chung dữ liệu.",
+   "i": "Khó tái hiện vì chỉ xuất hiện theo thời điểm; khắc phục bằng khóa, atomic hoặc dữ liệu bất biến."
+  },
+  "Deadlock": {
+   "m": "Tình trạng các thread chờ nhau giữ tài nguyên theo vòng tròn nên không thread nào chạy tiếp được.",
+   "i": "Phòng tránh bằng cách luôn khóa theo cùng thứ tự hoặc dùng timeout khi chờ khóa."
+  },
+  "Thread safety": {
+   "m": "Tính chất của mã hoặc cấu trúc dữ liệu cho kết quả đúng khi nhiều thread dùng đồng thời.",
+   "i": "Đạt được bằng khóa, atomic, dữ liệu bất biến hoặc không chia sẻ trạng thái giữa các thread."
+  },
+  "Context switching": {
+   "m": "Việc CPU lưu trạng thái của tác vụ đang chạy và nạp trạng thái tác vụ khác để chuyển đổi.",
+   "i": "Tốn thời gian CPU; quá nhiều thread làm chuyển ngữ cảnh tăng và giảm hiệu năng tổng thể."
+  },
+  "Asynchronous": {
+   "m": "Cách xử lý mà tác vụ được khởi động rồi chạy tiếp việc khác, kết quả trả về sau.",
+   "i": "Giúp không bị chặn khi chờ I/O như mạng hay đĩa, nhưng làm luồng điều khiển khó theo dõi hơn."
+  },
+  "Synchronous": {
+   "m": "Cách xử lý mà mỗi bước phải hoàn tất rồi mới chuyển sang bước kế tiếp, bên gọi bị chờ.",
+   "i": "Dễ hiểu và dễ debug, nhưng chờ I/O lâu sẽ làm treo luồng đang chạy."
+  },
+  "Async/await": {
+   "m": "Cú pháp viết mã bất đồng bộ như tuần tự: await tạm dừng hàm đến khi có kết quả.",
+   "i": "Thực chất là cú pháp bọc quanh Promise/Future hay coroutine, giúp tránh callback lồng nhau."
+  },
+  "Coroutine": {
+   "m": "Hàm có thể tạm dừng và tiếp tục sau, cho phép nhiều tác vụ xen kẽ trên ít thread.",
+   "i": "Nhẹ hơn thread nhiều; chuyển đổi do chương trình quyết định chứ không phải hệ điều hành."
+  },
+  "Future": {
+   "m": "Đối tượng đại diện cho kết quả chưa có của tác vụ bất đồng bộ.",
+   "i": "Gần với Promise; tùy ngôn ngữ, Future thường là phía đọc kết quả còn Promise là phía gán kết quả."
+  },
+  "Promise": {
+   "m": "Đối tượng đại diện cho kết quả hoặc lỗi cuối cùng của một thao tác bất đồng bộ.",
+   "i": "Có ba trạng thái pending, fulfilled, rejected; cho phép nối chuỗi xử lý thay cho callback lồng nhau."
+  },
+  "Callback": {
+   "m": "Hàm được truyền đi để gọi lại khi một việc hoàn tất hoặc có sự kiện xảy ra.",
+   "i": "Dùng nhiều lồng nhau dễ thành callback hell, nên thường được thay bằng Promise hoặc async/await."
+  },
+  "Event loop": {
+   "m": "Vòng lặp liên tục lấy sự kiện hoặc tác vụ từ hàng đợi và xử lý trên một luồng.",
+   "i": "Là nền tảng của Node.js và UI; nếu một tác vụ chạy lâu sẽ chặn cả vòng lặp."
+  },
+  "Stream": {
+   "m": "Dòng dữ liệu được xử lý dần từng phần thay vì nạp toàn bộ vào bộ nhớ một lần.",
+   "i": "Phù hợp với tệp lớn hoặc dữ liệu liên tục; thường đi kèm backpressure để kiểm soát tốc độ."
+  },
+  "Channel": {
+   "m": "Đường truyền có kiểu để các tác vụ đồng thời gửi và nhận giá trị với nhau an toàn.",
+   "i": "Thay cho việc dùng chung bộ nhớ có khóa; phổ biến trong Go, Kotlin coroutines và Rust."
+  },
+  "Message queue": {
+   "m": "Hàng đợi trung gian lưu thông điệp để bên gửi và bên nhận xử lý tách rời về thời gian.",
+   "i": "Giúp hệ thống chịu tải đột biến và giảm phụ thuộc giữa các dịch vụ; ví dụ RabbitMQ, SQS."
+  },
+  "Publish/subscribe": {
+   "m": "Mô hình bên phát hành gửi thông điệp theo chủ đề, mọi bên đăng ký chủ đề đều nhận được.",
+   "i": "Bên gửi không cần biết người nhận, nên dễ mở rộng; khác hàng đợi ở chỗ một thông điệp có nhiều người nhận."
+  },
+  "Non-blocking I/O": {
+   "m": "Thao tác đọc ghi trả về ngay thay vì chờ dữ liệu sẵn sàng, luồng gọi được làm việc khác.",
+   "i": "Cho phép một vài thread phục vụ hàng nghìn kết nối; thường kết hợp với event loop."
+  },
+  "Backpressure": {
+   "m": "Cơ chế để bên nhận báo bên gửi chậm lại khi không xử lý kịp lượng dữ liệu đến.",
+   "i": "Nếu thiếu, hàng đợi sẽ phình to gây tốn bộ nhớ hoặc mất dữ liệu."
+  },
+  "Cancellation": {
+   "m": "Việc hủy một tác vụ bất đồng bộ đang chạy khi kết quả không còn cần thiết.",
+   "i": "Cần dọn dẹp tài nguyên đúng cách; thường dùng cho request người dùng đã rời đi hoặc timeout."
+  },
+  "Timeout": {
+   "m": "Giới hạn thời gian chờ một thao tác; quá hạn thì coi như thất bại và dừng chờ.",
+   "i": "Tránh để request treo vô hạn; nên đặt cho mọi lời gọi mạng và thường đi kèm retry."
+  },
+  "Socket": {
+   "m": "Điểm cuối giao tiếp mạng, xác định bằng IP và cổng, để gửi nhận dữ liệu giữa hai máy.",
+   "i": "Là giao diện lập trình mức thấp bên dưới HTTP, WebSocket; có thể dùng TCP hoặc UDP."
+  },
+  "TCP": {
+   "m": "Transmission Control Protocol: giao thức vận chuyển có kết nối, đảm bảo dữ liệu đến đủ và đúng thứ tự.",
+   "i": "Tin cậy nhưng có độ trễ do bắt tay và truyền lại; dùng cho web, email, truyền tệp."
+  },
+  "UDP": {
+   "m": "User Datagram Protocol: giao thức vận chuyển gửi gói tin không cần kết nối và không đảm bảo đến nơi.",
+   "i": "Nhanh và nhẹ, dùng cho video call, game, DNS nơi mất vài gói vẫn chấp nhận được."
+  },
+  "HTTP": {
+   "m": "HyperText Transfer Protocol: giao thức tầng ứng dụng theo mô hình yêu cầu, phản hồi giữa client và server web.",
+   "i": "Không lưu trạng thái giữa các request; dữ liệu truyền dạng văn bản không mã hóa."
+  },
+  "HTTPS": {
+   "m": "HTTP chạy trên TLS, mã hóa dữ liệu truyền giữa client và server.",
+   "i": "Chống nghe lén và giả mạo; hiện là mặc định cho mọi trang web và API."
+  },
+  "WebSocket": {
+   "m": "Giao thức cho kênh kết nối hai chiều, lâu dài giữa trình duyệt hoặc ứng dụng và server.",
+   "i": "Server có thể chủ động đẩy dữ liệu, phù hợp chat và dữ liệu thời gian thực, khác HTTP request thông thường."
+  },
+  "DNS": {
+   "m": "Domain Name System: hệ thống chuyển tên miền dễ nhớ thành địa chỉ IP.",
+   "i": "Kết quả được cache nên thay đổi bản ghi cần thời gian lan truyền; lỗi DNS khiến truy cập thất bại."
+  },
+  "TLS": {
+   "m": "Transport Layer Security: giao thức mã hóa và xác thực kết nối mạng giữa hai bên.",
+   "i": "Kế nhiệm SSL; là nền tảng của HTTPS, dùng chứng chỉ để xác minh danh tính server."
+  },
+  "Port": {
+   "m": "Số hiệu định danh dịch vụ hay ứng dụng trên một máy, đi kèm địa chỉ IP.",
+   "i": "Ví dụ HTTP dùng 80, HTTPS dùng 443; hai chương trình không thể cùng nghe một cổng."
+  },
+  "Client-server": {
+   "m": "Mô hình mạng trong đó client gửi yêu cầu và server tập trung xử lý, trả về kết quả.",
+   "i": "Dễ quản lý và bảo mật tập trung, nhưng server là điểm nghẽn và điểm lỗi duy nhất nếu không nhân bản."
+  },
+  "Peer-to-peer": {
+   "m": "Mô hình mạng mà các nút ngang hàng vừa yêu cầu vừa cung cấp dịch vụ, không cần server.",
+   "i": "Mở rộng tốt và chịu lỗi cao, nhưng khó điều phối, bảo mật và đảm bảo dữ liệu nhất quán."
+  },
+  "Request/response": {
+   "m": "Mẫu giao tiếp trong đó bên gọi gửi một yêu cầu và chờ một phản hồi tương ứng.",
+   "i": "Là cách HTTP và RPC hoạt động; đơn giản, nhưng không hợp để server chủ động đẩy dữ liệu."
+  },
+  "Latency": {
+   "m": "Độ trễ: thời gian từ lúc gửi yêu cầu đến lúc nhận được phản hồi hoặc dữ liệu đầu tiên.",
+   "i": "Khác bandwidth: băng thông cao vẫn có thể bị trễ lớn do khoảng cách và số lần bắt tay."
+  },
+  "Bandwidth": {
+   "m": "Băng thông: lượng dữ liệu tối đa truyền được qua đường truyền trong một đơn vị thời gian.",
+   "i": "Quyết định tốc độ tải dữ liệu lớn, nhưng không làm giảm độ trễ của từng yêu cầu nhỏ."
+  },
+  "Packet": {
+   "m": "Gói tin: đơn vị dữ liệu nhỏ gồm phần đầu (header) và phần tải (payload) được truyền qua mạng.",
+   "i": "Dữ liệu lớn bị chia thành nhiều gói, có thể đi đường khác nhau và được ráp lại ở nơi nhận."
+  },
+  "Proxy": {
+   "m": "Máy chủ trung gian nhận yêu cầu thay cho client hoặc server rồi chuyển tiếp.",
+   "i": "Dùng để cache, lọc, ẩn danh hoặc gom lưu lượng; forward proxy phía client, reverse proxy phía server."
+  },
+  "Load balancing": {
+   "m": "Phân phối các yêu cầu đến nhiều server để không máy nào quá tải.",
+   "i": "Tăng khả năng chịu tải và sẵn sàng; thường dùng thuật toán như round robin hoặc least connections."
+  },
+  "Memory management": {
+   "m": "Việc cấp phát, sử dụng và giải phóng bộ nhớ cho chương trình trong lúc chạy.",
+   "i": "Có thể thủ công (C/C++) hoặc tự động (garbage collector, ARC); quản lý kém gây rò rỉ hoặc crash."
+  },
+  "Stack": {
+   "m": "Vùng bộ nhớ cấp phát tự động theo lời gọi hàm, lưu biến cục bộ và địa chỉ trả về.",
+   "i": "Rất nhanh nhưng dung lượng nhỏ; gọi đệ quy quá sâu gây stack overflow."
+  },
+  "Heap": {
+   "m": "Vùng bộ nhớ cấp phát động, đối tượng tồn tại cho đến khi được giải phóng hoặc bị thu gom.",
+   "i": "Linh hoạt về kích thước và vòng đời, nhưng chậm hơn stack và dễ bị phân mảnh hoặc rò rỉ."
+  },
+  "Garbage collection": {
+   "m": "Cơ chế tự động tìm và giải phóng vùng nhớ không còn được tham chiếu.",
+   "i": "Giảm lỗi quản lý bộ nhớ nhưng có thể gây khựng ngắn khi thu gom; có ở Java, Go, JavaScript."
+  },
+  "Memory leak": {
+   "m": "Lỗi chương trình giữ vùng nhớ không còn dùng mà không giải phóng, làm bộ nhớ tăng dần.",
+   "i": "Lâu dần gây chậm hoặc bị hệ điều hành tắt app; nguyên nhân hay gặp là tham chiếu còn sót hoặc listener chưa gỡ."
+  },
+  "Pointer": {
+   "m": "Biến lưu địa chỉ của một vùng nhớ khác, cho phép truy cập gián tiếp dữ liệu.",
+   "i": "Mạnh nhưng dễ lỗi như null pointer hay truy cập sai vùng nhớ; phổ biến trong C/C++."
+  },
+  "Reference": {
+   "m": "Tham chiếu: cách truy cập một đối tượng sẵn có qua tên khác mà không sao chép dữ liệu.",
+   "i": "Khác pointer ở chỗ thường an toàn hơn, không cho số học địa chỉ; hai biến có thể trỏ cùng một đối tượng."
+  },
+  "Buffer": {
+   "m": "Vùng nhớ tạm giữ dữ liệu trong lúc chuyển từ nơi này sang nơi khác.",
+   "i": "Giúp làm mượt chênh lệch tốc độ giữa bên gửi và bên nhận, ví dụ đọc tệp hay truyền mạng."
+  },
+  "Buffer overflow": {
+   "m": "Lỗi ghi dữ liệu vượt giới hạn vùng đệm, đè lên vùng nhớ lân cận.",
+   "i": "Là lỗ hổng bảo mật kinh điển cho phép thực thi mã tùy ý; tránh bằng kiểm tra độ dài."
+  },
+  "Cache": {
+   "m": "Vùng lưu tạm dữ liệu hay dùng ở nơi truy cập nhanh hơn nguồn gốc.",
+   "i": "Tăng tốc đáng kể nhưng phải xử lý dữ liệu cũ; CPU cache, bộ nhớ và cache dịch vụ là các tầng khác nhau."
+  },
+  "Memory alignment": {
+   "m": "Việc đặt dữ liệu ở địa chỉ là bội số của kích thước nó để CPU truy cập hiệu quả.",
+   "i": "Sai căn chỉnh làm chậm hoặc gây lỗi trên một số kiến trúc; compiler thường thêm padding vào struct."
+  },
+  "Shared memory": {
+   "m": "Vùng nhớ mà nhiều process hoặc thread cùng truy cập được.",
+   "i": "Là cách trao đổi dữ liệu giữa process nhanh nhất vì không sao chép, nhưng cần đồng bộ để tránh race condition."
+  },
+  "Kernel": {
+   "m": "Nhân hệ điều hành: phần lõi quản lý CPU, bộ nhớ, thiết bị và chạy với đặc quyền cao nhất.",
+   "i": "Ứng dụng muốn dùng tài nguyên phải nhờ kernel qua system call; lỗi kernel có thể làm sập cả máy."
+  },
+  "System call": {
+   "m": "Lời gọi mà chương trình dùng để yêu cầu kernel thực hiện việc như đọc tệp, mở socket, tạo process.",
+   "i": "Chuyển từ user space sang kernel space nên tốn chi phí hơn gọi hàm thường."
+  },
+  "Scheduler": {
+   "m": "Thành phần của hệ điều hành quyết định process hay thread nào được chạy trên CPU và trong bao lâu.",
+   "i": "Chính sách lập lịch ảnh hưởng độ công bằng, độ trễ và thông lượng của hệ thống."
+  },
+  "File system": {
+   "m": "Cách hệ điều hành tổ chức, đặt tên và lưu trữ tệp, thư mục trên thiết bị lưu trữ.",
+   "i": "Các loại như ext4, NTFS, APFS khác nhau về hiệu năng, giới hạn kích thước và tính năng như journaling."
+  },
+  "Interrupt": {
+   "m": "Tín hiệu khiến CPU tạm dừng việc đang chạy để xử lý sự kiện khẩn.",
+   "i": "Giúp phản ứng nhanh với thiết bị như bàn phím, mạng mà không cần liên tục hỏi (polling)."
+  },
+  "Virtual memory": {
+   "m": "Kỹ thuật cho mỗi process thấy không gian địa chỉ riêng, được ánh xạ sang RAM hoặc đĩa.",
+   "i": "Cho phép chạy chương trình lớn hơn RAM và cô lập process; thiếu RAM sẽ phải swap làm hệ thống chậm."
+  },
+  "Inter-process communication (IPC)": {
+   "m": "Inter-process communication: các cơ chế cho phép các process trao đổi dữ liệu và đồng bộ với nhau.",
+   "i": "Gồm pipe, socket, shared memory, message queue; chọn theo nhu cầu tốc độ và độ phức tạp."
+  },
+  "Signal": {
+   "m": "Thông báo đơn giản hệ điều hành gửi đến process để báo một sự kiện như yêu cầu dừng.",
+   "i": "Ví dụ SIGTERM yêu cầu thoát nhẹ nhàng, SIGKILL buộc dừng ngay và không thể bắt."
+  },
+  "Driver": {
+   "m": "Phần mềm cho phép hệ điều hành giao tiếp và điều khiển một thiết bị phần cứng cụ thể.",
+   "i": "Thường chạy trong kernel space nên lỗi driver có thể gây sập hệ thống."
+  },
+  "User space": {
+   "m": "Vùng bộ nhớ và chế độ chạy có đặc quyền thấp, nơi ứng dụng thông thường hoạt động.",
+   "i": "Bị cô lập khỏi kernel; muốn dùng phần cứng phải qua system call, nên lỗi app khó làm sập cả hệ điều hành."
+  },
+  "Kernel space": {
+   "m": "Vùng bộ nhớ và chế độ chạy đặc quyền cao nơi kernel và driver hoạt động.",
+   "i": "Truy cập được toàn bộ phần cứng và bộ nhớ, nên mã ở đây phải được kiểm soát chặt."
+  },
+  "Permission": {
+   "m": "Quyền cấp cho người dùng hay process để đọc, ghi hoặc thực thi một tài nguyên của hệ điều hành.",
+   "i": "Ví dụ quyền tệp rwx trên Unix; cấp đúng và tối thiểu giúp hạn chế thiệt hại khi bị xâm nhập."
+  },
+  "Array": {
+   "m": "Cấu trúc dữ liệu lưu các phần tử cùng kiểu liên tiếp trong bộ nhớ, truy cập theo chỉ số.",
+   "i": "Truy cập theo chỉ số rất nhanh O(1), nhưng chèn hoặc xóa giữa mảng phải dịch chuyển phần tử."
+  },
+  "Linked list": {
+   "m": "Danh sách các nút, mỗi nút giữ dữ liệu và con trỏ tới nút kế tiếp.",
+   "i": "Chèn xóa nhanh khi đã có vị trí, nhưng không truy cập ngẫu nhiên và kém thân thiện với cache."
+  },
+  "Hash map": {
+   "m": "Cấu trúc lưu cặp khóa và giá trị, dùng hàm băm để tìm vị trí lưu.",
+   "i": "Tra cứu, thêm, xóa trung bình O(1); không giữ thứ tự và có thể bị va chạm (collision)."
+  },
+  "Set": {
+   "m": "Tập hợp các phần tử không trùng lặp, hỗ trợ kiểm tra có tồn tại hay không.",
+   "i": "Thường cài đặt bằng hash hoặc cây cân bằng; dùng để loại trùng và phép hợp, giao, hiệu."
+  },
+  "Queue": {
+   "m": "Hàng đợi: cấu trúc vào trước ra trước (FIFO), thêm ở cuối và lấy ở đầu.",
+   "i": "Dùng cho xử lý tác vụ theo thứ tự, như BFS và hàng đợi công việc."
+  },
+  "Stack (LIFO)": {
+   "m": "Ngăn xếp: cấu trúc vào sau ra trước (LIFO), thêm và lấy ở cùng một đầu.",
+   "i": "Dùng cho undo, đánh giá biểu thức, DFS và call stack; thao tác push, pop đều O(1)."
+  },
+  "Tree": {
+   "m": "Cấu trúc phân cấp gồm các nút nối nhau, có nút gốc; mỗi nút con có đúng một nút cha.",
+   "i": "Biểu diễn dữ liệu phân cấp như thư mục, DOM; không chứa chu trình."
+  },
+  "Binary tree": {
+   "m": "Cây mà mỗi nút có tối đa hai nút con, gọi là trái và phải.",
+   "i": "Binary search tree cân bằng cho tìm kiếm O(log n); cây lệch có thể thoái hóa thành O(n)."
+  },
+  "Heap (priority queue)": {
+   "m": "Cây nhị phân giữ phần tử lớn nhất hoặc nhỏ nhất ở gốc, dùng làm hàng đợi ưu tiên.",
+   "i": "Lấy phần tử ưu tiên O(1), thêm hoặc xóa O(log n); không liên quan vùng nhớ heap."
+  },
+  "Graph": {
+   "m": "Cấu trúc gồm các đỉnh nối với nhau bằng cạnh, có thể có hướng hoặc có trọng số.",
+   "i": "Mô hình hóa mạng xã hội, bản đồ, phụ thuộc; lưu bằng danh sách kề hoặc ma trận kề."
+  },
+  "Trie": {
+   "m": "Cây tiền tố: mỗi cạnh là một ký tự, các chuỗi chung tiền tố dùng chung đường đi.",
+   "i": "Tìm theo tiền tố rất nhanh, dùng cho gợi ý tự động; tốn nhiều bộ nhớ hơn hash map."
+  },
+  "Ring buffer": {
+   "m": "Bộ đệm kích thước cố định dùng vòng tròn, ghi đến cuối thì quay lại đầu.",
+   "i": "Hàng đợi hiệu quả không cần cấp phát lại; dùng trong log, âm thanh, truyền dữ liệu giữa các luồng."
+  },
+  "Big O": {
+   "m": "Ký hiệu mô tả tốc độ tăng của thời gian hoặc bộ nhớ theo kích thước đầu vào, xấu nhất.",
+   "i": "Bỏ qua hằng số, chỉ so sánh xu hướng; ví dụ O(1), O(log n), O(n), O(n²)."
+  },
+  "Sorting": {
+   "m": "Sắp xếp các phần tử theo một thứ tự nhất định như tăng dần hay giảm dần.",
+   "i": "Thuật toán so sánh tốt nhất là O(n log n), như merge sort, quicksort; độ ổn định cũng cần cân nhắc."
+  },
+  "Searching": {
+   "m": "Tìm một phần tử hay giá trị trong tập dữ liệu.",
+   "i": "Tìm tuyến tính O(n) dùng được mọi dữ liệu; dữ liệu đã sắp xếp hoặc có chỉ mục tìm nhanh hơn nhiều."
+  },
+  "Binary search": {
+   "m": "Tìm trong mảng đã sắp xếp bằng cách liên tục chia đôi khoảng cần tìm.",
+   "i": "Độ phức tạp O(log n); yêu cầu dữ liệu đã sắp xếp và truy cập ngẫu nhiên."
+  },
+  "Recursion": {
+   "m": "Kỹ thuật hàm tự gọi lại chính nó với bài toán nhỏ hơn cho đến khi gặp điều kiện dừng.",
+   "i": "Mã ngắn gọn cho cây và chia nhỏ bài toán, nhưng đệ quy quá sâu gây tràn stack."
+  },
+  "Dynamic programming": {
+   "m": "Giải bài toán bằng cách chia thành bài con trùng lặp, lưu kết quả để không tính lại.",
+   "i": "Áp dụng khi có cấu trúc con tối ưu và bài con lặp lại; có hai cách là top-down memoization và bottom-up."
+  },
+  "Greedy": {
+   "m": "Thuật toán chọn lựa chọn tốt nhất trước mắt ở mỗi bước, hy vọng dẫn đến lời giải tối ưu.",
+   "i": "Nhanh và đơn giản, nhưng chỉ đúng với một số bài toán; nhiều bài cho kết quả không tối ưu."
+  },
+  "BFS": {
+   "m": "Breadth-first search: duyệt đồ thị hoặc cây theo từng lớp, thăm hết các nút gần trước.",
+   "i": "Dùng hàng đợi; tìm đường đi ngắn nhất trên đồ thị không trọng số."
+  },
+  "DFS": {
+   "m": "Depth-first search: duyệt đồ thị hoặc cây đi sâu hết một nhánh rồi mới quay lui.",
+   "i": "Dùng stack hoặc đệ quy; hợp để phát hiện chu trình, sắp xếp topo, tìm thành phần liên thông."
+  },
+  "Hashing": {
+   "m": "Biến dữ liệu đầu vào thành giá trị có kích thước cố định bằng hàm băm.",
+   "i": "Dùng cho hash map, kiểm tra toàn vẹn; hàm băm mật mã khác hàm băm cho bảng ở yêu cầu an toàn."
+  },
+  "Divide and conquer": {
+   "m": "Chia bài toán thành các bài con độc lập, giải riêng rồi ghép kết quả lại.",
+   "i": "Nền tảng của merge sort, quicksort, binary search; các bài con thường giải được song song."
+  },
+  "Time complexity": {
+   "m": "Mô tả thời gian chạy của thuật toán tăng thế nào theo kích thước đầu vào.",
+   "i": "Thường biểu diễn bằng Big O; dùng để so sánh thuật toán trước khi cài đặt."
+  },
+  "Space complexity": {
+   "m": "Mô tả lượng bộ nhớ thuật toán cần tăng thế nào theo kích thước đầu vào.",
+   "i": "Thường đánh đổi với thời gian: dùng thêm bộ nhớ để chạy nhanh hơn, ví dụ bảng cache."
+  },
+  "OOP": {
+   "m": "Object-oriented programming: lập trình hướng đối tượng, tổ chức mã thành đối tượng gồm dữ liệu và hành vi.",
+   "i": "Dựa trên đóng gói, kế thừa, đa hình, trừu tượng; giúp mô hình hóa miền bài toán nhưng dễ lạm dụng kế thừa."
+  },
+  "Functional programming": {
+   "m": "Phong cách lập trình dựa trên hàm thuần túy, dữ liệu bất biến và hạn chế hiệu ứng phụ.",
+   "i": "Dễ kiểm thử và chạy song song vì ít trạng thái chung; hàm bậc cao như map, filter rất phổ biến."
+  },
+  "Inheritance": {
+   "m": "Kế thừa: lớp con nhận thuộc tính và phương thức của lớp cha, có thể mở rộng hoặc ghi đè.",
+   "i": "Tái sử dụng mã nhưng tạo ràng buộc chặt; nhiều trường hợp composition linh hoạt hơn."
+  },
+  "Polymorphism": {
+   "m": "Đa hình: cùng một lời gọi nhưng các kiểu đối tượng khác nhau xử lý theo cách riêng.",
+   "i": "Cho phép viết mã chung dựa trên interface; thường qua kế thừa hoặc triển khai interface."
+  },
+  "Encapsulation": {
+   "m": "Đóng gói: gom dữ liệu và hành vi vào một đơn vị, giấu chi tiết bên trong khỏi bên ngoài.",
+   "i": "Giúp đổi cài đặt mà không ảnh hưởng người dùng lớp; thực hiện qua phạm vi truy cập private, public."
+  },
+  "Abstraction": {
+   "m": "Trừu tượng hóa: chỉ lộ những gì cần thiết và che giấu chi tiết cài đặt phức tạp.",
+   "i": "Giúp giảm độ phức tạp khi dùng; thể hiện qua interface, lớp trừu tượng và hàm."
+  },
+  "Interface": {
+   "m": "Hợp đồng khai báo các phương thức mà một kiểu phải cung cấp, không chứa cách cài đặt.",
+   "i": "Cho phép thay thế cài đặt và kiểm thử bằng mock; giúp giảm phụ thuộc giữa các thành phần."
+  },
+  "Composition": {
+   "m": "Xây dựng đối tượng phức tạp bằng cách ghép các đối tượng nhỏ hơn thay vì kế thừa.",
+   "i": "Thường được ưu tiên hơn kế thừa vì linh hoạt và ít ràng buộc: quan hệ có-một thay cho là-một."
+  },
+  "Generics": {
+   "m": "Tính năng cho phép viết mã dùng với nhiều kiểu dữ liệu mà vẫn kiểm tra kiểu lúc biên dịch.",
+   "i": "Tránh lặp mã và ép kiểu; ví dụ List<T> hoạt động với mọi kiểu T."
+  },
+  "Immutability": {
+   "m": "Tính bất biến: giá trị sau khi tạo ra không thể bị thay đổi, muốn đổi phải tạo bản mới.",
+   "i": "Loại bỏ nhiều lỗi do thay đổi ngầm và thread-safe tự nhiên, đổi lại có thể tốn thêm bộ nhớ."
+  },
+  "Closure": {
+   "m": "Hàm ghi nhớ và truy cập được các biến ở phạm vi nơi nó được định nghĩa.",
+   "i": "Dùng cho callback và dữ liệu riêng tư; giữ biến sống lâu có thể gây rò rỉ bộ nhớ."
+  },
+  "Type system": {
+   "m": "Tập quy tắc của ngôn ngữ gán và kiểm tra kiểu cho giá trị, biến và hàm.",
+   "i": "Có thể tĩnh hoặc động, mạnh hoặc yếu; kiểu tĩnh bắt lỗi sớm lúc biên dịch."
+  },
+  "Serialization": {
+   "m": "Chuyển đối tượng trong bộ nhớ thành dạng chuỗi hoặc byte để lưu trữ hay truyền đi, và ngược lại.",
+   "i": "Định dạng phổ biến là JSON, Protocol Buffers; cần cẩn trọng với dữ liệu không tin cậy khi giải tuần tự."
+  },
+  "Error handling": {
+   "m": "Cách chương trình phát hiện, báo cáo và phục hồi khi có điều kiện bất thường xảy ra.",
+   "i": "Có thể qua exception hoặc giá trị lỗi trả về; xử lý tốt giúp chương trình không sập và dễ chẩn đoán."
+  },
+  "Exception": {
+   "m": "Cơ chế báo lỗi bằng cách ném đối tượng lỗi, làm ngắt luồng thường và nhảy tới nơi bắt (catch).",
+   "i": "Tách mã xử lý lỗi khỏi luồng chính; nuốt exception mà không xử lý sẽ che giấu lỗi."
+  },
+  "SOLID": {
+   "m": "Năm nguyên tắc thiết kế hướng đối tượng: Single responsibility, Open/closed, Liskov substitution, Interface segregation, Dependency inversion.",
+   "i": "Giúp mã dễ bảo trì và mở rộng; là hướng dẫn chứ không phải luật cứng."
+  },
+  "DRY": {
+   "m": "Don't Repeat Yourself: mỗi tri thức hay logic chỉ nên có một nơi biểu diễn duy nhất trong hệ thống.",
+   "i": "Giảm lỗi khi sửa; gom quá sớm những đoạn mã chỉ giống nhau bề ngoài lại gây phụ thuộc không cần thiết."
+  },
+  "KISS": {
+   "m": "Keep It Simple, Stupid: ưu tiên thiết kế đơn giản nhất đủ giải quyết vấn đề.",
+   "i": "Mã đơn giản dễ hiểu, dễ sửa; tránh xây dựng sự phức tạp cho nhu cầu chưa tồn tại."
+  },
+  "Design patterns": {
+   "m": "Các giải pháp mẫu đã được kiểm chứng cho những vấn đề thiết kế phần mềm thường gặp.",
+   "i": "Cung cấp từ vựng chung cho nhóm; dùng sai chỗ sẽ làm mã phức tạp thừa."
+  },
+  "Singleton": {
+   "m": "Mẫu thiết kế đảm bảo một lớp chỉ có một thể hiện và cung cấp điểm truy cập toàn cục.",
+   "i": "Dễ lạm dụng thành biến toàn cục, gây khó kiểm thử; nên cân nhắc dependency injection."
+  },
+  "Factory": {
+   "m": "Mẫu thiết kế tạo đối tượng qua một hàm hoặc lớp riêng thay vì gọi constructor trực tiếp.",
+   "i": "Che giấu kiểu cụ thể được tạo, cho phép đổi cài đặt mà không sửa nơi dùng."
+  },
+  "Observer": {
+   "m": "Mẫu thiết kế cho đối tượng đăng ký để được báo tự động khi đối tượng khác đổi trạng thái.",
+   "i": "Nền tảng của hệ thống sự kiện và reactive UI; nhớ hủy đăng ký để tránh rò rỉ."
+  },
+  "Strategy": {
+   "m": "Mẫu thiết kế đóng gói các thuật toán có thể hoán đổi sau một interface chung.",
+   "i": "Cho phép đổi hành vi lúc chạy mà không dùng nhiều câu lệnh if, switch; ví dụ nhiều cách tính phí."
+  },
+  "Adapter": {
+   "m": "Mẫu thiết kế chuyển đổi interface của một lớp thành interface khác mà client mong đợi.",
+   "i": "Dùng để tích hợp thư viện hay hệ thống cũ không sửa được mã gốc."
+  },
+  "Dependency injection": {
+   "m": "Kỹ thuật cung cấp các phụ thuộc cho một đối tượng từ bên ngoài thay vì để nó tự tạo.",
+   "i": "Giúp giảm coupling và dễ thay bằng mock khi kiểm thử; thường dùng container hoặc truyền qua constructor."
+  },
+  "State machine": {
+   "m": "Mô hình gồm một số trạng thái hữu hạn và các chuyển đổi hợp lệ giữa chúng theo sự kiện.",
+   "i": "Làm logic phức tạp như quy trình đơn hàng, UI rõ ràng và chặn các chuyển trạng thái không hợp lệ."
+  },
+  "Coupling": {
+   "m": "Mức độ phụ thuộc giữa các module: thay đổi ở một nơi buộc phải sửa ở nơi khác.",
+   "i": "Nên giữ thấp (loose coupling) để dễ thay đổi và kiểm thử; thường đi cặp với cohesion cao."
+  },
+  "Cohesion": {
+   "m": "Mức độ các phần bên trong một module cùng phục vụ một mục đích chung.",
+   "i": "Nên giữ cao: module làm một việc rõ ràng thì dễ hiểu và tái sử dụng hơn."
+  },
+  "Modularity": {
+   "m": "Chia hệ thống thành các module độc lập, mỗi module có trách nhiệm và ranh giới rõ ràng.",
+   "i": "Cho phép nhiều người phát triển song song và thay từng phần; ranh giới sai làm tăng phụ thuộc."
+  },
+  "Performance": {
+   "m": "Độ nhanh và tiết kiệm tài nguyên của hệ thống, như thời gian phản hồi, mức dùng CPU, bộ nhớ.",
+   "i": "Cần đo bằng số liệu cụ thể trước khi tối ưu để biết đúng chỗ cần cải thiện."
+  },
+  "Profiling": {
+   "m": "Đo xem chương trình tốn thời gian hay bộ nhớ ở đâu khi đang chạy.",
+   "i": "Giúp tìm điểm nghẽn thật sự thay vì đoán; công cụ gồm CPU profiler, memory profiler."
+  },
+  "Benchmark": {
+   "m": "Phép đo chuẩn hóa để so sánh hiệu năng giữa các cách cài đặt hoặc hệ thống.",
+   "i": "Kết quả chỉ đáng tin khi môi trường và dữ liệu thử nhất quán, lặp lại nhiều lần."
+  },
+  "Throughput": {
+   "m": "Thông lượng: số lượng công việc hoặc yêu cầu hệ thống xử lý được trong một đơn vị thời gian.",
+   "i": "Khác latency: có thể tăng throughput bằng xử lý song song mà độ trễ từng yêu cầu không giảm."
+  },
+  "Bottleneck": {
+   "m": "Điểm nghẽn: thành phần chậm nhất giới hạn hiệu năng toàn hệ thống.",
+   "i": "Tối ưu chỗ không phải nghẽn thì ít hiệu quả; cần profiling để xác định đúng."
+  },
+  "Caching": {
+   "m": "Việc lưu kết quả đã tính hay dữ liệu đã lấy để dùng lại thay vì tính hoặc tải lại.",
+   "i": "Cần chiến lược hết hạn và vô hiệu hóa (invalidation) để tránh phục vụ dữ liệu cũ."
+  },
+  "Lazy loading": {
+   "m": "Trì hoãn việc tải hoặc khởi tạo tài nguyên cho đến khi thực sự cần dùng.",
+   "i": "Giảm thời gian khởi động và dung lượng ban đầu, đổi lại lần dùng đầu tiên có thể chậm hơn."
+  },
+  "Batching": {
+   "m": "Gom nhiều thao tác nhỏ thành một lần xử lý lớn để giảm chi phí cố định cho mỗi lần.",
+   "i": "Hay dùng cho truy vấn DB và gọi mạng; đổi lại tăng độ trễ cho từng mục lẻ."
+  },
+  "Memoization": {
+   "m": "Lưu kết quả của hàm theo tham số đầu vào để lần gọi lặp lại trả về ngay.",
+   "i": "Chỉ đúng với hàm thuần túy; đánh đổi bộ nhớ lấy tốc độ."
+  },
+  "Optimization": {
+   "m": "Cải thiện mã hay hệ thống để chạy nhanh hơn hoặc tốn ít tài nguyên hơn.",
+   "i": "Nên đo trước, tối ưu sau; tối ưu sớm khi chưa có số liệu thường làm mã khó đọc mà ít lợi ích."
+  },
+  "CPU-bound": {
+   "m": "Tác vụ mà thời gian chạy bị giới hạn bởi tốc độ tính toán của CPU.",
+   "i": "Cải thiện bằng thuật toán tốt hơn hoặc chạy song song trên nhiều lõi; async không giúp ích."
+  },
+  "I/O-bound": {
+   "m": "Tác vụ mà thời gian chạy bị giới hạn bởi chờ đọc ghi đĩa, mạng hoặc cơ sở dữ liệu.",
+   "i": "Hợp với bất đồng bộ hoặc đa luồng vì CPU rảnh trong lúc chờ; thêm CPU không cải thiện."
+  },
+  "Transaction": {
+   "m": "Nhóm thao tác xử lý như một đơn vị: hoặc thành công tất cả, hoặc hoàn tác tất cả.",
+   "i": "Dùng cho thao tác như chuyển tiền cần nhất quán; kết thúc bằng commit hoặc rollback."
+  },
+  "ACID": {
+   "m": "Bốn tính chất của giao dịch: Atomicity, Consistency, Isolation, Durability.",
+   "i": "Đảm bảo dữ liệu đúng và bền kể cả khi lỗi; cơ sở dữ liệu quan hệ thường cung cấp đầy đủ."
+  },
+  "Consistency": {
+   "m": "Tính nhất quán: mọi người đọc đều thấy dữ liệu đúng và hợp lệ theo các quy tắc đã định.",
+   "i": "Trong hệ phân tán, nhất quán mạnh nghĩa là đọc luôn thấy ghi mới nhất, đổi lại chậm hơn."
+  },
+  "Eventual consistency": {
+   "m": "Mô hình mà các bản sao tạm lệch nhau nhưng cuối cùng hội tụ nếu không có ghi mới.",
+   "i": "Đổi nhất quán tức thời lấy khả năng mở rộng và sẵn sàng; người dùng có thể thấy dữ liệu cũ."
+  },
+  "Idempotency": {
+   "m": "Tính chất của thao tác mà thực hiện nhiều lần cho cùng kết quả như thực hiện một lần.",
+   "i": "Quan trọng để retry an toàn, ví dụ thanh toán; thường dùng idempotency key."
+  },
+  "Replication": {
+   "m": "Sao chép dữ liệu sang nhiều máy hoặc nhiều nút để tăng độ sẵn sàng và khả năng đọc.",
+   "i": "Có thể đồng bộ hoặc bất đồng bộ; bất đồng bộ nhanh hơn nhưng bản sao có thể bị trễ."
+  },
+  "Partitioning": {
+   "m": "Chia dữ liệu thành phần nhỏ để lưu và xử lý riêng; gọi là sharding khi trải trên nhiều máy.",
+   "i": "Giúp mở rộng ngang; chọn khóa phân vùng sai gây dồn tải vào một phân vùng."
+  },
+  "CAP theorem": {
+   "m": "Định lý nói hệ phân tán khi có phân vùng mạng chỉ chọn được giữa Consistency và Availability.",
+   "i": "Dùng để hiểu đánh đổi khi thiết kế cơ sở dữ liệu phân tán; không có hệ nào bỏ qua được lỗi mạng."
+  },
+  "Optimistic locking": {
+   "m": "Cho nhiều người cùng sửa mà không khóa, rồi kiểm tra xung đột (thường bằng số phiên bản) lúc lưu.",
+   "i": "Hợp khi xung đột hiếm; nếu bị xung đột thì phải thử lại hoặc báo lỗi."
+  },
+  "Pessimistic locking": {
+   "m": "Khóa dữ liệu ngay khi đọc để người khác không sửa được cho đến khi xong.",
+   "i": "An toàn khi xung đột thường xuyên, nhưng giảm đồng thời và có nguy cơ deadlock."
+  },
+  "Retry": {
+   "m": "Thử lại thao tác thất bại, vì nhiều lỗi mạng hay tạm thời sẽ tự hết.",
+   "i": "Nên giới hạn số lần và chỉ áp dụng cho thao tác idempotent để không gây tác dụng lặp."
+  },
+  "Exponential backoff": {
+   "m": "Chiến lược tăng gấp bội thời gian chờ giữa các lần retry liên tiếp.",
+   "i": "Tránh dồn dập làm quá tải dịch vụ đang lỗi; thường thêm jitter ngẫu nhiên."
+  },
+  "Circuit breaker": {
+   "m": "Mẫu ngắt các lời gọi tới dịch vụ đang lỗi liên tục, trả lỗi ngay thay vì chờ.",
+   "i": "Có trạng thái đóng, mở, nửa mở; giúp lỗi không lan dây chuyền và cho dịch vụ thời gian phục hồi."
+  },
+  "Failover": {
+   "m": "Tự động chuyển sang thành phần dự phòng khi thành phần chính gặp sự cố.",
+   "i": "Giữ dịch vụ hoạt động nhưng cần phát hiện lỗi nhanh và dữ liệu dự phòng đủ mới."
+  },
+  "Redundancy": {
+   "m": "Việc có thêm thành phần dự phòng để hệ thống vẫn chạy khi một thành phần hỏng.",
+   "i": "Tăng độ sẵn sàng nhưng tốn thêm chi phí và cần đồng bộ trạng thái."
+  },
+  "Graceful shutdown": {
+   "m": "Tắt dịch vụ có trật tự: ngừng nhận việc mới, hoàn tất việc đang làm rồi giải phóng tài nguyên.",
+   "i": "Tránh mất dữ liệu hay request đang dở khi deploy hoặc nhận tín hiệu SIGTERM."
+  },
+  "Graceful degradation": {
+   "m": "Khi một phần lỗi, hệ thống vẫn chạy với chức năng giảm bớt thay vì sập hoàn toàn.",
+   "i": "Ví dụ ẩn gợi ý khi dịch vụ gợi ý lỗi nhưng vẫn cho mua hàng."
+  },
+  "Fault tolerance": {
+   "m": "Khả năng hệ thống tiếp tục hoạt động đúng dù một số thành phần bị lỗi.",
+   "i": "Đạt được nhờ dự phòng, retry, failover; không thể loại bỏ hoàn toàn mọi lỗi."
+  },
+  "Rate limiting": {
+   "m": "Giới hạn số yêu cầu một client được gửi trong một khoảng thời gian.",
+   "i": "Bảo vệ khỏi lạm dụng và quá tải; vượt ngưỡng thường nhận mã HTTP 429."
+  },
+  "Logging": {
+   "m": "Ghi lại các sự kiện và lỗi của chương trình khi chạy để sau này tra cứu.",
+   "i": "Cần mức độ log hợp lý và không ghi dữ liệu nhạy cảm như mật khẩu, token."
+  },
+  "Monitoring": {
+   "m": "Theo dõi liên tục sức khỏe và số liệu của hệ thống để phát hiện sự cố sớm.",
+   "i": "Gồm metric, cảnh báo và dashboard; khác logging ở chỗ tập trung vào xu hướng và ngưỡng."
+  },
+  "Debugging": {
+   "m": "Quá trình tìm và sửa nguyên nhân gây lỗi trong chương trình.",
+   "i": "Gồm tái hiện lỗi, thu hẹp phạm vi, dùng breakpoint hoặc log để xác định nguyên nhân gốc."
+  },
+  "Authentication": {
+   "m": "Xác thực: kiểm tra xem người dùng hay hệ thống có đúng là người họ tự nhận hay không.",
+   "i": "Khác authorization: xác thực trả lời bạn là ai, còn phân quyền trả lời bạn được làm gì."
+  },
+  "Authorization": {
+   "m": "Phân quyền: quyết định người đã xác thực được phép làm gì với tài nguyên nào.",
+   "i": "Thực hiện sau authentication, thường qua vai trò (RBAC) hoặc chính sách; luôn kiểm tra phía server."
+  },
+  "Encryption": {
+   "m": "Mã hóa dữ liệu thành dạng không đọc được nếu không có khóa giải mã.",
+   "i": "Bảo vệ dữ liệu khi lưu (at rest) và khi truyền (in transit); độ an toàn phụ thuộc vào quản lý khóa."
+  },
+  "Symmetric key": {
+   "m": "Mã hóa dùng cùng một khóa để mã hóa và giải mã, ví dụ AES.",
+   "i": "Nhanh, hợp cho dữ liệu lớn, nhưng khó khăn ở chỗ chia sẻ khóa an toàn giữa hai bên."
+  },
+  "Public key": {
+   "m": "Dùng cặp khóa: khóa công khai để mã hóa hoặc xác minh, khóa riêng để giải mã hoặc ký.",
+   "i": "Giải quyết việc trao đổi khóa nhưng chậm hơn; nền tảng của TLS và chữ ký số, ví dụ RSA."
+  },
+  "Digital signature": {
+   "m": "Giá trị tạo bằng khóa riêng trên dữ liệu để chứng minh nguồn gốc và dữ liệu không bị sửa.",
+   "i": "Ai có khóa công khai cũng xác minh được; dùng cho chứng chỉ, ký phần mềm."
+  },
+  "Salt": {
+   "m": "Chuỗi ngẫu nhiên thêm vào mật khẩu trước khi băm để mỗi giá trị băm là duy nhất.",
+   "i": "Chống tấn công bảng băm dựng sẵn (rainbow table); nên dùng cùng hàm băm chậm như bcrypt hoặc Argon2."
+  },
+  "Token": {
+   "m": "Chuỗi đại diện cho danh tính hoặc quyền của người dùng, gửi kèm request thay cho mật khẩu.",
+   "i": "Ví dụ JWT hay access token; có thời hạn và cần giữ bí mật vì ai cầm token đều dùng được."
+  },
+  "Session": {
+   "m": "Trạng thái đăng nhập hay tương tác của một người dùng được server duy trì giữa nhiều request.",
+   "i": "Thường nhận biết qua session ID trong cookie; cần hết hạn và hủy đúng cách khi đăng xuất."
+  },
+  "Certificate": {
+   "m": "Tài liệu số do bên tin cậy cấp, gắn khóa công khai với danh tính máy chủ hoặc tổ chức.",
+   "i": "Dùng trong TLS để client tin server; chứng chỉ hết hạn hoặc sai tên miền sẽ bị trình duyệt cảnh báo."
+  },
+  "Input validation": {
+   "m": "Kiểm tra dữ liệu đầu vào đúng kiểu, độ dài, định dạng và giá trị trước khi xử lý.",
+   "i": "Phòng ngừa injection và lỗi dữ liệu; phải làm phía server, không chỉ phía client."
+  },
+  "Least privilege": {
+   "m": "Nguyên tắc chỉ cấp cho người dùng hay chương trình đúng quyền tối thiểu cần để làm việc.",
+   "i": "Hạn chế thiệt hại khi tài khoản hay mã bị chiếm quyền."
+  }
+ },
+ "Tài chính và kế toán": {
+  "Balance sheet": {
+   "m": "Bảng cân đối kế toán: tài sản, nợ phải trả và vốn chủ sở hữu tại một thời điểm.",
+   "i": "Luôn cân bằng: tài sản bằng nợ cộng vốn; cho thấy tình hình tài chính tại ngày báo cáo."
+  },
+  "Income statement": {
+   "m": "Báo cáo kết quả kinh doanh: doanh thu, chi phí và lợi nhuận của doanh nghiệp trong một kỳ.",
+   "i": "Khác bảng cân đối ở chỗ phản ánh cả một khoảng thời gian chứ không phải một thời điểm."
+  },
+  "Cash flow": {
+   "m": "Dòng tiền: tiền thực tế thu vào và chi ra của doanh nghiệp trong một kỳ.",
+   "i": "Doanh nghiệp có lãi vẫn có thể thiếu tiền; thường chia thành hoạt động kinh doanh, đầu tư và tài chính."
+  },
+  "P&L": {
+   "m": "Profit and Loss: báo cáo lãi lỗ, cách gọi khác của báo cáo kết quả kinh doanh.",
+   "i": "Dùng để xem doanh nghiệp có sinh lời không, từ doanh thu trừ dần các loại chi phí."
+  },
+  "Budget": {
+   "m": "Ngân sách: kế hoạch dự kiến thu và chi cho một kỳ trong tương lai.",
+   "i": "Dùng làm mốc so sánh với thực tế để kiểm soát chi tiêu và phát hiện chênh lệch."
+  },
+  "Forecast": {
+   "m": "Dự báo: ước tính số liệu tài chính tương lai dựa trên dữ liệu thực tế và giả định.",
+   "i": "Khác budget ở chỗ thường được cập nhật định kỳ theo tình hình mới thay vì giữ cố định."
+  },
+  "Financial report": {
+   "m": "Báo cáo tài chính: bộ báo cáo tổng hợp tình hình và kết quả tài chính của doanh nghiệp.",
+   "i": "Thường gồm bảng cân đối, kết quả kinh doanh, lưu chuyển tiền tệ; dành cho chủ sở hữu, nhà đầu tư, cơ quan thuế."
+  },
+  "Invoice": {
+   "m": "Hóa đơn: chứng từ người bán gửi người mua, ghi hàng hóa, dịch vụ, số tiền và hạn thanh toán.",
+   "i": "Là căn cứ ghi nhận doanh thu, công nợ và kê khai thuế; tại Việt Nam có hóa đơn điện tử."
+  },
+  "Accounts payable": {
+   "m": "Công nợ phải trả: số tiền doanh nghiệp còn nợ nhà cung cấp cho hàng hóa, dịch vụ đã nhận.",
+   "i": "Quản lý hạn thanh toán giúp tránh phạt và tận dụng chiết khấu; thuộc nợ ngắn hạn trên bảng cân đối."
+  },
+  "Accounts receivable": {
+   "m": "Công nợ phải thu: số tiền khách hàng còn nợ doanh nghiệp cho hàng hóa hay dịch vụ đã giao.",
+   "i": "Thu chậm làm căng dòng tiền; thường theo dõi bằng báo cáo tuổi nợ."
+  },
+  "Reconciliation": {
+   "m": "Đối chiếu: so sánh hai nguồn số liệu, như sổ sách và sao kê ngân hàng, tìm chênh lệch.",
+   "i": "Giúp phát hiện sai sót, thiếu sót hoặc gian lận; thường làm cuối kỳ."
+  },
+  "Depreciation": {
+   "m": "Khấu hao: phân bổ giá trị tài sản cố định thành chi phí qua các kỳ sử dụng.",
+   "i": "Là chi phí không bằng tiền; phương pháp phổ biến gồm đường thẳng và số dư giảm dần."
+  },
+  "Payroll": {
+   "m": "Bảng lương: tính và chi trả lương, thưởng, các khoản khấu trừ và bảo hiểm cho nhân viên.",
+   "i": "Liên quan đến thuế thu nhập cá nhân và bảo hiểm bắt buộc; sai sót dễ gây rủi ro pháp lý."
+  },
+  "Tax": {
+   "m": "Thuế: khoản tiền bắt buộc doanh nghiệp hay cá nhân nộp cho nhà nước theo luật.",
+   "i": "Gồm nhiều loại như thuế thu nhập doanh nghiệp, VAT, thuế thu nhập cá nhân; cần kê khai đúng hạn."
+  },
+  "VAT": {
+   "m": "Value-added tax: thuế giá trị gia tăng, đánh trên phần giá trị tăng thêm ở mỗi khâu.",
+   "i": "Doanh nghiệp được khấu trừ VAT đầu vào khỏi VAT đầu ra; người tiêu dùng cuối cùng chịu thuế."
+  },
+  "Audit": {
+   "m": "Kiểm toán: kiểm tra độc lập báo cáo và sổ sách để cho ý kiến về tính trung thực.",
+   "i": "Gồm kiểm toán độc lập và nội bộ; tăng độ tin cậy với nhà đầu tư, ngân hàng."
+  },
+  "Financial model": {
+   "m": "Mô hình tài chính: bảng tính dự phóng doanh thu, chi phí và dòng tiền dựa trên các giả định.",
+   "i": "Dùng cho định giá, huy động vốn, ra quyết định; chất lượng phụ thuộc vào độ hợp lý của giả định."
+  },
+  "Break-even": {
+   "m": "Điểm hòa vốn: mức doanh thu hay sản lượng mà tại đó tổng thu bằng tổng chi, lãi bằng không.",
+   "i": "Tính bằng định phí chia cho biên lợi nhuận đơn vị; giúp xác định mức bán tối thiểu."
+  },
+  "ROI": {
+   "m": "Return on Investment: tỷ suất hoàn vốn, lợi nhuận thu được so với số vốn đã đầu tư.",
+   "i": "Dễ so sánh các khoản đầu tư nhưng không tính yếu tố thời gian và rủi ro."
+  },
+  "Gross margin": {
+   "m": "Biên lợi nhuận gộp: phần trăm doanh thu còn lại sau khi trừ giá vốn hàng bán.",
+   "i": "Phản ánh hiệu quả sản xuất hoặc cung ứng, chưa tính chi phí vận hành, lãi vay và thuế."
+  },
+  "EBITDA": {
+   "m": "Earnings Before Interest, Taxes, Depreciation and Amortization: lợi nhuận trước lãi vay, thuế, khấu hao.",
+   "i": "Dùng so sánh hiệu quả hoạt động giữa các công ty; không phải chỉ tiêu chuẩn kế toán và bỏ qua dòng tiền thực."
+  },
+  "Unit economics": {
+   "m": "Phân tích doanh thu và chi phí trên mỗi đơn vị, như mỗi khách hàng hay mỗi đơn hàng.",
+   "i": "Cho biết mô hình có lãi khi mở rộng không; thường xem LTV so với CAC."
+  },
+  "Valuation": {
+   "m": "Định giá: ước tính giá trị của doanh nghiệp hay tài sản.",
+   "i": "Phương pháp thường dùng gồm chiết khấu dòng tiền (DCF) và so sánh bội số công ty tương tự; kết quả phụ thuộc giả định."
+  },
+  "Excel": {
+   "m": "Phần mềm bảng tính của Microsoft, dùng rộng rãi để ghi sổ, tính toán và lập mô hình tài chính.",
+   "i": "Linh hoạt nhưng dễ sai công thức và khó kiểm soát phiên bản khi bảng tính lớn."
+  },
+  "QuickBooks": {
+   "m": "Phần mềm kế toán của Intuit cho doanh nghiệp nhỏ, quản lý hóa đơn, chi phí và báo cáo.",
+   "i": "Phổ biến ở Mỹ; không được thiết kế theo chuẩn kế toán và hóa đơn Việt Nam."
+  },
+  "MISA": {
+   "m": "Phần mềm kế toán của công ty MISA Việt Nam, phù hợp quy định kế toán và thuế Việt Nam.",
+   "i": "Hỗ trợ hóa đơn điện tử và báo cáo theo chuẩn VAS, được nhiều doanh nghiệp vừa và nhỏ dùng."
+  },
+  "SAP": {
+   "m": "Hệ thống ERP của công ty SAP, tích hợp kế toán, mua hàng, kho, nhân sự cho doanh nghiệp lớn.",
+   "i": "Mạnh nhưng phức tạp và tốn kém triển khai; thường dùng ở tập đoàn."
+  },
+  "Xero": {
+   "m": "Phần mềm kế toán trên nền đám mây cho doanh nghiệp nhỏ, quản lý hóa đơn, ngân hàng, báo cáo.",
+   "i": "Phổ biến ở Úc, New Zealand, Anh; ít được dùng ở Việt Nam."
+  },
+  "IFRS": {
+   "m": "International Financial Reporting Standards: bộ chuẩn mực báo cáo tài chính quốc tế do IASB ban hành.",
+   "i": "Giúp so sánh báo cáo giữa các quốc gia; Việt Nam đang lộ trình áp dụng bên cạnh VAS."
+  },
+  "VAS": {
+   "m": "Vietnamese Accounting Standards: hệ thống chuẩn mực kế toán Việt Nam.",
+   "i": "Dựa trên IFRS cũ nhưng đơn giản hơn; doanh nghiệp tại Việt Nam hiện bắt buộc tuân thủ."
+  }
+ }
+}

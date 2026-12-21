@@ -1,0 +1,894 @@
+{
+ "Embedded và IoT": {
+  "C": {
+   "m": "Ngôn ngữ lập trình cấp thấp, biên dịch trực tiếp ra mã máy, là lựa chọn phổ biến nhất cho firmware vi điều khiển.",
+   "i": "Cho phép truy cập thanh ghi và bộ nhớ trực tiếp với chi phí chạy rất nhỏ, nên hầu hết SDK phần cứng đều cung cấp API bằng C."
+  },
+  "C++": {
+   "m": "Mở rộng của C có hướng đối tượng và template, dùng trong firmware cần tổ chức mã phức tạp hơn.",
+   "i": "Cần chú ý exception, RTTI và cấp phát động vì có thể làm tăng kích thước firmware và gây phân mảnh bộ nhớ."
+  },
+  "Rust": {
+   "m": "Ngôn ngữ biên dịch an toàn bộ nhớ nhờ ownership, ngày càng được dùng cho firmware vi điều khiển.",
+   "i": "Tránh được nhiều lỗi con trỏ và data race ngay lúc biên dịch mà không cần garbage collector; hệ sinh thái embedded vẫn nhỏ hơn C."
+  },
+  "MicroPython": {
+   "m": "Bản triển khai Python rút gọn chạy trực tiếp trên vi điều khiển, có REPL để thử lệnh ngay trên board.",
+   "i": "Phù hợp làm prototype nhanh, nhưng chậm hơn và tốn RAM hơn C nên ít dùng cho tác vụ thời gian thực chặt."
+  },
+  "Assembly": {
+   "m": "Ngôn ngữ gần như một-một với lệnh máy của CPU, viết theo kiến trúc vi xử lý cụ thể.",
+   "i": "Thường chỉ dùng cho đoạn khởi động, tối ưu cực hạn hoặc truy cập lệnh đặc biệt; khó đọc và không portable giữa các kiến trúc."
+  },
+  "ESP32": {
+   "m": "Dòng vi điều khiển của Espressif tích hợp sẵn Wi-Fi và Bluetooth, phổ biến trong dự án IoT.",
+   "i": "Giá rẻ, nhiều GPIO và có hệ sinh thái lớn nên hay dùng làm thiết bị kết nối cloud; lập trình bằng ESP-IDF hoặc Arduino."
+  },
+  "STM32": {
+   "m": "Họ vi điều khiển 32-bit lõi ARM Cortex-M của STMicroelectronics, trải từ tiết kiệm điện đến hiệu năng cao.",
+   "i": "Phổ biến trong sản phẩm công nghiệp; thường lập trình bằng STM32Cube/HAL, có nhiều ngoại vi như timer, ADC, DMA."
+  },
+  "Arduino": {
+   "m": "Nền tảng phần cứng và framework mã nguồn mở với board dễ dùng, thường dành cho học tập và làm mẫu thử.",
+   "i": "Đơn giản hoá thao tác với chân và thư viện; mã Arduino cũng chạy được trên nhiều chip khác như ESP32."
+  },
+  "Raspberry Pi": {
+   "m": "Dòng máy tính nhúng cỡ thẻ, chạy hệ điều hành Linux đầy đủ và có chân GPIO.",
+   "i": "Khác vi điều khiển ở chỗ chạy OS tổng quát nên mạnh hơn nhưng tốn điện và khó đảm bảo thời gian thực."
+  },
+  "nRF52": {
+   "m": "Dòng SoC của Nordic Semiconductor lõi ARM Cortex-M4, tối ưu cho Bluetooth Low Energy tiết kiệm điện.",
+   "i": "Hay dùng trong thiết bị đeo và beacon; thường lập trình bằng nRF Connect SDK (Zephyr) hoặc SoftDevice."
+  },
+  "Sensor": {
+   "m": "Linh kiện đo đại lượng vật lý như nhiệt độ, ánh sáng, gia tốc và chuyển thành tín hiệu điện.",
+   "i": "Đầu ra có thể là analog (đọc qua ADC) hoặc số (qua I2C, SPI); cần lưu ý nhiễu và hiệu chuẩn."
+  },
+  "PCB": {
+   "m": "Printed Circuit Board, bảng mạch in nối các linh kiện điện tử bằng đường mạch đồng.",
+   "i": "Chất lượng thiết kế layout ảnh hưởng nhiễu, tản nhiệt và độ ổn định; lỗi PCB thường không sửa được bằng firmware."
+  },
+  "GPIO": {
+   "m": "General-Purpose Input/Output, chân vi điều khiển có thể cấu hình làm ngõ vào hoặc ngõ ra số.",
+   "i": "Dùng để đọc nút bấm, bật tắt LED hoặc relay; cần chú ý mức điện áp và dòng tối đa của chân."
+  },
+  "ADC": {
+   "m": "Analog-to-Digital Converter, bộ chuyển điện áp analog thành giá trị số.",
+   "i": "Độ phân giải (số bit) và tần số lấy mẫu quyết định độ chính xác khi đọc sensor analog."
+  },
+  "PWM": {
+   "m": "Pulse Width Modulation, điều chế độ rộng xung bằng cách thay đổi tỉ lệ thời gian mức cao trong mỗi chu kỳ.",
+   "i": "Dùng điều khiển độ sáng LED, tốc độ động cơ và servo; tần số và duty cycle là hai thông số chính."
+  },
+  "UART": {
+   "m": "Universal Asynchronous Receiver-Transmitter, giao tiếp nối tiếp bất đồng bộ dùng hai dây TX và RX.",
+   "i": "Không có đường clock nên hai bên phải thống nhất baud rate; hay dùng để debug log và nối module GPS hoặc modem."
+  },
+  "I2C": {
+   "m": "Inter-Integrated Circuit, bus nối tiếp hai dây (SDA, SCL) cho nhiều thiết bị chia sẻ bằng địa chỉ.",
+   "i": "Chậm hơn SPI nhưng ít dây; cần điện trở kéo lên, thường dùng cho sensor và màn hình nhỏ."
+  },
+  "SPI": {
+   "m": "Serial Peripheral Interface, bus nối tiếp đồng bộ tốc độ cao với đường clock và chọn chip riêng cho mỗi thiết bị.",
+   "i": "Nhanh hơn I2C nhưng tốn nhiều chân; dùng cho bộ nhớ flash, thẻ SD và màn hình."
+  },
+  "CAN bus": {
+   "m": "Controller Area Network, bus truyền tin hai dây có cơ chế ưu tiên và phát hiện lỗi, chống nhiễu tốt.",
+   "i": "Phổ biến trong ô tô và máy công nghiệp, nơi nhiều bộ điều khiển cần trao đổi tin cậy trên cùng một đường."
+  },
+  "BLE": {
+   "m": "Bluetooth Low Energy, chuẩn không dây tầm ngắn thiết kế để tiêu thụ rất ít điện.",
+   "i": "Khác Bluetooth Classic ở chỗ gửi gói nhỏ ngắt quãng; dùng cho thiết bị đeo, beacon và kết nối với app điện thoại."
+  },
+  "Wi-Fi": {
+   "m": "Chuẩn mạng không dây IEEE 802.11, cho thiết bị nhúng truy cập mạng cục bộ và Internet.",
+   "i": "Băng thông cao nhưng tốn điện hơn BLE hay LoRa; thường dùng khi thiết bị có nguồn ổn định."
+  },
+  "LoRa": {
+   "m": "Công nghệ vô tuyến tầm xa, công suất thấp, tốc độ dữ liệu rất nhỏ, dùng cho mạng cảm biến.",
+   "i": "Truyền được vài km với pin lâu năm, đổi lại chỉ gửi gói nhỏ và thưa; LoRaWAN là giao thức mạng chạy trên nó."
+  },
+  "Zigbee": {
+   "m": "Giao thức mạng không dây công suất thấp dạng lưới (mesh) dựa trên IEEE 802.15.4.",
+   "i": "Các nút chuyển tiếp lẫn nhau nên mở rộng vùng phủ; hay gặp trong nhà thông minh như đèn và cảm biến."
+  },
+  "MQTT": {
+   "m": "Message Queuing Telemetry Transport, giao thức nhắn tin publish/subscribe nhẹ qua broker cho thiết bị IoT.",
+   "i": "Phù hợp mạng chậm hoặc không ổn định; có ba mức QoS để chọn mức đảm bảo giao tin."
+  },
+  "FreeRTOS": {
+   "m": "Hệ điều hành thời gian thực mã nguồn mở, nhỏ gọn, cung cấp task, queue và semaphore cho vi điều khiển.",
+   "i": "Là RTOS phổ biến nhất trên MCU, được ESP-IDF dùng sẵn; cung cấp scheduler ưu tiên cố định."
+  },
+  "Zephyr": {
+   "m": "RTOS mã nguồn mở của Linux Foundation, hỗ trợ nhiều kiến trúc và có hệ thống cấu hình phần cứng devicetree.",
+   "i": "Có sẵn stack mạng và Bluetooth; đường cong học khá dốc nhưng mã portable giữa nhiều board."
+  },
+  "Embedded Linux": {
+   "m": "Dùng nhân Linux trên thiết bị nhúng có bộ xử lý và RAM đủ lớn, như router hay gateway.",
+   "i": "Có driver, mạng và hệ thống file đầy đủ nhưng khởi động chậm và khó đạt thời gian thực chặt như RTOS."
+  },
+  "Yocto": {
+   "m": "Bộ công cụ build để tạo bản phân phối Linux tuỳ chỉnh cho thiết bị nhúng từ các recipe.",
+   "i": "Cho kiểm soát chính xác gói và phiên bản trong image; thời gian build lâu và cấu hình phức tạp."
+  },
+  "PlatformIO": {
+   "m": "Môi trường phát triển đa nền tảng cho embedded, quản lý toolchain, thư viện và build qua file cấu hình.",
+   "i": "Thay thế Arduino IDE khi dự án lớn; hỗ trợ nhiều board, framework và tích hợp VS Code."
+  },
+  "ESP-IDF": {
+   "m": "Espressif IoT Development Framework, bộ SDK chính thức của hãng để lập trình chip ESP32, xây trên FreeRTOS.",
+   "i": "Cung cấp đầy đủ driver và tính năng chip hơn lớp Arduino, đổi lại cấu hình nhiều hơn."
+  },
+  "Low power": {
+   "m": "Thiết kế firmware và phần cứng để thiết bị tiêu thụ ít điện năng, kéo dài thời lượng pin.",
+   "i": "Đạt được bằng cách ngủ sâu, giảm xung nhịp, tắt ngoại vi không dùng và hạn chế thời gian bật radio."
+  },
+  "Real-time": {
+   "m": "Hệ thống phải phản hồi đúng trong thời hạn xác định; tính đúng đắn phụ thuộc cả vào thời gian.",
+   "i": "Phân biệt hard real-time (trễ hạn là hỏng) và soft real-time; nhanh chưa chắc là real-time, quan trọng là có thể dự đoán."
+  },
+  "Memory footprint": {
+   "m": "Lượng bộ nhớ flash và RAM mà firmware chiếm dụng khi chạy.",
+   "i": "Rất quan trọng vì vi điều khiển chỉ có vài chục KB đến vài MB; ảnh hưởng chọn thư viện và cấp phát động."
+  },
+  "Watchdog": {
+   "m": "Bộ định thời phần cứng tự reset vi điều khiển nếu phần mềm không báo định kỳ rằng vẫn đang chạy.",
+   "i": "Giúp thiết bị tự phục hồi khi treo; cần nạp lại (kick) đúng chỗ để không che giấu lỗi thật."
+  },
+  "OTA update": {
+   "m": "Over-The-Air update, cập nhật firmware từ xa qua mạng không dây mà không cần nối cáp.",
+   "i": "Cần xác thực chữ ký và cơ chế rollback hai phân vùng để tránh làm hỏng thiết bị khi cập nhật lỗi."
+  },
+  "JTAG": {
+   "m": "Chuẩn giao diện debug phần cứng cho phép dừng CPU, đặt breakpoint và nạp chương trình qua vài chân chuyên dụng.",
+   "i": "Mạnh hơn debug bằng log; thường dùng với probe như J-Link hoặc ST-Link, và nên khoá lại trên sản phẩm thật."
+  },
+  "Deep sleep": {
+   "m": "Chế độ ngủ sâu tắt gần hết CPU và ngoại vi, chỉ giữ lại tối thiểu để thức dậy khi có sự kiện.",
+   "i": "Dòng tiêu thụ rất thấp nhưng RAM thường mất hoặc bị hạn chế, nên thức dậy gần giống khởi động lại."
+  },
+  "Task": {
+   "m": "Đơn vị thực thi độc lập trong RTOS, có stack và mức ưu tiên riêng, được scheduler cấp CPU.",
+   "i": "Tương tự thread; mỗi task tốn RAM cho stack nên số lượng và kích thước stack cần tính cẩn thận."
+  },
+  "Scheduler": {
+   "m": "Thành phần của RTOS quyết định task nào chạy tiếp theo dựa trên ưu tiên và trạng thái.",
+   "i": "Thường là preemptive theo ưu tiên: task ưu tiên cao sẵn sàng sẽ giành CPU ngay từ task thấp hơn."
+  },
+  "Interrupt": {
+   "m": "Tín hiệu phần cứng khiến CPU tạm dừng việc đang làm để chạy hàm xử lý sự kiện.",
+   "i": "Phản ứng nhanh với sự kiện ngoài mà không cần polling; nhưng xử lý ngắt dài làm trễ các ngắt và task khác."
+  },
+  "ISR": {
+   "m": "Interrupt Service Routine, hàm chạy khi có ngắt để xử lý sự kiện phần cứng.",
+   "i": "Phải ngắn và không được chặn; việc nặng nên báo cho task xử lý qua queue hoặc semaphore."
+  },
+  "DMA": {
+   "m": "Direct Memory Access, bộ điều khiển chuyển dữ liệu giữa ngoại vi và bộ nhớ mà không cần CPU.",
+   "i": "Giải phóng CPU khi truyền khối dữ liệu lớn như ADC hoặc SPI; cần chú ý căn chỉnh bộ nhớ và cache."
+  },
+  "Priority inversion": {
+   "m": "Tình huống task ưu tiên cao bị chặn vì chờ tài nguyên do task ưu tiên thấp giữ, trong khi task trung bình chiếm CPU.",
+   "i": "Giải bằng priority inheritance của mutex trong RTOS; từng gây sự cố nổi tiếng trên tàu thăm dò Mars Pathfinder."
+  },
+  "Polling": {
+   "m": "Cách liên tục kiểm tra trạng thái của ngoại vi hoặc cờ theo vòng lặp thay vì chờ ngắt.",
+   "i": "Đơn giản và dễ dự đoán nhưng chiếm CPU và tốn điện, nên không hợp với thiết bị chạy pin."
+  },
+  "Timer": {
+   "m": "Ngoại vi phần cứng đếm xung clock để tạo độ trễ, đo thời gian hoặc kích hoạt ngắt định kỳ.",
+   "i": "Cũng dùng để sinh PWM và đo độ rộng xung; RTOS dựa vào một timer làm nhịp tick cho scheduler."
+  }
+ },
+ "QA và testing": {
+  "Smoke test": {
+   "m": "Kiểm tra nhanh các chức năng cốt lõi để xác nhận bản build đủ ổn định để test tiếp.",
+   "i": "Nếu smoke test hỏng thì dừng, chưa cần test sâu; thường chạy ngay sau mỗi lần deploy."
+  },
+  "End-to-end (E2E)": {
+   "m": "Kiểm thử toàn bộ luồng người dùng từ giao diện đến backend và cơ sở dữ liệu như môi trường thật.",
+   "i": "Bắt được lỗi giữa các thành phần nhưng chậm và dễ flaky, nên chỉ dùng cho các luồng quan trọng."
+  },
+  "Unit test": {
+   "m": "Kiểm thử một hàm hoặc class nhỏ một cách cô lập, thường mock các phụ thuộc bên ngoài.",
+   "i": "Chạy rất nhanh và chỉ ra chính xác chỗ lỗi; là tầng nhiều nhất trong kim tự tháp test."
+  },
+  "Integration test": {
+   "m": "Kiểm thử sự phối hợp giữa nhiều module hoặc dịch vụ, ví dụ code với database thật.",
+   "i": "Nằm giữa unit và E2E; bắt lỗi hợp đồng giữa các thành phần mà unit test mock mất."
+  },
+  "Regression test": {
+   "m": "Chạy lại các test cũ để xác nhận thay đổi mới không làm hỏng chức năng đã chạy đúng.",
+   "i": "Thường tự động hoá trong CI; mỗi lỗi đã sửa nên có một test hồi quy để không tái phát."
+  },
+  "Sanity test": {
+   "m": "Kiểm tra hẹp và nhanh vào đúng phần vừa sửa để chắc chắn thay đổi hợp lý trước khi test rộng.",
+   "i": "Khác smoke test ở chỗ tập trung vào khu vực thay đổi thay vì toàn bộ chức năng cốt lõi."
+  },
+  "UAT": {
+   "m": "User Acceptance Testing, người dùng hoặc khách hàng kiểm tra xem sản phẩm có đáp ứng nhu cầu nghiệp vụ trước khi nghiệm thu.",
+   "i": "Là bước cuối trước khi phát hành, làm trên kịch bản thực tế thay vì kịch bản kỹ thuật của dev."
+  },
+  "API testing": {
+   "m": "Kiểm thử trực tiếp các endpoint API về dữ liệu trả về, mã trạng thái, xác thực và xử lý lỗi, không qua giao diện.",
+   "i": "Nhanh và ổn định hơn test UI; thường dùng Postman hoặc code test gọi HTTP."
+  },
+  "Manual testing": {
+   "m": "Người test tự thao tác sản phẩm theo kịch bản và quan sát kết quả mà không dùng script tự động.",
+   "i": "Hợp với kiểm tra mới, giao diện và trải nghiệm; tốn công nếu phải lặp lại nhiều lần."
+  },
+  "Exploratory testing": {
+   "m": "Vừa học sản phẩm vừa thiết kế và chạy test tự do, dựa trên kinh nghiệm thay vì kịch bản có sẵn.",
+   "i": "Hay tìm ra lỗi mà test case viết trước bỏ sót; thường giới hạn bằng charter và khung thời gian."
+  },
+  "Performance testing": {
+   "m": "Đo tốc độ phản hồi, thông lượng và mức dùng tài nguyên của hệ thống dưới tải xác định.",
+   "i": "Là nhóm lớn gồm load, stress và soak test; cần có chỉ tiêu cụ thể như p95 latency để so sánh."
+  },
+  "Load test": {
+   "m": "Mô phỏng lượng người dùng hoặc request dự kiến để xem hệ thống có đáp ứng ổn định không.",
+   "i": "Dùng tải gần với thực tế, khác stress test là đẩy vượt giới hạn; thường chạy bằng k6 hoặc JMeter."
+  },
+  "Stress test": {
+   "m": "Đẩy tải vượt mức thiết kế để tìm điểm gãy và xem hệ thống hỏng rồi phục hồi thế nào.",
+   "i": "Giúp biết giới hạn thực sự và cách suy giảm, ví dụ có trả lỗi gọn hay sập dây chuyền."
+  },
+  "Security testing": {
+   "m": "Kiểm thử tìm lỗ hổng bảo mật như injection, phân quyền sai và lộ dữ liệu.",
+   "i": "Gồm quét tự động và kiểm thử xâm nhập thủ công; nên làm sớm trong vòng đời chứ không chỉ trước phát hành."
+  },
+  "Accessibility testing": {
+   "m": "Kiểm tra sản phẩm có dùng được bởi người khuyết tật, ví dụ qua trình đọc màn hình và bàn phím, theo chuẩn WCAG.",
+   "i": "Gồm kiểm tra tự động (độ tương phản, nhãn) và thủ công; công cụ tự động chỉ bắt được một phần lỗi."
+  },
+  "Usability testing": {
+   "m": "Quan sát người dùng thật làm tác vụ trên sản phẩm để tìm chỗ khó hiểu, khó dùng.",
+   "i": "Đánh giá mức dễ dùng chứ không phải đúng hay sai về chức năng; vài người dùng đã lộ ra phần lớn vấn đề chính."
+  },
+  "Compatibility testing": {
+   "m": "Kiểm tra sản phẩm chạy đúng trên nhiều trình duyệt, hệ điều hành, thiết bị và kích thước màn hình.",
+   "i": "Cần chọn ma trận môi trường theo dữ liệu người dùng thực để không phải thử mọi tổ hợp."
+  },
+  "Playwright": {
+   "m": "Framework tự động hoá trình duyệt của Microsoft cho test E2E, hỗ trợ Chromium, Firefox và WebKit.",
+   "i": "Có auto-wait, chạy song song và trace viewer giúp giảm flaky và dễ gỡ lỗi."
+  },
+  "Cypress": {
+   "m": "Framework test E2E chạy bên trong trình duyệt, nổi bật với giao diện debug trực quan.",
+   "i": "Dễ bắt đầu cho dự án web JavaScript; kiến trúc chạy trong trình duyệt có vài giới hạn về nhiều tab và nhiều origin."
+  },
+  "Selenium": {
+   "m": "Bộ công cụ tự động hoá trình duyệt qua WebDriver, hỗ trợ nhiều ngôn ngữ lập trình.",
+   "i": "Lâu đời, tương thích rộng nhưng cần tự xử lý đợi phần tử nên dễ viết test flaky hơn công cụ mới."
+  },
+  "Appium": {
+   "m": "Framework mã nguồn mở tự động hoá app di động Android và iOS qua giao thức WebDriver.",
+   "i": "Viết test bằng nhiều ngôn ngữ cho cả hai nền tảng; chạy chậm hơn framework gốc như Espresso hay XCUITest."
+  },
+  "Jest": {
+   "m": "Framework test JavaScript của Meta có sẵn runner, mock và assertion, hay dùng với React.",
+   "i": "Phổ biến cho unit và component test; hỗ trợ snapshot testing và đo coverage tích hợp."
+  },
+  "Vitest": {
+   "m": "Framework unit test cho JavaScript/TypeScript chạy trên Vite, API gần giống Jest.",
+   "i": "Khởi động và chạy nhanh với cấu hình chung của Vite; thuận tiện khi dự án đã dùng Vite."
+  },
+  "Pytest": {
+   "m": "Framework test của Python với cú pháp assert đơn giản, fixture và hệ plugin phong phú.",
+   "i": "Viết test ngắn hơn unittest; fixture và parametrize giúp tái sử dụng dữ liệu và setup."
+  },
+  "JUnit": {
+   "m": "Framework unit test chuẩn cho Java, dùng annotation để đánh dấu test và vòng đời.",
+   "i": "Nền tảng cho nhiều công cụ Java khác như Maven và Gradle test; phiên bản 5 chia module Jupiter."
+  },
+  "Postman": {
+   "m": "Công cụ gửi và tổ chức request HTTP để thử và kiểm thử tự động API, gồm collection và script assertion.",
+   "i": "Dùng cả để khám phá API thủ công lẫn chạy collection trong CI qua Newman hoặc CLI."
+  },
+  "k6": {
+   "m": "Công cụ load test mã nguồn mở, viết kịch bản bằng JavaScript và chạy qua dòng lệnh.",
+   "i": "Nhẹ, dễ đưa vào CI và hỗ trợ ngưỡng đạt/không đạt (threshold) theo chỉ số như p95."
+  },
+  "JMeter": {
+   "m": "Công cụ load test mã nguồn mở của Apache viết bằng Java, cấu hình qua giao diện đồ hoạ.",
+   "i": "Hỗ trợ nhiều giao thức ngoài HTTP; tốn tài nguyên hơn k6 khi sinh tải lớn."
+  },
+  "Test plan": {
+   "m": "Tài liệu mô tả phạm vi, chiến lược, nguồn lực, môi trường và lịch của hoạt động kiểm thử.",
+   "i": "Trả lời test cái gì, bằng cách nào, khi nào và tiêu chí kết thúc; thường lập trước khi viết test case."
+  },
+  "Test case": {
+   "m": "Một kịch bản kiểm thử cụ thể gồm điều kiện đầu, các bước, dữ liệu vào và kết quả mong đợi.",
+   "i": "Mỗi test case nên kiểm tra một ý rõ ràng để khi hỏng biết ngay nguyên nhân."
+  },
+  "Test suite": {
+   "m": "Tập hợp các test case được nhóm lại để chạy cùng nhau theo mục đích, ví dụ smoke suite hoặc regression suite.",
+   "i": "Giúp chọn nhóm test phù hợp cho từng giai đoạn thay vì chạy toàn bộ."
+  },
+  "Test data": {
+   "m": "Dữ liệu đầu vào và trạng thái hệ thống chuẩn bị sẵn để chạy test.",
+   "i": "Nên độc lập, tái tạo được và không chứa dữ liệu cá nhân thật; dữ liệu sai là nguyên nhân phổ biến của test flaky."
+  },
+  "Bug report": {
+   "m": "Bản ghi lỗi gồm tiêu đề, bước tái hiện, kết quả thực tế so với mong đợi, môi trường và bằng chứng.",
+   "i": "Bản báo lỗi tái hiện được ngay giúp dev sửa nhanh hơn; nên kèm ảnh chụp hoặc log."
+  },
+  "Test report": {
+   "m": "Tài liệu tóm tắt kết quả kiểm thử: số test đạt hoặc hỏng, lỗi còn mở và đánh giá rủi ro khi phát hành.",
+   "i": "Giúp bên quyết định biết bản build có sẵn sàng phát hành không."
+  },
+  "Checklist": {
+   "m": "Danh sách các mục cần kiểm tra ngắn gọn, ít chi tiết hơn test case, dùng để không bỏ sót.",
+   "i": "Hợp với kiểm thử thăm dò hoặc dự án ít tài liệu; thường tích hợp vào quy trình phát hành."
+  },
+  "Severity": {
+   "m": "Mức độ nghiêm trọng của lỗi xét theo ảnh hưởng kỹ thuật tới hệ thống hoặc người dùng.",
+   "i": "Khác Priority: severity nói lỗi nặng thế nào, còn priority nói nên sửa trước hay sau."
+  },
+  "Priority": {
+   "m": "Thứ tự ưu tiên sửa lỗi dựa trên nhu cầu kinh doanh và thời hạn.",
+   "i": "Có thể khác severity: lỗi nhẹ ở trang chủ có thể ưu tiên cao, lỗi nặng ở tính năng ít dùng có thể thấp."
+  },
+  "Test coverage": {
+   "m": "Tỉ lệ code hoặc yêu cầu được các test chạm tới, thường đo theo dòng, nhánh hoặc chức năng.",
+   "i": "Coverage cao không đảm bảo test tốt vì chưa chắc có assert đúng; coverage thấp thì chắc chắn có vùng chưa kiểm tra."
+  },
+  "Flaky test": {
+   "m": "Test lúc đạt lúc hỏng dù code không đổi, thường do thời gian, thứ tự chạy hoặc môi trường.",
+   "i": "Làm giảm niềm tin vào CI; nên cô lập hoặc sửa nguyên nhân thay vì chỉ chạy lại."
+  },
+  "Automation": {
+   "m": "Dùng script và công cụ để chạy test tự động thay vì làm tay.",
+   "i": "Có lợi cho test lặp lại như regression; tốn chi phí bảo trì nên không phải test nào cũng nên tự động hoá."
+  },
+  "Edge case": {
+   "m": "Tình huống ở biên hoặc hiếm gặp như giá trị rỗng, rất lớn, ký tự đặc biệt hoặc đúng ngưỡng giới hạn.",
+   "i": "Là nơi lỗi hay ẩn; kỹ thuật phân tích giá trị biên giúp chọn các trường hợp này."
+  },
+  "Happy path": {
+   "m": "Luồng sử dụng bình thường, mọi thứ đúng như mong đợi và không có lỗi hay ngoại lệ.",
+   "i": "Test happy path trước để xác nhận chức năng cơ bản, sau đó mới tới các luồng lỗi và edge case."
+  },
+  "Retest": {
+   "m": "Chạy lại đúng test đã hỏng sau khi lỗi được sửa để xác nhận lỗi đã hết.",
+   "i": "Khác regression test: retest kiểm tra lỗi cụ thể đã sửa, regression kiểm tra phần khác không bị hỏng theo."
+  }
+ },
+ "Security": {
+  "XSS": {
+   "m": "Cross-Site Scripting, lỗ hổng cho phép kẻ tấn công chèn script chạy trong trình duyệt của người dùng khác.",
+   "i": "Có thể đánh cắp phiên hoặc thay đổi trang; phòng bằng escape dữ liệu khi xuất ra và dùng CSP."
+  },
+  "SQL injection": {
+   "m": "Lỗ hổng chèn câu lệnh SQL vào đầu vào để thay đổi truy vấn của ứng dụng.",
+   "i": "Có thể đọc hoặc sửa dữ liệu trái phép; phòng chủ yếu bằng truy vấn tham số hoá (prepared statement)."
+  },
+  "CSRF": {
+   "m": "Cross-Site Request Forgery, lừa trình duyệt đã đăng nhập gửi request ngoài ý muốn tới một trang tin cậy.",
+   "i": "Phòng bằng CSRF token và cookie SameSite; không ảnh hưởng với API chỉ xác thực bằng header token."
+  },
+  "SSRF": {
+   "m": "Server-Side Request Forgery, lừa máy chủ gửi request tới địa chỉ do kẻ tấn công chọn.",
+   "i": "Thường nhằm vào dịch vụ nội bộ hoặc metadata của cloud; phòng bằng allowlist đích và chặn địa chỉ nội bộ."
+  },
+  "IDOR": {
+   "m": "Insecure Direct Object Reference, truy cập được dữ liệu của người khác bằng cách đổi mã định danh trong request.",
+   "i": "Là một dạng lỗi phân quyền; phòng bằng kiểm tra quyền sở hữu phía server trên mỗi request."
+  },
+  "RCE": {
+   "m": "Remote Code Execution, kẻ tấn công chạy được mã tuỳ ý trên máy chủ từ xa.",
+   "i": "Thuộc nhóm lỗ hổng nghiêm trọng nhất vì thường dẫn đến chiếm toàn bộ hệ thống."
+  },
+  "Broken access control": {
+   "m": "Lỗi cho phép người dùng thực hiện thao tác hoặc xem dữ liệu ngoài quyền được cấp.",
+   "i": "Đứng đầu danh sách OWASP Top 10 gần đây; gồm IDOR và thiếu kiểm tra quyền ở endpoint."
+  },
+  "Privilege escalation": {
+   "m": "Nâng quyền, tức giành được quyền cao hơn mức được cấp, ví dụ từ người dùng thường lên admin.",
+   "i": "Có hai dạng: theo chiều dọc (lên quyền cao hơn) và ngang (sang tài khoản cùng cấp khác)."
+  },
+  "Authentication": {
+   "m": "Xác thực, quá trình chứng minh một người dùng hay hệ thống đúng là ai họ nhận.",
+   "i": "Trả lời câu hỏi bạn là ai; khác authorization, vốn quyết định bạn được làm gì."
+  },
+  "Authorization": {
+   "m": "Phân quyền, quyết định một danh tính đã xác thực được phép làm hoặc truy cập gì.",
+   "i": "Cần kiểm tra ở phía server cho mỗi hành động; ẩn nút trên giao diện không phải là phân quyền."
+  },
+  "MFA": {
+   "m": "Multi-Factor Authentication, xác thực bằng từ hai yếu tố trở lên như mật khẩu, mã OTP hoặc khoá phần cứng.",
+   "i": "Giảm nhiều rủi ro lộ mật khẩu; khoá phần cứng và passkey chống phishing tốt hơn SMS."
+  },
+  "OAuth": {
+   "m": "Chuẩn uỷ quyền cho phép ứng dụng truy cập tài nguyên thay người dùng bằng token mà không lấy mật khẩu.",
+   "i": "OAuth là về uỷ quyền, không phải xác thực; OpenID Connect xây trên nó để cho thông tin đăng nhập."
+  },
+  "SSO": {
+   "m": "Single Sign-On, đăng nhập một lần để dùng nhiều ứng dụng mà không phải nhập lại thông tin.",
+   "i": "Thường dùng SAML hoặc OpenID Connect; tập trung quản lý tài khoản nhưng tài khoản chính bị lộ thì ảnh hưởng rộng."
+  },
+  "RBAC": {
+   "m": "Role-Based Access Control, cấp quyền theo vai trò thay vì theo từng người dùng.",
+   "i": "Dễ quản lý khi tổ chức lớn; kém linh hoạt hơn ABAC khi cần quy tắc theo thuộc tính hoặc ngữ cảnh."
+  },
+  "Encryption": {
+   "m": "Mã hoá dữ liệu thành dạng không đọc được nếu không có khoá, để bảo vệ tính bí mật.",
+   "i": "Áp dụng cho dữ liệu đang truyền (TLS) và đang lưu; khác hashing ở chỗ giải mã được khi có khoá."
+  },
+  "Hashing": {
+   "m": "Biến dữ liệu thành chuỗi cố định một chiều, không khôi phục được dữ liệu gốc.",
+   "i": "Dùng lưu mật khẩu với thuật toán chậm có salt như bcrypt hoặc Argon2; không dùng MD5 hay SHA-1 cho việc này."
+  },
+  "Rate limiting": {
+   "m": "Giới hạn số request một client được gửi trong một khoảng thời gian.",
+   "i": "Giảm brute force, scraping và quá tải; thường trả mã 429 khi vượt ngưỡng."
+  },
+  "CSP": {
+   "m": "Content Security Policy, header HTTP chỉ định nguồn nội dung mà trình duyệt được phép tải và chạy.",
+   "i": "Là lớp phòng thủ giúp giảm tác hại của XSS, nhưng không thay thế việc escape đầu ra."
+  },
+  "Input validation": {
+   "m": "Kiểm tra dữ liệu đầu vào có đúng kiểu, độ dài, định dạng và giá trị cho phép trước khi xử lý.",
+   "i": "Phải làm ở server; chỉ validate phía client thì dễ bị bỏ qua. Là nền tảng chống nhiều dạng injection."
+  },
+  "Penetration testing": {
+   "m": "Kiểm thử xâm nhập, mô phỏng tấn công thật vào hệ thống được cho phép để tìm và khai thác lỗ hổng.",
+   "i": "Khác vulnerability scan ở chỗ có người chủ động khai thác và nối chuỗi lỗi, không chỉ liệt kê lỗi."
+  },
+  "Vulnerability scan": {
+   "m": "Quét tự động hệ thống hoặc thư viện để tìm lỗ hổng đã biết và cấu hình sai.",
+   "i": "Nhanh và chạy định kỳ được, nhưng có thể báo nhầm và không phát hiện lỗi logic nghiệp vụ."
+  },
+  "Threat modeling": {
+   "m": "Phân tích có hệ thống về tài sản, kẻ tấn công và đường tấn công khi thiết kế để quyết định biện pháp phòng thủ.",
+   "i": "Làm càng sớm càng rẻ; thường dùng khung như STRIDE để liệt kê các loại mối đe doạ."
+  },
+  "Security audit": {
+   "m": "Đánh giá có hệ thống về cấu hình, quy trình và mã nguồn so với chính sách hoặc tiêu chuẩn bảo mật.",
+   "i": "Rộng hơn pentest vì gồm cả quy trình và tài liệu; thường là điều kiện để đạt chứng nhận."
+  },
+  "Code review": {
+   "m": "Người khác đọc và đánh giá mã nguồn thay đổi trước khi gộp, trong đó có tìm lỗi bảo mật.",
+   "i": "Với bảo mật, tập trung vào xử lý đầu vào, phân quyền, bí mật trong code và thư viện bên thứ ba."
+  },
+  "Incident response": {
+   "m": "Quy trình phát hiện, ngăn chặn, khắc phục và rút kinh nghiệm khi xảy ra sự cố bảo mật.",
+   "i": "Cần kế hoạch và người phụ trách chuẩn bị trước; thường gồm các bước chuẩn bị, phát hiện, ngăn chặn, xoá bỏ, phục hồi và review."
+  },
+  "Burp Suite": {
+   "m": "Bộ công cụ của PortSwigger làm proxy chặn, sửa và phát lại request để kiểm thử bảo mật ứng dụng web.",
+   "i": "Là công cụ chính của nhiều pentester web; có bản miễn phí Community và bản trả phí có quét tự động."
+  },
+  "OWASP ZAP": {
+   "m": "Công cụ mã nguồn mở của OWASP để quét và kiểm thử bảo mật ứng dụng web, hoạt động như proxy.",
+   "i": "Miễn phí, có chế độ quét tự động và API để tích hợp CI; hợp cho người mới và pipeline."
+  },
+  "Snyk": {
+   "m": "Nền tảng quét lỗ hổng trong thư viện phụ thuộc, mã nguồn, container và hạ tầng dưới dạng mã.",
+   "i": "Gợi ý bản nâng cấp để vá và tích hợp vào IDE, repo và CI."
+  },
+  "Semgrep": {
+   "m": "Công cụ phân tích mã tĩnh dựa trên mẫu cú pháp, dùng quy tắc dễ viết để tìm lỗi bảo mật.",
+   "i": "Quét nhanh nhiều ngôn ngữ và cho phép tự viết rule riêng cho quy ước của dự án."
+  },
+  "Trivy": {
+   "m": "Công cụ quét mã nguồn mở của Aqua Security tìm lỗ hổng trong image container, thư viện và cấu hình IaC.",
+   "i": "Một file chạy duy nhất, dễ gắn vào CI; còn quét được secret và giấy phép."
+  },
+  "Gitleaks": {
+   "m": "Công cụ quét tìm bí mật như API key và mật khẩu bị đưa nhầm vào mã nguồn hoặc lịch sử git.",
+   "i": "Chạy được như pre-commit hook hoặc trong CI; bí mật đã lộ cần thu hồi chứ xoá khỏi git là chưa đủ."
+  },
+  "Nmap": {
+   "m": "Công cụ quét mạng mã nguồn mở để tìm máy đang chạy, cổng mở và dịch vụ đang lắng nghe.",
+   "i": "Dùng ở giai đoạn trinh sát và kiểm kê bề mặt tấn công; chỉ nên quét hệ thống mình được phép."
+  },
+  "OWASP Top 10": {
+   "m": "Danh sách mười nhóm rủi ro bảo mật ứng dụng web phổ biến nhất do tổ chức OWASP công bố định kỳ.",
+   "i": "Là tài liệu nâng cao nhận thức và thường dùng làm cơ sở cho checklist review, không phải chuẩn đầy đủ."
+  },
+  "ISO 27001": {
+   "m": "Tiêu chuẩn quốc tế về hệ thống quản lý an toàn thông tin (ISMS) mà tổ chức có thể được chứng nhận.",
+   "i": "Tập trung vào quy trình quản lý rủi ro của cả tổ chức chứ không chỉ kỹ thuật của một sản phẩm."
+  },
+  "SOC 2": {
+   "m": "Báo cáo kiểm toán độc lập về các biện pháp kiểm soát của nhà cung cấp dịch vụ theo các tiêu chí tin cậy như bảo mật và tính sẵn sàng.",
+   "i": "Phổ biến với SaaS; Type I đánh giá thiết kế kiểm soát, Type II đánh giá hiệu quả vận hành trong một giai đoạn."
+  },
+  "GDPR": {
+   "m": "General Data Protection Regulation, luật bảo vệ dữ liệu cá nhân của Liên minh châu Âu.",
+   "i": "Áp dụng cả với tổ chức ngoài EU xử lý dữ liệu người dùng EU; gồm quyền xoá dữ liệu và nghĩa vụ báo cáo vi phạm."
+  },
+  "PCI DSS": {
+   "m": "Payment Card Industry Data Security Standard, bộ yêu cầu bảo mật cho tổ chức xử lý hoặc lưu dữ liệu thẻ thanh toán.",
+   "i": "Giảm phạm vi tuân thủ bằng cách dùng cổng thanh toán và không tự lưu số thẻ."
+  },
+  "CVE": {
+   "m": "Common Vulnerabilities and Exposures, hệ thống đặt mã định danh công khai cho lỗ hổng bảo mật đã biết.",
+   "i": "Mã có dạng CVE-năm-số; điểm CVSS đi kèm đo mức nghiêm trọng, nhưng cần xét có khai thác được trong hệ thống của bạn không."
+  },
+  "Zero trust": {
+   "m": "Mô hình bảo mật không tin mặc định bất kỳ người dùng hay thiết bị nào, kể cả trong mạng nội bộ; luôn xác minh mỗi truy cập.",
+   "i": "Dựa trên xác thực liên tục, quyền tối thiểu và phân đoạn mạng, thay cho mô hình tường lửa vành đai."
+  }
+ },
+ "Data engineering": {
+  "Python": {
+   "m": "Ngôn ngữ lập trình đa dụng, là ngôn ngữ chính để viết pipeline, script xử lý dữ liệu và điều phối công việc.",
+   "i": "Có hệ sinh thái phong phú như Pandas và PySpark; chậm hơn ngôn ngữ biên dịch nên việc nặng thường giao cho engine như Spark."
+  },
+  "SQL": {
+   "m": "Structured Query Language, ngôn ngữ khai báo để truy vấn và biến đổi dữ liệu trong cơ sở dữ liệu và kho dữ liệu.",
+   "i": "Là công cụ biến đổi chính trong ELT; hầu hết warehouse và engine như Spark đều hỗ trợ."
+  },
+  "Scala": {
+   "m": "Ngôn ngữ chạy trên JVM kết hợp lập trình hàm và hướng đối tượng, ngôn ngữ gốc của Apache Spark.",
+   "i": "Dùng khi cần hiệu năng và kiểu tĩnh cho job Spark; ít người dùng hơn Python."
+  },
+  "Java": {
+   "m": "Ngôn ngữ chạy trên JVM, nền tảng của nhiều công cụ dữ liệu lớn như Kafka, Flink và Hadoop.",
+   "i": "Hay dùng để viết kết nối, UDF hoặc ứng dụng stream xử lý nặng cần hiệu năng ổn định."
+  },
+  "Spark": {
+   "m": "Apache Spark, engine xử lý dữ liệu phân tán trên cụm máy, tính toán chủ yếu trong bộ nhớ.",
+   "i": "Xử lý được cả batch và streaming với API SQL, Python và Scala; phù hợp dữ liệu quá lớn cho một máy."
+  },
+  "Airflow": {
+   "m": "Apache Airflow, nền tảng điều phối workflow khai báo bằng Python dưới dạng DAG có lịch chạy.",
+   "i": "Quản lý thứ tự, retry và giám sát các task; nó điều phối công việc chứ không tự xử lý dữ liệu."
+  },
+  "dbt": {
+   "m": "Công cụ biến đổi dữ liệu trong warehouse bằng câu SQL SELECT, kèm kiểm thử, tài liệu và quản lý phiên bản.",
+   "i": "Chỉ làm bước T của ELT; không tự trích xuất hay nạp dữ liệu."
+  },
+  "Kafka": {
+   "m": "Apache Kafka, nền tảng log sự kiện phân tán, lưu và phát luồng message theo topic với thông lượng cao.",
+   "i": "Dùng làm xương sống cho streaming và tách rời các hệ thống; consumer đọc lại được dữ liệu cũ theo offset."
+  },
+  "Flink": {
+   "m": "Apache Flink, engine xử lý luồng dữ liệu có trạng thái, thiên về streaming thực sự với độ trễ thấp.",
+   "i": "Mạnh ở xử lý theo thời gian sự kiện và đảm bảo exactly-once; thường đối sánh với Spark Structured Streaming."
+  },
+  "Dagster": {
+   "m": "Nền tảng điều phối pipeline dữ liệu lấy asset dữ liệu làm trung tâm, viết bằng Python.",
+   "i": "Khác Airflow ở chỗ mô tả dữ liệu được tạo ra (asset) thay vì chỉ các task; có kiểm thử và quan sát tích hợp."
+  },
+  "Fivetran": {
+   "m": "Dịch vụ quản lý sẵn các connector tự động sao chép dữ liệu từ nguồn vào warehouse.",
+   "i": "Giảm công viết pipeline ingestion, đổi lại phí theo lượng dữ liệu và ít linh hoạt hơn tự viết."
+  },
+  "Snowflake": {
+   "m": "Kho dữ liệu trên cloud tách riêng lưu trữ và tính toán, có thể co giãn độc lập.",
+   "i": "Nhiều cụm tính toán đọc cùng một dữ liệu mà không tranh chấp; tính tiền theo thời gian dùng compute."
+  },
+  "BigQuery": {
+   "m": "Kho dữ liệu serverless của Google Cloud, chạy truy vấn SQL trên dữ liệu rất lớn mà không cần quản lý cụm.",
+   "i": "Chi phí gắn với lượng dữ liệu quét hoặc slot, nên phân vùng và chọn cột giúp tiết kiệm."
+  },
+  "Databricks": {
+   "m": "Nền tảng dữ liệu và AI xây quanh Spark, kết hợp data lake và warehouse theo kiến trúc lakehouse.",
+   "i": "Gồm notebook, điều phối job và Delta Lake; thường dùng cho cả kỹ thuật dữ liệu và machine learning."
+  },
+  "Redshift": {
+   "m": "Dịch vụ kho dữ liệu dạng cột của AWS dựa trên SQL, tối ưu truy vấn phân tích trên dữ liệu lớn.",
+   "i": "Hiệu năng phụ thuộc chọn distribution key và sort key; tích hợp chặt với S3 và hệ sinh thái AWS."
+  },
+  "Data lake": {
+   "m": "Kho lưu trữ dữ liệu thô ở mọi định dạng, thường trên object storage, chưa cần định nghĩa schema trước.",
+   "i": "Linh hoạt và rẻ nhưng nếu thiếu quản trị dễ thành data swamp khó dùng."
+  },
+  "Data warehouse": {
+   "m": "Kho dữ liệu có cấu trúc, đã làm sạch và mô hình hoá để phục vụ báo cáo và phân tích bằng SQL.",
+   "i": "Áp schema khi ghi (schema-on-write), khác data lake lưu thô và áp schema khi đọc."
+  },
+  "Lakehouse": {
+   "m": "Kiến trúc kết hợp lưu trữ rẻ của data lake với giao dịch ACID và hiệu năng truy vấn của warehouse.",
+   "i": "Dựa trên định dạng bảng mở như Iceberg hoặc Delta để một bản dữ liệu phục vụ cả BI và ML."
+  },
+  "Parquet": {
+   "m": "Định dạng file lưu dữ liệu theo cột, có nén và schema, tối ưu cho truy vấn phân tích.",
+   "i": "Chỉ đọc các cột cần thiết nên nhanh và nhỏ hơn CSV; khó ghi từng dòng nhỏ lẻ."
+  },
+  "Iceberg": {
+   "m": "Apache Iceberg, định dạng bảng mở cho data lake, thêm giao dịch ACID, thay đổi schema và time travel trên file như Parquet.",
+   "i": "Nhiều engine (Spark, Flink, Trino) dùng chung được một bảng, tránh bị khoá vào một nhà cung cấp."
+  },
+  "ETL": {
+   "m": "Extract-Transform-Load, trích xuất dữ liệu, biến đổi rồi mới nạp vào đích.",
+   "i": "Biến đổi diễn ra trước khi nạp, thường trên máy riêng; khác ELT là nạp thô trước rồi biến đổi trong warehouse."
+  },
+  "ELT": {
+   "m": "Extract-Load-Transform, trích xuất, nạp dữ liệu thô vào đích rồi biến đổi ngay trong warehouse.",
+   "i": "Tận dụng sức mạnh warehouse trên cloud và giữ dữ liệu gốc để biến đổi lại; dbt là công cụ điển hình."
+  },
+  "Data pipeline": {
+   "m": "Chuỗi bước tự động đưa dữ liệu từ nguồn qua xử lý tới nơi lưu trữ hoặc sử dụng.",
+   "i": "Cần có retry, giám sát và idempotency để chạy lại không sinh dữ liệu trùng."
+  },
+  "Batch processing": {
+   "m": "Xử lý dữ liệu theo từng lô lớn, chạy theo lịch hoặc khi đủ dữ liệu.",
+   "i": "Đơn giản và hiệu quả cho khối lượng lớn nhưng có độ trễ; phù hợp báo cáo hằng ngày."
+  },
+  "Streaming": {
+   "m": "Xử lý dữ liệu liên tục ngay khi từng sự kiện đến, thay vì chờ gom thành lô.",
+   "i": "Cho độ trễ thấp để phát hiện gian lận hoặc cảnh báo; phức tạp hơn batch ở xử lý dữ liệu đến muộn và trạng thái."
+  },
+  "Data modeling": {
+   "m": "Thiết kế cấu trúc bảng và quan hệ của dữ liệu để phục vụ phân tích hoặc ứng dụng.",
+   "i": "Trong phân tích hay dùng star schema với bảng fact và dimension; chọn mức chuẩn hoá tuỳ mục đích."
+  },
+  "Data migration": {
+   "m": "Chuyển dữ liệu từ hệ thống hoặc định dạng này sang nơi khác, thường kèm biến đổi.",
+   "i": "Rủi ro nằm ở mất dữ liệu và sai lệch; cần đối soát số lượng và kế hoạch rollback."
+  },
+  "Backfill": {
+   "m": "Chạy lại pipeline hoặc nạp bù dữ liệu cho khoảng thời gian trong quá khứ đã thiếu hoặc sai.",
+   "i": "Pipeline cần idempotent và tham số hoá theo ngày để backfill an toàn mà không tạo bản ghi trùng."
+  },
+  "Data quality": {
+   "m": "Mức độ dữ liệu chính xác, đầy đủ, nhất quán, kịp thời và hợp lệ để dùng được.",
+   "i": "Kiểm tra bằng các rule như không null, duy nhất, khoảng giá trị; dữ liệu kém làm sai mọi báo cáo phía sau."
+  },
+  "Data lineage": {
+   "m": "Theo dõi nguồn gốc của dữ liệu và các bước biến đổi nó trải qua tới nơi sử dụng.",
+   "i": "Giúp truy tìm nguyên nhân sai dữ liệu và đánh giá tác động khi đổi một bảng hoặc cột."
+  },
+  "Data governance": {
+   "m": "Tập hợp chính sách, vai trò và quy trình quản lý quyền truy cập, chất lượng và vòng đời dữ liệu.",
+   "i": "Gồm phân quyền, phân loại dữ liệu nhạy cảm và tuân thủ quy định; thiên về tổ chức hơn là công cụ."
+  },
+  "Schema": {
+   "m": "Cấu trúc định nghĩa của dữ liệu gồm tên cột, kiểu dữ liệu và ràng buộc.",
+   "i": "Thay đổi schema ở nguồn là nguyên nhân hay làm hỏng pipeline; cần quản lý schema evolution."
+  },
+  "Partitioning": {
+   "m": "Chia bảng hoặc dữ liệu thành các phần theo một cột như ngày để truy vấn chỉ đọc phần cần thiết.",
+   "i": "Giúp giảm lượng dữ liệu quét và chi phí; chọn cột quá chi tiết gây ra quá nhiều file nhỏ."
+  },
+  "Monitoring": {
+   "m": "Theo dõi sức khoẻ pipeline như độ trễ, lỗi, thời gian chạy và độ tươi của dữ liệu để cảnh báo sớm.",
+   "i": "Nên giám sát cả tiến trình chạy lẫn chất lượng dữ liệu đầu ra, vì job chạy thành công vẫn có thể cho dữ liệu sai."
+  }
+ },
+ "Data analysis": {
+  "Excel": {
+   "m": "Phần mềm bảng tính của Microsoft dùng để nhập, tính toán và phân tích dữ liệu bằng công thức và biểu đồ.",
+   "i": "Phù hợp dữ liệu vừa và phân tích nhanh; dễ lỗi thủ công và chậm khi dữ liệu rất lớn."
+  },
+  "Google Sheets": {
+   "m": "Bảng tính trên web của Google, cho nhiều người cùng chỉnh sửa và có công thức tương tự Excel.",
+   "i": "Mạnh ở cộng tác thời gian thực và kết nối dữ liệu; giới hạn hiệu năng khi dữ liệu lớn."
+  },
+  "SQL": {
+   "m": "Ngôn ngữ truy vấn dùng để lấy, lọc, nhóm và kết hợp dữ liệu từ cơ sở dữ liệu cho phân tích.",
+   "i": "Trong phân tích thường dùng SELECT, JOIN, GROUP BY và window function để tính chỉ số trực tiếp từ kho dữ liệu."
+  },
+  "Python": {
+   "m": "Ngôn ngữ lập trình dùng cho phân tích dữ liệu nhờ các thư viện như Pandas, NumPy và matplotlib.",
+   "i": "Mạnh khi cần tự động hoá, xử lý phức tạp hoặc thống kê và machine learning vượt khả năng của bảng tính."
+  },
+  "R": {
+   "m": "Ngôn ngữ lập trình chuyên về thống kê và trực quan hoá dữ liệu.",
+   "i": "Mạnh ở mô hình thống kê và biểu đồ với ggplot2; phổ biến trong nghiên cứu và học thuật."
+  },
+  "Pandas": {
+   "m": "Thư viện Python cung cấp DataFrame để đọc, làm sạch, biến đổi và tổng hợp dữ liệu dạng bảng.",
+   "i": "Xử lý trong bộ nhớ nên giới hạn bởi RAM; dữ liệu quá lớn cần công cụ khác."
+  },
+  "Jupyter": {
+   "m": "Môi trường notebook cho phép trộn code, kết quả, biểu đồ và ghi chú trong cùng một tài liệu.",
+   "i": "Tốt cho khám phá và trình bày phân tích; khó kiểm soát phiên bản và thứ tự chạy khi đưa vào sản xuất."
+  },
+  "Power BI": {
+   "m": "Công cụ business intelligence của Microsoft để kết nối dữ liệu, mô hình hoá và tạo dashboard tương tác.",
+   "i": "Dùng ngôn ngữ DAX cho phép tính; tích hợp tốt với hệ sinh thái Microsoft và Excel."
+  },
+  "Tableau": {
+   "m": "Công cụ trực quan hoá dữ liệu kéo thả để tạo dashboard tương tác từ nhiều nguồn.",
+   "i": "Mạnh về khám phá bằng hình ảnh và biểu đồ linh hoạt; chi phí giấy phép thường cao hơn các lựa chọn khác."
+  },
+  "Looker": {
+   "m": "Nền tảng BI của Google Cloud, định nghĩa chỉ số bằng lớp mô hình LookML để mọi người dùng chung một định nghĩa.",
+   "i": "Quản trị định nghĩa chỉ số tập trung bằng code, nhưng cần người biết LookML để thiết lập."
+  },
+  "Metabase": {
+   "m": "Công cụ BI mã nguồn mở cho phép đặt câu hỏi về dữ liệu và tạo dashboard, kể cả với người không biết SQL.",
+   "i": "Dễ triển khai và dùng cho nhóm nhỏ; ít tính năng mô hình hoá sâu hơn các nền tảng lớn."
+  },
+  "Dashboard": {
+   "m": "Màn hình tổng hợp biểu đồ và chỉ số chính trên một trang để theo dõi tình hình nhanh.",
+   "i": "Nên hướng tới một mục tiêu và vài chỉ số quan trọng; quá nhiều biểu đồ làm khó đọc."
+  },
+  "Chart": {
+   "m": "Biểu đồ biểu diễn dữ liệu bằng hình như cột, đường, tròn để dễ so sánh và nhận ra xu hướng.",
+   "i": "Chọn loại biểu đồ theo câu hỏi cần trả lời: đường cho xu hướng, cột cho so sánh, phân tán cho tương quan."
+  },
+  "Report": {
+   "m": "Tài liệu hoặc bản trình bày tổng hợp số liệu, phân tích và kết luận cho một mục đích cụ thể.",
+   "i": "Khác dashboard ở chỗ thường là bản chụp tại một thời điểm, có diễn giải và khuyến nghị."
+  },
+  "Cohort analysis": {
+   "m": "Nhóm người dùng theo đặc điểm chung như tháng đăng ký rồi theo dõi hành vi của từng nhóm theo thời gian.",
+   "i": "Thường dùng để đo retention và nhìn ra thay đổi giữa các lứa người dùng mà số trung bình che mất."
+  },
+  "Funnel analysis": {
+   "m": "Đo tỉ lệ người dùng đi qua từng bước của một quy trình như đăng ký hoặc thanh toán và nơi họ rời bỏ.",
+   "i": "Giúp xác định bước rớt nhiều nhất để ưu tiên cải thiện; cần định nghĩa rõ thứ tự bước và khung thời gian."
+  },
+  "Trend analysis": {
+   "m": "Xem xét dữ liệu theo thời gian để nhận ra hướng tăng, giảm hoặc chu kỳ.",
+   "i": "Cần tách xu hướng khỏi tính mùa vụ và nhiễu; làm mượt bằng trung bình trượt giúp dễ nhìn."
+  },
+  "Segmentation": {
+   "m": "Chia khách hàng hoặc dữ liệu thành các nhóm có đặc điểm giống nhau để phân tích riêng.",
+   "i": "Có thể theo nhân khẩu, hành vi hoặc giá trị; số liệu tổng thể thường che đi khác biệt giữa các phân khúc."
+  },
+  "Forecasting": {
+   "m": "Dự báo giá trị tương lai dựa trên dữ liệu quá khứ bằng phương pháp thống kê hoặc mô hình.",
+   "i": "Kết quả luôn có độ bất định nên cần nêu khoảng tin cậy; độ chính xác giảm khi dự báo càng xa."
+  },
+  "Correlation": {
+   "m": "Mức độ hai biến thay đổi cùng nhau, thường đo bằng hệ số từ -1 đến 1.",
+   "i": "Tương quan không có nghĩa là quan hệ nhân quả; có thể do biến thứ ba hoặc trùng hợp."
+  },
+  "Regression": {
+   "m": "Phương pháp thống kê mô hình hoá quan hệ giữa một biến kết quả và một hay nhiều biến giải thích.",
+   "i": "Dùng để ước lượng ảnh hưởng và dự đoán; hồi quy tuyến tính là dạng cơ bản nhất."
+  },
+  "A/B testing": {
+   "m": "So sánh hai phiên bản trên các nhóm người dùng ngẫu nhiên để xem phiên bản nào cho kết quả tốt hơn.",
+   "i": "Cần cỡ mẫu đủ và ý nghĩa thống kê; dừng sớm khi thấy kết quả đẹp dễ cho kết luận sai."
+  },
+  "Data cleaning": {
+   "m": "Phát hiện và sửa hoặc loại bỏ dữ liệu sai, trùng, thiếu hoặc không nhất quán trước khi phân tích.",
+   "i": "Thường chiếm phần lớn thời gian phân tích; nên ghi lại các thay đổi để tái lập được."
+  },
+  "Missing data": {
+   "m": "Giá trị bị thiếu trong tập dữ liệu, cần quyết định bỏ, điền hoặc giữ nguyên.",
+   "i": "Cách xử lý phụ thuộc lý do thiếu; điền bằng trung bình có thể làm lệch kết quả."
+  },
+  "Outlier": {
+   "m": "Giá trị khác biệt rõ rệt so với phần còn lại của dữ liệu, có thể là lỗi hoặc hiện tượng thật.",
+   "i": "Cần kiểm tra trước khi loại bỏ vì có thể là thông tin quan trọng; ảnh hưởng mạnh đến trung bình."
+  },
+  "Pivot table": {
+   "m": "Bảng tổng hợp cho phép gom nhóm và tính tổng, trung bình hoặc đếm theo các chiều chọn bằng cách kéo thả.",
+   "i": "Cách nhanh để tóm tắt dữ liệu lớn trong Excel hoặc Sheets mà không viết công thức."
+  },
+  "KPI": {
+   "m": "Key Performance Indicator, chỉ số đo mức độ đạt được mục tiêu quan trọng của doanh nghiệp hoặc nhóm.",
+   "i": "Nên ít, gắn với mục tiêu rõ ràng và có chỉ tiêu; khác metric ở chỗ KPI gắn với mục tiêu then chốt."
+  },
+  "Metric": {
+   "m": "Đại lượng đo được dùng để theo dõi một khía cạnh hoạt động, như số người dùng hoặc doanh thu.",
+   "i": "Cần định nghĩa rõ cách tính để mọi người hiểu giống nhau; không phải metric nào cũng là KPI."
+  },
+  "Baseline": {
+   "m": "Giá trị tham chiếu ban đầu của một chỉ số trước khi có thay đổi, dùng để so sánh.",
+   "i": "Giúp biết một cải tiến có thực sự hiệu quả hay không; cần đo trong điều kiện tương đương."
+  },
+  "Insight": {
+   "m": "Phát hiện có ý nghĩa từ dữ liệu giúp giải thích điều đang xảy ra và dẫn tới hành động.",
+   "i": "Khác với số liệu thô ở chỗ nêu rõ vì sao và nên làm gì; một insight tốt cần gắn với quyết định cụ thể."
+  }
+ },
+ "Content và SEO": {
+  "Blog post": {
+   "m": "Bài viết đăng trên blog để chia sẻ thông tin, kiến thức hoặc quan điểm, thường nhằm thu hút người đọc từ tìm kiếm.",
+   "i": "Nên xoay quanh một chủ đề và từ khoá chính, với cấu trúc tiêu đề rõ ràng dễ quét đọc."
+  },
+  "Landing page": {
+   "m": "Trang đích được thiết kế cho một mục tiêu chuyển đổi duy nhất như đăng ký hoặc mua hàng.",
+   "i": "Thường bỏ bớt liên kết gây xao nhãng và chỉ có một lời kêu gọi hành động rõ ràng."
+  },
+  "Newsletter": {
+   "m": "Thư điện tử gửi định kỳ tới danh sách người đăng ký để cập nhật nội dung hoặc tin tức.",
+   "i": "Kênh sở hữu trực tiếp, không phụ thuộc thuật toán; hiệu quả phụ thuộc tiêu đề thư và chất lượng danh sách."
+  },
+  "Case study": {
+   "m": "Bài trình bày chi tiết một khách hàng đã giải quyết vấn đề thế nào với sản phẩm hoặc dịch vụ, kèm kết quả cụ thể.",
+   "i": "Có sức thuyết phục khi dùng số liệu thật và nêu đủ bối cảnh, vấn đề, giải pháp, kết quả."
+  },
+  "Social post": {
+   "m": "Nội dung ngắn đăng trên mạng xã hội, điều chỉnh theo định dạng và văn phong của từng nền tảng.",
+   "i": "Mỗi nền tảng có độ dài và kiểu hiển thị khác nhau nên không nên đăng y nguyên một bản ở mọi nơi."
+  },
+  "Product description": {
+   "m": "Đoạn mô tả sản phẩm giúp người mua hiểu tính năng, lợi ích và quyết định mua.",
+   "i": "Nêu lợi ích cho người dùng thay vì chỉ liệt kê thông số; nên duy nhất để tránh trùng lặp nội dung."
+  },
+  "Whitepaper": {
+   "m": "Tài liệu dài, chuyên sâu về một vấn đề hoặc giải pháp, thường có dữ liệu và phân tích để thuyết phục người đọc chuyên môn.",
+   "i": "Thường dùng làm nội dung đổi lấy thông tin liên hệ trong tiếp thị B2B."
+  },
+  "Keyword research": {
+   "m": "Tìm hiểu các từ và cụm từ người dùng gõ vào công cụ tìm kiếm, cùng lượng tìm kiếm và độ cạnh tranh.",
+   "i": "Là bước đầu của kế hoạch SEO, giúp chọn chủ đề đúng nhu cầu và có khả năng xếp hạng."
+  },
+  "On-page SEO": {
+   "m": "Tối ưu các yếu tố ngay trên trang như tiêu đề, thẻ heading, nội dung, URL và hình ảnh để xếp hạng tốt hơn.",
+   "i": "Nằm trong tầm kiểm soát trực tiếp, khác off-page như backlink đến từ trang khác."
+  },
+  "Technical SEO": {
+   "m": "Tối ưu nền tảng kỹ thuật của website như tốc độ, khả năng thu thập, lập chỉ mục, sitemap và bản mobile.",
+   "i": "Giúp công cụ tìm kiếm truy cập và hiểu trang; nội dung hay cũng khó lên hạng nếu bị lỗi thu thập."
+  },
+  "Backlink": {
+   "m": "Liên kết từ một website khác trỏ về trang của bạn, là một tín hiệu để công cụ tìm kiếm đánh giá độ uy tín.",
+   "i": "Chất lượng và độ liên quan của trang trỏ về quan trọng hơn số lượng."
+  },
+  "Meta description": {
+   "m": "Đoạn mô tả ngắn về trang trong thẻ HTML, thường hiển thị dưới tiêu đề trên kết quả tìm kiếm.",
+   "i": "Không phải yếu tố xếp hạng trực tiếp nhưng ảnh hưởng tỉ lệ nhấp; Google có thể tự thay bằng đoạn khác."
+  },
+  "Internal link": {
+   "m": "Liên kết từ trang này sang trang khác trong cùng một website.",
+   "i": "Giúp công cụ tìm kiếm khám phá trang, phân phối thẩm quyền và dẫn người đọc; nên dùng anchor text mô tả rõ."
+  },
+  "Schema markup": {
+   "m": "Dữ liệu có cấu trúc thêm vào trang theo chuẩn schema.org để công cụ tìm kiếm hiểu rõ nội dung.",
+   "i": "Có thể giúp hiển thị kết quả phong phú như đánh giá sao hoặc FAQ; không đảm bảo xếp hạng cao hơn."
+  },
+  "Search intent": {
+   "m": "Mục đích thực sự đằng sau một truy vấn tìm kiếm, như tìm thông tin, so sánh hay muốn mua.",
+   "i": "Nội dung cần khớp ý định để xếp hạng; cùng một từ khoá có thể cần dạng trang khác nhau."
+  },
+  "Google Search Console": {
+   "m": "Công cụ miễn phí của Google cho chủ website xem hiệu quả hiển thị trên tìm kiếm và lỗi lập chỉ mục.",
+   "i": "Cho biết truy vấn, lượt hiển thị, lượt nhấp và vị trí trung bình; khác Analytics ở chỗ tập trung vào phần trước khi vào trang."
+  },
+  "Ahrefs": {
+   "m": "Bộ công cụ SEO trả phí để phân tích backlink, từ khoá và đối thủ.",
+   "i": "Nổi bật ở dữ liệu backlink và khám phá từ khoá; thường dùng để phân tích khoảng trống nội dung."
+  },
+  "Semrush": {
+   "m": "Nền tảng SEO và tiếp thị trực tuyến trả phí gồm nghiên cứu từ khoá, theo dõi thứ hạng và kiểm tra website.",
+   "i": "Có nhiều module trong một công cụ, bao gồm cả phân tích quảng cáo và đối thủ."
+  },
+  "Google Analytics": {
+   "m": "Dịch vụ của Google đo lường lưu lượng và hành vi người dùng trên website hoặc app.",
+   "i": "Cho biết người dùng đến từ đâu và làm gì trên trang; cần cấu hình sự kiện chuyển đổi để đo mục tiêu."
+  },
+  "WordPress": {
+   "m": "Hệ quản trị nội dung mã nguồn mở phổ biến để xây dựng website và blog, mở rộng bằng plugin và theme.",
+   "i": "Dễ dùng cho người viết nội dung; tốc độ và bảo mật phụ thuộc nhiều vào plugin và hosting."
+  },
+  "Yoast": {
+   "m": "Plugin SEO cho WordPress giúp chỉnh tiêu đề, meta description, sitemap và gợi ý cải thiện nội dung.",
+   "i": "Điểm số trong plugin chỉ là gợi ý, không đảm bảo thứ hạng thực tế trên công cụ tìm kiếm."
+  },
+  "Copywriting": {
+   "m": "Viết nội dung có chủ đích thuyết phục người đọc hành động, như mua hàng hoặc đăng ký.",
+   "i": "Khác viết nội dung thông tin ở chỗ hướng tới chuyển đổi; thường nhấn vào lợi ích và lời kêu gọi hành động."
+  },
+  "Headline": {
+   "m": "Tiêu đề chính của bài hoặc trang, quyết định người đọc có nhấp vào hay không.",
+   "i": "Nên rõ lợi ích và đủ ngắn để không bị cắt; tiêu đề giật gân nhưng không đúng nội dung làm mất lòng tin."
+  },
+  "Tone of voice": {
+   "m": "Giọng điệu nhất quán của thương hiệu trong cách viết, như thân thiện, chuyên nghiệp hay hài hước.",
+   "i": "Thường được định nghĩa trong hướng dẫn thương hiệu, và điều chỉnh nhẹ theo kênh và đối tượng."
+  },
+  "Storytelling": {
+   "m": "Kể chuyện để truyền tải thông điệp, dùng nhân vật, vấn đề và kết quả giúp nội dung dễ nhớ.",
+   "i": "Hiệu quả khi câu chuyện phục vụ thông điệp chính; kể lan man làm loãng ý chính."
+  },
+  "CTA": {
+   "m": "Call To Action, lời kêu gọi hành động như nút hoặc câu chữ hướng người đọc làm bước tiếp theo.",
+   "i": "Nên rõ ràng, bắt đầu bằng động từ và chỉ nên có một CTA chính trên mỗi phần."
+  },
+  "Proofreading": {
+   "m": "Đọc soát cuối để sửa lỗi chính tả, ngữ pháp, dấu câu và định dạng trước khi xuất bản.",
+   "i": "Làm sau khi nội dung đã chốt; khác chỉnh sửa (editing) vốn xem lại cấu trúc và ý."
+  },
+  "Content calendar": {
+   "m": "Lịch lập kế hoạch nội dung theo thời gian, ghi chủ đề, kênh, người phụ trách và ngày đăng.",
+   "i": "Giúp đăng đều đặn và phối hợp nhóm; nên chừa chỗ cho nội dung theo xu hướng đột xuất."
+  },
+  "Content strategy": {
+   "m": "Kế hoạch tổng thể về loại nội dung, đối tượng, mục tiêu và cách phân phối để đạt mục tiêu kinh doanh.",
+   "i": "Trả lời vì sao, cho ai và qua kênh nào trước khi sản xuất; khác content calendar chỉ là lịch thực hiện."
+  }
+ }
+}

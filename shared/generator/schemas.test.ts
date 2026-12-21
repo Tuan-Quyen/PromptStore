@@ -4,12 +4,15 @@ import {
   CancelRequest,
   GeneratedFile,
   GenerationResult,
-  LibraryChoice,
+  KeywordChoice,
+  KeywordsRequest,
+  KeywordsResponse,
   Message,
   PromptSpec,
   TurnRequest,
   PromptResult,
 } from './schemas'
+import { MAX_KEYWORDS, MAX_LINKS } from './schemas'
 import { SafePath, isSafePath } from './safePath'
 
 const ok = (s: { safeParse: (v: unknown) => { success: boolean } }, v: unknown) => s.safeParse(v).success
@@ -124,11 +127,6 @@ describe('TurnRequest', () => {
     delete missing.claudeSessionId
     expect(ok(TurnRequest, missing)).toBe(false)
   })
-  it('libraryResumed is an optional boolean with no default', () => {
-    expect(ok(TurnRequest, { ...base, libraryResumed: true })).toBe(true)
-    expect(ok(TurnRequest, { ...base, libraryResumed: 'yes' })).toBe(false)
-    expect(TurnRequest.parse(base).libraryResumed).toBeUndefined()
-  })
   it('step is an enum', () => {
     expect(ok(TurnRequest, { ...base, step: 'other' })).toBe(false)
   })
@@ -136,15 +134,43 @@ describe('TurnRequest', () => {
     expect(ok(TurnRequest, { ...base, step: 'clarify' })).toBe(false)
     expect(ok(TurnRequest, { ...base, step: 'generate' })).toBe(true)
   })
-  it('libraryItems takes up to 500 items, refuses 501 and duplicates', () => {
-    const item = (i: number) => ({ type: 'command', plugin: 'p', name: `c${i}`, description: null })
-    expect(TurnRequest.parse(base).libraryItems).toEqual([])
-    expect(ok(TurnRequest, { ...base, libraryItems: Array.from({ length: 500 }, (_, i) => item(i)) })).toBe(true)
-    expect(ok(TurnRequest, { ...base, libraryItems: Array.from({ length: 501 }, (_, i) => item(i)) })).toBe(false)
-    expect(ok(TurnRequest, { ...base, libraryItems: [item(1), item(1)] })).toBe(false)
-    expect(ok(TurnRequest, { ...base, libraryItems: [{ ...item(1), type: 'plugin' }] })).toBe(false)
-    expect(ok(TurnRequest, { ...base, libraryItems: [{ ...item(1), name: 'bad name' }] })).toBe(false)
-    expect('outputType' in TurnRequest.parse({ ...base, outputType: 'skill' })).toBe(false)
+  it('the Library catalog fields are gone: libraryItems and libraryResumed are dropped', () => {
+    const got = TurnRequest.parse({ ...base, libraryItems: [{ type: 'skill', plugin: '', name: 'x', description: null }], libraryResumed: true, outputType: 'skill' })
+    expect('libraryItems' in got).toBe(false)
+    expect('libraryResumed' in got).toBe(false)
+    expect('outputType' in got).toBe(false)
+  })
+  it('keywords and links are optional and absent by default', () => {
+    const got = TurnRequest.parse(base)
+    expect(got.keywords).toBeUndefined()
+    expect(got.links).toBeUndefined()
+  })
+  it('keywords: up to 12 picks of domain and keyword, unique on both ignoring case (shape only, no dictionary membership)', () => {
+    const kw = (n: number) => Array.from({ length: n }, (_, i) => ({ domain: 'Core technical', keyword: `kw${i}` }))
+    expect(MAX_KEYWORDS).toBe(12)
+    expect(ok(TurnRequest, { ...base, keywords: [] })).toBe(true)
+    expect(ok(TurnRequest, { ...base, keywords: kw(12) })).toBe(true)
+    expect(ok(TurnRequest, { ...base, keywords: kw(13) })).toBe(false)
+    expect(ok(TurnRequest, { ...base, keywords: [{ domain: 'Backend', keyword: 'Go' }, { domain: 'Backend', keyword: 'go' }] })).toBe(false)
+    expect(ok(TurnRequest, { ...base, keywords: [{ domain: 'Backend', keyword: 'Cache' }, { domain: 'backend', keyword: 'CACHE' }] })).toBe(false)
+    // the same term in two domains is two picks
+    expect(ok(TurnRequest, { ...base, keywords: [{ domain: 'Backend', keyword: 'Cache' }, { domain: 'Frontend', keyword: 'Cache' }] })).toBe(true)
+    expect(ok(TurnRequest, { ...base, keywords: [{ domain: 'Nowhere', keyword: 'not in any dictionary' }] })).toBe(true)
+    expect(ok(TurnRequest, { ...base, keywords: ['Go'] })).toBe(false)
+    expect(ok(TurnRequest, { ...base, keywords: [{ domain: 'Backend', keyword: '' }] })).toBe(false)
+    expect(ok(TurnRequest, { ...base, keywords: [{ domain: '', keyword: 'Go' }] })).toBe(false)
+    expect(ok(TurnRequest, { ...base, keywords: [{ domain: 'Backend', keyword: 'Go', meaning: 'x' }] })).toBe(false)
+  })
+  it('links: up to 5 unique skill, plugin or mcp refs; a command is not linkable', () => {
+    const link = (i: number) => ({ type: 'skill', plugin: '', name: `s${i}` })
+    expect(MAX_LINKS).toBe(5)
+    expect(ok(TurnRequest, { ...base, links: Array.from({ length: 5 }, (_, i) => link(i)) })).toBe(true)
+    expect(ok(TurnRequest, { ...base, links: Array.from({ length: 6 }, (_, i) => link(i)) })).toBe(false)
+    expect(ok(TurnRequest, { ...base, links: [link(1), link(1)] })).toBe(false)
+    expect(ok(TurnRequest, { ...base, links: [{ type: 'command', plugin: 'p', name: 'c' }] })).toBe(false)
+    expect(ok(TurnRequest, { ...base, links: [{ type: 'plugin', plugin: '', name: 'tt' }, { type: 'mcp', plugin: '', name: 'github' }] })).toBe(true)
+    expect(ok(TurnRequest, { ...base, links: [{ ...link(1), name: 'bad name' }] })).toBe(false)
+    expect(ok(TurnRequest, { ...base, links: [{ ...link(1), description: 'long list' }] })).toBe(false)
   })
   it('intent 1..4000 (AC30)', () => {
     expect(ok(TurnRequest, { ...base, intent: '' })).toBe(false)
@@ -247,65 +273,6 @@ describe('tag suggestion (PTAG)', () => {
   })
 })
 
-describe('LibraryChoice (GSPLIT P1 answer)', () => {
-  const pick = { reference: '/tt:feature', narrowing: 'security only', item_description: 'Run a feature' }
-  const none = { items: [], missing_items: [], note: 'several fit' }
-  const chosen = { items: [pick], missing_items: ['/x:gone'], note: null }
-
-  it('accepts a choice, and the null choice with its note', () => {
-    expect(ok(LibraryChoice, chosen)).toBe(true)
-    expect(ok(LibraryChoice, none)).toBe(true)
-    expect(LibraryChoice.parse(chosen)).toEqual(chosen)
-  })
-  it('accepts several items, one per stage, in order', () => {
-    const several = { ...chosen, items: [pick, { reference: '/tt:review', narrowing: null, item_description: null }] }
-    expect(LibraryChoice.parse(several)).toEqual(several)
-    expect(ok(LibraryChoice, { ...chosen, items: Array.from({ length: 20 }, () => pick) })).toBe(true)
-    expect(ok(LibraryChoice, { ...chosen, items: Array.from({ length: 21 }, () => pick) })).toBe(false)
-  })
-  it('every key is required: nullable, never optional', () => {
-    for (const key of Object.keys(chosen)) {
-      const rest: Record<string, unknown> = { ...chosen }
-      delete rest[key]
-      expect(ok(LibraryChoice, rest)).toBe(false)
-    }
-    for (const key of Object.keys(pick)) {
-      const rest: Record<string, unknown> = { ...pick }
-      delete rest[key]
-      expect(ok(LibraryChoice, { ...chosen, items: [rest] })).toBe(false)
-    }
-  })
-  it('rejects undefined for a nullable key, wrong types and a null reference', () => {
-    expect(ok(LibraryChoice, { ...chosen, note: undefined })).toBe(false)
-    expect(ok(LibraryChoice, { ...chosen, items: [{ ...pick, reference: 3 }] })).toBe(false)
-    expect(ok(LibraryChoice, { ...chosen, items: [{ ...pick, reference: null }] })).toBe(false)
-    expect(ok(LibraryChoice, { ...chosen, items: 'x' })).toBe(false)
-    expect(ok(LibraryChoice, { ...chosen, missing_items: 'x' })).toBe(false)
-  })
-  it('empty strings in LibraryChoice and PromptSpec read as null', () => {
-    const got = LibraryChoice.parse({
-      items: [{ reference: '', narrowing: 'n', item_description: 'd' }, { reference: '/tt:feature', narrowing: '', item_description: '' }],
-      missing_items: ['', '/x:gone'],
-      note: '',
-    })
-    expect(got).toEqual({ items: [{ reference: '/tt:feature', narrowing: null, item_description: null }], missing_items: ['/x:gone'], note: null })
-    expect(PromptSpec.parse({ prompt_body: 'b', assumptions: ['', 'a', ''] })).toEqual({ prompt_body: 'b', assumptions: ['a'] })
-    // the required keys stay required, and an empty prompt body is still no prompt
-    expect(ok(PromptSpec, { prompt_body: '', assumptions: [] })).toBe(false)
-    expect(ok(LibraryChoice, { items: [], missing_items: [] })).toBe(false)
-  })
-  it('bounds: strings up to 4000, at most 20 missing items', () => {
-    expect(ok(LibraryChoice, { ...chosen, note: rep(4000) })).toBe(true)
-    expect(ok(LibraryChoice, { ...chosen, note: rep(4001) })).toBe(false)
-    expect(ok(LibraryChoice, { ...chosen, items: [{ ...pick, narrowing: rep(4001) }] })).toBe(false)
-    expect(ok(LibraryChoice, { ...chosen, missing_items: Array.from({ length: 20 }, (_, i) => `/x:m${i}`) })).toBe(true)
-    expect(ok(LibraryChoice, { ...chosen, missing_items: Array.from({ length: 21 }, (_, i) => `/x:m${i}`) })).toBe(false)
-  })
-  it('has no cross-field checks: a narrowing is accepted whatever the other items say', () => {
-    expect(ok(LibraryChoice, { ...none, note: null, items: [{ reference: '/a', narrowing: 'only security', item_description: null }] })).toBe(true)
-  })
-})
-
 describe('PromptSpec (GSPLIT P2 answer)', () => {
   const spec = { prompt_body: '## Mục tiêu\nx', assumptions: ['a'] }
 
@@ -326,5 +293,56 @@ describe('PromptSpec (GSPLIT P2 answer)', () => {
     expect(ok(PromptSpec, { ...spec, assumptions: Array.from({ length: 20 }, () => 'a') })).toBe(true)
     expect(ok(PromptSpec, { ...spec, assumptions: Array.from({ length: 21 }, () => 'a') })).toBe(false)
     expect(ok(PromptSpec, { ...spec, assumptions: [rep(4001)] })).toBe(false)
+  })
+})
+
+describe('KeywordsRequest (step K, ADR-0023)', () => {
+  const req = { sessionId: uuid, intent: 'làm app bán bánh online', dictionary: [{ domain: 'Front-end', keywords: ['React', 'SEO'] }] }
+  it('accepts an idea in any language and the names by domain', () => {
+    expect(ok(KeywordsRequest, req)).toBe(true)
+    expect(ok(KeywordsRequest, { ...req, dictionary: [] })).toBe(true)
+  })
+  it('needs a uuid session, a non-empty intent of at most 4000 characters, and a dictionary', () => {
+    expect(ok(KeywordsRequest, { ...req, sessionId: 'x' })).toBe(false)
+    expect(ok(KeywordsRequest, { ...req, intent: '' })).toBe(false)
+    expect(ok(KeywordsRequest, { ...req, intent: rep(4001) })).toBe(false)
+    expect(ok(KeywordsRequest, { sessionId: uuid, intent: 'x' })).toBe(false)
+  })
+  it('names only: an extra field (meaning, section) is refused', () => {
+    expect(ok(KeywordsRequest, { ...req, dictionary: [{ domain: 'a', keywords: ['b'], meaning: 'm' }] })).toBe(false)
+    expect(ok(KeywordsRequest, { ...req, extra: 1 })).toBe(false)
+  })
+  it('bounds: at most 64 domains, 400 names a domain, 3000 names in all', () => {
+    const domain = (i: number, n: number) => ({ domain: `d${i}`, keywords: Array.from({ length: n }, (_, k) => `k${i}-${k}`) })
+    expect(ok(KeywordsRequest, { ...req, dictionary: Array.from({ length: 64 }, (_, i) => domain(i, 1)) })).toBe(true)
+    expect(ok(KeywordsRequest, { ...req, dictionary: Array.from({ length: 65 }, (_, i) => domain(i, 1)) })).toBe(false)
+    expect(ok(KeywordsRequest, { ...req, dictionary: [domain(0, 400)] })).toBe(true)
+    expect(ok(KeywordsRequest, { ...req, dictionary: [domain(0, 401)] })).toBe(false)
+    expect(ok(KeywordsRequest, { ...req, dictionary: Array.from({ length: 8 }, (_, i) => domain(i, 375)) })).toBe(true)
+    expect(ok(KeywordsRequest, { ...req, dictionary: Array.from({ length: 8 }, (_, i) => domain(i, 376)) })).toBe(false)
+  })
+  it('each name follows the KeywordPick rule: 1-64 printable ASCII, trimmed', () => {
+    for (const bad of ['', ' x', 'x ', rep(65), 'Mục', 'a\nb']) {
+      expect(ok(KeywordsRequest, { ...req, dictionary: [{ domain: 'd', keywords: [bad] }] }), JSON.stringify(bad)).toBe(false)
+      expect(ok(KeywordsRequest, { ...req, dictionary: [{ domain: bad, keywords: ['k'] }] }), JSON.stringify(bad)).toBe(false)
+    }
+    expect(ok(KeywordsRequest, { ...req, dictionary: [{ domain: 'UI/UX design', keywords: [rep(64), 'C++', '.NET'] }] })).toBe(true)
+  })
+})
+
+describe('KeywordsResponse and KeywordChoice (step K)', () => {
+  const pick = (i: number) => ({ domain: 'Front-end', keyword: `k${i}` })
+  it('the response holds 0 to 12 picks; [] is a valid answer', () => {
+    expect(ok(KeywordsResponse, { keywords: [] })).toBe(true)
+    expect(ok(KeywordsResponse, { keywords: Array.from({ length: MAX_KEYWORDS }, (_, i) => pick(i)) })).toBe(true)
+    expect(ok(KeywordsResponse, { keywords: Array.from({ length: MAX_KEYWORDS + 1 }, (_, i) => pick(i)) })).toBe(false)
+    expect(ok(KeywordsResponse, {})).toBe(false)
+  })
+  it('the model answer is only domain and keyword strings with generous bounds: the route, not the schema, drops wrong ones', () => {
+    expect(ok(KeywordChoice, { keywords: [{ domain: 'Mục lục', keyword: 'không có' }] })).toBe(true)
+    expect(ok(KeywordChoice, { keywords: Array.from({ length: 30 }, (_, i) => pick(i)) })).toBe(true)
+    expect(ok(KeywordChoice, { keywords: [{ domain: 'a' }] })).toBe(false)
+    expect(ok(KeywordChoice, { keywords: 'x' })).toBe(false)
+    expect(ok(KeywordChoice, {})).toBe(false)
   })
 })

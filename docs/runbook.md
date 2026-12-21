@@ -74,6 +74,21 @@ Rules:
 - The 0002 up, down, up sequence was not run on a scratch Postgres, and `npm run test:live` has not run against 0002 (ISSUES I66).
 - Scan on the real `~/.claude` and Claude desktop folders not checked live (I68).
 
+## Dictionary: migration 0008 and seed
+
+The dictionary (32 domains, 1,299 keywords) is stored in Supabase, never bundled in the app (ADR-0023). Source of truth: `supabase/seed/dictionary.json`.
+
+- **Warning: a re-seed replaces the whole dictionary.** `replace_dictionary` deletes every dictionary row and inserts the file's content in one transaction. Edits made in the Supabase dashboard (or SQL editor) are lost. Change the JSON in the repo, not the tables, then seed again.
+- **If you edit in the dashboard anyway:** the app loads the dictionary whole or not at all, so one bad row hides all of it. The database rejects bad text (whitespace at either end, over 500 characters), but not an empty parent: never leave a section without keywords or a domain without sections. Add or remove the parent and its last child in one SQL editor transaction. To recover, seed again.
+- Order: apply 0008, seed, `npm run test:live`, then release the build. Before the seed the Dictionary screen shows its empty or error state; the rest of the app works.
+- Apply 0008 only after a separate, explicit OK: Supabase connector `apply_migration` with `supabase/migrations/0008_dictionary.sql`, or the SQL editor. Never `supabase db push` (remote history uses timestamp versions, ADR-0009).
+- Seed: `.env` needs `VITE_SUPABASE_URL` and `SUPABASE_SECRET_KEY` (the same variables as `admin:create`).
+  1. `npm run dictionary:seed`: dry run. Validates the file and prints the target host and counts; writes nothing. Check the host is the project you mean.
+  2. `npm run dictionary:seed -- --apply`: replaces the dictionary, then checks the returned counts against the file. Exit 1 on any error or mismatch (`dictionary_count_mismatch` and `dictionary_empty_section` leave the old dictionary in place).
+  3. Running it again gives the same result (idempotent). Two runs at once: the later one fails and rolls back; run it again.
+- The script never prints the key. `npm run verify:dist` fails if the built bundle contains the seed path or dictionary meanings.
+- Rollback: `supabase/rollback/0008_dictionary.down.sql` drops the function and tables (all dictionary rows are lost); seed again after re-applying 0008.
+
 ## Migration 0007 (prompt tags)
 
 - Additive: `prompts.tags text[] not null default '{}'` plus a check. Apply BEFORE deploying the build that selects `tags`; without it every prompt list and read fails (42703).

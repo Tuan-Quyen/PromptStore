@@ -19,7 +19,7 @@ const clarifyReply = { summary: 'S', assumptions: [], questions: [] } // a pre-G
 const skill = (c = '# x'): GenerationResult => ({ name: 'sql-review', summary: 's', files: [{ path: 'prompt.md', content: c }] })
 const run = (s: MachineState, ...ev: MachineEvent[]) => ev.reduce(reduce, s)
 const start = () =>
-  run({ session: null, base: { kind: 'idea' }, turn: { kind: 'idle' } }, { type: 'SUBMIT_IDEA', session: { id: SID, intent: INTENT, libraryItems: [] }, at: T(1) })
+  run({ session: null, base: { kind: 'idea' }, turn: { kind: 'idle' }, runs: 0 }, { type: 'SUBMIT_IDEA', session: { id: SID, intent: INTENT }, at: T(1) })
 
 /** What storage holds while `state` is on screen: committed messages plus the pending user message. */
 function stored(state: MachineState): unknown[] {
@@ -32,7 +32,6 @@ const reload = (state: MachineState, at = T(59)) =>
     state.session && {
       id: SID,
       intent: INTENT,
-      library_items: state.session.libraryItems,
       claude_session_id: state.session.claudeSessionId,
       messages: stored(state),
     },
@@ -95,7 +94,7 @@ describe('QA machine: sessions saved with clarify messages (GNOCL)', () => {
     }
     return msgs
   }
-  const row = (messages: unknown[]) => ({ id: SID, intent: INTENT, library_items: [], claude_session_id: CLAUDE_1, messages })
+  const row = (messages: unknown[]) => ({ id: SID, intent: INTENT, claude_session_id: CLAUDE_1, messages })
 
   it('any number of clarify rounds loads idle on the idea base, and a trailing clarify user message is dropped', () => {
     const msgs = [...legacy(4), { role: 'user', step: 'clarify', payload: { answers: [] }, at: T(9) }]
@@ -109,7 +108,7 @@ describe('QA machine: sessions saved with clarify messages (GNOCL)', () => {
   })
 
   it('Generate on a saved clarify session resumes its Claude session and appends to its messages', () => {
-    const s = run(initialState(row(legacy(1)), T(30)), { type: 'SUBMIT_IDEA', session: { id: SID, intent: INTENT, libraryItems: [] }, at: T(31) })
+    const s = run(initialState(row(legacy(1)), T(30)), { type: 'SUBMIT_IDEA', session: { id: SID, intent: INTENT }, at: T(31) })
     if (s.turn.kind !== 'running') throw new Error('shape')
     expect(s.turn.request).toMatchObject({ step: 'generate', claudeSessionId: CLAUDE_1 })
     const done = run(s, { type: 'TURN_OK', claudeSessionId: CLAUDE_1, data: skill(), at: T(32) })
@@ -195,7 +194,7 @@ describe('QA machine: hostile stored messages never throw (AC61)', () => {
   for (const [i, raw] of junk.entries()) {
     it(`junk #${i} -> a usable state`, () => {
       let s: MachineState | undefined
-      expect(() => (s = initialState({ id: SID, intent: INTENT, library_items: [], claude_session_id: 'not-a-uuid', messages: raw }, T(1)))).not.toThrow()
+      expect(() => (s = initialState({ id: SID, intent: INTENT, claude_session_id: 'not-a-uuid', messages: raw }, T(1)))).not.toThrow()
       expect(s?.session?.claudeSessionId).toBeNull()
       expect(Object.prototype.hasOwnProperty.call(Object.prototype, 'x')).toBe(false)
       expect(() => parseMessages(raw)).not.toThrow()
@@ -209,7 +208,7 @@ describe('QA machine: hostile stored messages never throw (AC61)', () => {
       { role: 'assistant', step: 'generate', payload: { name: 'p', summary: 's', files: [{ path: 'p.md', content: 'hi' }] }, at: T(4) },
       { role: 'user', step: 'refine', payload: { message: 'more', files: [{ path: 'p.md', content: 'hi' }] }, at: T(5) },
     ]
-    const s = initialState({ id: SID, intent: INTENT, library_items: [], claude_session_id: CLAUDE_1, messages: msgs }, T(30))
+    const s = initialState({ id: SID, intent: INTENT, claude_session_id: CLAUDE_1, messages: msgs }, T(30))
     expect(s.base.kind).toBe('result')
     if (s.turn.kind !== 'error') throw new Error('shape')
     expect(s.turn.code).toBe('interrupted')

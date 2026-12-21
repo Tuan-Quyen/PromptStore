@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { generationJsonSchema, libraryChoiceJsonSchema, promptSpecJsonSchema } from './jsonSchema'
+import { generationJsonSchema, keywordChoiceJsonSchema, promptSpecJsonSchema } from './jsonSchema'
 
 describe.each([
   ['generationJsonSchema', generationJsonSchema],
-  ['libraryChoiceJsonSchema', libraryChoiceJsonSchema],
   ['promptSpecJsonSchema', promptSpecJsonSchema],
+  ['keywordChoiceJsonSchema', keywordChoiceJsonSchema],
 ])('%s', (_name, schema) => {
   it('is a plain object schema', () => {
     expect(schema.type).toBe('object')
@@ -55,24 +55,10 @@ describe('tag suggestion (PTAG)', () => {
   })
 })
 
-describe('P1 and P2 schemas (GSPLIT)', () => {
-  it('libraryChoice: items, missing_items and note required; items an array of at most 20 picks of reference, narrowing, item_description', () => {
-    const props = libraryChoiceJsonSchema.properties as Props
-    expect([...(libraryChoiceJsonSchema.required as string[])].sort()).toEqual(['items', 'missing_items', 'note'])
-    expect(JSON.stringify(props.note)).toContain('null')
-    expect(props.items.type).toBe('array')
-    expect(props.items.maxItems).toBe(20)
-    const pick = props.items.items as { required: string[]; properties: Props }
-    expect([...pick.required].sort()).toEqual(['item_description', 'narrowing', 'reference'])
-    for (const key of ['narrowing', 'item_description']) {
-      expect(JSON.stringify(pick.properties[key])).toContain('null')
-      expect(JSON.stringify(pick.properties[key])).toContain('string')
-    }
-    expect(JSON.stringify(pick.properties.reference)).not.toContain('null')
-    expect(props.missing_items.type).toBe('array')
-    expect(props.missing_items.maxItems).toBe(20)
-    expect(libraryChoiceJsonSchema.additionalProperties).not.toBe(true)
-    expect(JSON.stringify(libraryChoiceJsonSchema)).not.toContain('$ref')
+describe('P2 schema (GSPLIT; P1 is gone, ADR-0023)', () => {
+  it('there is no libraryChoice schema any more', async () => {
+    const mod: Record<string, unknown> = await import('./jsonSchema')
+    expect('libraryChoiceJsonSchema' in mod).toBe(false)
   })
   it('promptSpec: prompt_body and assumptions required, body 1..100000, assumptions at most 20', () => {
     const props = promptSpecJsonSchema.properties as Props
@@ -81,5 +67,16 @@ describe('P1 and P2 schemas (GSPLIT)', () => {
     expect(props.prompt_body.maxLength).toBe(100_000)
     expect(props.assumptions.type).toBe('array')
     expect(props.assumptions.maxItems).toBe(20)
+  })
+})
+
+describe('keyword choice schema (step K)', () => {
+  it('keywords is required: an array of { domain, keyword } strings', () => {
+    const props = keywordChoiceJsonSchema.properties as Props
+    expect(keywordChoiceJsonSchema.required as string[]).toEqual(['keywords'])
+    expect(props.keywords.type).toBe('array')
+    expect([...(props.keywords.items.required as string[])].sort()).toEqual(['domain', 'keyword'])
+    expect(props.keywords.items.properties.domain.type).toBe('string')
+    expect(props.keywords.items.properties.keyword.type).toBe('string')
   })
 })

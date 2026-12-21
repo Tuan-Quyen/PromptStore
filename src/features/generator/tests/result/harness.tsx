@@ -3,7 +3,7 @@ import { render } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import type { GenerationResult } from '@shared/generator'
-import type { LibraryCatalogItem } from '@shared/library'
+import type { LinkRef } from '@shared/library'
 
 export function renderWithApp(ui: ReactElement) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -27,5 +27,8 @@ export function makeResult(content = '# Prompt\n\nDo the thing.', name = 'my-res
   return { name, summary: 'A summary', files: [{ path: 'prompt.md', content }] }
 }
 
-export const FEATURE: LibraryCatalogItem = { type: 'command', plugin: 'technical-team', name: 'feature', description: 'Build a feature' }
-export const GITHUB: LibraryCatalogItem = { type: 'skill', plugin: '', name: 'github', description: null }
+/** Links of the Generator session (ADR-0023): identity only. */
+export const SKILL: LinkRef = { type: 'skill', plugin: '', name: 'github' }
+export const PLUGIN_SKILL: LinkRef = { type: 'skill', plugin: 'technical-team', name: 'feature-dev' }
+export const PLUGIN: LinkRef = { type: 'plugin', plugin: '', name: 'technical-team' }
+export const MCP: LinkRef = { type: 'mcp', plugin: '', name: 'postgres' }

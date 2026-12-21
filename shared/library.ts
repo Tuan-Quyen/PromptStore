@@ -89,13 +89,31 @@ export const LibraryItemInputs = z
   .max(LIBRARY_MAX_ITEMS_PER_TURN)
   .refine(unique, uniqueMessage)
 
-/** `libraryItems` of a generator turn: the user's whole Library (no mcp), ≤ LIBRARY_MAX_ITEMS, no duplicate identity. */
-export const LibraryCatalogItem = LibraryItemInput.extend({ type: LibraryType })
-export type LibraryCatalogItem = z.infer<typeof LibraryCatalogItem>
-export const LibraryCatalog = z
-  .array(LibraryCatalogItem)
-  .max(LIBRARY_MAX_ITEMS)
-  .refine(unique, uniqueMessage)
+/** A skill, plugin or MCP server the user links in the Generator: identity only, never a description. A command is not linkable (a plugin link covers it). */
+export const LinkRef = z.strictObject({
+  type: z.enum(['skill', 'plugin', 'mcp']),
+  plugin: OptionalName,
+  name: Name,
+})
+export type LinkRef = z.infer<typeof LinkRef>
+
+/** `links` of a generator turn: ≤ 5 (MAX_LINKS in generator/schemas.ts), no duplicate identity. */
+export const LinkRefs = z
+  .array(LinkRef)
+  .max(5)
+  .refine((list) => new Set(list.map((l) => `${l.type}|${l.plugin}|${l.name}`)).size === list.length, uniqueMessage)
+
+/** The one line Claude gets for a link. */
+export function callLine(link: LinkRef): string {
+  switch (link.type) {
+    case 'skill':
+      return `Use the Skill tool: ${link.plugin ? `${link.plugin}:` : ''}${link.name}`
+    case 'plugin':
+      return `Use the plugin: ${link.name}`
+    case 'mcp':
+      return `Use the MCP server: ${link.name}`
+  }
+}
 
 /**
  * Text inserted into a prompt for a reference (AC13-AC15). The only place that knows these forms.

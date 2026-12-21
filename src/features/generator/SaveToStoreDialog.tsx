@@ -10,7 +10,7 @@ import {
   MAX_RESULT_TAGS,
   type GeneratedFile,
 } from "@shared/generator";
-import { refKey, type LibraryItemInput, type PromptRef } from "@shared/library";
+import { callLine, refKey, type LinkRef, type PromptRef } from "@shared/library";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,7 +32,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useCategories } from "@/features/categories";
-import { RefLabel, usedRefs } from "@/features/library";
+import { RefLabel } from "@/features/library";
 import type { PromptInput } from "@/features/prompts/api";
 import { PromptNotFoundError } from "@/features/prompts/api";
 import {
@@ -76,13 +76,23 @@ function toSuggestedTags(tags: readonly string[] | null | undefined): string[] {
 /** Select value for "No category" (Radix items cannot be empty); only offered when "Other" is not in the list. */
 const NO_CATEGORY = "__none__";
 
+/** The references of a session's links: skills and MCP servers, in link order, while the call line is still in the text. A plugin is not referenceable (Q2a). */
+function toRefs(links: readonly LinkRef[], text: string): PromptRef[] {
+  const out: PromptRef[] = [];
+  for (const link of links) {
+    const { type, plugin, name } = link;
+    if (type !== "plugin" && text.includes(callLine(link))) out.push({ type, plugin, name });
+  }
+  return out;
+}
+
 type Props = {
   /** Default title: the result name. */
   name: string;
   /** The CURRENT files (edits included). */
   files: readonly GeneratedFile[];
-  /** The session's selected Library items; the ones the text uses are saved as references (LIB-AC23). */
-  libraryItems: readonly LibraryItemInput[];
+  /** The session's linked items: skill and MCP links are saved as references; a plugin link is prompt text only (ADR-0023). */
+  links: readonly LinkRef[];
   /** The category Claude suggested (a name, or null/absent for none); preselected when the user has it. */
   category?: string | null;
   /** The tags Claude suggested (the result's); prefill a new save, offered with "Add suggested" on a linked prompt. */
@@ -97,16 +107,15 @@ type Props = {
 };
 
 /**
- * Save to store (PROM-AC38, LIB-AC23, AC24): one new prompt row, `content` = the single file's text, `refs` = the
- * selected items whose reference text the CURRENT text uses. Unused items are listed, not stored; mentions of
- * unselected items stay plain text. The create path is the editor's, so the row is the same.
+ * Save to store (PROM-AC38, DICT): one new prompt row, `content` = the single file's text, `refs` = the session's skill and
+ * MCP links. A plugin link saves no reference (the call line stays in the text). The create path is the editor's, so the row is the same.
  * From a session (GLINK): the first Save links the new prompt; later Saves update the linked prompt (title, category,
  * template, content, refs, tags only), or "Save as new prompt" unlinks it and creates another.
  */
 export function SaveToStoreDialog({
   name,
   files,
-  libraryItems,
+  links,
   category,
   tags: suggestedInput,
   sessionId,
@@ -163,13 +172,8 @@ export function SaveToStoreDialog({
   const [editedTemplate, setEditedTemplate] = useState<boolean | null>(null);
   const isTemplate =
     editedTemplate ?? linked?.is_template ?? parseTemplate(text).length > 0;
-  const { used, unused } = useMemo(() => {
-    const usedKeys = new Set(usedRefs(text, libraryItems).map(refKey));
-    return {
-      used: libraryItems.filter((i) => usedKeys.has(refKey(i))),
-      unused: libraryItems.filter((i) => !usedKeys.has(refKey(i))),
-    };
-  }, [text, libraryItems]);
+  const refs = useMemo(() => toRefs(links, text), [links, text]);
+  const pluginLinked = links.some((l) => l.type === "plugin");
 
   const trimmed = title.trim();
   const titleError =
@@ -203,11 +207,6 @@ export function SaveToStoreDialog({
     busy.current = true;
     setWorking(true);
     const category_id = categoryId === NO_CATEGORY ? null : categoryId;
-    const refs = used.map(({ type, plugin, name }): PromptRef => ({
-      type,
-      plugin,
-      name,
-    }));
     const input: PromptInput = {
       title: trimmed,
       description: "",
@@ -408,14 +407,14 @@ export function SaveToStoreDialog({
             </p>
           </div>
           <div className="flex flex-col gap-2 text-sm">
-            {used.length > 0 && (
+            {refs.length > 0 && (
               <div>
                 <p className="font-medium">Saved as references:</p>
                 <ul
                   aria-label="Saved as references"
                   className="mt-1 flex flex-col gap-1"
                 >
-                  {used.map((i) => (
+                  {refs.map((i) => (
                     <li key={refKey(i)}>
                       <RefLabel reference={i} />
                     </li>
@@ -423,20 +422,10 @@ export function SaveToStoreDialog({
                 </ul>
               </div>
             )}
-            {unused.length > 0 && (
-              <div className="text-muted-foreground">
-                <p className="font-medium">Not used, not saved:</p>
-                <ul
-                  aria-label="Not used, not saved"
-                  className="mt-1 flex flex-col gap-1"
-                >
-                  {unused.map((i) => (
-                    <li key={refKey(i)}>
-                      <RefLabel reference={i} />
-                    </li>
-                  ))}
-                </ul>
-              </div>
+            {pluginLinked && (
+              <p className="text-muted-foreground">
+                A plugin link stays in the prompt text and is not saved as a reference.
+              </p>
             )}
           </div>
           {lookupFailed && (

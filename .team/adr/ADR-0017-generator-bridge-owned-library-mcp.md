@@ -1,6 +1,6 @@
 # ADR 0017 — Generator turns read the Library only through the bridge-hosted prompt-store MCP, authorised by the user's JWT per turn
 
-Status: proposed · Date: 2026-12-10 · Story: GMCP · Amends: ADR-0003 §3-4, ADR-0004, ADR-0006
+Status: superseded by ADR-0023 (2026-12-19; never built) · was: proposed · Date: 2026-12-10 · Story: GMCP · Amends: ADR-0003 §3-4, ADR-0004, ADR-0006
 
 > Owner: **team-architect**. Contracts, threat model, gate checklist and plan: `.team/system-design/generator-library-mcp.md`.
 

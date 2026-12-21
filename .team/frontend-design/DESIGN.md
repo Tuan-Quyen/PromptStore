@@ -34,7 +34,7 @@ Colors (OKLCH) live in `src/index.css` `:root` (light) and `.dark`, exposed via 
 | font / type | Inter Variable; mono `ui-monospace…`; xs 12 · sm 14 (UI) · base 16 · xl 20 semibold H1 | same | Mono for prompt content, variables, refs; no size above `text-xl`; numbers `tabular-nums` |
 | space / size | page `p-6`, header `px-6 py-3 min-h-16`, card `p-4`, `gap-4`; sidebar `w-64`, rail `w-12`, icon `size-4`, icon button `size-8/9` | same | Targets ≥ 24 × 24 |
 - Opaque fallback (no `backdrop-filter`, or `prefers-reduced-transparency`): one token block repeated in both conditions, `:root` and `.dark`, same L as before with hue 60: light `--tint-*` transparent, `--sidebar 0.965 0.006 60`, `--glass 0.995 0.002 60`, card/popover/control/sidebar-accent `1 0 0`; dark `--sidebar 0.165 0.01 60`, `--glass 0.195 0.008 60`, `--card 0.225 0.008 60`, popover/sidebar-accent `0.235 0.008 60`, `--control 0.18 0.008 60`. Lowest: muted 5.7 / 6.4, input 4.2 / 4.0.
-- Icon colours (unchanged, UISET): `--icon-blue/violet/pink/amber/teal/green` → `text-icon-<hue>`; blue = All prompts, Copy, Settings, command · violet = Library, plugin · pink = Favorites `Heart` · amber = category `Folder`, Edit, skill · teal = Inbox, Bridge, MCP · green = Generator `Bot`, History, Supabase. Not recoloured in filled buttons, badges' status, Alerts; Delete = destructive; More, chevrons, Sign out = muted. Non-text ≥ 3:1.
+- Icon colours (unchanged, UISET): `--icon-blue/violet/pink/amber/teal/green` → `text-icon-<hue>`; blue = All prompts, Copy, Settings, command, Dictionary `BookA` · violet = Library, plugin · pink = Favorites `Heart` · amber = category `Folder`, Edit, skill · teal = Inbox, Bridge, MCP · green = Generator `Bot`, History, Supabase. Not recoloured in filled buttons, badges' status, Alerts; Delete = destructive; More, chevrons, Sign out = muted. Non-text ≥ 3:1.
 
 ## Motion
 Tokens in `src/styles/motion.css` `:root`; Tailwind defaults point at them (`--default-transition-duration: var(--motion-duration-fast)`, `--default-transition-timing-function: var(--motion-ease-out)`, `--ease-in/out/in-out`). Components use `duration-(--motion-duration-*)`, never literal ms.
@@ -105,7 +105,7 @@ Tokens in `src/styles/motion.css` `:root`; Tailwind defaults point at them (`--d
 - Shell: sidebar 256 px (rail 48 px) on the veil; main = level 1 panel `m-2 rounded-xl`, `100svh − 1rem`, scrolls inside; headers and the tag filter row stay outside the scroller.
 - Card grid `grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4` (2 cols at 1024, 3 at 1440). Two-pane screens: equal columns, right `border-l`. Reading columns `max-w-[720px]`; Inbox `max-w-4xl`.
 - Editor: Details, then Template config variables | content 2fr/3fr at `@2xl/editor`; Preview below or right `22rem` at `@5xl` (`prompts-editor-layout.md`).
-- Navigation: groups "Prompts" (All, Favorites, Categories) and "Tools"; Back restores the last list URL incl. `tag` filters; route change focuses the H1; first Tab stop "Skip to content".
+- Navigation: groups "Prompts" (All, Favorites, Categories) and "Tools" (Library, Inbox, Generator, Generator history: local only; Dictionary: both builds); Back restores the last list URL incl. `tag` filters; route change focuses the H1; first Tab stop "Skip to content".
 
 ## Patterns
 | Pattern | Rule |
@@ -132,7 +132,7 @@ Tokens in `src/styles/motion.css` `:root`; Tailwind defaults point at them (`--d
 
 ## Copy and accessibility
 - Voice: short, neutral, sentence case; buttons are verbs; errors say what happened and what to do; no exclamation marks, no emoji.
-- Nouns: prompt, template, variable, default, hint, example, category, tag, filter, Favorites, Generator, bridge, Claude CLI, Library, Sync, plugin, command, skill, MCP server, reference, Settings, connection, Supabase. Favorites use the heart, never "star".
+- Nouns: prompt, template, variable, default, hint, example, category, tag, filter, Favorites, Generator, bridge, Claude CLI, Library, Sync, plugin, command, skill, MCP server, reference, Settings, connection, Supabase, Dictionary, domain, keyword, meaning, Core technical, call line. Favorites use the heart, never "star".
 - WCAG 2.2 AA: text ≥ 4.5:1, controls/focus ≥ 3:1 against the worst-case backdrop, both themes and the fallback; no opacity-reduced text or icons; targets ≥ 24 px; focus not obscured by the sticky bar or tag filter row (2.4.11); motion off under reduced motion (2.3.3 good practice).
 - Focus: `ring-2 ring-ring ring-offset-2 ring-offset-background` on buttons, toggles, links, rows; inputs `border-ring` + `ring-ring/20`. Dialogs trap focus, Esc closes, focus returns to the trigger.
 - Meaning never by colour alone: pressed chip adds weight + border + `aria-pressed`; active nav `aria-current` + weight; "+N more" `aria-expanded`.

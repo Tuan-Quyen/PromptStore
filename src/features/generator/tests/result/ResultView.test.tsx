@@ -2,19 +2,31 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Dictionary } from '@shared/dictionary'
 import type { GenerationResult } from '@shared/generator'
+import { loadDictionary } from '@/features/dictionary/api'
 import { fakeSupabase } from '@/features/auth/fakeSupabase'
 import { createFakePromptsDb, type FakePromptsDb } from '@/features/prompts/fakePromptsDb'
 import { ResultView, type ResultViewProps } from '../../ResultView'
-import { FEATURE, GITHUB, makeResult, renderWithApp } from './harness'
+import { MCP, PLUGIN, PLUGIN_SKILL, SKILL, makeResult, renderWithApp } from './harness'
 
 vi.mock('@/lib/supabase', async () => ({ supabase: (await import('@/features/auth/fakeSupabase')).fakeSupabase }))
+// The meanings come from the cached dictionary, patched at its read boundary.
+vi.mock('@/features/dictionary/api', () => ({ loadDictionary: vi.fn() }))
+const loadMock = vi.mocked(loadDictionary)
+const kw = (keyword: string) => ({ keyword, meaning: `Nghĩa của ${keyword}`, note: `Ghi chú của ${keyword}` })
+const DICT: Dictionary = {
+  domains: [
+    { slug: 'core-technical', name: 'Core technical', group: 'Technical', core: [], sections: [{ name: 'Data', keywords: [kw('Index')] }] },
+    { slug: 'databases', name: 'Databases', group: 'Technical', core: [], sections: [{ name: 'Engines', keywords: [kw('PostgreSQL')] }] },
+  ],
+}
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() }, Toaster: () => null }))
 
 function props(over: Partial<ResultViewProps> = {}): ResultViewProps {
   return {
     result: makeResult(),
-    libraryItems: [],
+    links: [],
     refining: false,
     canceling: false,
     turns: [],
@@ -26,12 +38,12 @@ function props(over: Partial<ResultViewProps> = {}): ResultViewProps {
 }
 
 const editor = () => screen.getByRole('textbox', { name: 'Prompt' }) as HTMLTextAreaElement
-const panel = () => screen.getByRole('region', { name: 'Library items' })
-const rowOf = (text: RegExp) => within(panel()).getByText(text).closest('li') as HTMLElement
 
 let db: FakePromptsDb
 beforeEach(() => {
   fakeSupabase.reset()
+  loadMock.mockReset()
+  loadMock.mockResolvedValue(DICT)
   db = createFakePromptsDb()
   db.install()
   db.categories.add('Other', { is_system: true })
@@ -84,49 +96,57 @@ describe('result view, one prompt body (LIB-AC25)', () => {
   })
 })
 
-describe('Library items the prompt uses (GLIB)', () => {
-  it('result lists only the Library items the prompt uses, or says none was used', () => {
-    const result = makeResult('Run /technical-team:feature to build it.')
-    renderWithApp(<ResultView {...props({ result, libraryItems: [FEATURE, GITHUB] })} />)
-    const items = within(panel()).getAllByRole('listitem')
-    expect(items).toHaveLength(1)
-    expect(items[0]).toHaveTextContent('/technical-team:feature')
-    expect(within(panel()).queryByText(/github/)).not.toBeInTheDocument()
-    expect(within(panel()).queryByText('Not used')).not.toBeInTheDocument()
+describe('no Keywords used section (DICT-AC13)', () => {
+  it('shows no chips, meanings, Remove from prompt or unavailable note, even when keywords are handed over', async () => {
+    renderWithApp(<ResultView {...({ ...props(), keywords: [{ domain: 'Databases', keyword: 'PostgreSQL' }], keywordsUnavailable: true } as ResultViewProps)} />)
+    expect(screen.queryByRole('region', { name: 'Keywords used' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Keywords used' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'PostgreSQL' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Remove from prompt' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/Keywords couldn't be added/)).not.toBeInTheDocument()
+    expect(screen.queryByText('No keywords in this prompt.')).not.toBeInTheDocument()
+    expect(loadMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('Installed tools used (DICT-AC4)', () => {
+  const content = 'Use the Skill tool: github\nUse the plugin: technical-team\nUse the MCP server: postgres\n\n# Prompt\n\nDo the thing.'
+  const section = () => screen.getByRole('region', { name: 'Installed tools used' })
+
+  it('lists one row per call line that is in the text: the line in mono and Remove', () => {
+    renderWithApp(<ResultView {...props({ result: makeResult(content), links: [SKILL, PLUGIN, MCP, PLUGIN_SKILL] })} />)
+    expect(within(section()).getByRole('heading', { level: 2, name: 'Installed tools used' })).toBeInTheDocument()
+    const rows = within(section()).getAllByRole('listitem')
+    expect(rows.map((r) => r.querySelector('code')?.textContent)).toEqual(['Use the Skill tool: github', 'Use the plugin: technical-team', 'Use the MCP server: postgres'])
+    expect(within(section()).getByRole('button', { name: 'Remove github' })).toBeInTheDocument()
   })
 
-  it('says "No Library item used" when the prompt uses none, also with a Library of items', () => {
-    renderWithApp(<ResultView {...props({ libraryItems: [FEATURE, GITHUB] })} />)
-    expect(within(panel()).getByText('No Library item used')).toBeInTheDocument()
-    expect(within(panel()).queryAllByRole('listitem')).toHaveLength(0)
-  })
-
-  it('says so with an empty Library', () => {
+  it('nothing matched: the whole section is hidden', () => {
     renderWithApp(<ResultView {...props()} />)
-    expect(within(panel()).getByText('No Library item used')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Installed tools used' })).not.toBeInTheDocument()
   })
 
-  it('recomputes from the edited text', async () => {
+  it('Remove deletes that line from the text at once, with no refine call, and the row leaves', async () => {
     const user = userEvent.setup()
-    renderWithApp(<ResultView {...props({ result: makeResult('Run /technical-team:feature'), libraryItems: [FEATURE, GITHUB] })} />)
-    await user.type(editor(), '{Enter}Use the "github" skill.')
-    expect(within(panel()).getAllByRole('listitem')).toHaveLength(2)
-    await user.clear(editor())
-    await user.type(editor(), 'nothing here')
-    expect(within(panel()).getByText('No Library item used')).toBeInTheDocument()
+    const p = props({ result: makeResult(content), links: [SKILL, PLUGIN, MCP] })
+    renderWithApp(<ResultView {...p} />)
+    await user.click(within(section()).getByRole('button', { name: 'Remove technical-team' }))
+    expect(editor()).toHaveValue('Use the Skill tool: github\nUse the MCP server: postgres\n\n# Prompt\n\nDo the thing.')
+    expect(within(section()).getAllByRole('listitem')).toHaveLength(2)
+    expect(p.onRefine).not.toHaveBeenCalled()
   })
 
-  it('applies the boundary rule: a longer name does not use the shorter reference', () => {
-    const item = { ...FEATURE, plugin: 'p' }
-    renderWithApp(<ResultView {...props({ result: makeResult('Run /p:feature-dev now'), libraryItems: [item] })} />)
-    expect(within(panel()).getByText('No Library item used')).toBeInTheDocument()
+  it('a line deleted by hand leaves the list; the last Remove drops the blank line and the section', async () => {
+    const user = userEvent.setup()
+    renderWithApp(<ResultView {...props({ result: makeResult('Use the Skill tool: github\n\nBody'), links: [SKILL] })} />)
+    await user.click(within(section()).getByRole('button', { name: 'Remove github' }))
+    expect(editor()).toHaveValue('Body')
+    expect(screen.queryByRole('region', { name: 'Installed tools used' })).not.toBeInTheDocument()
   })
 
-  it('keeps the panel while a refine turn runs', () => {
-    renderWithApp(
-      <ResultView {...props({ result: makeResult('Run /technical-team:feature'), libraryItems: [FEATURE], refining: true })} />,
-    )
-    expect(rowOf(/\/technical-team:feature/)).toBeInTheDocument()
+  it('Remove is disabled while a refine runs', () => {
+    renderWithApp(<ResultView {...props({ result: makeResult(content), links: [SKILL], refining: true })} />)
+    expect(within(section()).getByRole('button', { name: 'Remove github' })).toBeDisabled()
   })
 })
 
@@ -159,9 +179,9 @@ describe('refine (PROM-AC37, AC40)', () => {
 })
 
 describe('save entry', () => {
-  it('saves the edited text under the result name, with the refs of the used items', async () => {
+  it('saves the edited text under the result name, with the refs of the skill and MCP links and none for a plugin', async () => {
     const user = userEvent.setup()
-    renderWithApp(<ResultView {...props({ result: makeResult('Run /technical-team:feature'), libraryItems: [FEATURE, GITHUB] })} />)
+    renderWithApp(<ResultView {...props({ result: makeResult('Use the Skill tool: github\nUse the MCP server: postgres\n\nBody'), links: [SKILL, PLUGIN, MCP] })} />)
     await user.type(editor(), ' edit')
     await user.click(screen.getByRole('button', { name: 'Save to store' }))
     const dialog = await screen.findByRole('dialog', { name: 'Save to store' })
@@ -175,8 +195,11 @@ describe('save entry', () => {
       description: '',
       category_id: expect.any(String),
       is_template: false,
-      content: 'Run /technical-team:feature edit',
-      refs: [{ type: 'command', plugin: 'technical-team', name: 'feature' }],
+      content: 'Use the Skill tool: github\nUse the MCP server: postgres\n\nBody edit',
+      refs: [
+        { type: 'skill', plugin: '', name: 'github' },
+        { type: 'mcp', plugin: '', name: 'postgres' },
+      ],
       tags: [],
     })
   })

@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { TurnRequest } from '@shared/generator'
+import type { KeywordsRequest, TurnRequest } from '@shared/generator'
 
 // The bridge as the browser sees it: `fetch` is replaced (the `src/lib/bridge.ts` code runs for real, so request
 // and response validation and error mapping are exercised). `/api/health` answers from `health`; each
@@ -21,7 +21,7 @@ export const replyOk =
 
 /** Bridge error body with its HTTP status (410 session_expired, 504 timeout, ...). */
 export const replyError =
-  (status: number, code: string, message = code): TurnScript =>
+  (status: number, code: string, message = code) =>
   () =>
     json({ error: { code, message } }, status)
 
@@ -33,6 +33,13 @@ export const hang: TurnScript = (_request, signal) =>
     else signal?.addEventListener('abort', abort)
   })
 
+/** The keyword step (DICT step K): one scripted answer per request. */
+export type KeywordsScript = (request: KeywordsRequest, signal: AbortSignal | null) => Response | Promise<Response>
+export const replyKeywords =
+  (keywords: Array<{ domain: string; keyword: string }>): KeywordsScript =>
+  () =>
+    json({ keywords })
+
 export function createFakeBridge() {
   const queue: TurnScript[] = []
   const bridge = {
@@ -42,6 +49,10 @@ export function createFakeBridge() {
     signals: [] as Array<AbortSignal | null>,
     /** Session ids sent to `/api/generator/cancel`. */
     cancels: [] as string[],
+    /** Step K requests the page sent, in order. */
+    keywordRequests: [] as KeywordsRequest[],
+    /** Answers every step K request; the default finds nothing. */
+    keywordsScript: replyKeywords([]) as KeywordsScript,
     /** Every URL fetched, health included. */
     urls: [] as string[],
     health: { bridge: 'ok', claude: { available: true, version: '2.1.333' } } as unknown,
@@ -61,6 +72,11 @@ export function createFakeBridge() {
           if (url.endsWith('/api/generator/cancel')) {
             bridge.cancels.push((JSON.parse(String(init?.body)) as { sessionId: string }).sessionId)
             return json({ canceled: true })
+          }
+          if (url.endsWith('/api/generator/keywords')) {
+            const request = JSON.parse(String(init?.body)) as KeywordsRequest
+            bridge.keywordRequests.push(request)
+            return bridge.keywordsScript(request, init?.signal ?? null)
           }
           if (url.endsWith('/api/generator/turn')) {
             const request = JSON.parse(String(init?.body)) as TurnRequest

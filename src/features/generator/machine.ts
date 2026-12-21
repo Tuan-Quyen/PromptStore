@@ -2,6 +2,7 @@ import {
   GeneratedFile,
   MAX_FILES,
   MAX_HISTORY,
+  MAX_KEYWORDS,
   MAX_MESSAGE,
   Message,
   PromptResult,
@@ -10,7 +11,8 @@ import {
   type TurnRequest,
 } from '@shared/generator'
 import { z } from 'zod'
-import type { LibraryCatalogItem, LibraryItemInput } from '@shared/library'
+import { KeywordPick, pickKey } from '@shared/dictionary'
+import { LinkRefs, type LinkRef } from '@shared/library'
 import type { BridgeErrorCode } from '@/lib/bridge'
 
 /**
@@ -36,7 +38,13 @@ export type Base =
   | { kind: 'result'; result: GenerationResult }
 
 /** The turn about to run or that ran: what the hook sends and what it wrote before sending (D3). */
-export type PendingTurn = { step: Step; request: TurnRequest; userMessage: Message }
+export type PendingTurn = {
+  step: Step
+  request: TurnRequest
+  userMessage: Message
+  /** A generate turn whose keywords are not chosen yet: the hook runs the keyword step first, then `PICKS_CHOSEN` (ADR-0023). */
+  choosing: boolean
+}
 
 export type Turn =
   | { kind: 'idle' }
@@ -47,20 +55,21 @@ export type Turn =
 export type SessionCtx = {
   id: string
   intent: string
-  /** Library items chosen on the idea page, sent with every turn (LIB-AC22). */
-  libraryItems: LibraryItemInput[]
   /** Resume id for the next turn; `null` before the first reply or after a restart (E14). */
   claudeSessionId: string | null
   /** Committed pairs only (user, assistant, user, assistant...): never the pending user message. */
   messages: Message[]
 }
 
-export type MachineState = { session: SessionCtx | null; base: Base; turn: Turn }
+/** `runs` counts every start of a turn (submit, refine, retry, restart): the hook runs a turn once per count, whatever `PICKS_CHOSEN` does to the turn object. */
+export type MachineState = { session: SessionCtx | null; base: Base; turn: Turn; runs: number }
 
 export type View = 'idea' | 'generating' | 'result'
 
 export type MachineEvent =
-  | { type: 'SUBMIT_IDEA'; session: { id: string; intent: string; libraryItems: LibraryItemInput[] }; at: string }
+  | { type: 'SUBMIT_IDEA'; session: { id: string; intent: string }; at: string }
+  /** The keyword step and the link matching are done (or skipped): `keywords` is absent when the step did not answer. */
+  | { type: 'PICKS_CHOSEN'; keywords?: KeywordPick[]; links: LinkRef[] }
   | { type: 'REFINE'; message: string; files: GeneratedFile[]; at: string }
   | { type: 'TURN_OK'; claudeSessionId: string; data: GenerationResult; at: string }
   | { type: 'TURN_FAILED'; code: TurnErrorCode }
@@ -73,7 +82,6 @@ export type MachineEvent =
 export type LoadedSession = {
   id: string
   intent: string
-  library_items: LibraryItemInput[]
   claude_session_id: string | null
   messages: unknown
 }
@@ -84,7 +92,15 @@ export type SessionStatus = 'clarifying' | 'generating' | 'ready' | 'error' | 'c
 // Messages: validation and replay
 // ---------------------------------------------------------------------------------------------------
 
+/** Picks of a generate turn: same bounds as the request, so what is stored can be resent as saved (ADR-0023). `links` is always stored; `keywords` only when the step answered; both absent in sessions saved before DICT. */
+const StoredKeywords = z
+  .array(KeywordPick)
+  .max(MAX_KEYWORDS)
+  .refine((k) => new Set(k.map(pickKey)).size === k.length)
+
 const UserPayload = z.object({
+  keywords: StoredKeywords.optional(),
+  links: LinkRefs.optional(),
   message: z.string().min(1).max(MAX_MESSAGE).optional(),
   files: z.array(GeneratedFile).min(1).max(MAX_FILES).optional(),
 })
@@ -152,26 +168,42 @@ export function parseMessages(raw: unknown): Message[] {
 // Requests
 // ---------------------------------------------------------------------------------------------------
 
-function pending(ctx: SessionCtx, step: Step, at: string, extra: { message?: string; files?: GeneratedFile[] }): PendingTurn {
+type Extra = { message?: string; files?: GeneratedFile[]; keywords?: KeywordPick[]; links?: LinkRef[] }
+
+const needsChoice = (step: Step, request: TurnRequest) => step === 'generate' && request.keywords === undefined
+
+function pending(ctx: SessionCtx, step: Step, at: string, extra: Extra): PendingTurn {
   const request: TurnRequest = {
     sessionId: ctx.id,
     claudeSessionId: ctx.claudeSessionId,
     step,
-    // Stored picks of an old session may hold a legacy mcp item; a turn request carries command/skill only (LNOMCP).
-    libraryItems: ctx.libraryItems.filter((item): item is LibraryCatalogItem => item.type !== 'mcp'),
     intent: ctx.intent,
     ...extra,
   }
   const payload: Record<string, unknown> = { ...extra }
-  return { step, request, userMessage: { role: 'user', step, payload: payload as Message['payload'], at } }
+  return { step, request, userMessage: { role: 'user', step, payload: payload as Message['payload'], at }, choosing: needsChoice(step, request) }
+}
+
+/** The pending first turn with what the keyword step and the link matching found: request and stored message carry both. */
+export function withPicks(turn: PendingTurn, keywords: KeywordPick[] | undefined, links: LinkRef[]): PendingTurn {
+  const picks = { ...(keywords && { keywords }), links }
+  const payload = { ...(turn.userMessage.payload as Record<string, unknown>), ...picks }
+  return {
+    ...turn,
+    request: { ...turn.request, ...picks },
+    userMessage: { ...turn.userMessage, payload: payload as Message['payload'] },
+    choosing: false,
+  }
 }
 
 /** Rebuilds the pending turn from a stored user message (load found it unanswered: `interrupted`). */
 function rebuild(ctx: SessionCtx, userMessage: Message): PendingTurn {
   const p = UserPayload.parse(userMessage.payload)
-  const extra: { message?: string; files?: GeneratedFile[] } = {}
+  const extra: Extra = {}
   if (p.message !== undefined) extra.message = p.message
   if (p.files) extra.files = p.files
+  if (p.keywords) extra.keywords = p.keywords
+  if (p.links) extra.links = p.links
   // Only a refine is rebuilt as a refine; a stored generate (or a pre-GNOCL clarify) turn becomes a generate turn.
   const built = pending(ctx, userMessage.step === 'refine' ? 'refine' : 'generate', userMessage.at, extra)
   // A session that lost its Claude id but has history restarts with that history (as RESTART_WITH_HISTORY).
@@ -189,11 +221,11 @@ const IDLE: Turn = { kind: 'idle' }
 
 /** The pending turn without the `kind`/`code` of the turn state wrapping it. */
 function pendingOf(turn: PendingTurn): PendingTurn {
-  return { step: turn.step, request: turn.request, userMessage: turn.userMessage }
+  return { step: turn.step, request: turn.request, userMessage: turn.userMessage, choosing: turn.choosing }
 }
 
 /** Empty state for `/generator` (no session yet). */
-export const emptyState: MachineState = { session: null, base: { kind: 'idea' }, turn: IDLE }
+export const emptyState: MachineState = { session: null, base: { kind: 'idea' }, turn: IDLE, runs: 0 }
 
 const claudeId = z.uuid()
 
@@ -212,7 +244,6 @@ export function initialState(loaded: LoadedSession | null, at: string): MachineS
   const ctx: SessionCtx = {
     id: loaded.id,
     intent: loaded.intent,
-    libraryItems: loaded.library_items,
     claudeSessionId: claudeId.safeParse(loaded.claude_session_id).data ?? null,
     messages: r.messages,
   }
@@ -220,10 +251,11 @@ export function initialState(loaded: LoadedSession | null, at: string): MachineS
     session: ctx,
     base: r.base,
     turn: { kind: 'error', code: 'interrupted', ...p },
+    runs: 0,
   })
   if (r.trailingUser && r.trailingUser.step !== 'clarify') return interrupted(rebuild(ctx, r.trailingUser))
   if (r.trailingUser || (r.base.kind === 'idea' && r.messages.length === 0)) return interrupted(pending(ctx, 'generate', at, {}))
-  return { session: ctx, base: r.base, turn: IDLE }
+  return { session: ctx, base: r.base, turn: IDLE, runs: 0 }
 }
 
 export function viewOf(state: MachineState): View {
@@ -262,7 +294,7 @@ export function statusAfterFailure(code: TurnErrorCode): SessionStatus {
 // ---------------------------------------------------------------------------------------------------
 
 function start(state: MachineState, session: SessionCtx, p: PendingTurn): MachineState {
-  return { ...state, session, turn: { kind: 'running', ...p } }
+  return { ...state, session, turn: { kind: 'running', ...p }, runs: state.runs + 1 }
 }
 
 function turnOk(state: MachineState, turn: PendingTurn & { kind: 'running' }, claudeSessionId: string, data: unknown, at: string): MachineState {
@@ -278,7 +310,7 @@ function turnOk(state: MachineState, turn: PendingTurn & { kind: 'running' }, cl
   const next: SessionCtx = { ...ctx, claudeSessionId, messages: [...ctx.messages, turn.userMessage, assistant] }
   const r = replay(next.messages)
   const committed: SessionCtx = { ...next, messages: r.messages }
-  return { session: committed, base: r.base, turn: IDLE }
+  return { ...state, session: committed, base: r.base, turn: IDLE }
 }
 
 export function reduce(state: MachineState, event: MachineEvent): MachineState {
@@ -290,12 +322,18 @@ export function reduce(state: MachineState, event: MachineEvent): MachineState {
       if (busy || base.kind !== 'idea') return state
       // A session saved with clarify messages keeps them and its Claude session: the turn resumes it.
       const resumed = session && session.messages.length > 0 ? session : null
-      const ctx: SessionCtx = resumed ?? { ...event.session, claudeSessionId: null, messages: [] }
+      const ctx: SessionCtx = resumed ?? { id: event.session.id, intent: event.session.intent, claudeSessionId: null, messages: [] }
+      // The turn starts as `{}`; the keyword step and the link matching add their picks (`PICKS_CHOSEN`).
       return start(state, ctx, pending(ctx, 'generate', event.at, {}))
     }
     case 'REFINE': {
       if (busy || !session || base.kind !== 'result') return state
       return start(state, session, pending(session, 'refine', event.at, { message: event.message, files: event.files }))
+    }
+    case 'PICKS_CHOSEN': {
+      if (turn.kind !== 'running' || !turn.choosing) return state
+      const p = withPicks(pendingOf(turn), event.keywords, event.links)
+      return { ...state, turn: { kind: 'running', ...p } }
     }
     case 'TURN_OK':
       return turn.kind === 'running' ? turnOk(state, turn, event.claudeSessionId, event.data, event.at) : state
@@ -313,8 +351,9 @@ export function reduce(state: MachineState, event: MachineEvent): MachineState {
       return turn.kind === 'canceling' ? { ...state, turn: IDLE } : state
     case 'RETRY': {
       if (turn.kind !== 'error' || recoveryFor(turn.code) !== 'retry') return state
-      const p = pendingOf(turn)
-      return { ...state, turn: { kind: 'running', ...p } }
+      // Keywords already chosen are resent as stored; without them the keyword step is tried again.
+      const p = { ...pendingOf(turn), choosing: needsChoice(turn.step, turn.request) }
+      return { ...state, turn: { kind: 'running', ...p }, runs: state.runs + 1 }
     }
     case 'RESTART_WITH_HISTORY': {
       if (turn.kind !== 'error' || recoveryFor(turn.code) !== 'restart_with_history' || !session) return state
@@ -324,7 +363,12 @@ export function reduce(state: MachineState, event: MachineEvent): MachineState {
         claudeSessionId: null,
         history: session.messages.slice(-MAX_HISTORY),
       }
-      return { ...state, session: { ...session, claudeSessionId: null }, turn: { kind: 'running', ...p, request } }
+      return {
+        ...state,
+        session: { ...session, claudeSessionId: null },
+        turn: { kind: 'running', ...p, request, choosing: needsChoice(p.step, request) },
+        runs: state.runs + 1,
+      }
     }
   }
 }

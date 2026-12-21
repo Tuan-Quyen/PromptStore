@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { GenerationResult, Message } from '@shared/generator'
-import type { LibraryItemInput } from '@shared/library'
+import type { KeywordPick } from '@shared/dictionary'
+import type { LinkRef } from '@shared/library'
 import {
   emptyState,
   initialState,
@@ -21,9 +22,13 @@ const SID = crypto.randomUUID()
 const CLAUDE_1 = crypto.randomUUID()
 const CLAUDE_2 = crypto.randomUUID()
 const INTENT = 'A prompt that reviews SQL'
-const ITEMS: LibraryItemInput[] = [
-  { type: 'command', plugin: 'technical-team', name: 'feature', description: 'Build a feature' },
-  { type: 'skill', plugin: '', name: 'github', description: null },
+const KEYWORDS: KeywordPick[] = [
+  { domain: 'Databases', keyword: 'PostgreSQL' },
+  { domain: 'Core technical', keyword: 'Index' },
+]
+const LINKS: LinkRef[] = [
+  { type: 'skill', plugin: 'technical-team', name: 'feature' },
+  { type: 'mcp', plugin: '', name: 'github' },
 ]
 const T = (n: number) => `2026-12-02T10:00:0${n}.000Z`
 
@@ -35,7 +40,7 @@ const prompt = (content = 'Review this SQL with /technical-team:feature.'): Gene
 /** What a pre-GNOCL clarify reply looked like; the app never builds or validates one any more. */
 const clarifyReply = { summary: 'Summary', assumptions: [], questions: [{ id: 'q1', text: 'Which?', options: [], recommendedOptionId: 'a' }] }
 
-const idea = { id: SID, intent: INTENT, libraryItems: ITEMS }
+const idea = { id: SID, intent: INTENT }
 
 function run(state: MachineState, ...events: MachineEvent[]): MachineState {
   return events.reduce(reduce, state)
@@ -43,7 +48,7 @@ function run(state: MachineState, ...events: MachineEvent[]): MachineState {
 
 /** idea -> generate turn running. */
 function generating(): MachineState {
-  return reduce(emptyState, { type: 'SUBMIT_IDEA', session: idea, at: T(1) })
+  return run(emptyState, { type: 'SUBMIT_IDEA', session: idea, at: T(1) }, { type: 'PICKS_CHOSEN', keywords: KEYWORDS, links: LINKS })
 }
 
 function resulting(): MachineState {
@@ -65,37 +70,79 @@ const assistant = (step: Message['step'], payload: unknown, at = T(2)): Message 
 const loaded = (messages: unknown, over: Partial<LoadedSession> = {}): LoadedSession => ({
   id: SID,
   intent: INTENT,
-  library_items: ITEMS,
   claude_session_id: CLAUDE_1,
   messages,
   ...over,
 })
 const legacyPair = (n = 1): Message[] => [user('clarify', {}, T(n)), assistant('clarify', clarifyReply, T(n))]
 
-describe('Library items (LIB-AC21, AC22)', () => {
-  it('every turn request carries the session items, untouched', () => {
+describe('keywords and links of the turn (DICT)', () => {
+  it('a new generate turn starts as {} and choosing; PICKS_CHOSEN puts the picks on the request and the stored message and ends choosing', () => {
+    const first = reduce(emptyState, { type: 'SUBMIT_IDEA', session: idea, at: T(1) })
+    expect(first.turn).toMatchObject({ kind: 'running', choosing: true, userMessage: { payload: {} } })
+    expect(first.turn.kind === 'running' && first.turn.request).not.toHaveProperty('keywords')
     const s = generating()
-    expect(s.session?.libraryItems).toEqual(ITEMS)
-    expect(s.turn.kind === 'running' && s.turn.request.libraryItems).toEqual(ITEMS)
+    expect(s.turn).toMatchObject({ kind: 'running', choosing: false })
+    expect(s.turn.kind === 'running' && s.turn.request).toMatchObject({ keywords: KEYWORDS, links: LINKS })
+    expect(s.turn.kind === 'running' && s.turn.userMessage.payload).toEqual({ keywords: KEYWORDS, links: LINKS })
+    expect(s.session).not.toHaveProperty('libraryItems')
+  })
+
+  it('PICKS_CHOSEN does not start another run: the run count stays', () => {
+    const first = reduce(emptyState, { type: 'SUBMIT_IDEA', session: idea, at: T(1) })
+    expect(reduce(first, { type: 'PICKS_CHOSEN', keywords: KEYWORDS, links: LINKS }).runs).toBe(first.runs)
+  })
+
+  it('keywords [] (the step answered, nothing fits) are stored; keywords absent (the step failed) store links alone', () => {
+    const none = run(emptyState, { type: 'SUBMIT_IDEA', session: idea, at: T(1) }, { type: 'PICKS_CHOSEN', keywords: [], links: [] })
+    expect(none.turn.kind === 'running' && none.turn.userMessage.payload).toEqual({ keywords: [], links: [] })
+    const failed = run(emptyState, { type: 'SUBMIT_IDEA', session: idea, at: T(1) }, { type: 'PICKS_CHOSEN', links: [] })
+    expect(failed.turn.kind === 'running' && failed.turn.userMessage.payload).toEqual({ links: [] })
+    expect(failed.turn.kind === 'running' && failed.turn.request).not.toHaveProperty('keywords')
+  })
+
+  it('PICKS_CHOSEN is ignored when the picks are already there or the turn is canceling', () => {
+    const s = generating()
+    expect(reduce(s, { type: 'PICKS_CHOSEN', keywords: [], links: [] })).toBe(s)
+    const canceling = run(emptyState, { type: 'SUBMIT_IDEA', session: idea, at: T(1) }, { type: 'CANCEL' })
+    expect(reduce(canceling, { type: 'PICKS_CHOSEN', keywords: KEYWORDS, links: [] })).toBe(canceling)
+  })
+
+  it('Retry resends chosen keywords as stored; without them the keyword step is tried again; both start a new run', () => {
+    const chosen = run(generating(), { type: 'TURN_FAILED', code: 'timeout' }, { type: 'RETRY' })
+    expect(chosen.turn).toMatchObject({ kind: 'running', choosing: false })
+    expect(chosen.runs).toBe(generating().runs + 1)
+    const failedStep = run(emptyState, { type: 'SUBMIT_IDEA', session: idea, at: T(1) }, { type: 'PICKS_CHOSEN', links: [] }, { type: 'TURN_FAILED', code: 'timeout' }, { type: 'RETRY' })
+    expect(failedStep.turn).toMatchObject({ kind: 'running', choosing: true })
+  })
+
+  it('a refine turn carries no picks', () => {
     const refined = run(resulting(), { type: 'REFINE', message: 'shorter', files: prompt().files, at: T(5) })
-    expect(refined.turn.kind === 'running' && refined.turn.request.libraryItems).toEqual(ITEMS)
+    expect(refined.turn.kind === 'running' && refined.turn.request).not.toHaveProperty('keywords')
+    expect(refined.turn.kind === 'running' && refined.turn.request).not.toHaveProperty('links')
   })
 
-  it('zero items is allowed and sent as an empty list', () => {
-    const s = run(emptyState, { type: 'SUBMIT_IDEA', session: { ...idea, libraryItems: [] }, at: T(1) })
-    expect(s.turn.kind === 'running' && s.turn.request.libraryItems).toEqual([])
-  })
-
-  it('a stored legacy mcp item is not sent on a turn request (LNOMCP)', () => {
-    const legacy = { type: 'mcp', plugin: '', name: 'old-server', description: null } as unknown as LibraryItemInput
-    const s = run(emptyState, { type: 'SUBMIT_IDEA', session: { ...idea, libraryItems: [legacy, ...ITEMS] }, at: T(1) })
-    expect(s.turn.kind === 'running' && s.turn.request.libraryItems).toEqual(ITEMS)
-  })
-
-  it('a restart with history keeps the items', () => {
+  it('a restart with history keeps the picks and does not choose again', () => {
     const failed = reduce(generating(), { type: 'TURN_FAILED', code: 'session_expired' })
     const restarted = reduce(failed, { type: 'RESTART_WITH_HISTORY' })
-    expect(restarted.turn.kind === 'running' && restarted.turn.request).toMatchObject({ libraryItems: ITEMS, claudeSessionId: null })
+    expect(restarted.turn.kind === 'running' && restarted.turn.request).toMatchObject({ keywords: KEYWORDS, links: LINKS, claudeSessionId: null })
+    expect(restarted.turn).toMatchObject({ choosing: false })
+  })
+
+  it('a stored unanswered generate message rebuilds its picks; a message without picks (before DICT) rebuilds none', () => {
+    const withPicks = initialState(loaded([user('generate', { keywords: KEYWORDS, links: LINKS })]), T(9))
+    expect(withPicks.turn).toMatchObject({ kind: 'error', code: 'interrupted', choosing: false, request: { keywords: KEYWORDS, links: LINKS } })
+    const old = initialState(loaded([user('generate', {})]), T(9))
+    expect(old.turn.kind === 'error' && old.turn.request).not.toHaveProperty('keywords')
+    expect(old.turn).toMatchObject({ choosing: true })
+  })
+
+  it('more than 12 stored keywords, a duplicate pick or a bad shape ends the valid prefix', () => {
+    const many = Array.from({ length: 13 }, (_, i) => ({ domain: 'Databases', keyword: `k${i}` }))
+    for (const keywords of [many, [KEYWORDS[0], KEYWORDS[0]], [{ domain: '', keyword: 'x' }]]) {
+      const s = initialState(loaded([user('generate', { keywords } as never)]), T(9))
+      expect(s.turn.kind === 'error' && s.turn.userMessage.payload).toEqual({})
+    }
   })
 
   it('a generate reply with two files is a schema violation (exactly one prompt file)', () => {
@@ -119,7 +166,7 @@ describe('idea -> result (GNOCL)', () => {
     expect(s.turn).toMatchObject({
       kind: 'running',
       step: 'generate',
-      request: { sessionId: SID, claudeSessionId: null, step: 'generate', libraryItems: ITEMS, intent: INTENT },
+      request: { sessionId: SID, claudeSessionId: null, step: 'generate', keywords: KEYWORDS, links: LINKS, intent: INTENT },
       userMessage: { role: 'user', step: 'generate', payload: {}, at: T(1) },
     })
     expect(s.turn.kind === 'running' && s.turn.request).not.toHaveProperty('answers')
@@ -200,7 +247,7 @@ describe('cancel (PROM-AC40, D5)', () => {
     const canceling = reduce(running, { type: 'CANCEL' })
     expect(canceling.turn).toMatchObject({ kind: 'canceling', step: 'refine' })
     const done = reduce(canceling, { type: 'CANCEL_DONE' })
-    expect(done).toEqual({ ...before, turn: { kind: 'idle' } })
+    expect(done).toEqual({ ...before, runs: before.runs + 1, turn: { kind: 'idle' } })
     expect(done.session?.messages).toBe(before.session?.messages)
   })
 
@@ -404,7 +451,7 @@ describe('initialState from a loaded session (PROM-AC61, E18)', () => {
       kind: 'error',
       code: 'interrupted',
       step: 'generate',
-      request: { sessionId: SID, claudeSessionId: CLAUDE_1, step: 'generate', libraryItems: ITEMS, intent: INTENT },
+      request: { sessionId: SID, claudeSessionId: CLAUDE_1, step: 'generate', intent: INTENT },
       userMessage: messages[0],
     })
     expect(s.session?.messages).toHaveLength(0)

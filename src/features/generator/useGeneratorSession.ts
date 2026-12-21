@@ -1,9 +1,14 @@
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useReducer, useRef } from 'react'
+import type { KeywordPick } from '@shared/dictionary'
 import type { GeneratedFile } from '@shared/generator'
-import { BridgeError, cancelTurn, runTurn } from '@/lib/bridge'
-import { loadCatalog, loadCategoryNames, loadTagNames } from './catalog'
-import { createLibraryDigest, type LibraryDigest } from './libraryDigest'
+import type { LibraryScan, LinkRef } from '@shared/library'
+import { dictionaryQuery } from '@/features/dictionary'
+import { libraryScanQuery } from '@/features/library/hooks'
+import { BridgeError, cancelTurn, runKeywords, runTurn } from '@/lib/bridge'
+import { loadCategoryNames, loadTagNames } from './catalog'
+import { dictionaryNames } from './keywords'
+import { matchLinks, sendableLinks } from './links'
 import { appendMessage, getSession, setStatus, type GeneratorSession } from './api'
 import {
   initialState,
@@ -13,8 +18,10 @@ import {
   statusAfterOk,
   statusBeforeTurn,
   viewOf,
+  withPicks,
   type MachineEvent,
   type MachineState,
+  type PendingTurn,
   type TurnErrorCode,
 } from './machine'
 
@@ -31,6 +38,41 @@ function reduceHeld(held: Held, event: HookEvent): Held {
   return held.machine ? { key: held.key, machine: reduce(held.machine, event) } : held
 }
 
+/** The dictionary and the Library scan each get this long before the turn goes on without them (ADR-0023). */
+export const PICKS_WAIT_MS = 10_000
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), ms)
+    promise.then(
+      (value) => (clearTimeout(timer), resolve(value)),
+      (error: unknown) => (clearTimeout(timer), reject(error instanceof Error ? error : new Error('failed'))),
+    )
+  })
+}
+
+/**
+ * What the Generator decides for the idea, never asking the user (ADR-0023): the keyword step chooses keywords from the dictionary's names
+ * (`undefined` when the dictionary is missing, empty, late, or the step failed), then installed items are matched in code against the idea and
+ * those keywords (`[]` when the scan failed or is late). Nothing here throws: a failure only means fewer picks.
+ */
+async function choosePicks(
+  queryClient: QueryClient,
+  turn: PendingTurn,
+  signal: AbortSignal,
+): Promise<{ keywords: KeywordPick[] | undefined; links: LinkRef[] }> {
+  const { sessionId, intent } = turn.request
+  const scan = withTimeout(queryClient.fetchQuery(libraryScanQuery()) as Promise<LibraryScan>, PICKS_WAIT_MS).catch(() => undefined)
+  let keywords: KeywordPick[] | undefined
+  try {
+    const dictionary = await withTimeout(queryClient.fetchQuery({ ...dictionaryQuery(), retry: false }), PICKS_WAIT_MS)
+    if (dictionary.domains.length > 0) keywords = await runKeywords({ sessionId, intent, dictionary: dictionaryNames(dictionary) }, signal)
+  } catch {
+    keywords = undefined
+  }
+  return { keywords, links: sendableLinks(matchLinks(await scan, intent, keywords ?? [])) }
+}
+
 const now = () => new Date().toISOString()
 
 /** Query key of one stored session; the row is read once per mount (the machine owns it afterwards). */
@@ -38,9 +80,10 @@ const sessionKey = (id: string) => ['generator', 'session', id] as const
 
 /**
  * Effect hook of the generator session page (ADR-0004). The pure machine decides; this hook runs what the
- * machine asks for. When `state.turn` becomes `running` it runs that turn exactly once (keyed on the turn
- * object, so a re-render or a StrictMode double effect never repeats it):
- * 1. write the user message and the status (D3), 2. call the bridge, 3. persist the assistant message and
+ * machine asks for. When `state.turn` becomes `running` it runs that turn exactly once (keyed on `runs`,
+ * so a re-render, `PICKS_CHOSEN` or a StrictMode double effect never repeats it):
+ * 1. write the user message and the status (D3), 1b. a first generate turn chooses keywords and links, then writes the message again with them
+ * (ADR-0023), 2. call the bridge, 3. persist the assistant message and
  * `claude_session_id` only when the reducer accepts the reply, then `TURN_OK`; or `setStatus`, then `TURN_FAILED`.
  * Cancel (D5) aborts the
  * fetch, asks the bridge to stop the child (failure ignored), writes `canceled` and returns to the step before.
@@ -73,17 +116,17 @@ export function useGeneratorSession(sessionId: string) {
 
   const controller = useRef<AbortController | null>(null)
   const running = useRef<Promise<void>>(Promise.resolve())
-  const started = useRef<RunningTurn | null>(null)
-  const digest = useRef<LibraryDigest>(createLibraryDigest())
+  const started = useRef<number | null>(null)
 
   const turn = machine?.turn
+  const runs = machine?.runs ?? 0
   useEffect(() => {
-    if (!turn || turn.kind !== 'running' || started.current === turn) return
-    started.current = turn
+    if (!turn || turn.kind !== 'running' || started.current === runs) return
+    started.current = runs
     const ctrl = new AbortController()
     controller.current = ctrl
-    running.current = execute(sessionId, turn, ctrl.signal, () => latest.current, dispatch, queryClient, digest.current)
-  }, [turn, sessionId, queryClient])
+    running.current = execute(sessionId, turn, ctrl.signal, () => latest.current, dispatch, queryClient)
+  }, [turn, runs, sessionId, queryClient])
 
   // Leaving the page aborts the call in flight; the stored user message is then an "interrupted" turn (AC61).
   useEffect(() => {
@@ -92,9 +135,10 @@ export function useGeneratorSession(sessionId: string) {
 
   const send = useCallback((event: MachineEvent) => dispatch(event), [])
 
+  /** Starts the generate turn with the idea alone: the keywords and links are chosen by the turn itself. */
   const submitIdea = useCallback(() => {
     if (!row) return
-    send({ type: 'SUBMIT_IDEA', session: { id: row.id, intent: row.intent, libraryItems: row.library_items }, at: now() })
+    send({ type: 'SUBMIT_IDEA', session: { id: row.id, intent: row.intent }, at: now() })
   }, [row, send])
   const refine = useCallback(
     (message: string, files: GeneratedFile[]) => send({ type: 'REFINE', message, files, at: now() }),
@@ -151,7 +195,6 @@ async function execute(
   current: () => MachineState | null,
   dispatch: (event: HookEvent) => void,
   queryClient: QueryClient,
-  digest: LibraryDigest,
 ): Promise<void> {
   const fail = async (code: TurnErrorCode) => {
     try {
@@ -169,29 +212,41 @@ async function execute(
   }
   if (signal.aborted) return // canceled (or left) before the call started
 
-  // The whole Library as it is now goes out only when the Claude session needs it (first turn, no session to
-  // resume, or the Library changed since it was sent); otherwise the schema default `[]` means "no block".
-  const catalog = await loadCatalog(queryClient)
-  const withLibrary = digest.needsLibrary(sessionId, turn.request.claudeSessionId, catalog)
-  const libraryItems = withLibrary ? catalog : []
+  // A first turn chooses its keywords and links now (the user picks nothing), then stores the message again with them.
+  let sent: PendingTurn = turn
+  let afterPicks: MachineState | null = null
+  if (turn.choosing) {
+    const picks = await choosePicks(queryClient, turn, signal)
+    if (signal.aborted) return
+    sent = withPicks(turn, picks.keywords, picks.links)
+    const event: MachineEvent = { type: 'PICKS_CHOSEN', keywords: picks.keywords, links: picks.links }
+    const before = current()
+    afterPicks = before ? reduce(before, event) : null
+    dispatch(event)
+    try {
+      await appendMessage(sessionId, sent.userMessage, { status: statusBeforeTurn() })
+    } catch {
+      return fail('persist_failed')
+    }
+    if (signal.aborted) return
+  }
+
+  // Claude gets no Library list: the keywords and links are already in the request (ADR-0023).
   const categories = await loadCategoryNames(queryClient)
   const tags = await loadTagNames(queryClient)
   if (signal.aborted) return
 
   let reply
   try {
-    reply = await runTurn({ ...turn.request, libraryItems, libraryResumed: !withLibrary, categories, tags }, signal)
+    reply = await runTurn({ ...sent.request, categories, tags }, signal)
   } catch (err) {
     if (signal.aborted) return // the cancel flow owns the rest
     return fail(err instanceof BridgeError ? err.code : 'unreachable')
   }
   if (signal.aborted) return
 
-  if (withLibrary) digest.markSent(sessionId, reply.claudeSessionId, catalog)
-  else if (turn.request.claudeSessionId !== reply.claudeSessionId) digest.forget(sessionId)
-
   const ok: MachineEvent = { type: 'TURN_OK', claudeSessionId: reply.claudeSessionId, data: reply.data, at: now() }
-  const state = current()
+  const state = afterPicks ?? current()
   // The reducer validates the payload again; what it accepts is exactly what is stored (a valid prefix).
   const after = state ? reduce(state, ok) : null
   const accepted = after?.session && after.turn.kind !== 'error' ? after.session.messages.at(-1) : undefined

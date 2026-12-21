@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { checkFiles, filesToRecord } from './files'
-import { LibraryCatalog } from '../library'
+import { LinkRefs } from '../library'
+import { KeywordPick, pickKey } from '../dictionary'
 import { SafePath } from './safePath'
 import { TAG_MAX_LENGTH, normalizeTag } from '../tags'
 
@@ -13,6 +14,9 @@ export const MAX_HISTORY = 100
 export const MAX_CATEGORIES = 100
 export const MAX_CATEGORY_NAME = 40
 /** PTAG: the user's existing tag names sent with a turn, and the tags a result may suggest. */
+/** DICT: keywords and linked items a turn may carry (ADR-0023). */
+export const MAX_KEYWORDS = 12
+export const MAX_LINKS = 5
 export const MAX_TURN_TAGS = 50
 export const MAX_RESULT_TAGS = 3
 
@@ -67,31 +71,8 @@ export const PromptResult = PromptResultShape.superRefine((result, ctx) => {
 })
 export type PromptResult = z.infer<typeof PromptResult>
 
-/** A model may answer "" where it means nothing (GSPLIT): an empty text reads as null and an empty list entry is dropped, so the turn is not rejected. */
-const emptyAsNull = (v: unknown) => (v === '' ? null : v)
+/** A model may answer "" where it means nothing (GSPLIT): an empty list entry is dropped, so the turn is not rejected. */
 const dropEmpty = (v: unknown) => (Array.isArray(v) ? v.filter((x) => x !== '') : v)
-/** A nullable text that tolerates "". */
-const optionalText = (max: number) => z.preprocess(emptyAsNull, z.string().min(1).max(max).nullable())
-
-/** One Library item chosen by P1: the exact reference text (with arguments), a narrowing line, the item's description. */
-export const LibraryPick = z.object({
-  reference: z.string().min(1).max(MAX_INTENT),
-  narrowing: optionalText(MAX_INTENT),
-  item_description: optionalText(MAX_INTENT),
-})
-export type LibraryPick = z.infer<typeof LibraryPick>
-
-/**
- * GSPLIT P1 (chon-library-item) answer, bridge-internal: keys required, nullable not optional. `items` lists the chosen
- * Library items (one per stage of a multi-stage idea, else at most the one covering the job); [] = none. Bounds are
- * generous so a sane answer is never rejected; "" reads as null and a pick without a reference is dropped.
- */
-export const LibraryChoice = z.object({
-  items: z.preprocess((v) => (Array.isArray(v) ? v.filter((x) => !(x && typeof x === 'object' && (x as { reference?: unknown }).reference === '')) : v), z.array(LibraryPick).max(20)),
-  missing_items: z.preprocess(dropEmpty, z.array(z.string().min(1).max(MAX_INTENT)).max(20)),
-  note: optionalText(MAX_INTENT),
-})
-export type LibraryChoice = z.infer<typeof LibraryChoice>
 
 /** GSPLIT P2 (viet-prompt-spec) answer, bridge-internal: the prompt text and the assumptions made ("" entries are dropped). */
 export const PromptSpec = z.object({
@@ -112,9 +93,14 @@ export const TurnRequest = z.object({
   sessionId: z.uuid(),
   claudeSessionId: z.uuid().nullable(),
   step: Step,
-  libraryItems: LibraryCatalog.default([]),
-  /** True when the browser left the Library out because the resumed Claude session already holds it; false when an empty list means the Library is empty. */
-  libraryResumed: z.boolean().optional(),
+  /** Keywords chosen for this idea (shape only: step K already checked them against the names it was sent, ADR-0023). */
+  keywords: z
+    .array(KeywordPick)
+    .max(MAX_KEYWORDS)
+    .refine((k) => new Set(k.map(pickKey)).size === k.length, { message: 'duplicate keyword' })
+    .optional(),
+  /** Installed skills, plugins and MCP servers matched to this idea: identity only, no description. */
+  links: LinkRefs.optional(),
   categories: z.array(z.string().min(1).max(MAX_CATEGORY_NAME)).max(MAX_CATEGORIES).optional(),
   /** The user's existing tag names, most used first (PTAG). */
   tags: z.array(z.string().min(1).max(TAG_MAX_LENGTH)).max(MAX_TURN_TAGS).optional(),
@@ -124,6 +110,39 @@ export const TurnRequest = z.object({
   history: z.array(Message).max(MAX_HISTORY).optional(),
 })
 export type TurnRequest = z.infer<typeof TurnRequest>
+
+/** Step K bounds (ADR-0023): the dictionary names the browser sends. Today 32 domains, 1,299 names. */
+export const MAX_KEYWORD_DOMAINS = 64
+export const MAX_NAMES_PER_DOMAIN = 400
+export const MAX_NAMES_TOTAL = 3000
+/** Most entries Claude may answer for step K; generous, the route keeps only the valid first MAX_KEYWORDS. */
+const MAX_CHOICE_ENTRIES = 30
+
+/** Step K request: the idea and the dictionary's names by domain, never sections, meanings or notes. */
+export const KeywordsRequest = z.strictObject({
+  sessionId: z.uuid(),
+  intent: z.string().min(1).max(MAX_INTENT),
+  dictionary: z
+    .array(
+      z.strictObject({
+        domain: KeywordPick.shape.domain,
+        keywords: z.array(KeywordPick.shape.keyword).max(MAX_NAMES_PER_DOMAIN),
+      }),
+    )
+    .max(MAX_KEYWORD_DOMAINS)
+    .refine((d) => d.reduce((n, x) => n + x.keywords.length, 0) <= MAX_NAMES_TOTAL, { message: `more than ${MAX_NAMES_TOTAL} names` }),
+})
+export type KeywordsRequest = z.infer<typeof KeywordsRequest>
+
+/** Step K answer to the browser: 0 to 12 checked picks. */
+export const KeywordsResponse = z.object({ keywords: z.array(KeywordPick).max(MAX_KEYWORDS) })
+export type KeywordsResponse = z.infer<typeof KeywordsResponse>
+
+/** What Claude answers in step K (bridge-internal). Free strings: the route keeps only the pairs that were sent. */
+export const KeywordChoice = z.object({
+  keywords: z.array(z.object({ domain: z.string().max(200), keyword: z.string().max(200) })).max(MAX_CHOICE_ENTRIES),
+})
+export type KeywordChoice = z.infer<typeof KeywordChoice>
 
 export const CancelRequest = z.object({ sessionId: z.uuid() })
 export type CancelRequest = z.infer<typeof CancelRequest>

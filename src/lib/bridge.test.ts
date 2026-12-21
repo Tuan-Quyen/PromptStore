@@ -6,6 +6,7 @@ import {
   getSettings,
   healthQueryOptions,
   putSettings,
+  runKeywords,
   removeInboxDraft,
   listInbox,
   runTurn,
@@ -233,7 +234,6 @@ describe('runTurn / cancelTurn', () => {
     sessionId,
     claudeSessionId: null,
     step: 'generate',
-    libraryItems: [],
     intent: 'A prompt that reviews SQL',
   }
   const promptResult = {
@@ -271,15 +271,19 @@ describe('runTurn / cancelTurn', () => {
       await expect(runTurn(refineReq)).resolves.toMatchObject({ data: promptResult })
     })
 
-    it('sends the selected Library items to the bridge and defaults to none', async () => {
-      const item = { type: 'skill' as const, plugin: '', name: 'sql-review', description: 'Review SQL' }
+    it('sends the picked keywords and linked items to the bridge, and neither when there are none', async () => {
+      const keywords = [{ domain: 'Databases', keyword: 'PostgreSQL' }]
+      const links = [{ type: 'skill' as const, plugin: '', name: 'sql-review' }]
       const fetchMock = stubFetch(async () => turnOk(promptResult))
-      await runTurn({ ...generateReq, libraryItems: [item] })
-      expect(JSON.parse(fetchMock.mock.calls[0]?.[1]?.body as string).libraryItems).toEqual([item])
-      const withoutItems = { ...generateReq } as Partial<TurnRequest>
-      delete withoutItems.libraryItems
-      await runTurn(withoutItems as TurnRequest)
-      expect(JSON.parse(fetchMock.mock.calls[1]?.[1]?.body as string).libraryItems).toEqual([])
+      await runTurn({ ...generateReq, keywords, links })
+      const sent = JSON.parse(fetchMock.mock.calls[0]?.[1]?.body as string)
+      expect(sent.keywords).toEqual(keywords)
+      expect(sent.links).toEqual(links)
+      expect(sent).not.toHaveProperty('libraryItems')
+      await runTurn(generateReq)
+      const bare = JSON.parse(fetchMock.mock.calls[1]?.[1]?.body as string)
+      expect(bare).not.toHaveProperty('keywords')
+      expect(bare).not.toHaveProperty('links')
     })
   })
 
@@ -368,10 +372,13 @@ describe('runTurn / cancelTurn', () => {
       expect(fetchMock).not.toHaveBeenCalled()
     })
 
-    it('rejects 501 Library items without calling the bridge', async () => {
+    it('rejects 13 keywords, a duplicate keyword and 6 links without calling the bridge', async () => {
       const fetchMock = stubFetch(async () => turnOk(promptResult))
-      const items = Array.from({ length: 501 }, (_, i) => ({ type: 'skill' as const, plugin: '', name: `s${i}`, description: null }))
-      expect(await turnFailure({ ...generateReq, libraryItems: items })).toMatchObject({ code: 'invalid_request' })
+      const kw = (n: number) => Array.from({ length: n }, (_, i) => ({ domain: 'Databases', keyword: `k${i}` }))
+      const link = (n: number) => Array.from({ length: n }, (_, i) => ({ type: 'skill' as const, plugin: '', name: `s${i}` }))
+      for (const bad of [{ keywords: kw(13) }, { keywords: [kw(1)[0]!, kw(1)[0]!] }, { links: link(6) }]) {
+        expect(await turnFailure({ ...generateReq, ...bad })).toMatchObject({ code: 'invalid_request' })
+      }
       expect(fetchMock).not.toHaveBeenCalled()
     })
   })
@@ -434,6 +441,50 @@ describe('runTurn / cancelTurn', () => {
       await expect(cancelTurn('nope')).rejects.toMatchObject({ code: 'invalid_request' })
       expect(fetchMock).not.toHaveBeenCalled()
     })
+  })
+})
+
+describe('runKeywords (DICT step K)', () => {
+  const sessionId = crypto.randomUUID()
+  const req = { sessionId, intent: 'làm app bán bánh online', dictionary: [{ domain: 'Databases', keywords: ['PostgreSQL', 'Index'] }] }
+  const failure = async (r = req, signal?: AbortSignal) => (await runKeywords(r, signal).then(() => null, (e: unknown) => e)) as BridgeError
+
+  it('POSTs the idea and the names to /api/generator/keywords and returns the checked picks', async () => {
+    const picks = [{ domain: 'Databases', keyword: 'PostgreSQL' }]
+    const fetchMock = stubFetch(async () => json({ keywords: picks }))
+    const controller = new AbortController()
+    await expect(runKeywords(req, controller.signal)).resolves.toEqual(picks)
+    const [url, init] = fetchMock.mock.calls[0] ?? []
+    expect(url).toBe(`${BASE}/api/generator/keywords`)
+    expect(init).toMatchObject({ method: 'POST', signal: controller.signal })
+    expect(JSON.parse(init?.body as string)).toEqual(req)
+  })
+
+  it('an empty answer is valid', async () => {
+    stubFetch(async () => json({ keywords: [] }))
+    await expect(runKeywords(req)).resolves.toEqual([])
+  })
+
+  it('keeps the bridge code and status of an error', async () => {
+    stubFetch(async () => errorBody('timeout', 504))
+    expect(await failure()).toMatchObject({ code: 'timeout', status: 504 })
+  })
+
+  it('a 200 that is not the answer shape is unreachable; an invalid request is refused before any call', async () => {
+    stubFetch(async () => json({ keywords: [{ domain: '', keyword: 'x' }] }))
+    expect(await failure()).toMatchObject({ code: 'unreachable' })
+    const fetchMock = stubFetch(async () => json({ keywords: [] }))
+    expect(await failure({ ...req, intent: '' })).toMatchObject({ code: 'invalid_request' })
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('a fired signal is aborted', async () => {
+    const controller = new AbortController()
+    stubFetch(async () => {
+      controller.abort()
+      throw new TypeError('aborted')
+    })
+    expect(await failure(req, controller.signal)).toMatchObject({ code: 'aborted' })
   })
 })
 

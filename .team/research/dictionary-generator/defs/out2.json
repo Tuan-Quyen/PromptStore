@@ -1,0 +1,890 @@
+{
+ "Android OS platform": {
+  "C": {
+   "m": "Ngôn ngữ lập trình cấp thấp, dùng viết kernel, driver và nhiều thành phần native của Android.",
+   "i": "Chạy sát phần cứng, không có garbage collector; thường gặp ở kernel Linux, HAL cũ và thư viện hệ thống."
+  },
+  "C++": {
+   "m": "Ngôn ngữ hướng đối tượng biên dịch native, dùng cho phần lớn framework native và dịch vụ hệ thống Android.",
+   "i": "Dùng cho SurfaceFlinger, ART runtime, audio, camera; truy cập từ app Java/Kotlin qua JNI hoặc NDK."
+  },
+  "Java": {
+   "m": "Ngôn ngữ lập trình chạy trên ART, dùng viết framework Android và các system service lớp trên.",
+   "i": "Phần lớn framework (android.*) viết bằng Java; app Java biên dịch ra bytecode DEX."
+  },
+  "Kotlin": {
+   "m": "Ngôn ngữ hiện đại chạy trên JVM/ART, tương thích với Java, được Google ưu tiên cho app Android.",
+   "i": "Ngắn gọn, có null safety và coroutine; trong AOSP đã được dùng ở một số module nhưng Java vẫn chiếm đa số."
+  },
+  "Rust": {
+   "m": "Ngôn ngữ lập trình hệ thống an toàn bộ nhớ, được AOSP dùng cho code native mới thay C/C++.",
+   "i": "Giảm lỗi memory safety như use-after-free; dùng trong Binder, keystore, bluetooth stack và được build bằng Soong."
+  },
+  "AIDL": {
+   "m": "Android Interface Definition Language, ngôn ngữ mô tả giao diện để các tiến trình gọi nhau qua Binder.",
+   "i": "Từ file .aidl, công cụ sinh code proxy/stub; có biến thể stable AIDL cho HAL và giao tiếp giữa partition."
+  },
+  "AOSP": {
+   "m": "Android Open Source Project, mã nguồn mở nền tảng Android do Google duy trì.",
+   "i": "Là nền để OEM tạo bản Android riêng; không gồm Google Mobile Services như Play Store."
+  },
+  "Linux kernel": {
+   "m": "Nhân hệ điều hành Linux mà Android dùng để quản lý tiến trình, bộ nhớ, driver và bảo mật.",
+   "i": "Android dùng bản kernel có các bổ sung riêng như binder driver, ashmem, wakelocks; nay được hợp nhất dần vào mainline."
+  },
+  "HAL": {
+   "m": "Hardware Abstraction Layer, lớp trừu tượng giúp framework Android giao tiếp với driver phần cứng qua giao diện chuẩn.",
+   "i": "Cho phép nhà sản xuất thay driver mà không sửa framework; hiện chủ yếu là AIDL HAL, trước đây là HIDL."
+  },
+  "Binder": {
+   "m": "Cơ chế IPC chính của Android, cho phép tiến trình gọi hàm sang tiến trình khác qua kernel driver.",
+   "i": "Hầu hết lời gọi tới system service đi qua Binder; mang theo UID/PID của caller để kiểm tra quyền."
+  },
+  "SELinux": {
+   "m": "Security-Enhanced Linux, hệ thống kiểm soát truy cập bắt buộc (MAC) bằng policy theo từng tiến trình và file.",
+   "i": "Android chạy chế độ enforcing; lỗi chặn quyền hiện dưới dạng avc: denied trong logcat, cần sửa file policy."
+  },
+  "Zygote": {
+   "m": "Tiến trình khởi động sớm, nạp sẵn framework và được fork ra để tạo mọi tiến trình app.",
+   "i": "Dùng chung bộ nhớ qua copy-on-write giúp app khởi động nhanh và tiết kiệm RAM."
+  },
+  "SystemServer": {
+   "m": "Tiến trình do Zygote tạo ra, chạy hầu hết các system service của framework Java.",
+   "i": "Chứa ActivityManager, PackageManager, WindowManager; nếu nó crash thì toàn bộ framework khởi động lại."
+  },
+  "System service": {
+   "m": "Dịch vụ chạy nền cung cấp chức năng cho app qua Binder, như quản lý activity, gói, nguồn.",
+   "i": "App truy cập qua getSystemService hoặc manager class; đăng ký với ServiceManager."
+  },
+  "init.rc": {
+   "m": "Script cấu hình cho tiến trình init, định nghĩa service, thuộc tính và hành động khi khởi động.",
+   "i": "Mỗi partition có thể có file .rc riêng; dùng để khai báo daemon, quyền, user và SELinux context của chúng."
+  },
+  "ART": {
+   "m": "Android Runtime, môi trường chạy ứng dụng Android, thực thi bytecode DEX.",
+   "i": "Kết hợp AOT, JIT và profile-guided compilation; thay thế Dalvik từ Android 5."
+  },
+  "SurfaceFlinger": {
+   "m": "Dịch vụ hệ thống ghép các layer đồ họa thành khung hình hiển thị cuối cùng.",
+   "i": "Làm việc với HWC và VSYNC; là chỗ cần xem khi phân tích jank hoặc dropped frame."
+  },
+  "Soong": {
+   "m": "Hệ thống build chính của AOSP, đọc file Android.bp và sinh ra lệnh build cho Ninja.",
+   "i": "Thay dần Make; khai báo module theo dạng khai báo, nhanh và dễ phân tích hơn."
+  },
+  "Android.bp": {
+   "m": "File cấu hình build khai báo module theo cú pháp giống JSON, do Soong xử lý.",
+   "i": "Không có logic điều kiện phức tạp; mô tả thư viện, binary, app, source và dependency."
+  },
+  "Makefile": {
+   "m": "File build kiểu GNU Make (Android.mk) mô tả module trong hệ thống build cũ của AOSP.",
+   "i": "Đang được thay bằng Android.bp nhưng vẫn còn trong nhiều device và vendor code."
+  },
+  "Repo": {
+   "m": "Công cụ của Google quản lý nhiều Git repository của AOSP như một workspace nhờ manifest.",
+   "i": "Dùng repo init và repo sync để tải source; không thay thế Git mà chạy phía trên nó."
+  },
+  "Gerrit": {
+   "m": "Hệ thống review code và quản lý thay đổi dựa trên Git, được AOSP dùng để duyệt patch.",
+   "i": "Mỗi thay đổi là một change có patchset; cần được review và +2 trước khi merge."
+  },
+  "Lunch": {
+   "m": "Lệnh trong môi trường build AOSP để chọn target gồm sản phẩm, release và loại build.",
+   "i": "Chạy sau khi source build/envsetup.sh; ví dụ chọn userdebug, eng hoặc user."
+  },
+  "Fastboot": {
+   "m": "Giao thức và công cụ flash image vào thiết bị khi ở chế độ bootloader.",
+   "i": "Dùng để flash boot, system, vendor; khác ADB ở chỗ chạy khi Android chưa khởi động."
+  },
+  "ADB": {
+   "m": "Android Debug Bridge, công cụ dòng lệnh giao tiếp với thiết bị hoặc emulator từ máy tính.",
+   "i": "Dùng cài app, đẩy file, mở shell và đọc logcat; cần bật USB debugging."
+  },
+  "Bootloader": {
+   "m": "Chương trình chạy đầu tiên khi bật máy, khởi tạo phần cứng và nạp kernel.",
+   "i": "Có thể bị khóa; mở khóa bootloader là điều kiện để flash custom ROM và thường xóa dữ liệu."
+  },
+  "Device tree": {
+   "m": "Cấu trúc dữ liệu mô tả phần cứng của board để kernel nạp driver mà không cần hard-code.",
+   "i": "Biên dịch từ file .dts thành .dtb; mỗi thiết bị hoặc SoC có device tree riêng."
+  },
+  "Vendor partition": {
+   "m": "Partition chứa code và HAL riêng của nhà sản xuất phần cứng, tách khỏi system.",
+   "i": "Nhờ Treble có thể cập nhật system mà không đụng vendor."
+  },
+  "Project Treble": {
+   "m": "Kiến trúc từ Android 8 tách framework Android khỏi code vendor bằng giao diện ổn định.",
+   "i": "Giúp OEM cập nhật hệ điều hành nhanh hơn và cho phép chạy GSI trên nhiều thiết bị."
+  },
+  "GKI": {
+   "m": "Generic Kernel Image, kernel chuẩn chung của Google, tách module vendor ra khỏi lõi kernel.",
+   "i": "Giúp vá kernel mà không cần SoC vendor build lại; module vendor nạp qua giao diện KMI ổn định."
+  },
+  "APEX": {
+   "m": "Định dạng gói cập nhật cho thành phần hệ thống cấp thấp như runtime, media, không cần OTA đầy đủ.",
+   "i": "Khác APK ở chỗ chứa native code và thư viện hệ thống; được mount lúc khởi động."
+  },
+  "Mainline": {
+   "m": "Chương trình Google cập nhật các module hệ thống qua Google Play mà không cần OTA của nhà sản xuất.",
+   "i": "Phần lớn module phân phối dạng APEX hoặc APK; áp dụng cho ART, media, network, permission."
+  },
+  "OTA update": {
+   "m": "Over-the-air update, cập nhật phần mềm hệ thống tải qua mạng.",
+   "i": "Có bản đầy đủ và bản incremental; thiết bị hiện đại dùng A/B update để cập nhật không gián đoạn."
+  },
+  "Custom ROM": {
+   "m": "Bản Android do cộng đồng hoặc bên thứ ba build từ AOSP để thay thế firmware gốc.",
+   "i": "Cần mở khóa bootloader; ví dụ LineageOS; có thể làm mất bảo hành và một số tính năng bảo mật."
+  },
+  "BSP": {
+   "m": "Board Support Package, bộ code của nhà sản xuất chip để đưa Android chạy trên board cụ thể.",
+   "i": "Gồm bootloader, kernel, driver và HAL; chất lượng BSP quyết định tiến độ bring-up thiết bị."
+  },
+  "CTS": {
+   "m": "Compatibility Test Suite, bộ kiểm thử xác nhận thiết bị tuân thủ API và hành vi của Android.",
+   "i": "Bắt buộc pass để được cấp phép Google Mobile Services; chủ yếu kiểm tra từ phía app và framework."
+  },
+  "VTS": {
+   "m": "Vendor Test Suite, bộ kiểm thử kiểm tra HAL, kernel và phần vendor của thiết bị.",
+   "i": "Bổ sung cho CTS ở lớp thấp; quan trọng để xác nhận tuân thủ Treble."
+  },
+  "GTS": {
+   "m": "Google Mobile Services Test Suite, bộ kiểm thử xác nhận thiết bị tích hợp đúng các dịch vụ Google.",
+   "i": "Chỉ dành cho đối tác được cấp phép GMS; chạy cùng CTS khi chứng nhận."
+  },
+  "Logcat": {
+   "m": "Công cụ đọc log hệ thống và app của Android theo mức độ và tag.",
+   "i": "Dùng adb logcat; lọc theo tag, priority hoặc PID; là bước đầu tiên khi debug lỗi."
+  },
+  "Perfetto": {
+   "m": "Công cụ trace và phân tích hiệu năng hệ thống, thay thế Systrace.",
+   "i": "Ghi trace gồm CPU scheduling, frame, memory; xem bằng Perfetto UI và truy vấn bằng SQL."
+  },
+  "Systrace": {
+   "m": "Công cụ cũ ghi và hiển thị trace hoạt động hệ thống Android để phân tích hiệu năng.",
+   "i": "Đã được Perfetto thay thế; vẫn gặp trong tài liệu cũ và định dạng trace tương thích."
+  },
+  "Bugreport": {
+   "m": "Tệp tổng hợp log, trạng thái hệ thống và thông tin thiết bị để chẩn đoán lỗi.",
+   "i": "Tạo bằng adb bugreport; chứa dumpsys, logcat, ANR trace, rất hữu ích để báo lỗi."
+  },
+  "Tombstone": {
+   "m": "Tệp ghi lại trạng thái tiến trình native khi crash, gồm stack trace và thanh ghi.",
+   "i": "Nằm ở /data/tombstones; cần symbol để đọc được tên hàm; do debuggerd tạo."
+  },
+  "Cuttlefish": {
+   "m": "Thiết bị Android ảo chạy được trên máy chủ hoặc cloud, dùng để phát triển và kiểm thử AOSP.",
+   "i": "Gần với thiết bị thật hơn emulator thông thường; tốt cho CI và test HAL ảo."
+  },
+  "Boot time": {
+   "m": "Thời gian từ lúc bật máy đến khi hệ thống sẵn sàng sử dụng.",
+   "i": "Phân tích bằng bootchart, logcat và Perfetto; gồm giai đoạn bootloader, kernel, init và framework."
+  },
+  "Handler": {
+   "m": "Lớp gửi và xử lý Message hoặc Runnable trên MessageQueue của một thread cụ thể.",
+   "i": "Dùng để chuyển công việc về main thread hoặc lên lịch trễ; đi cùng Looper."
+  },
+  "Looper": {
+   "m": "Vòng lặp lấy message từ MessageQueue của một thread và chuyển cho Handler xử lý.",
+   "i": "Main thread của app luôn có Looper; thread thường phải gọi Looper.prepare() mới có."
+  },
+  "Binder thread pool": {
+   "m": "Nhóm thread trong tiến trình xử lý các lời gọi Binder đến từ tiến trình khác.",
+   "i": "Mặc định có số thread giới hạn; hết thread thì lời gọi phải chờ và có thể gây ANR."
+  },
+  "JNI": {
+   "m": "Java Native Interface, cơ chế cho code Java/Kotlin gọi code native C/C++ và ngược lại.",
+   "i": "Dùng trong framework và NDK; lỗi tham chiếu hoặc bộ nhớ ở JNI thường gây crash native."
+  },
+  "cgroups": {
+   "m": "Control groups của Linux, giới hạn và phân bổ CPU, bộ nhớ, I/O cho nhóm tiến trình.",
+   "i": "Android dùng để ưu tiên app foreground so với background và quản lý tài nguyên."
+  },
+  "Priority inversion": {
+   "m": "Tình huống thread ưu tiên cao bị chặn chờ thread ưu tiên thấp đang giữ khóa.",
+   "i": "Gây giật hoặc treo; thường giảm nhẹ bằng priority inheritance trong Binder và futex."
+  },
+  "ANR": {
+   "m": "Application Not Responding, lỗi xảy ra khi app không phản hồi input hoặc broadcast trong thời gian quy định.",
+   "i": "Thường do main thread bị chặn; chẩn đoán bằng trace ANR trong /data/anr hoặc bugreport."
+  },
+  "Watchdog": {
+   "m": "Cơ chế giám sát SystemServer, khởi động lại nếu các luồng quan trọng bị treo quá lâu.",
+   "i": "Phát hiện deadlock trong system service; khi kích hoạt, nó kill SystemServer và ghi lại trace."
+  }
+ },
+ "Vibe coding": {
+  "Claude Code": {
+   "m": "Công cụ lập trình agent của Anthropic chạy trong terminal, đọc và sửa code theo yêu cầu.",
+   "i": "Có thể chạy lệnh, dùng MCP, subagent và hook; cấu hình dự án qua CLAUDE.md."
+  },
+  "Cursor": {
+   "m": "Trình soạn code dựa trên VS Code tích hợp AI để chat, sửa nhiều file và hoàn thành code.",
+   "i": "Có chế độ agent và quy tắc dự án (Cursor rules); phù hợp người quen giao diện IDE."
+  },
+  "GitHub Copilot": {
+   "m": "Trợ lý AI của GitHub gợi ý code trong IDE, có thêm chat và chế độ agent.",
+   "i": "Tích hợp sâu với VS Code và hệ sinh thái GitHub như pull request."
+  },
+  "Windsurf": {
+   "m": "IDE tích hợp AI có agent tự đọc và sửa nhiều file trong dự án.",
+   "i": "Cùng nhóm với Cursor; khác nhau chủ yếu ở trải nghiệm agent và cách quản lý ngữ cảnh."
+  },
+  "Codex": {
+   "m": "Agent lập trình của OpenAI, chạy được trên CLI và cloud để nhận task và tạo thay đổi code.",
+   "i": "Có thể xử lý nhiều task song song trong sandbox rồi đề xuất pull request."
+  },
+  "Lovable": {
+   "m": "Nền tảng AI tạo ứng dụng web đầy đủ từ mô tả, không cần viết nhiều code.",
+   "i": "Phù hợp dựng prototype nhanh; thường kết nối Supabase cho backend và có thể đồng bộ GitHub."
+  },
+  "Bolt": {
+   "m": "Công cụ AI chạy trên trình duyệt để tạo và chạy ứng dụng web full-stack từ prompt.",
+   "i": "Chạy môi trường phát triển ngay trong trình duyệt, cho xem kết quả tức thì."
+  },
+  "v0": {
+   "m": "Công cụ AI của Vercel sinh giao diện React với Tailwind và shadcn/ui từ mô tả hoặc ảnh.",
+   "i": "Mạnh ở sinh UI component; code xuất ra dễ dán vào dự án Next.js."
+  },
+  "Replit": {
+   "m": "Môi trường lập trình trên trình duyệt có AI agent tạo, chạy và triển khai ứng dụng.",
+   "i": "Gồm hosting và database tích hợp; hợp với người mới, ít cần cài đặt."
+  },
+  "CLAUDE.md": {
+   "m": "Tệp markdown trong dự án chứa hướng dẫn thường trực mà Claude Code nạp vào ngữ cảnh mỗi phiên.",
+   "i": "Ghi quy ước code, lệnh build, test; nên ngắn gọn vì chiếm context window."
+  },
+  "AGENTS.md": {
+   "m": "Tệp markdown chuẩn chung mô tả cách agent lập trình nên làm việc trong dự án.",
+   "i": "Nhiều công cụ như Codex và Cursor đọc được; vai trò gần giống CLAUDE.md nhưng không riêng một hãng."
+  },
+  "Cursor rules": {
+   "m": "Tệp quy tắc trong dự án chỉ dẫn AI của Cursor về phong cách code và quy ước.",
+   "i": "Có thể áp dụng theo loại file hoặc luôn bật; giúp output nhất quán giữa các phiên."
+  },
+  "MCP": {
+   "m": "Model Context Protocol, giao thức mở để mô hình AI kết nối công cụ và nguồn dữ liệu bên ngoài.",
+   "i": "Mỗi MCP server cung cấp tool, ví dụ truy cập database hay GitHub; dùng chung cho nhiều công cụ AI."
+  },
+  "Skills": {
+   "m": "Gói hướng dẫn và tài nguyên chuyên biệt mà agent nạp khi cần cho một loại tác vụ.",
+   "i": "Chỉ nạp khi liên quan nên tiết kiệm context hơn việc nhét tất cả vào CLAUDE.md."
+  },
+  "Hooks": {
+   "m": "Lệnh hoặc script tự chạy ở thời điểm cố định trong vòng đời agent, như trước khi dùng tool.",
+   "i": "Đảm bảo hành vi xác định, ví dụ chạy lint sau mỗi lần sửa file; khác lời dặn trong prompt."
+  },
+  "Subagents": {
+   "m": "Agent phụ chạy với ngữ cảnh riêng, được agent chính giao một nhiệm vụ cụ thể rồi trả kết quả.",
+   "i": "Giúp giữ context chính gọn và cho phép chạy song song các việc độc lập."
+  },
+  "Plugins": {
+   "m": "Gói đóng sẵn nhiều thành phần như skill, subagent, hook, lệnh để cài và chia sẻ cho agent.",
+   "i": "Giúp chuẩn hóa cách làm giữa các dự án hoặc nhóm chỉ với một lần cài."
+  },
+  "Plan mode": {
+   "m": "Chế độ để AI chỉ khảo sát và lập kế hoạch, chưa sửa code cho đến khi người dùng duyệt.",
+   "i": "Dùng cho thay đổi lớn hoặc chưa rõ hướng; giảm nguy cơ AI đi sai đường rồi sửa hàng loạt file."
+  },
+  "Spec-driven": {
+   "m": "Viết đặc tả yêu cầu rõ ràng trước, rồi để AI sinh code và kiểm tra theo đặc tả đó.",
+   "i": "Đặc tả làm nguồn sự thật chung, giảm việc prompt rời rạc và lệch ý giữa các lần."
+  },
+  "Prototype": {
+   "m": "Bản dựng nhanh, chưa hoàn chỉnh để thử ý tưởng hoặc giao diện.",
+   "i": "Với AI, prototype tạo trong vài phút; thường bỏ đi hoặc viết lại trước khi lên production."
+  },
+  "MVP": {
+   "m": "Minimum Viable Product, phiên bản sản phẩm tối thiểu đủ để người dùng thật dùng và cho phản hồi.",
+   "i": "Khác prototype ở chỗ chạy thật với người dùng thật; nên giới hạn tính năng để ra mắt nhanh."
+  },
+  "Iteration": {
+   "m": "Vòng lặp chỉnh sửa nhỏ nhiều lần: yêu cầu, xem kết quả, rồi tinh chỉnh tiếp.",
+   "i": "Chia nhỏ yêu cầu mỗi vòng sẽ dễ kiểm soát hơn là một prompt lớn."
+  },
+  "Screenshot to code": {
+   "m": "Đưa ảnh chụp giao diện cho AI để nó sinh code tái tạo giao diện đó.",
+   "i": "Hiệu quả cho bố cục và style; logic, trạng thái và dữ liệu vẫn cần mô tả thêm."
+  },
+  "Refactor": {
+   "m": "Cấu trúc lại code hiện có để dễ đọc, bảo trì mà không đổi hành vi bên ngoài.",
+   "i": "Nên có test trước khi nhờ AI refactor để phát hiện hành vi bị đổi ngoài ý muốn."
+  },
+  "Debug": {
+   "m": "Tìm và sửa nguyên nhân gây lỗi, thường đưa cho AI thông báo lỗi, log và các bước tái hiện.",
+   "i": "Cung cấp stack trace và hành vi mong đợi sẽ hiệu quả hơn chỉ nói là bị lỗi."
+  },
+  "Git commit": {
+   "m": "Lưu một bản chụp thay đổi vào lịch sử Git kèm thông điệp.",
+   "i": "Commit nhỏ và thường xuyên giúp quay lại khi AI sửa sai."
+  },
+  "Checkpoint": {
+   "m": "Điểm lưu trạng thái code hoặc cuộc trò chuyện để khôi phục khi AI sửa hỏng.",
+   "i": "Một số công cụ tự tạo checkpoint; không thay thế được Git commit."
+  },
+  "Branch": {
+   "m": "Nhánh Git tách riêng để thử thay đổi mà không ảnh hưởng nhánh chính.",
+   "i": "Cho AI làm việc trên branch riêng để dễ xem diff và bỏ đi nếu không ổn."
+  },
+  "Worktree": {
+   "m": "Thư mục làm việc Git bổ sung, cho phép checkout nhiều branch cùng lúc từ một repo.",
+   "i": "Dùng để chạy nhiều agent song song mà không đụng file của nhau."
+  },
+  "Code review": {
+   "m": "Việc người hoặc AI đọc và đánh giá thay đổi code trước khi merge.",
+   "i": "Với code do AI sinh, review là lớp kiểm soát quan trọng vì AI có thể sai tinh vi."
+  },
+  "Unit test": {
+   "m": "Test tự động kiểm tra một hàm hoặc đơn vị code nhỏ riêng lẻ.",
+   "i": "Cho AI chạy test sau mỗi thay đổi để phát hiện hồi quy sớm."
+  },
+  "Lint": {
+   "m": "Công cụ phân tích tĩnh tìm lỗi tiềm ẩn và vi phạm quy ước code mà không chạy chương trình.",
+   "i": "Ví dụ ESLint; thường gắn vào hook để AI tự sửa theo quy ước."
+  },
+  "Type check": {
+   "m": "Kiểm tra kiểu dữ liệu tĩnh trước khi chạy, ví dụ bằng TypeScript compiler.",
+   "i": "Bắt lỗi sai kiểu của code AI sinh ra, nhanh hơn việc chờ lỗi runtime."
+  },
+  "Context window": {
+   "m": "Lượng văn bản tối đa mô hình AI xử lý được trong một phiên, gồm prompt, file và hội thoại.",
+   "i": "Đầy thì mô hình quên hoặc kém chính xác; nên chia task, dùng subagent hoặc nén ngữ cảnh."
+  },
+  "Next.js": {
+   "m": "Framework React của Vercel hỗ trợ routing, server rendering và API trong một dự án.",
+   "i": "Phổ biến trong vibe coding vì AI quen thuộc và triển khai dễ lên Vercel."
+  },
+  "React": {
+   "m": "Thư viện JavaScript xây giao diện từ các component và trạng thái.",
+   "i": "Nền của nhiều công cụ AI sinh UI; Next.js được xây trên nó."
+  },
+  "Supabase": {
+   "m": "Nền tảng backend mã nguồn mở gồm PostgreSQL, xác thực, lưu trữ file và API tự sinh.",
+   "i": "Thường dùng làm backend cho ứng dụng do AI dựng; cần cấu hình Row Level Security cẩn thận."
+  },
+  "Tailwind CSS": {
+   "m": "Framework CSS dùng các class tiện ích viết trực tiếp trong markup.",
+   "i": "AI sinh giao diện nhanh với Tailwind vì không cần file CSS riêng."
+  },
+  "shadcn/ui": {
+   "m": "Bộ component UI dựng trên Radix và Tailwind, copy thẳng code vào dự án thay vì cài như thư viện.",
+   "i": "Cho phép tùy biến hoàn toàn mã nguồn component; được v0 sử dụng mặc định."
+  },
+  "Vercel": {
+   "m": "Nền tảng hosting và triển khai ứng dụng web, tối ưu cho Next.js.",
+   "i": "Tự tạo preview deployment cho mỗi branch hoặc pull request."
+  },
+  "Stripe": {
+   "m": "Nền tảng xử lý thanh toán trực tuyến cung cấp API cho thanh toán và gói đăng ký.",
+   "i": "Webhook xác nhận thanh toán cần xác thực chữ ký; không lưu thông tin thẻ trực tiếp."
+  }
+ },
+ "Marketing": {
+  "Marketing strategy": {
+   "m": "Kế hoạch tổng thể xác định mục tiêu, đối tượng, thông điệp và kênh để đạt kết quả kinh doanh.",
+   "i": "Định hướng dài hạn cho các campaign cụ thể; khác marketing plan là bản kế hoạch hành động chi tiết."
+  },
+  "Positioning": {
+   "m": "Cách định vị thương hiệu hoặc sản phẩm trong tâm trí khách hàng so với đối thủ.",
+   "i": "Trả lời sản phẩm dành cho ai, khác biệt ở đâu; quyết định thông điệp và giá."
+  },
+  "Branding": {
+   "m": "Quá trình xây dựng nhận diện, giá trị và hình ảnh của thương hiệu trong lòng khách hàng.",
+   "i": "Bao gồm tên, logo, giọng điệu và trải nghiệm; khác quảng cáo vốn chỉ là một công cụ."
+  },
+  "Target audience": {
+   "m": "Nhóm khách hàng cụ thể mà hoạt động marketing hướng đến.",
+   "i": "Xác định theo nhân khẩu học, hành vi và nhu cầu để chọn đúng kênh và thông điệp."
+  },
+  "Go-to-market": {
+   "m": "Kế hoạch đưa sản phẩm ra thị trường, gồm đối tượng, định giá, kênh bán và truyền thông.",
+   "i": "Thường gọi tắt GTM; tập trung vào lần ra mắt hoặc vào thị trường mới."
+  },
+  "USP": {
+   "m": "Unique Selling Proposition, điểm bán hàng độc nhất khiến sản phẩm khác biệt so với đối thủ.",
+   "i": "Cần cụ thể và khách hàng quan tâm; nếu đối thủ cũng nói được thì chưa phải USP."
+  },
+  "Campaign": {
+   "m": "Chuỗi hoạt động marketing phối hợp có mục tiêu, thông điệp và thời gian xác định.",
+   "i": "Đo bằng chỉ số gắn với mục tiêu như lead hay doanh thu."
+  },
+  "Competitor analysis": {
+   "m": "Việc nghiên cứu điểm mạnh, điểm yếu, giá và chiến lược của đối thủ.",
+   "i": "Giúp tìm khoảng trống thị trường để xây positioning."
+  },
+  "Facebook Ads": {
+   "m": "Quảng cáo trả phí trên Facebook và Instagram qua hệ thống của Meta.",
+   "i": "Nhắm mục tiêu theo sở thích, hành vi và tệp khách hàng; quản lý trong Ads Manager."
+  },
+  "Google Ads": {
+   "m": "Nền tảng quảng cáo của Google hiển thị trên tìm kiếm, YouTube và mạng đối tác.",
+   "i": "Quảng cáo tìm kiếm bắt người đang có nhu cầu, tính phí theo click phổ biến."
+  },
+  "TikTok Ads": {
+   "m": "Quảng cáo trả phí trên TikTok, chủ yếu dạng video ngắn.",
+   "i": "Cần nội dung giống video tự nhiên của nền tảng; mạnh với nhóm người dùng trẻ."
+  },
+  "Email marketing": {
+   "m": "Gửi email có mục tiêu đến danh sách người đăng ký để nuôi dưỡng và bán hàng.",
+   "i": "Chi phí thấp, chủ động; cần sự đồng ý nhận email và kiểm soát tỷ lệ mở."
+  },
+  "SEO": {
+   "m": "Search Engine Optimization, tối ưu website để xếp hạng cao trong kết quả tìm kiếm tự nhiên.",
+   "i": "Mang lại traffic không trả tiền nhưng mất nhiều tháng; gồm nội dung, kỹ thuật và backlink."
+  },
+  "Influencer": {
+   "m": "Người có sức ảnh hưởng trên mạng xã hội được hợp tác để quảng bá sản phẩm.",
+   "i": "Hiệu quả phụ thuộc mức độ phù hợp với audience hơn là chỉ số người theo dõi."
+  },
+  "Affiliate": {
+   "m": "Hình thức đối tác quảng bá sản phẩm và nhận hoa hồng trên mỗi đơn hoặc hành động.",
+   "i": "Chỉ trả khi có kết quả; theo dõi bằng link hoặc mã riêng."
+  },
+  "Social media": {
+   "m": "Các nền tảng mạng xã hội dùng để đăng nội dung, tương tác và xây cộng đồng.",
+   "i": "Gồm cả nội dung tự nhiên (organic) lẫn quảng cáo trả phí."
+  },
+  "ROI": {
+   "m": "Return on Investment, tỷ suất lợi nhuận trên chi phí đầu tư.",
+   "i": "Tính bằng (lợi nhuận trừ chi phí) chia chi phí; xét cả chi phí ngoài quảng cáo, khác ROAS."
+  },
+  "ROAS": {
+   "m": "Return on Ad Spend, doanh thu thu về trên mỗi đồng chi cho quảng cáo.",
+   "i": "Chỉ tính doanh thu so với tiền quảng cáo, chưa trừ giá vốn nên không phải lợi nhuận."
+  },
+  "CAC": {
+   "m": "Customer Acquisition Cost, chi phí trung bình để có một khách hàng mới.",
+   "i": "Thường so với LTV để biết việc thu hút khách có sinh lời không."
+  },
+  "LTV": {
+   "m": "Lifetime Value, tổng giá trị dự kiến một khách hàng mang lại suốt thời gian gắn bó.",
+   "i": "Tỷ lệ LTV trên CAC thường dùng để đánh giá hiệu quả tăng trưởng."
+  },
+  "CTR": {
+   "m": "Click-Through Rate, tỷ lệ phần trăm người nhìn thấy quảng cáo hoặc link rồi nhấp vào.",
+   "i": "Bằng số click chia số lượt hiển thị; phản ánh mức hấp dẫn của nội dung."
+  },
+  "CPC": {
+   "m": "Cost Per Click, chi phí trung bình cho mỗi lượt nhấp vào quảng cáo.",
+   "i": "Chịu ảnh hưởng bởi cạnh tranh từ khóa và chất lượng quảng cáo."
+  },
+  "Conversion rate": {
+   "m": "Tỷ lệ người truy cập hoàn thành hành động mong muốn như mua hàng hoặc đăng ký.",
+   "i": "Bằng số chuyển đổi chia số truy cập; chỉ số chính để tối ưu landing page."
+  },
+  "Engagement": {
+   "m": "Mức độ tương tác của người dùng với nội dung như thích, bình luận, chia sẻ.",
+   "i": "Thường tính theo tỷ lệ trên reach hoặc số người theo dõi."
+  },
+  "Media plan": {
+   "m": "Kế hoạch chọn kênh truyền thông, ngân sách, thời gian và mục tiêu cho một chiến dịch.",
+   "i": "Liệt kê phân bổ ngân sách theo kênh và lịch chạy để dễ theo dõi."
+  },
+  "Ad copy": {
+   "m": "Nội dung văn bản của quảng cáo, gồm tiêu đề, mô tả và lời kêu gọi hành động.",
+   "i": "Thường được thử nhiều biến thể bằng A/B testing để chọn bản hiệu quả nhất."
+  },
+  "Landing page": {
+   "m": "Trang web đích được thiết kế cho một mục tiêu chuyển đổi duy nhất.",
+   "i": "Khách thường vào từ quảng cáo hoặc email; ít điều hướng gây phân tán."
+  },
+  "A/B testing": {
+   "m": "Thử nghiệm so sánh hai phiên bản để xem phiên bản nào đạt chỉ số tốt hơn.",
+   "i": "Chỉ thay đổi một yếu tố mỗi lần và cần đủ mẫu để kết luận có ý nghĩa."
+  },
+  "Retargeting": {
+   "m": "Quảng cáo nhắm lại những người đã từng tương tác với website hoặc ứng dụng.",
+   "i": "Tỷ lệ chuyển đổi thường cao hơn khách mới nhưng cần cân nhắc quyền riêng tư."
+  },
+  "Lead generation": {
+   "m": "Hoạt động thu hút và thu thập thông tin liên hệ của khách hàng tiềm năng.",
+   "i": "Thường qua form, nội dung miễn phí hoặc quảng cáo lead; kết quả chuyển sang đội sales."
+  },
+  "Marketing funnel": {
+   "m": "Mô hình phễu mô tả hành trình khách từ biết đến thương hiệu cho đến mua hàng.",
+   "i": "Chia các giai đoạn nhận biết, cân nhắc, quyết định; mỗi giai đoạn cần nội dung khác nhau."
+  },
+  "Google Analytics": {
+   "m": "Công cụ của Google đo lường lượng truy cập và hành vi người dùng trên website hoặc app.",
+   "i": "Dùng để theo dõi nguồn traffic và chuyển đổi; cần thiết lập sự kiện đúng."
+  },
+  "Meta Business Suite": {
+   "m": "Công cụ của Meta để quản lý trang, bài đăng, tin nhắn và quảng cáo trên Facebook và Instagram.",
+   "i": "Gom nhiều tài khoản vào một nơi, kèm thống kê cơ bản."
+  },
+  "HubSpot": {
+   "m": "Nền tảng CRM kèm công cụ marketing, sales và chăm sóc khách hàng.",
+   "i": "Có bản miễn phí cơ bản; mạnh ở tự động hóa email và theo dõi lead."
+  },
+  "Mailchimp": {
+   "m": "Nền tảng email marketing để thiết kế, gửi chiến dịch email và quản lý danh sách.",
+   "i": "Có tự động hóa và phân khúc người nhận; phù hợp doanh nghiệp nhỏ."
+  },
+  "Canva": {
+   "m": "Công cụ thiết kế đồ họa trực tuyến dùng mẫu có sẵn.",
+   "i": "Dùng làm ảnh quảng cáo, bài mạng xã hội, slide mà không cần kỹ năng thiết kế chuyên sâu."
+  }
+ },
+ "Product management": {
+  "Product vision": {
+   "m": "Mô tả dài hạn về tương lai mà sản phẩm hướng tới và giá trị mang lại cho người dùng.",
+   "i": "Định hướng cho mọi quyết định; ổn định hơn roadmap vốn thay đổi theo thời gian."
+  },
+  "Roadmap": {
+   "m": "Kế hoạch trực quan cho thấy sản phẩm sẽ phát triển những gì theo thứ tự thời gian.",
+   "i": "Nên nêu theo mục tiêu hoặc kết quả hơn là cam kết ngày giao cụ thể."
+  },
+  "Product strategy": {
+   "m": "Cách sản phẩm sẽ đạt tầm nhìn: thị trường, đối tượng, lợi thế cạnh tranh và ưu tiên.",
+   "i": "Nằm giữa vision và roadmap; giúp trả lời nên làm gì và không làm gì."
+  },
+  "MVP": {
+   "m": "Minimum Viable Product, phiên bản sản phẩm tối thiểu để kiểm chứng giả thuyết với người dùng thật.",
+   "i": "Mục đích chính là học nhanh, không phải ít tính năng; có thể rất thô sơ."
+  },
+  "Product-market fit": {
+   "m": "Trạng thái sản phẩm đáp ứng đúng nhu cầu thị trường nên người dùng gắn bó và giới thiệu.",
+   "i": "Thường nhận ra qua retention cao và tăng trưởng truyền miệng; đạt được trước khi mở rộng quy mô."
+  },
+  "Competitor analysis": {
+   "m": "Việc nghiên cứu sản phẩm, giá và chiến lược của đối thủ để tìm cơ hội khác biệt.",
+   "i": "Trong sản phẩm, nhấn vào tính năng và trải nghiệm người dùng, không chỉ giá."
+  },
+  "User research": {
+   "m": "Thu thập hiểu biết về nhu cầu và hành vi người dùng bằng phỏng vấn, khảo sát, quan sát.",
+   "i": "Làm trước khi xây để giảm rủi ro làm sai thứ người dùng cần."
+  },
+  "User interview": {
+   "m": "Cuộc trò chuyện một-một với người dùng để hiểu hành vi, động cơ và vấn đề của họ.",
+   "i": "Hỏi về trải nghiệm thực tế trong quá khứ thay vì hỏi họ có thích ý tưởng không."
+  },
+  "Persona": {
+   "m": "Hồ sơ hư cấu đại diện cho một nhóm người dùng, dựa trên dữ liệu nghiên cứu.",
+   "i": "Giúp nhóm cùng hình dung người dùng; chỉ có giá trị khi dựa trên nghiên cứu thật."
+  },
+  "Pain point": {
+   "m": "Vấn đề hoặc khó chịu cụ thể mà người dùng gặp phải khi làm một việc.",
+   "i": "Sản phẩm tốt giải quyết pain point nghiêm trọng và thường xuyên."
+  },
+  "Jobs to be done": {
+   "m": "Khung tư duy xem người dùng thuê sản phẩm để hoàn thành một công việc hoặc mục tiêu.",
+   "i": "Tập trung vào mục tiêu của người dùng chứ không vào đặc điểm nhân khẩu học."
+  },
+  "Customer journey": {
+   "m": "Toàn bộ quá trình người dùng trải qua từ biết đến, dùng, đến gắn bó với sản phẩm.",
+   "i": "Bản đồ hành trình giúp thấy điểm chạm và chỗ người dùng bỏ đi."
+  },
+  "RICE": {
+   "m": "Khung chấm điểm ưu tiên theo Reach, Impact, Confidence và Effort.",
+   "i": "Điểm bằng (Reach nhân Impact nhân Confidence) chia Effort; giúp so sánh các ý tưởng khách quan hơn."
+  },
+  "MoSCoW": {
+   "m": "Phương pháp phân loại yêu cầu thành Must have, Should have, Could have và Won't have.",
+   "i": "Đơn giản, dễ thống nhất phạm vi cho một lần phát hành; không cho thứ tự chi tiết bên trong mỗi nhóm."
+  },
+  "Backlog": {
+   "m": "Danh sách có thứ tự ưu tiên các việc, tính năng và lỗi cần làm cho sản phẩm.",
+   "i": "Product owner quản lý và cập nhật thường xuyên; mục ở trên cùng được làm trước."
+  },
+  "Feature request": {
+   "m": "Đề xuất thêm hoặc thay đổi tính năng do người dùng hoặc nội bộ gửi đến.",
+   "i": "Cần tìm vấn đề đằng sau yêu cầu thay vì làm ngay theo từng yêu cầu."
+  },
+  "User story": {
+   "m": "Mô tả ngắn một nhu cầu từ góc nhìn người dùng, dạng: là một người dùng, tôi muốn... để...",
+   "i": "Đi kèm tiêu chí chấp nhận; là đơn vị công việc cơ bản trong Agile."
+  },
+  "PRD": {
+   "m": "Product Requirements Document, tài liệu mô tả mục tiêu, yêu cầu và phạm vi của tính năng hay sản phẩm.",
+   "i": "Dùng để đội thiết kế, kỹ sư và QA hiểu cùng một điều; nên nêu rõ vấn đề và tiêu chí thành công."
+  },
+  "KPI": {
+   "m": "Key Performance Indicator, chỉ số đo mức độ đạt được một mục tiêu quan trọng.",
+   "i": "Nên ít và gắn trực tiếp với mục tiêu; chỉ số vô nghĩa không nên coi là KPI."
+  },
+  "OKR": {
+   "m": "Objectives and Key Results, khung đặt mục tiêu định tính kèm các kết quả then chốt đo được.",
+   "i": "Đặt theo quý; khác KPI ở chỗ hướng đến thay đổi và tham vọng thay vì giám sát liên tục."
+  },
+  "North star metric": {
+   "m": "Chỉ số duy nhất phản ánh giá trị cốt lõi sản phẩm mang lại cho người dùng.",
+   "i": "Giúp cả nhóm cùng hướng; ví dụ số giờ nghe nhạc hoặc số giao dịch thành công."
+  },
+  "Retention": {
+   "m": "Tỷ lệ người dùng tiếp tục quay lại dùng sản phẩm sau một khoảng thời gian.",
+   "i": "Thường theo dõi bằng cohort; là tín hiệu quan trọng của product-market fit."
+  },
+  "Activation": {
+   "m": "Thời điểm người dùng mới trải nghiệm giá trị cốt lõi lần đầu của sản phẩm.",
+   "i": "Mỗi sản phẩm xác định hành động activation riêng; thường là mục tiêu của onboarding."
+  },
+  "Churn": {
+   "m": "Tỷ lệ người dùng hoặc khách hàng ngừng sử dụng hoặc hủy trong một khoảng thời gian.",
+   "i": "Là nghịch đảo của retention; với gói đăng ký tính theo tháng hoặc năm."
+  },
+  "Conversion rate": {
+   "m": "Tỷ lệ người dùng hoàn thành một bước mong muốn như đăng ký hoặc nâng cấp trả phí.",
+   "i": "Thường đo theo từng bước của funnel để thấy chỗ rơi rụng."
+  },
+  "DAU/MAU": {
+   "m": "Tỷ lệ người dùng hoạt động hằng ngày trên người dùng hoạt động hằng tháng.",
+   "i": "Cho thấy mức độ dùng thường xuyên, gọi là stickiness; càng gần 1 càng gắn bó."
+  },
+  "NPS": {
+   "m": "Net Promoter Score, chỉ số đo mức sẵn sàng giới thiệu sản phẩm cho người khác, thang 0 đến 10.",
+   "i": "Bằng tỷ lệ người ủng hộ trừ tỷ lệ người chê; cần kèm câu hỏi lý do."
+  },
+  "Product launch": {
+   "m": "Việc đưa sản phẩm hoặc tính năng mới ra thị trường kèm kế hoạch truyền thông và hỗ trợ.",
+   "i": "Gồm phối hợp giữa sản phẩm, marketing, sales và support; có thể ra mắt từng giai đoạn."
+  },
+  "Beta test": {
+   "m": "Giai đoạn cho nhóm người dùng ngoài dùng thử bản chưa hoàn thiện để tìm lỗi và lấy phản hồi.",
+   "i": "Có beta kín theo lời mời và beta mở; diễn ra trước khi phát hành chính thức."
+  },
+  "A/B testing": {
+   "m": "Thử nghiệm so sánh hai biến thể trên các nhóm người dùng khác nhau để chọn phương án tốt hơn.",
+   "i": "Cần một chỉ số thành công xác định trước và đủ cỡ mẫu để tránh kết luận sai."
+  },
+  "Release notes": {
+   "m": "Tài liệu tóm tắt những thay đổi, tính năng mới và lỗi đã sửa trong một bản phát hành.",
+   "i": "Viết theo góc nhìn lợi ích của người dùng, ngắn gọn và dễ hiểu."
+  },
+  "Onboarding": {
+   "m": "Quy trình hướng dẫn người dùng mới làm quen và đạt giá trị đầu tiên của sản phẩm.",
+   "i": "Mục tiêu là rút ngắn thời gian đến activation; thường qua hướng dẫn trong app và email."
+  },
+  "Pricing": {
+   "m": "Việc xác định mô hình và mức giá của sản phẩm sao cho phù hợp giá trị và thị trường.",
+   "i": "Gồm gói, mô hình thu phí và ngưỡng giá; có thể thử bằng A/B testing."
+  }
+ },
+ "Sales và CRM": {
+  "Lead": {
+   "m": "Cá nhân hoặc tổ chức tiềm năng có thể trở thành khách hàng.",
+   "i": "Thường được phân loại theo mức độ sẵn sàng mua, ví dụ lead đủ điều kiện."
+  },
+  "Prospecting": {
+   "m": "Hoạt động tìm kiếm và xác định khách hàng tiềm năng phù hợp để tiếp cận.",
+   "i": "Là bước đầu của quy trình bán hàng, trước khi liên hệ."
+  },
+  "Cold call": {
+   "m": "Cuộc gọi bán hàng đến người chưa từng tiếp xúc hay có quan hệ trước.",
+   "i": "Tỷ lệ thành công thấp nên cần nghiên cứu trước và mở đầu ngắn gọn."
+  },
+  "Cold email": {
+   "m": "Email bán hàng gửi cho người chưa quen biết để mở một cuộc trò chuyện.",
+   "i": "Nên cá nhân hóa và ngắn; cần tuân thủ quy định về email thương mại."
+  },
+  "Discovery call": {
+   "m": "Cuộc gọi đầu tiên để tìm hiểu nhu cầu, vấn đề và bối cảnh của khách hàng.",
+   "i": "Mục tiêu là đặt câu hỏi và lắng nghe, chưa phải giới thiệu sản phẩm."
+  },
+  "Demo": {
+   "m": "Buổi trình diễn sản phẩm cho khách hàng, gắn với vấn đề họ đã nêu.",
+   "i": "Hiệu quả hơn khi trình bày theo nhu cầu đã khám phá thay vì liệt kê mọi tính năng."
+  },
+  "Proposal": {
+   "m": "Đề xuất bằng văn bản nêu giải pháp, phạm vi, giá và điều khoản cho khách hàng.",
+   "i": "Gửi sau khi hiểu rõ nhu cầu; thường dẫn tới đàm phán."
+  },
+  "Negotiation": {
+   "m": "Giai đoạn thương lượng về giá, phạm vi và điều khoản để đạt thỏa thuận.",
+   "i": "Cần biết trước giới hạn nhượng bộ và giá trị đem lại cho khách."
+  },
+  "Closing": {
+   "m": "Bước chốt thỏa thuận và ký hợp đồng để hoàn tất giao dịch.",
+   "i": "Thành công phụ thuộc vào việc đã xử lý đủ phản đối ở các bước trước."
+  },
+  "Follow-up": {
+   "m": "Việc liên hệ lại khách hàng sau một tương tác để duy trì tiến độ giao dịch.",
+   "i": "Phần lớn giao dịch cần nhiều lần follow-up; nên mỗi lần có nội dung giá trị."
+  },
+  "Salesforce": {
+   "m": "Nền tảng CRM đám mây lớn quản lý khách hàng, cơ hội bán hàng và quy trình kinh doanh.",
+   "i": "Rất tùy biến và có hệ sinh thái rộng; phù hợp doanh nghiệp vừa và lớn."
+  },
+  "HubSpot": {
+   "m": "Nền tảng CRM kèm sales, marketing và dịch vụ khách hàng trong một hệ thống.",
+   "i": "Dễ bắt đầu, có gói miễn phí; thích hợp doanh nghiệp nhỏ và vừa."
+  },
+  "Pipedrive": {
+   "m": "CRM tập trung vào quản lý pipeline bán hàng dạng kéo thả theo từng giai đoạn.",
+   "i": "Giao diện đơn giản, hợp đội sales nhỏ cần theo dõi giao dịch trực quan."
+  },
+  "Zoho CRM": {
+   "m": "CRM của Zoho quản lý lead, giao dịch và tự động hóa bán hàng.",
+   "i": "Thuộc bộ ứng dụng Zoho nên dễ kết nối với các ứng dụng khác cùng hãng."
+  },
+  "LinkedIn Sales Navigator": {
+   "m": "Công cụ của LinkedIn để tìm kiếm và theo dõi khách hàng tiềm năng bằng bộ lọc nâng cao.",
+   "i": "Hợp với bán B2B; cho phép lưu lead và nhận cảnh báo thay đổi của họ."
+  },
+  "Quota": {
+   "m": "Chỉ tiêu doanh số mà một nhân viên hoặc đội bán hàng phải đạt trong một kỳ.",
+   "i": "Thường theo tháng hoặc quý; là cơ sở tính hoa hồng và đánh giá hiệu suất."
+  },
+  "Win rate": {
+   "m": "Tỷ lệ giao dịch thắng trên tổng số giao dịch đã đóng.",
+   "i": "Có thể tính theo số lượng hoặc giá trị; giúp đánh giá hiệu quả quy trình bán hàng."
+  },
+  "Pipeline": {
+   "m": "Tập hợp các giao dịch đang diễn ra theo từng giai đoạn của quy trình bán hàng.",
+   "i": "Giá trị pipeline so với quota cho biết đủ cơ hội để đạt chỉ tiêu hay chưa."
+  },
+  "Sales forecast": {
+   "m": "Dự báo doanh thu sẽ đạt được trong một kỳ dựa trên pipeline và lịch sử.",
+   "i": "Độ chính xác phụ thuộc dữ liệu CRM sạch và xác suất đóng theo từng giai đoạn."
+  },
+  "Deal size": {
+   "m": "Giá trị trung bình hoặc giá trị của một giao dịch bán hàng.",
+   "i": "Thường theo dõi giá trị hợp đồng trung bình để định hướng phân khúc."
+  },
+  "Churn": {
+   "m": "Tỷ lệ khách hàng ngừng mua hoặc hủy hợp đồng trong một kỳ.",
+   "i": "Ở bán hàng đăng ký, churn cao làm giảm MRR dù có nhiều khách mới."
+  },
+  "MRR/ARR": {
+   "m": "Monthly Recurring Revenue và Annual Recurring Revenue, doanh thu định kỳ hằng tháng và hằng năm.",
+   "i": "ARR xấp xỉ 12 lần MRR; chỉ gồm doanh thu lặp lại, không tính phí một lần."
+  },
+  "BANT": {
+   "m": "Khung đánh giá lead gồm Budget, Authority, Need và Timeline.",
+   "i": "Giúp xác định lead có ngân sách, quyền quyết định, nhu cầu và thời điểm mua phù hợp không."
+  },
+  "SPIN selling": {
+   "m": "Phương pháp bán hàng đặt câu hỏi theo Situation, Problem, Implication và Need-payoff.",
+   "i": "Dẫn khách tự nhận ra vấn đề; thích hợp với giao dịch phức tạp, giá trị lớn."
+  },
+  "Objection handling": {
+   "m": "Kỹ năng lắng nghe và giải đáp những lo ngại hoặc phản đối của khách trong lúc bán.",
+   "i": "Phản đối thường là tín hiệu quan tâm; nên làm rõ nguyên nhân thật trước khi trả lời."
+  },
+  "Upsell": {
+   "m": "Thuyết phục khách mua phiên bản cao cấp hoặc gói lớn hơn thay vì gói họ đang xem.",
+   "i": "Khác cross-sell ở chỗ nâng cấp cùng loại sản phẩm."
+  },
+  "Cross-sell": {
+   "m": "Bán thêm sản phẩm hoặc dịch vụ bổ trợ cho thứ khách đang mua hoặc đã mua.",
+   "i": "Hiệu quả khi sản phẩm thật sự liên quan đến nhu cầu của khách."
+  },
+  "Sales script": {
+   "m": "Kịch bản gợi ý lời nói và câu hỏi cho các cuộc gọi hoặc buổi gặp bán hàng.",
+   "i": "Dùng làm khung hướng dẫn, không nên đọc máy móc."
+  },
+  "B2B": {
+   "m": "Business to Business, mô hình bán sản phẩm hoặc dịch vụ cho doanh nghiệp khác.",
+   "i": "Chu kỳ bán dài, nhiều người tham gia quyết định và giá trị giao dịch lớn."
+  },
+  "B2C": {
+   "m": "Business to Consumer, mô hình bán trực tiếp cho người tiêu dùng cá nhân.",
+   "i": "Quyết định mua nhanh hơn, giá trị mỗi đơn nhỏ hơn và quy mô khách lớn."
+  }
+ },
+ "Pháp lý và tuân thủ": {
+  "Contract": {
+   "m": "Thỏa thuận có giá trị pháp lý giữa các bên, quy định quyền và nghĩa vụ của mỗi bên.",
+   "i": "Cần các yếu tố như đối tượng, giá, thời hạn và điều khoản chấm dứt."
+  },
+  "NDA": {
+   "m": "Non-Disclosure Agreement, thỏa thuận giữ bí mật thông tin được chia sẻ giữa các bên.",
+   "i": "Có loại một chiều và hai chiều; cần xác định rõ thông tin bí mật và thời hạn."
+  },
+  "Terms of service": {
+   "m": "Điều khoản dịch vụ, quy định điều kiện người dùng phải chấp nhận khi dùng sản phẩm.",
+   "i": "Nêu quyền, nghĩa vụ, giới hạn trách nhiệm; khác privacy policy vốn nói về dữ liệu cá nhân."
+  },
+  "Privacy policy": {
+   "m": "Chính sách quyền riêng tư giải thích cách tổ chức thu thập, dùng và bảo vệ dữ liệu cá nhân.",
+   "i": "Nhiều luật như GDPR yêu cầu phải có và nêu rõ mục đích, quyền của người dùng."
+  },
+  "SLA": {
+   "m": "Service Level Agreement, cam kết mức chất lượng dịch vụ như uptime và thời gian phản hồi.",
+   "i": "Thường kèm biện pháp bồi hoàn khi không đạt cam kết."
+  },
+  "MOU": {
+   "m": "Memorandum of Understanding, biên bản ghi nhớ về ý định hợp tác giữa các bên.",
+   "i": "Thường ít ràng buộc hơn hợp đồng; tùy nội dung mà có thể có hiệu lực pháp lý hay không."
+  },
+  "Employment contract": {
+   "m": "Hợp đồng giữa người sử dụng lao động và người lao động quy định công việc, lương và điều kiện.",
+   "i": "Chịu sự điều chỉnh của luật lao động; có loại xác định thời hạn và không xác định thời hạn."
+  },
+  "Intellectual property": {
+   "m": "Quyền sở hữu trí tuệ, các quyền đối với sáng tạo như tác phẩm, sáng chế, nhãn hiệu.",
+   "i": "Bao gồm bản quyền, nhãn hiệu, sáng chế và bí mật kinh doanh."
+  },
+  "Copyright": {
+   "m": "Quyền tác giả, bảo hộ tác phẩm gốc như văn bản, hình ảnh, phần mềm.",
+   "i": "Phát sinh khi tác phẩm được tạo ra và bảo hộ cách thể hiện, không bảo hộ ý tưởng."
+  },
+  "Trademark": {
+   "m": "Nhãn hiệu, dấu hiệu như tên hoặc logo giúp phân biệt hàng hóa, dịch vụ của doanh nghiệp.",
+   "i": "Thường cần đăng ký theo từng quốc gia và nhóm sản phẩm."
+  },
+  "Data protection": {
+   "m": "Quy định và biện pháp bảo vệ dữ liệu cá nhân khỏi bị thu thập, dùng sai hoặc lộ.",
+   "i": "Gồm các luật như GDPR; áp dụng cả biện pháp kỹ thuật lẫn pháp lý."
+  },
+  "Labor law": {
+   "m": "Luật lao động, điều chỉnh quan hệ giữa người lao động và người sử dụng lao động.",
+   "i": "Gồm hợp đồng, tiền lương, thời gian làm việc, nghỉ phép và chấm dứt hợp đồng."
+  },
+  "Open source license": {
+   "m": "Giấy phép quy định điều kiện sử dụng, sửa đổi và phân phối phần mềm mã nguồn mở.",
+   "i": "Có loại cho phép tự do như MIT và loại copyleft như GPL yêu cầu chia sẻ lại mã."
+  },
+  "GDPR": {
+   "m": "General Data Protection Regulation, quy định bảo vệ dữ liệu cá nhân của Liên minh châu Âu.",
+   "i": "Áp dụng cả với tổ chức ngoài EU nếu xử lý dữ liệu người dùng EU; yêu cầu cơ sở pháp lý."
+  },
+  "SOC 2": {
+   "m": "Chuẩn kiểm toán độc lập đánh giá kiểm soát bảo mật và dữ liệu của nhà cung cấp dịch vụ.",
+   "i": "Có báo cáo Type I tại một thời điểm và Type II trong một khoảng thời gian."
+  },
+  "ISO 27001": {
+   "m": "Tiêu chuẩn quốc tế về hệ thống quản lý an toàn thông tin (ISMS).",
+   "i": "Có thể được tổ chức độc lập chứng nhận; dựa trên đánh giá rủi ro và các biện pháp kiểm soát."
+  },
+  "KYC": {
+   "m": "Know Your Customer, quy trình xác minh danh tính khách hàng trước và trong khi cung cấp dịch vụ.",
+   "i": "Thường bắt buộc với ngân hàng và tài chính; là một phần phòng chống rửa tiền."
+  },
+  "AML": {
+   "m": "Anti-Money Laundering, các quy định và biện pháp phòng chống rửa tiền.",
+   "i": "Gồm giám sát giao dịch và báo cáo giao dịch đáng ngờ; đi cùng KYC."
+  },
+  "Audit": {
+   "m": "Việc kiểm tra độc lập xem tổ chức hoặc hệ thống có tuân thủ quy định và chuẩn không.",
+   "i": "Có thể là kiểm toán nội bộ hoặc bên ngoài; kết quả là báo cáo và các phát hiện."
+  },
+  "Consent": {
+   "m": "Sự đồng ý tự nguyện, rõ ràng của cá nhân cho phép xử lý dữ liệu cá nhân của họ.",
+   "i": "Theo GDPR phải cụ thể, có thể rút lại và không được gài sẵn."
+  },
+  "Contract review": {
+   "m": "Việc đọc và đánh giá hợp đồng để phát hiện rủi ro, điều khoản bất lợi và điểm cần sửa.",
+   "i": "Tập trung vào trách nhiệm, thanh toán, chấm dứt, bảo mật và luật áp dụng."
+  },
+  "Legal research": {
+   "m": "Việc tìm hiểu luật, quy định và án lệ liên quan để trả lời một vấn đề pháp lý.",
+   "i": "Cần kiểm tra văn bản còn hiệu lực và đúng thẩm quyền."
+  },
+  "Risk assessment": {
+   "m": "Nhận diện và đánh giá rủi ro pháp lý hoặc tuân thủ theo khả năng xảy ra và ảnh hưởng.",
+   "i": "Kết quả dùng để ưu tiên biện pháp giảm thiểu."
+  },
+  "Due diligence": {
+   "m": "Quá trình thẩm tra kỹ về pháp lý, tài chính và hoạt động của đối tượng trước khi giao dịch.",
+   "i": "Thường làm trước khi mua lại doanh nghiệp hoặc đầu tư."
+  },
+  "Redline": {
+   "m": "Bản hợp đồng đánh dấu các thay đổi được đề xuất so với bản gốc.",
+   "i": "Giúp các bên thấy chính xác chỗ nào thêm, xóa hoặc sửa trong đàm phán."
+  },
+  "Compliance checklist": {
+   "m": "Danh sách các yêu cầu cần đáp ứng để tuân thủ một quy định hoặc tiêu chuẩn.",
+   "i": "Dùng để tự kiểm tra và làm bằng chứng cho đợt audit."
+  }
+ }
+}

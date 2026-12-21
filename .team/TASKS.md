@@ -8,7 +8,30 @@ Sprint: none open
 
 | Story | Title | Status | Step | Round | Open blockers | Next |
 |---|---|---|---|---|---|---|
+| [GENERATOR] DICT | Dictionary page and keyword Generator | blocked | build | 2 of 3 | – | T16, T17 built, gates PASS; prompt now rewrites slop wording into domain-expert terms with a Keywords section; not committed |
 | [LIBRARY] LLOCAL | Library mirrors this machine only | blocked | tickets | 0 of 3 | – | pm splits the 5 plan steps into tickets |
+
+## [GENERATOR] DICT — Dictionary page and keyword Generator · blocked
+
+| Ticket | Title | Owner | Status | Sprint | Depends on | Files |
+|---|---|---|---|---|---|---|
+| DICT-T1 | Dictionary seed JSON and shared module | developer | doing | – | – | supabase/seed/dictionary.json shared/dictionary.ts shared/dictionary.test.ts |
+| DICT-T2 | Generator shared contracts: keywords and links | developer | doing | – | DICT-T1 | shared/generator/schemas.ts shared/generator/jsonSchema.ts shared/generator/index.ts shared/generator/schemas.test.ts sh |
+| DICT-T3 | Dictionary read path, page, route, nav, icon | developer | doing | – | DICT-T1 | src/features/dictionary/api.ts src/features/dictionary/keys.ts src/features/dictionary/hooks.ts src/features/dictionary/ |
+| DICT-T4 | Bridge: drop P1, keyword rules, call lines | developer | doing | – | DICT-T2 | bridge/src/prompts/generate.ts bridge/src/prompts/refine.ts bridge/src/prompts/shared.ts bridge/src/prompts/index.ts bri |
+| DICT-T5 | Generator core: picks, links, session payload | developer | doing | – | DICT-T2 | src/features/generator/links.ts src/features/generator/machine.ts src/features/generator/useGeneratorSession.ts src/feat |
+| DICT-T6 | Generator UI: keyword and link pickers | developer | doing | – | DICT-T5 DICT-T3 | src/features/generator/IdeaPage.tsx src/features/generator/SessionPage.tsx src/features/generator/ResultView.tsx src/fea |
+| DICT-T7 | Dictionary tables, RLS and replace function | dba | doing | – | DICT-T1 | supabase/migrations/0008_dictionary.sql supabase/rollback/0008_dictionary.down.sql supabase/tests/dictionary.sql supabas |
+| DICT-T8 | Dictionary seed script, dist gate, runbook | developer | doing | – | DICT-T7 | scripts/seedDictionary.ts scripts/dictionarySeed.ts scripts/dictionarySeed.test.ts scripts/verifyDist.ts scripts/verifyD |
+| DICT-T9 | Apply 0008, seed and live-test on hosted | dba | todo | – | DICT-T8 | supabase/migrations/0008_dictionary.sql |
+| DICT-T10 | Gate fixes: search, seed script, pickers | developer | doing | – | DICT-T6 | src/features/dictionary/DictionaryPage.tsx src/features/dictionary/DictionaryPage.test.tsx src/features/dictionary/Dicti |
+| DICT-T11 | Tighten 0008 checks to the reader | dba | doing | – | DICT-T7 | supabase/migrations/0008_dictionary.sql supabase/tests/dictionary.sql docs/runbook.md |
+| DICT-T12 | Bridge chooses keywords from the idea | developer | blocked | – | DICT-T4 | shared/generator/schemas.ts shared/generator/schemas.test.ts shared/generator/jsonSchema.ts shared/generator/jsonSchema. |
+| DICT-T13 | Generator: idea only, no pickers | developer | doing | – | DICT-T12 DICT-T10 | src/lib/bridge.ts src/lib/bridge.test.ts src/features/generator/IdeaPage.tsx src/features/generator/SessionPage.tsx src/ |
+| DICT-T14 | Remove Keywords used from the result page | developer | doing | – | DICT-T13 | src/features/generator/KeywordsUsed.tsx src/features/generator/ResultView.tsx src/features/generator/SessionPage.tsx src |
+| DICT-T15 | Refine summary language, no unnamed vendors | developer | doing | – | DICT-T12 | bridge/src/prompts/refine.ts bridge/src/prompts/refine.test.ts bridge/src/prompts/shared.ts bridge/src/prompts/keywords. |
+| DICT-T16 | Keywords guide the prompt, never become features | developer | doing | – | DICT-T15 | bridge/src/prompts/generate.ts bridge/src/prompts/generate.test.ts bridge/src/prompts/shared.ts bridge/src/prompts/keywo |
+| DICT-T17 | Keywords as builder references in the prompt | developer | doing | – | DICT-T16 | bridge/src/prompts/generate.ts bridge/src/prompts/generate.test.ts bridge/src/prompts/shared.ts bridge/src/prompts/refin |
 
 ## [GENERATOR] GLINK — Generator session saves update its linked prompt · done
 

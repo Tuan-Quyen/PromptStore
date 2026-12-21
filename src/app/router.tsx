@@ -4,6 +4,7 @@ import { HistoryPage } from '@/features/generator/HistoryPage'
 import { IdeaPage } from '@/features/generator/IdeaPage'
 import { InboxPage } from '@/features/inbox/InboxPage'
 import { LibraryPage } from '@/features/library/LibraryPage'
+import { DictionaryPage } from '@/features/dictionary'
 import { PromptListPage } from '@/features/prompts'
 import { Layout } from './Layout'
 import { NotFound } from './NotFound'
@@ -64,6 +65,7 @@ export const routes: RouteObject[] = [
           { path: 'prompts', element: <PromptListPage /> },
           { path: 'prompts/new', ...promptEditorRoute },
           { path: 'prompts/:id', ...promptEditorRoute },
+          { path: 'dictionary', element: <DictionaryPage /> },
           ...bridgeRoutes,
         ],
       },

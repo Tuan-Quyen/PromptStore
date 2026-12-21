@@ -112,8 +112,9 @@ describe('app shell (S-Shell)', () => {
       ['Inbox', '/inbox'],
       ['Generator', '/generator'],
       ['Generator history', '/generator/history'],
+      ['Dictionary', '/dictionary'],
     ])
-    for (const name of ['All prompts', 'Favorites', 'Library', 'Generator', 'Generator history']) {
+    for (const name of ['All prompts', 'Favorites', 'Library', 'Generator', 'Generator history', 'Dictionary']) {
       await user.click(within(nav()).getByRole('link', { name }))
       expect(await heading()).not.toHaveTextContent('Page not found')
       // S-List: H1 = filter name; the generator's idea page has its own H1 (PROM-T18).
@@ -271,7 +272,7 @@ describe('keyboard and focus (PROM-AC49)', () => {
     await heading()
     await screen.findByRole('button', { name: 'Bridge OK' })
     const order: string[] = []
-    for (let i = 0; i < 13; i++) {
+    for (let i = 0; i < 14; i++) {
       await user.tab()
       const el = document.activeElement as HTMLElement
       order.push(el.getAttribute('aria-label') ?? el.textContent ?? '')
@@ -283,7 +284,8 @@ describe('keyboard and focus (PROM-AC49)', () => {
     expect(idx('Skip to content')).toBeLessThan(idx('All prompts'))
     expect(idx('Favorites')).toBeLessThan(idx('Library'))
     expect(idx('Library')).toBeLessThan(idx('Generator history'))
-    expect(idx('Generator history')).toBeLessThan(idx('Bridge OK'))
+    expect(idx('Generator history')).toBeLessThan(idx('Dictionary'))
+    expect(idx('Dictionary')).toBeLessThan(idx('Bridge OK'))
     expect(idx('Bridge OK')).toBeLessThan(idx('Sign out'))
   })
 

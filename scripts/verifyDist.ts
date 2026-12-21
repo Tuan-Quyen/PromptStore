@@ -1,5 +1,5 @@
 // `npm run verify:dist [dist-dir]`: post-build gate for the hosted (Vercel) bundle. Run after `npm run build`.
-// Fails on: a Supabase secret key, bridge code leftovers (BRIDGE_TOKEN, the library_items table (Library is bridge-only), bridge-only /api routes, the bridge storage key), the plain
+// Fails on: a Supabase secret key, bridge code leftovers (BRIDGE_TOKEN, the library_items table (Library is bridge-only), bridge-only /api routes, the bridge storage key), dictionary data (the seed path or a known meaning), the plain
 // ADMIN_EMAIL, or an inline <script> whose sha256 is missing from the CSP in vercel.json. On a Vercel build
 // (process.env.VERCEL set) it also fails on blank VITE_SUPABASE_* and on a Supabase host missing from the CSP connect-src. The admin gate is an account role: no admin value
 // is built in, so there is no admin hash to look for.
@@ -18,7 +18,13 @@ const INLINE_SCRIPT = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi
 const BRIDGE_STORAGE_KEY = 'promptstore.bridge'
 // The default bridge address (bridgeConfig.ts:DEFAULT_BRIDGE_URL, port BRIDGE_DEFAULT_PORT); the dev port 4717 is not shipped either.
 const BRIDGE_DEFAULT_ORIGIN = '127.0.0.1:8787'
-const BRIDGE_LEFTOVERS = ['BRIDGE_TOKEN', '/api/generator/turn', '/api/generator/cancel', '/api/inbox', '/api/library/scan', '/api/health', '/api/settings', 'library_items', 'claudeAiConnectors', BRIDGE_STORAGE_KEY, BRIDGE_DEFAULT_ORIGIN]
+const BRIDGE_LEFTOVERS = ['BRIDGE_TOKEN', '/api/generator/turn', '/api/generator/cancel', '/api/generator/keywords', '/api/inbox', '/api/library/scan', '/api/health', '/api/settings', 'library_items', 'claudeAiConnectors', BRIDGE_STORAGE_KEY, BRIDGE_DEFAULT_ORIGIN]
+// The dictionary lives in Supabase and is never bundled (DICT, ADR-0023): the seed path and Vietnamese meanings taken from supabase/seed/dictionary.json (several domains).
+const DICTIONARY_DATA = [
+  'supabase/seed/dictionary',
+  'Luồng thực thi nhỏ nhất trong một tiến trình',
+  'Môi trường chạy JavaScript phía server, xây trên engine V8',
+]
 const REQUIRED_VERCEL_ENV = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_PUBLISHABLE_KEY']
 
 export interface DistFile {
@@ -75,6 +81,7 @@ export function checkDist(files: DistFile[], { csp, env, vercel }: DistOptions):
     for (const needle of BRIDGE_LEFTOVERS) {
       if (text.includes(needle)) problems.push(`${name}: contains ${needle} (bridge code not removed from the hosted build)`)
     }
+    if (DICTIONARY_DATA.some((needle) => text.includes(needle))) problems.push(`${name}: contains dictionary data (the dictionary must be read from Supabase, not bundled)`)
     if (adminEmail && text.toLowerCase().includes(adminEmail)) problems.push(`${name}: contains the plain ADMIN_EMAIL`)
     if (name.endsWith('.html')) {
       for (const [, attrs, body] of text.matchAll(INLINE_SCRIPT)) {

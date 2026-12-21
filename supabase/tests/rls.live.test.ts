@@ -1,5 +1,5 @@
 // Live RLS and trigger test against the real Supabase project (PROM-AC8, AC13, AC16, AC19, AC22, AC22a, I5;
-// LIB-AC26, AC27; LMAN-AC2, AC5, AC9, AC30, E1, E2, E3; PTE-AC18, AC24, E12, E14; GLINK AC3; UIMF-AC2).
+// LIB-AC26, AC27; LMAN-AC2, AC5, AC9, AC30, E1, E2, E3; PTE-AC18, AC24, E12, E14; GLINK AC3; UIMF-AC2; DICT-AC7).
 // Collected only by the Vitest project `live` (`npm run test:live`); `npm test` never includes it.
 // Library rows are written as LIVE_TEST_USER_B; only the merge-upsert isolation case writes ONE row as A. Every
 // Library row of this run ends in `-${RUN}` (no real item can match) and both owners delete theirs in afterAll. The Library is a plain CRUD list under RLS (LMAN): no sync_library call.
@@ -8,12 +8,16 @@
 // Same for 0003 (prompts.variables): without it the PTE test is skipped and 'schema: migration 0003 applied' fails.
 // Same for 0006 (prompts.source_session_id): without it the GLINK test is skipped and 'schema: migration 0006 applied' fails.
 // Same for 0007 (prompts.tags): without it the UIMF tags test is skipped and 'schema: migration 0007 applied' fails.
+// Same for 0008 (dictionary tables): without it the DICT test is skipped and 'schema: migration 0008 applied' fails.
+// The DICT test needs the seed too (npm run dictionary:seed -- --apply) and changes no row, even if a grant regresses.
 // Every insert records any id it returns (track), so afterAll leaves nothing behind even if a rejection regresses.
 // Needs, in .env:
 //   VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY,
 //   LIVE_TEST_USER_A_EMAIL, LIVE_TEST_USER_A_PASSWORD, LIVE_TEST_USER_B_EMAIL, LIVE_TEST_USER_B_PASSWORD.
 // Two existing, confirmed users; every row this test creates is removed in afterAll ("Other" stays:
 // it is undeletable by design). AC19 concurrency is only proven on a user's first run (no categories yet).
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
@@ -65,6 +69,7 @@ let schema0002 = false
 let schema0003 = false
 let schema0006 = false
 let schema0007 = false
+let schema0008 = false
 
 // Postgres / PostgREST codes for a missing table or column (0002 not applied).
 const MISSING_SCHEMA = new Set(['42P01', '42703', 'PGRST204', 'PGRST205'])
@@ -73,6 +78,7 @@ const NO_0002 = 'migration 0002 not applied (no library_items or prompts.refs): 
 const NO_0003 = 'migration 0003 not applied (no prompts.variables): PTE test skipped, nothing written'
 const NO_0006 = 'migration 0006 not applied (no prompts.source_session_id): GLINK test skipped, nothing written'
 const NO_0007 = 'migration 0007 not applied (no prompts.tags): UIMF tags test skipped, nothing written'
+const NO_0008 = 'migration 0008 not applied (no dictionary tables): DICT test skipped, nothing written'
 
 /** Records every row an insert returned, so afterAll removes it even when an expected rejection regresses. */
 function track<R extends { data: { id: string }[] | null }>(list: string[], res: R): R {
@@ -169,6 +175,8 @@ beforeAll(async () => {
   schema0006 = present(await b.from('prompts').select('source_session_id').limit(1))
   // Read-only probe as B: 0007 adds prompts.tags.
   schema0007 = present(await b.from('prompts').select('tags').limit(1))
+  // Read-only probe as B: 0008 adds the dictionary tables.
+  schema0008 = present(await b.from('dictionary_domains').select('slug').limit(1))
 })
 
 afterAll(async () => {
@@ -205,6 +213,10 @@ describe('rls.live', () => {
 
   it('schema: migration 0007 applied (UIMF tags test needs it)', () => {
     expect(schema0007, NO_0007).toBe(true)
+  })
+
+  it('schema: migration 0008 applied (DICT test needs it)', () => {
+    expect(schema0008, NO_0008).toBe(true)
   })
 
   it('ensure-defaults: six defaults exactly once, concurrent and repeated calls add nothing (AC19)', async () => {
@@ -820,5 +832,49 @@ describe('rls.live', () => {
     }
     expect((await getPrompt(a, tagged.id)).tags).toEqual([])
     expect((await getPrompt(b, theirs.id)).tags).toEqual([mine])
+  })
+
+  it('dictionary: signed-in users read every row, anon reads nothing, no app role writes or runs replace_dictionary (DICT-AC7)', async (ctx) => {
+    ctx.skip(!schema0008, NO_0008)
+    const seed = JSON.parse(
+      readFileSync(path.resolve(import.meta.dirname, '../seed/dictionary.json'), 'utf8'),
+    ) as { counts: { domains: number; sections: number; coreLinks: number; keywords: number } }
+    const tables = [
+      ['dictionary_domains', seed.counts.domains],
+      ['dictionary_sections', seed.counts.sections],
+      ['dictionary_core_links', seed.counts.coreLinks],
+      ['dictionary_keywords', seed.counts.keywords],
+    ] as const
+    const counts = async () => {
+      const seen: Record<string, number | null> = {}
+      for (const [table] of tables) {
+        const res = await a.from(table).select('position', { count: 'exact' }).limit(1)
+        expect(res.error, `read ${table}`).toBeNull()
+        seen[table] = res.count
+      }
+      return seen
+    }
+    const expected = Object.fromEntries(tables)
+    expect(await counts(), 'rows visible to A (run the seed first)').toEqual(expected)
+
+    // The embed the browser uses (src/features/dictionary/api.ts) resolves to one relationship per child table.
+    const embed = await b.from('dictionary_domains').select('slug, dictionary_sections(name), dictionary_core_links(section_name)')
+    expect(embed.error, 'embed sections and core links').toBeNull()
+    expect(embed.data).toHaveLength(seed.counts.domains)
+
+    // Every write below would change nothing even if a grant regressed: the insert breaks a check, the filters
+    // match no row, and replace_dictionary({}) always rolls back. So 42501 (no privilege) is the only pass.
+    for (const [who, client] of [['A', a], ['anon', anon]] as const) {
+      for (const [table] of tables) {
+        if (who === 'anon') expect((await client.from(table).select('position').limit(1)).error?.code, `anon reads ${table}`).toBe('42501')
+        const none = -1
+        expect((await client.from(table).insert({ position: none })).error?.code, `${who} inserts ${table}`).toBe('42501')
+        expect((await client.from(table).update({ position: none }).eq('position', none)).error?.code, `${who} updates ${table}`).toBe('42501')
+        expect((await client.from(table).delete().eq('position', none)).error?.code, `${who} deletes ${table}`).toBe('42501')
+      }
+      const rpc = await client.rpc('replace_dictionary', { doc: {} })
+      expect(rpc.error?.code, `${who} runs replace_dictionary`).toBe('42501')
+    }
+    expect(await counts(), 'rows unchanged').toEqual(expected)
   })
 })

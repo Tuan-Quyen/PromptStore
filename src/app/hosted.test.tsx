@@ -75,6 +75,14 @@ describe('hosted build: bridge features are off', () => {
     expect(screen.queryByRole('dialog', { name: /Bridge/ })).not.toBeInTheDocument()
   })
 
+  it('hosted build shows the Dictionary nav item and route', async () => {
+    const app = await load(false)
+    const { where } = app.render('/dictionary')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dictionary' })).toBeInTheDocument()
+    expect(where()).toBe('/dictionary')
+    expect(within(nav()).getByRole('link', { name: 'Dictionary' })).toHaveAttribute('aria-current', 'page')
+  })
+
   it.each(['/generator', '/generator/history', '/generator/some-session-id', '/inbox', '/library', '/library?item=x'])(
     '%s redirects to /prompts',
     async (url) => {

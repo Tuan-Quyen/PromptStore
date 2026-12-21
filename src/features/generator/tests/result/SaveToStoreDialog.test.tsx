@@ -3,11 +3,11 @@ import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { GeneratedFile } from '@shared/generator'
-import type { LibraryItemInput } from '@shared/library'
+import type { LinkRef } from '@shared/library'
 import { fakeSupabase } from '@/features/auth/fakeSupabase'
 import { createFakePromptsDb, type FakePromptsDb } from '@/features/prompts/fakePromptsDb'
 import { SaveToStoreDialog } from '../../SaveToStoreDialog'
-import { FEATURE, GITHUB, renderWithApp } from './harness'
+import { MCP, PLUGIN, PLUGIN_SKILL, SKILL, renderWithApp } from './harness'
 
 vi.mock('@/lib/supabase', async () => ({ supabase: (await import('@/features/auth/fakeSupabase')).fakeSupabase }))
 const toastMock = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }))
@@ -29,12 +29,12 @@ beforeEach(() => {
 /** Hosts the dialog the way ResultView does: mounted while open. */
 function Host({
   files,
-  items,
+  links,
   name = 'my-result',
   category,
 }: {
   files: GeneratedFile[]
-  items: LibraryItemInput[]
+  links: LinkRef[]
   name?: string
   category?: string | null
 }) {
@@ -42,14 +42,14 @@ function Host({
   return (
     <>
       <button onClick={() => setOpen(true)}>reopen</button>
-      {open && <SaveToStoreDialog name={name} files={files} libraryItems={items} category={category} onClose={() => setOpen(false)} />}
+      {open && <SaveToStoreDialog name={name} files={files} links={links} category={category} onClose={() => setOpen(false)} />}
     </>
   )
 }
 
-async function openDialog(text: string, items: LibraryItemInput[] = [], name?: string) {
+async function openDialog(text: string, links: LinkRef[] = [], name?: string) {
   const user = userEvent.setup()
-  const utils = renderWithApp(<Host files={[f('prompt.md', text)]} items={items} name={name} />)
+  const utils = renderWithApp(<Host files={[f('prompt.md', text)]} links={links} name={name} />)
   const dialog = await screen.findByRole('dialog', { name: 'Save to store' })
   await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Save to store' })).toBeEnabled())
   // The "Other" default arrives with the list.
@@ -92,7 +92,7 @@ describe('Use as template (STPL)', () => {
 })
 
 describe('the saved row (PROM-AC38, LIB-AC23)', () => {
-  it('one row: title, content = the text, no kind or files, category Other, no refs without items', async () => {
+  it('one row: title, content = the text, no kind or files, category Other, no refs without links', async () => {
     const { user, saveButton } = await openDialog('Write a haiku', [], 'haiku')
     await user.click(saveButton())
     await waitFor(() => expect(db.sent).toHaveLength(1))
@@ -110,32 +110,28 @@ describe('the saved row (PROM-AC38, LIB-AC23)', () => {
     })
   })
 
-  it('stores refs only for the selected items the text uses', async () => {
-    const { user, saveButton } = await openDialog('Run /technical-team:feature to ship it.', [FEATURE, GITHUB])
+  it('stores a ref for each skill and MCP link and none for a plugin link', async () => {
+    const { user, saveButton } = await openDialog('Use the Skill tool: github\nUse the MCP server: postgres', [SKILL, PLUGIN, MCP])
     await user.click(saveButton())
     await waitFor(() => expect(db.sent).toHaveLength(1))
-    expect(db.sent[0].payload.refs).toEqual([{ type: 'command', plugin: 'technical-team', name: 'feature' }])
+    expect(db.sent[0].payload.refs).toEqual([
+      { type: 'skill', plugin: '', name: 'github' },
+      { type: 'mcp', plugin: '', name: 'postgres' },
+    ])
   })
 
-  it('stores a ref without the description of the item snapshot', async () => {
-    const { user, saveButton } = await openDialog('Use the "github" skill.', [GITHUB])
+  it('a plugin skill keeps its plugin in the ref', async () => {
+    const { user, saveButton } = await openDialog('Use the Skill tool: technical-team:feature-dev', [PLUGIN_SKILL])
     await user.click(saveButton())
     await waitFor(() => expect(db.sent).toHaveLength(1))
-    expect(db.sent[0].payload.refs).toEqual([{ type: 'skill', plugin: '', name: 'github' }])
+    expect(db.sent[0].payload.refs).toEqual([{ type: 'skill', plugin: 'technical-team', name: 'feature-dev' }])
   })
 
-  it('keeps a mention of an unselected item as plain text, with no ref (LIB-AC24)', async () => {
-    const { user, saveButton } = await openDialog('Run /foo:bar and then /technical-team:feature.', [FEATURE])
+  it('a plugin link alone saves no ref (the call line stays in the text)', async () => {
+    const { user, saveButton } = await openDialog('Use the plugin: technical-team', [PLUGIN])
     await user.click(saveButton())
     await waitFor(() => expect(db.sent).toHaveLength(1))
-    expect(db.sent[0].payload.content).toBe('Run /foo:bar and then /technical-team:feature.')
-    expect(db.sent[0].payload.refs).toEqual([{ type: 'command', plugin: 'technical-team', name: 'feature' }])
-  })
-
-  it('stores no ref when only a longer name is mentioned', async () => {
-    const { user, saveButton } = await openDialog('Run /technical-team:feature-dev.', [FEATURE])
-    await user.click(saveButton())
-    await waitFor(() => expect(db.sent).toHaveLength(1))
+    expect(db.sent[0].payload.content).toBe('Use the plugin: technical-team')
     expect(db.sent[0].payload.refs).toEqual([])
   })
 
@@ -152,30 +148,22 @@ describe('the saved row (PROM-AC38, LIB-AC23)', () => {
   })
 })
 
-describe('Saved as references / Not used, not saved (LIB-AC23, AC24)', () => {
-  it('lists the used items as saved and the unused ones as not saved; never an unselected mention', async () => {
-    const { dialog } = await openDialog('Run /technical-team:feature and /foo:bar.', [FEATURE, GITHUB])
+describe('Saved as references (DICT-AC4)', () => {
+  it('lists the skill and MCP links as saved and says a plugin link is not', async () => {
+    const { dialog } = await openDialog('Use the Skill tool: github\nUse the MCP server: postgres', [SKILL, PLUGIN, MCP])
     const saved = within(dialog).getByRole('list', { name: 'Saved as references' })
-    const unsaved = within(dialog).getByRole('list', { name: 'Not used, not saved' })
     expect(within(dialog).getByText('Saved as references:')).toBeInTheDocument()
-    expect(within(dialog).getByText('Not used, not saved:')).toBeInTheDocument()
-    expect(saved).toHaveTextContent('/technical-team:feature')
-    expect(saved).not.toHaveTextContent('github')
-    expect(unsaved).toHaveTextContent('github')
-    expect(unsaved).not.toHaveTextContent('feature')
-    expect(dialog).not.toHaveTextContent('/foo:bar')
+    expect(saved).toHaveTextContent('github')
+    expect(saved).toHaveTextContent('postgres')
+    expect(saved).not.toHaveTextContent('technical-team')
+    expect(within(dialog).queryByText('Not used, not saved:')).not.toBeInTheDocument()
+    expect(within(dialog).getByText('A plugin link stays in the prompt text and is not saved as a reference.')).toBeInTheDocument()
   })
 
-  it('shows only the Not used group when nothing is used, and neither without items', async () => {
-    const first = await openDialog('plain text', [GITHUB])
-    expect(within(first.dialog).queryByText('Saved as references:')).not.toBeInTheDocument()
-    expect(within(first.dialog).getByText('Not used, not saved:')).toBeInTheDocument()
-  })
-
-  it('shows no group when no item was selected', async () => {
+  it('shows no group and no note without links', async () => {
     const { dialog } = await openDialog('plain text')
     expect(within(dialog).queryByText('Saved as references:')).not.toBeInTheDocument()
-    expect(within(dialog).queryByText('Not used, not saved:')).not.toBeInTheDocument()
+    expect(within(dialog).queryByText(/plugin link/)).not.toBeInTheDocument()
   })
 })
 
@@ -267,7 +255,7 @@ describe('failure', () => {
 describe('suggested category (GCAT)', () => {
   async function openWith(category: string | null) {
     const user = userEvent.setup()
-    renderWithApp(<Host files={[f('prompt.md', 'x')]} items={[]} category={category} />)
+    renderWithApp(<Host files={[f('prompt.md', 'x')]} links={[]} category={category} />)
     const dialog = await screen.findByRole('dialog', { name: 'Save to store' })
     const combo = within(dialog).getByRole('combobox', { name: 'Category' })
     await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Save to store' })).toBeEnabled())

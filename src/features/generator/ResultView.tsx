@@ -1,17 +1,18 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { GeneratedFile, GenerationResult } from "@shared/generator";
-import { refKey, type LibraryItemInput } from "@shared/library";
-import { RefLabel, usedRefs } from "@/features/library";
+import { callLine, type LinkRef } from "@shared/library";
 import { MarkdownPreview } from "@/components/MarkdownPreview";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { RefineChat, type RefineTurn } from "./RefineChat";
 import { SaveToStoreDialog } from "./SaveToStoreDialog";
+import { InstalledToolsUsed } from "./InstalledToolsUsed";
+import { withoutLine } from "./links";
 
 export type ResultViewProps = {
   result: GenerationResult;
-  /** The user's whole Library (the catalog every turn saw); only the items the prompt uses are shown. */
-  libraryItems: readonly LibraryItemInput[];
+  /** The installed items the Generator linked for the idea (ADR-0023). */
+  links: readonly LinkRef[];
   /** A refine turn is running: the editor is read-only and the chat shows progress. */
   refining: boolean;
   canceling: boolean;
@@ -31,13 +32,13 @@ export type ResultViewProps = {
 };
 
 /**
- * Generator result (S-Gen-Result): one prompt body in an editor and a preview, the panel of the Library items the
- * prompt uses, the refine chat and Save to store. Edits live in local state and are reset when
+ * Generator result (S-Gen-Result): one prompt body in an editor and a preview, the
+ * installed tools used (their call lines), the refine chat and Save to store. Edits live in local state and are reset when
  * a new `result` arrives (a refine turn returned). No machine or bridge calls.
  */
 export function ResultView({
   result,
-  libraryItems,
+  links,
   refining,
   canceling,
   turns,
@@ -59,14 +60,28 @@ export function ResultView({
     setText(file.content);
   }
 
-  const used = useMemo(
-    () => usedRefs(text, libraryItems),
-    [text, libraryItems],
-  );
   const current = useMemo<GeneratedFile[]>(
     () => [{ path: file.path, content: text }],
     [file.path, text],
   );
+
+  // The list mirrors the text: a link shows only while its exact line is in the editor, and only those are saved as references.
+  const shownLinks = useMemo(() => {
+    const lines = new Set(text.split("\n"));
+    return links.filter((link) => lines.has(callLine(link)));
+  }, [links, text]);
+  const removeFocus = useRef<number | null>(null);
+  useEffect(() => {
+    const at = removeFocus.current;
+    if (at === null) return;
+    removeFocus.current = null;
+    const rows = document.querySelectorAll<HTMLElement>("[data-installed-remove]");
+    (rows[Math.min(at, rows.length - 1)] ?? document.getElementById("result-editor"))?.focus();
+  }, [shownLinks]);
+  const removeLink = (link: LinkRef) => {
+    removeFocus.current = shownLinks.findIndex((l) => callLine(l) === callLine(link));
+    setText((t) => withoutLine(t, callLine(link)));
+  };
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -109,28 +124,7 @@ export function ResultView({
               onChange={(e) => setText(e.target.value)}
             />
           </div>
-          <section
-            aria-label="Library items"
-            className="flex flex-col gap-2 rounded-lg border bg-card p-3 shadow-xs inset-shadow-glass"
-          >
-            <h2 className="text-sm font-medium">Library items</h2>
-            {used.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                No Library item used
-              </p>
-            ) : (
-              <ul className="flex flex-col gap-1.5 text-sm">
-                {used.map((item) => (
-                  <li
-                    key={refKey(item)}
-                    className="flex min-w-0 items-center gap-2"
-                  >
-                    <RefLabel reference={item} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+          <InstalledToolsUsed links={shownLinks} removeDisabled={refining} onRemove={removeLink} />
           <RefineChat
             turns={turns}
             running={refining}
@@ -153,7 +147,7 @@ export function ResultView({
         <SaveToStoreDialog
           name={result.name}
           files={current}
-          libraryItems={used}
+          links={shownLinks}
           category={result.category}
           tags={result.tags}
           sessionId={sessionId}

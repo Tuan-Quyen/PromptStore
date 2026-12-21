@@ -3,20 +3,20 @@ import type { ResultViewProps } from '../../ResultView'
 
 // Stand-in for the result screen, patched at the `ResultView` module boundary (LIB-T13 owns the real screen and its
 // tests). It renders only what the session page hands over, so these flow tests check the hand-over: the result, the
-// selected Library items, the refine turns and callbacks, and the busy and error states.
+// links sent, the refine turns and callbacks, and the busy and error states.
 
-type StubProps = ResultViewProps & { libraryItems?: ReadonlyArray<{ name: string }> }
+type StubProps = ResultViewProps
 
 export function StubResultView(props: StubProps) {
   const [message, setMessage] = useState('')
   const [file] = props.result.files
   return (
-    <section aria-label="Result stub">
+    <section aria-label="Result stub" data-props={Object.keys(props).join(',')}>
       <h1>{props.result.name}</h1>
       <textarea aria-label={file.path} readOnly value={file.content} />
-      <ul aria-label="Selected items">
-        {(props.libraryItems ?? []).map((item) => (
-          <li key={item.name}>{item.name}</li>
+      <ul aria-label="Links sent">
+        {props.links.map((l) => (
+          <li key={`${l.type}|${l.plugin}|${l.name}`}>{l.name}</li>
         ))}
       </ul>
       <ul aria-label="Refine turns">

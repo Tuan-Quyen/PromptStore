@@ -2,9 +2,12 @@ import { queryOptions } from '@tanstack/react-query'
 import { z } from 'zod'
 import {
   CancelRequest,
+  KeywordsRequest,
+  KeywordsResponse,
   PromptResult,
   TurnRequest,
 } from '@shared/generator'
+import type { KeywordPick } from '@shared/dictionary'
 import { InboxDraft } from '@shared/inbox'
 import type { LibraryScan } from '@shared/library'
 import { BridgeSettingsPatch, BridgeSettingsView, describePatchIssue } from '@shared/bridgeSettings'
@@ -121,6 +124,25 @@ export async function runTurn(req: TurnRequest, signal?: AbortSignal): Promise<T
   const data = PromptResult.safeParse(envelope.data.data)
   if (!data.success) throw new BridgeError('schema_violation', res.status, 'Unexpected response from Claude')
   return { claudeSessionId: envelope.data.claudeSessionId, data: data.data }
+}
+
+/**
+ * POST /api/generator/keywords (step K, ADR-0023): the bridge chooses keywords for the idea from the dictionary names sent. The request is
+ * checked with the shared schema first (no call on a bad one); the answer is checked again. `[]` is a valid answer. Throws `BridgeError`
+ * with the same codes as `runTurn`; the Generator treats any failure as "no keywords".
+ */
+export async function runKeywords(req: KeywordsRequest, signal?: AbortSignal): Promise<KeywordPick[]> {
+  const request = KeywordsRequest.safeParse(req)
+  if (!request.success) throw new BridgeError('invalid_request', 0, 'Invalid keywords request')
+  const res = await bridgeFetch(
+    '/api/generator/keywords',
+    { method: 'POST', headers: POST_HEADERS, body: JSON.stringify(request.data) },
+    signal,
+  )
+  if (!res.ok) throw await toBridgeError(res)
+  const parsed = KeywordsResponse.safeParse(await readJson(res, signal))
+  if (!parsed.success) throw new BridgeError('unreachable', res.status, 'Bridge unreachable')
+  return parsed.data.keywords
 }
 
 const inboxListSchema = z.object({ drafts: z.array(InboxDraft) })

@@ -17,6 +17,7 @@ describe('F2: bridge leftovers', () => {
     'BRIDGE_TOKEN',
     '/api/generator/turn',
     '/api/generator/cancel',
+    '/api/generator/keywords',
     '/api/inbox',
     '/api/library/scan',
     '/api/health',
@@ -47,6 +48,21 @@ describe('LLOCAL F4: hosted dist has no scan schema', () => {
   it('fails on claudeAiConnectors', () => {
     const { problems } = run(clean('z.object({claudeAiConnectors:z.array(z.string())})'))
     expect(problems.some((p) => p.startsWith('assets/index.js:') && p.includes('claudeAiConnectors'))).toBe(true)
+  })
+})
+
+describe('DICT: no bundled dictionary', () => {
+  it('fails when the bundle contains dictionary data', () => {
+    const { problems } = run(clean('var m="Luồng thực thi nhỏ nhất trong một tiến trình, chia sẻ bộ nhớ với các luồng khác cùng tiến trình."'))
+    expect(problems.some((p) => p.startsWith('assets/index.js:') && p.includes('dictionary data'))).toBe(true)
+  })
+
+  it('fails when the bundle names the seed file', () => {
+    expect(run(clean('import("supabase/seed/dictionary.json")')).problems.some((p) => p.includes('dictionary data'))).toBe(true)
+  })
+
+  it('does not fail on the table names the app reads', () => {
+    expect(run(clean('sb.from("dictionary_keywords").select()')).problems).toEqual([])
   })
 })
 

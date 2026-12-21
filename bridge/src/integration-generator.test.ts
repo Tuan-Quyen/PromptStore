@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { parseAllowedOrigin } from '@shared/allowedOrigin'
-import { generationJsonSchema, libraryChoiceJsonSchema, promptSpecJsonSchema } from '@shared/generator'
+import { generationJsonSchema, promptSpecJsonSchema } from '@shared/generator'
 import { createApp } from './app'
 import { buildClaudeArgs, CLAUDE_MAX_TURNS } from './claude/args'
 import { killTree } from './claude/killTree'
@@ -100,13 +100,12 @@ const turn = (over: Record<string, unknown> = {}) => ({
   sessionId: SID,
   claudeSessionId: null,
   step: 'generate',
-  libraryItems: [],
   intent: 'make a code reviewer',
   ...over,
 })
 /** A refine turn is one call: for tests of the process mechanics (cancel, timeout, framing) that are not about the chain. */
 const refineTurn = (over: Record<string, unknown> = {}) => turn({ step: 'refine', files: resultOut.files, message: 'm', ...over })
-/** Answers each spawned call by the `--json-schema` in its argv, like the real chain would (P1, P2, P3); `over` replaces a step's output. */
+/** Answers each spawned call by the `--json-schema` in its argv, like the real chain would (P2, P3); `over` replaces a step's output. */
 const chainBehavior =
   (over: Partial<Record<ChainStep, unknown>> = {}) =>
   (c: FakeChild, args: string[]) => {
@@ -122,7 +121,7 @@ const until = async (cond: () => boolean, ms = 2000) => {
 }
 
 describe('QA generator e2e through createApp (AC29, AC35, AC44)', () => {
-  it('generate: three calls (P2, P3 without a Library), each argv locked down with its own schema, prompt on stdin, 200 envelope', async () => {
+  it('generate: two calls (P2, P3, no Library), each argv locked down with its own schema, prompt on stdin, 200 envelope', async () => {
     spawnBehavior = chainBehavior()
     const res = await post(makeApp(), '/api/generator/turn', turn())
     expect(res.status).toBe(200)
@@ -141,37 +140,38 @@ describe('QA generator e2e through createApp (AC29, AC35, AC44)', () => {
     }
   })
 
-  it('P1 resumes the Claude session; P2 and P3 never get --resume; refine resumes too; the id reaches argv only as a uuid', async () => {
+  it('generate never resumes: P2 and P3 get no --resume; refine resumes; the id reaches argv only as a uuid', async () => {
     spawnBehavior = chainBehavior()
     const app = makeApp()
-    const g = await post(app, '/api/generator/turn', turn({ step: 'generate', claudeSessionId: CSID, libraryResumed: true }))
+    const g = await post(app, '/api/generator/turn', turn({ step: 'generate', claudeSessionId: CSID }))
     expect(g.status).toBe(200)
     const argv = spawnMock.mock.calls.map((c) => c[1] as string[])
-    expect(argv[0]).toEqual(buildClaudeArgs({ schema: libraryChoiceJsonSchema, maxTurns: CLAUDE_MAX_TURNS, resumeId: CSID }))
-    expect(argv[1]).toEqual(buildClaudeArgs({ schema: promptSpecJsonSchema, maxTurns: CLAUDE_MAX_TURNS }))
-    expect(argv[2]).toEqual(buildClaudeArgs({ schema: generationJsonSchema, maxTurns: CLAUDE_MAX_TURNS }))
+    expect(argv).toHaveLength(2)
+    expect(argv[0]).toEqual(buildClaudeArgs({ schema: promptSpecJsonSchema, maxTurns: CLAUDE_MAX_TURNS }))
+    expect(argv[1]).toEqual(buildClaudeArgs({ schema: generationJsonSchema, maxTurns: CLAUDE_MAX_TURNS }))
     const r = await post(app, '/api/generator/turn', turn({ step: 'refine', claudeSessionId: CSID, message: 'shorter', files: resultOut.files }))
     expect(r.status).toBe(200)
-    expect(argv.length + 1).toBe(spawnMock.mock.calls.length)
-    expect(spawnMock.mock.calls[3]![1]).toEqual(buildClaudeArgs({ schema: generationJsonSchema, maxTurns: CLAUDE_MAX_TURNS, resumeId: CSID }))
-    expect(children[3]!.stdinText).toContain('shorter')
+    expect(spawnMock.mock.calls).toHaveLength(3)
+    expect(spawnMock.mock.calls[2]![1]).toEqual(buildClaudeArgs({ schema: generationJsonSchema, maxTurns: CLAUDE_MAX_TURNS, resumeId: CSID }))
+    expect(children[2]!.stdinText).toContain('shorter')
   })
 
-  it('AC22: selected library items reach the P1 stdin only, as data; a 2-file P3 result is 422', async () => {
+  it('DICT: picked keywords reach the P2 stdin as data, the linked call lines are put before the P3 file, and no Library text is sent', async () => {
     const app = makeApp()
     spawnBehavior = chainBehavior()
-    const libraryItems = [{ type: 'command', plugin: 'tt', name: 'feature', description: 'DESC' }]
-    const g = await post(app, '/api/generator/turn', turn({ step: 'generate', answers: [], libraryItems }))
+    const body = turn({ keywords: [{ domain: 'Core technical', keyword: 'idempotency' }], links: [{ type: 'skill', plugin: 'tt', name: 'plan' }] })
+    const g = await post(app, '/api/generator/turn', body)
     expect(g.status).toBe(200)
-    expect(children).toHaveLength(3)
-    expect(children[0]!.stdinText).toContain('name="library_items"')
-    expect(children[0]!.stdinText).toContain('/tt:feature')
-    expect(children[1]!.stdinText).not.toContain('name="library_items"')
-    expect(children[2]!.stdinText).not.toContain('name="library_items"')
+    expect(children).toHaveLength(2)
+    expect(children[0]!.stdinText).toContain('name="keywords"')
+    expect(children[0]!.stdinText).toContain('idempotency')
+    expect(children[0]!.stdinText).toContain('Use the Skill tool: tt:plan')
+    expect(children[1]!.stdinText).not.toContain('idempotency')
+    for (const c of children) expect(c.stdinText).not.toMatch(/library_items|library_choice/)
+    expect((await g.json()).data.files[0].content).toBe('Use the Skill tool: tt:plan\n\nHello')
     const two = { ...resultOut, files: [...resultOut.files, { path: 'b.md', content: 'x' }] }
     spawnBehavior = chainBehavior({ p3: two })
-    const r = await post(app, '/api/generator/turn', turn({ step: 'generate', answers: [], libraryItems }))
-    expect(r.status).toBe(422)
+    expect((await post(app, '/api/generator/turn', body)).status).toBe(422)
   })
 
   it('N1: a non-uuid claudeSessionId is 400 before any spawn or registry entry', async () => {
@@ -215,11 +215,10 @@ describe('QA generator e2e through createApp (AC29, AC35, AC44)', () => {
     expect(spawnMock.mock.calls.length - spawned).toBe(1) // P3 never spawned
   })
 
-  it('E14: unknown --resume on P1 -> 410 and nothing else spawns; restart with history and no id reaches P2 without --resume', async () => {
+  it('E14: unknown --resume on refine -> 410; a restart with history and no id reaches P2 without --resume', async () => {
     const app = makeApp()
     spawnBehavior = (c) => c.finish(1, '', `No conversation found with session ID: ${CSID}`)
-    const libraryItems = [{ type: 'command', plugin: 'tt', name: 'feature', description: 'DESC' }]
-    const a = await post(app, '/api/generator/turn', turn({ claudeSessionId: CSID, libraryItems }))
+    const a = await post(app, '/api/generator/turn', refineTurn({ claudeSessionId: CSID }))
     expect(a.status).toBe(410)
     expect((await a.json()).error.code).toBe('session_expired')
     expect(spawnMock).toHaveBeenCalledTimes(1)
@@ -228,11 +227,11 @@ describe('QA generator e2e through createApp (AC29, AC35, AC44)', () => {
       { role: 'user', step: 'clarify', payload: {}, at: '2026-12-02T00:00:00Z' },
       { role: 'assistant', step: 'clarify', payload: resultOut, at: '2026-12-02T00:00:01Z' },
     ]
-    const b = await post(app, '/api/generator/turn', turn({ claudeSessionId: null, history, libraryItems }))
+    const b = await post(app, '/api/generator/turn', turn({ claudeSessionId: null, history }))
     expect(b.status).toBe(200)
     for (const [, args] of spawnMock.mock.calls.slice(1) as [string, string[]][]) expect(args).not.toContain('--resume')
-    expect(children[2]!.stdinText).toContain('Tóm tắt') // P2 (after P1 at index 1) carries the history
-    expect(children[1]!.stdinText).not.toContain('Tóm tắt')
+    expect(children[1]!.stdinText).toContain('Tóm tắt') // P2 carries the history
+    expect(children[2]!.stdinText).not.toContain('Tóm tắt')
   })
 
   it('E13: failures map to fixed bodies that never carry stderr, stdout or env', async () => {

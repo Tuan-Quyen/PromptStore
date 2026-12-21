@@ -45,7 +45,7 @@ function addLinked(overrides: Partial<Linked> = {}) {
 function Host({ text, sessionId, tags }: { text: string; sessionId?: string; tags?: readonly string[] | null }) {
   const [open, setOpen] = useState(true)
   return open ? (
-    <SaveToStoreDialog name="my-result" files={[{ path: 'prompt.md', content: text }]} libraryItems={[]} sessionId={sessionId} tags={tags} onClose={() => setOpen(false)} />
+    <SaveToStoreDialog name="my-result" files={[{ path: 'prompt.md', content: text }]} links={[]} sessionId={sessionId} tags={tags} onClose={() => setOpen(false)} />
   ) : null
 }
 
@@ -403,5 +403,21 @@ describe('PTAG suggested tags', () => {
     await user.click(button('Save as new prompt'))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(db.rows.find((r) => r.id !== 'linked-1')?.tags).toEqual(['debug'])
+  })
+})
+
+describe('DICT-T10: refs follow the call lines still in the text', () => {
+  const skill = { type: 'skill' as const, plugin: '', name: 'pdf' }
+  const mcp = { type: 'mcp' as const, plugin: '', name: 'github' }
+  it('keeps a reference only while its call line is in the text', async () => {
+    const user = userEvent.setup()
+    renderWithApp(<SaveToStoreDialog name="r" files={[{ path: 'prompt.md', content: 'Use the MCP server: github\nDo it.' }]} links={[skill, mcp]} onClose={() => {}} />)
+    await screen.findByRole('dialog')
+    const list = await screen.findByRole('list', { name: 'Saved as references' })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(1)
+    await waitFor(() => expect(button('Save to store')).toBeEnabled())
+    await user.click(button('Save to store'))
+    await waitFor(() => expect(db.rows).toHaveLength(1))
+    expect(db.rows[0].refs).toEqual([{ type: 'mcp', plugin: '', name: 'github' }])
   })
 })

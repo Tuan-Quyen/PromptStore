@@ -1,12 +1,12 @@
 import { Icon } from '@/components/Icon'
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { PageHeader } from '@/app/PageHeader'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorState } from '@/components/ErrorState'
-import { useLibrary } from '@/features/library'
-import { toCatalog } from './catalog'
+import { z } from 'zod'
+import { LinkRefs, type LinkRef } from '@shared/library'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -16,6 +16,16 @@ import type { MachineState, TurnErrorCode } from './machine'
 import { refineTurns } from './RefineChat'
 import { ResultView } from './ResultView'
 import { useGeneratorSession } from './useGeneratorSession'
+
+/** What the idea page hands over in the navigation state (the user's own browser history: parsed, not trusted). Only the start flag: the Generator chooses the rest. */
+const StartState = z.object({ autostart: z.literal(true) })
+
+/** What the Generator linked for a result: the installed items (stored on the first generate message). */
+function chosenFor(state: MachineState) {
+  const messages = state.session?.messages ?? []
+  const stored = messages.find((m) => m.role === 'user' && m.step === 'generate')?.payload as { links?: unknown } | undefined
+  return { links: LinkRefs.catch([] as LinkRef[]).parse(stored?.links ?? []) }
+}
 
 /** `/generator/:sessionId` (PROM-D5): the step comes from the stored messages, not from the URL. */
 export function SessionPage() {
@@ -28,7 +38,7 @@ function Heading() {
   return (
     <PageHeader
       title="Generate with Claude"
-      description="Turn an idea into one prompt."
+      description="Write one idea. Claude turns it into a professional prompt."
       actions={
         <Button asChild variant="outline" size="sm">
           <Link to="/generator/history">
@@ -48,12 +58,11 @@ function Session({ sessionId }: { sessionId: string }) {
   const blockedReason = health === 'ok' ? null : healthCopy(health).reason
   const session = useGeneratorSession(sessionId)
   const { state, ready, submitIdea } = session
-  const library = useLibrary()
-  const catalog = useMemo(() => toCatalog(library.data), [library.data])
 
   // Coming from the idea page: start the first generate turn once, then drop the flag so a reload does not repeat it.
   const autostarted = useRef(false)
-  const autostart = (location.state as { autostart?: boolean } | null)?.autostart === true
+  const start = StartState.safeParse(location.state)
+  const autostart = start.success
   useEffect(() => {
     if (!autostart || autostarted.current || !ready || !state) return
     autostarted.current = true
@@ -116,11 +125,12 @@ function Session({ sessionId }: { sessionId: string }) {
 
   if (state.base.kind === 'result' && state.session) {
     const refineFailed = error?.step === 'refine'
+    const chosen = chosenFor(state)
     return (
       <div className="p-6">
         <ResultView
           result={state.base.result}
-          libraryItems={catalog}
+          links={chosen.links}
           sessionId={sessionId}
           refining={busy && turn.kind !== 'idle' && turn.step === 'refine'}
           canceling={canceling}
@@ -147,7 +157,7 @@ function Session({ sessionId }: { sessionId: string }) {
             <h2 className="text-base font-semibold">Your idea</h2>
             <p className="text-sm whitespace-pre-wrap">{row.intent}</p>
             {turn.kind === 'idle' && (
-              <Button type="button" disabled={blockedReason !== null} onClick={submitIdea}>
+              <Button type="button" disabled={blockedReason !== null} onClick={() => submitIdea()}>
                 Generate
               </Button>
             )}
@@ -167,5 +177,6 @@ function Session({ sessionId }: { sessionId: string }) {
 function progressLabel(state: MachineState): string {
   const { turn } = state
   if (turn.kind !== 'running' && turn.kind !== 'canceling') return ''
-  return turn.step === 'refine' ? 'Applying your changes…' : 'Generating files…'
+  if (turn.step === 'refine') return 'Applying your changes…'
+  return turn.choosing ? 'Choosing the right keywords for your idea…' : 'Writing your prompt…'
 }

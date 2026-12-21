@@ -4,12 +4,14 @@ import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Message } from '@shared/generator'
+import type { Dictionary } from '@shared/dictionary'
 import type { LibraryItemInput } from '@shared/library'
+import { loadDictionary } from '@/features/dictionary/api'
 import { Providers } from '@/app/providers'
 import { routes } from '@/app/router'
 import { ADMIN_EMAIL, fakeSupabase, makeSession } from '@/features/auth/fakeSupabase'
 import { createFakePromptsDb } from '@/features/prompts/fakePromptsDb'
-import { CLAUDE_ID, CLAUDE_ID_2, createFakeBridge, gate, hang, replyError, replyOk } from './fakeBridge'
+import { CLAUDE_ID, CLAUDE_ID_2, createFakeBridge, gate, hang, replyError, replyKeywords, replyOk } from './fakeBridge'
 import { createFakeLibraryDb, libraryRow } from './fakeLibraryDb'
 import { createFakeSessionsDb } from './fakeSessionsDb'
 
@@ -20,6 +22,12 @@ vi.mock('@/lib/supabase', async () => ({ supabase: (await import('@/features/aut
 vi.mock('../../ResultView', async () => ({ ResultView: (await import('./stubResultView')).StubResultView }))
 const toastMock = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }))
 vi.mock('sonner', () => ({ toast: toastMock, Toaster: () => null }))
+// The dictionary is read from Supabase: patched at its read boundary, the real query and pickers run.
+vi.mock('@/features/dictionary/api', () => ({ loadDictionary: vi.fn() }))
+const kw = (keyword: string) => ({ keyword, meaning: `Nghĩa của ${keyword}`, note: 'Ghi chú' })
+const DICT: Dictionary = {
+  domains: [{ slug: 'databases', name: 'Databases', group: 'Technical', core: [], sections: [{ name: 'Engines', keywords: [kw('PostgreSQL'), kw('Redis')] }] }],
+}
 
 const AT = '2026-12-01T10:00:00.000Z'
 const SLOW = { timeout: 8000 } // the session page is a lazy chunk: the first render of it can be slow on a cold run
@@ -73,7 +81,6 @@ let bridge: ReturnType<typeof createFakeBridge>
 let library: ReturnType<typeof createFakeLibraryDb>
 
 const FEATURE: LibraryItemInput = { type: 'command', plugin: 'technical-team', name: 'feature', description: 'Run the feature pipeline' }
-const GITHUB: LibraryItemInput = { type: 'skill', plugin: '', name: 'github', description: null }
 
 function renderApp(url: string, { strict = false } = {}) {
   fakeSupabase.initialSession = makeSession(ADMIN_EMAIL)
@@ -103,6 +110,8 @@ beforeEach(() => {
   library.install()
   bridge = createFakeBridge()
   bridge.install()
+  vi.mocked(loadDictionary).mockReset()
+  vi.mocked(loadDictionary).mockResolvedValue(DICT)
 })
 afterEach(() => vi.unstubAllGlobals())
 
@@ -117,7 +126,7 @@ function openStored(messages: Message[], extra: Parameters<typeof sessions.add>[
 }
 
 describe('idea to result (GNOCL, PROM-AC29, E15, LIB-AC21, AC22)', () => {
-  it('submitting an idea sends one turn with step generate, no claudeSessionId and the Library; the result view shows', async () => {
+  it('submitting an idea sends one turn with step generate, no claudeSessionId and no Library list; the result view shows', async () => {
     const u = userEvent.setup()
     const turn = gate()
     bridge.enqueue(turn.script)
@@ -128,7 +137,7 @@ describe('idea to result (GNOCL, PROM-AC29, E15, LIB-AC21, AC22)', () => {
     await waitFor(() => expect(submit).toBeEnabled())
     await u.click(submit)
 
-    expect(await progress('Generating files…')).toBeInTheDocument()
+    expect(await progress('Writing your prompt…')).toBeInTheDocument()
     expect(button('Cancel')).toBeEnabled()
     const [row] = sessions.rows
     expect(sessions.rows).toHaveLength(1)
@@ -139,12 +148,14 @@ describe('idea to result (GNOCL, PROM-AC29, E15, LIB-AC21, AC22)', () => {
       sessionId: row.id,
       claudeSessionId: null,
       step: 'generate',
-      libraryItems: [FEATURE, GITHUB],
       intent: 'A reviewer for pull requests',
     })
+    expect(bridge.turns[0]).not.toHaveProperty('libraryItems')
+    expect(bridge.keywordRequests).toHaveLength(1) // the keyword step ran once, before the turn
+    expect(bridge.turns[0]).toMatchObject({ keywords: [], links: [] }) // it answered: nothing fits
     expect(bridge.turns[0]).not.toHaveProperty('answers')
     expect(bridge.turns[0]).not.toHaveProperty('outputType')
-    expect(sessions.row(row.id)?.library_items).toEqual([]) // nothing is picked or stored: the Library is sent live
+    expect(sessions.row(row.id)?.library_items).toEqual([]) // nothing is stored on the row
     expect(sessions.messages(row.id)).toHaveLength(1) // the user message is stored before the call (D3)
     expect(sessions.row(row.id)?.status).toBe('generating')
 
@@ -155,6 +166,55 @@ describe('idea to result (GNOCL, PROM-AC29, E15, LIB-AC21, AC22)', () => {
     expect(sessions.messages(row.id).map((m) => `${m.role}:${m.step}`)).toEqual(['user:generate', 'assistant:generate'])
     expect(bridge.turns).toHaveLength(1) // exactly one call: no clarify, no double start
   }, 15_000)
+
+  it('an idea alone: the keywords are chosen and the installed items matched without asking, stored with the turn and handed to the result (DICT-AC3, AC4)', async () => {
+    const u = userEvent.setup()
+    library.rows.push(libraryRow({ type: 'mcp', name: 'postgres' })) // the scan is patched at scanLibrary (fakeLibraryDb)
+    bridge.keywordsScript = replyKeywords([{ domain: 'Databases', keyword: 'PostgreSQL' }])
+    bridge.enqueue(replyOk(generated()))
+    renderApp('/generator')
+    await u.type(await screen.findByLabelText('Your idea'), 'a postgres database for my shop')
+    const submit = screen.getByRole('button', { name: 'Generate' })
+    await waitFor(() => expect(submit).toBeEnabled())
+    await u.click(submit)
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'pr-reviewer' }, SLOW)).toBeInTheDocument()
+    const keywords = [{ domain: 'Databases', keyword: 'PostgreSQL' }]
+    const links = [{ type: 'mcp', plugin: '', name: 'postgres' }]
+    expect(bridge.keywordRequests).toEqual([
+      { sessionId: sessions.rows[0].id, intent: 'a postgres database for my shop', dictionary: [{ domain: 'Databases', keywords: ['PostgreSQL', 'Redis'] }] },
+    ])
+    expect(bridge.turns).toHaveLength(1)
+    expect(bridge.turns[0]).toMatchObject({ step: 'generate', keywords, links })
+    expect(bridge.turns[0]).not.toHaveProperty('libraryItems')
+    const [row] = sessions.rows
+    expect(sessions.messages(row.id)[0]).toMatchObject({ role: 'user', step: 'generate', payload: { keywords, links } })
+    expect(within(screen.getByRole('list', { name: 'Links sent' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['postgres'])
+    expect(JSON.stringify(bridge.turns[0])).not.toContain('Run the feature pipeline') // no description of any installed item
+  }, 20_000)
+
+  it.each([
+    ['the dictionary is missing', () => vi.mocked(loadDictionary).mockRejectedValue(new Error('network')), 0],
+    ['the dictionary is empty', () => vi.mocked(loadDictionary).mockResolvedValue({ domains: [] }), 0],
+    ['the keyword step fails', () => (bridge.keywordsScript = replyError(502, 'claude_failed')), 1],
+  ])('generates without keywords when the dictionary is missing or the keyword step fails: %s', async (_name, arrange, asked) => {
+    const u = userEvent.setup()
+    arrange()
+    bridge.enqueue(replyOk(generated()))
+    renderApp('/generator')
+    await u.type(await screen.findByLabelText('Your idea'), 'làm app bán bánh online')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    const submit = screen.getByRole('button', { name: 'Generate' })
+    await waitFor(() => expect(submit).toBeEnabled())
+    await u.click(submit)
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'pr-reviewer' }, SLOW)).toBeInTheDocument()
+    expect(bridge.keywordRequests).toHaveLength(asked)
+    expect(bridge.turns).toHaveLength(1)
+    expect(bridge.turns[0]).not.toHaveProperty('keywords')
+    expect(bridge.turns[0]).toMatchObject({ links: [] })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  }, 20_000)
 
   it('a stored session without messages is an interrupted first turn: Retry runs one generate turn', async () => {
     const u = userEvent.setup()
@@ -168,13 +228,19 @@ describe('idea to result (GNOCL, PROM-AC29, E15, LIB-AC21, AC22)', () => {
     await waitFor(() => expect(sessions.messages(row.id)).toHaveLength(2))
   })
 
+  it('reloading before the first turn started shows the idea with Retry and no notice about lost picks', async () => {
+    openStored([], { claude_session_id: null })
+    await screen.findByRole('button', { name: 'Retry' }, SLOW)
+    expect(screen.queryByText(/not kept/)).not.toBeInTheDocument()
+  })
+
   it('Cancel on the first turn aborts the call, tells the bridge, returns to the idea with Generate; row = canceled (AC40)', async () => {
     const u = userEvent.setup()
     bridge.enqueue(hang)
     const row = sessions.add({ intent: 'My idea text', claude_session_id: null })
     renderApp(`/generator/${row.id}`)
     await u.click(await screen.findByRole('button', { name: 'Retry' }, SLOW)) // interrupted first turn
-    await progress('Generating files…')
+    await progress('Writing your prompt…')
     await waitFor(() => expect(bridge.turns).toHaveLength(1))
 
     await u.click(button('Cancel'))
@@ -182,7 +248,7 @@ describe('idea to result (GNOCL, PROM-AC29, E15, LIB-AC21, AC22)', () => {
     await waitFor(() => expect(sessions.row(row.id)?.status).toBe('canceled'))
     expect(bridge.signals[0]?.aborted).toBe(true)
     expect(bridge.cancels).toEqual([row.id])
-    expect(screen.queryByText('Generating files…')).not.toBeInTheDocument()
+    expect(screen.queryByText('Writing your prompt…')).not.toBeInTheDocument()
     expect(await screen.findByText('My idea text')).toBeInTheDocument()
     expect(button('Generate')).toBeEnabled()
   })
@@ -248,11 +314,11 @@ describe('sessions saved before GNOCL (clarify messages)', () => {
     const { row } = openStored(clarified(1))
 
     await u.click(await screen.findByRole('button', { name: 'Generate' }, SLOW))
-    await progress('Generating files…')
+    await progress('Writing your prompt…')
     await waitFor(() => expect(bridge.turns).toHaveLength(1))
     await u.click(button('Cancel'))
 
-    await waitFor(() => expect(screen.queryByText('Generating files…')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByText('Writing your prompt…')).not.toBeInTheDocument())
     expect(bridge.cancels).toEqual([row.id])
     expect(button('Generate')).toBeEnabled()
     expect(sessions.row(row.id)?.status).toBe('canceled')
@@ -367,39 +433,52 @@ describe('reload of a stored session (PROM-AC61, E18)', () => {
   })
 })
 
-describe('whole Library on every turn (GLIB)', () => {
-  it("the first turn sends the user's whole Library, also for a session created before", async () => {
+describe('no Library list on any turn (DICT, ADR-0023)', () => {
+  it('the first turn of a session sends no Library list and no description of an installed item', async () => {
     const u = userEvent.setup()
     bridge.enqueue(replyOk(generated()))
-    // Retry of an interrupted first turn; a session stored with one old pick: the stored snapshot is ignored, the live Library is sent.
+    // Retry of an interrupted first turn; a row stored with an old pick: the snapshot is ignored.
     const row = sessions.add({ intent: 'My idea text', library_items: [FEATURE], claude_session_id: null })
     renderApp(`/generator/${row.id}`)
 
     await u.click(await screen.findByRole('button', { name: 'Retry' }, SLOW))
     expect(await screen.findByRole('heading', { level: 1, name: 'pr-reviewer' })).toBeInTheDocument()
-    expect(bridge.turns[0]).toMatchObject({ step: 'generate', libraryItems: [FEATURE, GITHUB] })
+    expect(bridge.turns[0]).toMatchObject({ step: 'generate' })
+    expect(bridge.turns[0]).not.toHaveProperty('libraryItems')
+    expect(bridge.turns[0]).not.toHaveProperty('libraryResumed')
+    expect(JSON.stringify(bridge.turns[0])).not.toContain('Run the feature pipeline') // the scan is read to match titles, never sent
   }, 20000)
 
-  it('a stray plugin row never reaches the request', async () => {
+  it('Retry of an interrupted first turn resends its stored picks as saved', async () => {
     const u = userEvent.setup()
     bridge.enqueue(replyOk(generated()))
-    library.rows.push(libraryRow({ type: 'plugin' as never, name: 'technical-team' }))
-    const row = sessions.add({ intent: 'My idea text', claude_session_id: null })
-    renderApp(`/generator/${row.id}`)
+    const keywords = [{ domain: 'Gone domain', keyword: 'Dropped' }]
+    const links = [{ type: 'plugin', plugin: '', name: 'technical-team' }]
+    const { row } = openStored([user('generate', { keywords, links } as Message['payload'])], { claude_session_id: null })
     await u.click(await screen.findByRole('button', { name: 'Retry' }, SLOW))
     await waitFor(() => expect(bridge.turns).toHaveLength(1))
-    expect(bridge.turns[0]).toMatchObject({ libraryItems: [FEATURE, GITHUB] })
+    expect(bridge.turns[0]).toMatchObject({ step: 'generate', keywords, links })
+    expect(bridge.keywordRequests).toHaveLength(0) // already chosen: no new keyword step
+    await waitFor(() => expect(sessions.messages(row.id)).toHaveLength(2))
   }, 20000)
 
-  it('an empty or failing Library still runs the turn with []', async () => {
+  it('a refine turn and a restart with history send neither picks nor a Library list', async () => {
     const u = userEvent.setup()
-    bridge.enqueue(replyOk(generated()))
-    library.rows.length = 0
-    const row = sessions.add({ intent: 'My idea text', claude_session_id: null })
-    renderApp(`/generator/${row.id}`)
-    await u.click(await screen.findByRole('button', { name: 'Retry' }, SLOW))
-    await waitFor(() => expect(bridge.turns).toHaveLength(1))
-    expect(bridge.turns[0]).toMatchObject({ libraryItems: [] })
+    bridge.enqueue(replyError(410, 'session_expired'), replyOk(generated(), CLAUDE_ID_2))
+    const keywords = [{ domain: 'Databases', keyword: 'Redis' }]
+    openStored([user('generate', { keywords } as Message['payload']), assistant('generate', generated())], { status: 'ready' })
+    await u.type(await screen.findByLabelText('Refine message', {}, SLOW), 'more')
+    await u.click(button('Send'))
+    expect(await screen.findByText('This Claude session has expired.', {}, SLOW)).toBeInTheDocument()
+    await u.click(button('Start new session with the saved conversation as context'))
+    await waitFor(() => expect(bridge.turns).toHaveLength(2))
+    for (const turn of bridge.turns) {
+      expect(turn).toMatchObject({ step: 'refine' })
+      expect(turn).not.toHaveProperty('keywords')
+      expect(turn).not.toHaveProperty('links')
+      expect(turn).not.toHaveProperty('libraryItems')
+    }
+    expect(bridge.turns[1].claudeSessionId).toBeNull()
   }, 20000)
 })
 
@@ -430,7 +509,7 @@ describe('session states (PROM-AC48, AC64)', () => {
 // The result screen is a stub here (see `stubResultView.tsx`): these tests cover what the session page and hook do
 // around it. The screen itself, Used / Not used and Save to store are tested with LIB-T13.
 describe('result hand-over: refine, cancel, new idea (PROM-AC36, AC37, LIB-AC22)', () => {
-  it('Send refines with the stored result files and the whole Library, shows the new result and the turn', async () => {
+  it('Send refines with the stored result files and no Library list, shows the new result and the turn', async () => {
     const u = userEvent.setup()
     const turn = gate()
     bridge.enqueue(turn.script)
@@ -446,9 +525,9 @@ describe('result hand-over: refine, cancel, new idea (PROM-AC36, AC37, LIB-AC22)
       step: 'refine',
       message: 'make it shorter',
       claudeSessionId: CLAUDE_ID,
-      libraryItems: [FEATURE, GITHUB],
       files: PROMPT_FILES,
     })
+    expect(bridge.turns[0]).not.toHaveProperty('libraryItems')
     expect(sessions.row(row.id)?.status).toBe('generating')
 
     turn.open(generated('pr-reviewer', [{ path: 'prompt.md', content: 'Short version' }]))
@@ -458,10 +537,13 @@ describe('result hand-over: refine, cancel, new idea (PROM-AC36, AC37, LIB-AC22)
     expect(sessions.messages(row.id)).toHaveLength(4)
   })
 
-  it('hands the whole Library to the result screen', async () => {
-    openStored(withResult(), { status: 'ready', library_items: [] })
-    const list = await screen.findByRole('list', { name: 'Selected items' }, SLOW)
-    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['feature', 'github'])
+  it('hands the stored links to the result screen, and no keywords (DICT-AC13)', async () => {
+    const keywords = [{ domain: 'Databases', keyword: 'Redis' }]
+    const links = [{ type: 'mcp', plugin: '', name: 'postgres' }]
+    openStored([user('generate', { keywords, links } as Message['payload']), assistant('generate', generated())], { status: 'ready' })
+    await screen.findByRole('list', { name: 'Links sent' }, SLOW)
+    expect(screen.getByRole('region', { name: 'Result stub' }).dataset.props?.split(',')).not.toContain('keywords')
+    expect(within(screen.getByRole('list', { name: 'Links sent' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['postgres'])
   })
 
   it('a reply with two files is refused as an unexpected response; the stored result stays (LIB-AC22)', async () => {
@@ -546,101 +628,5 @@ describe("the user's tags travel with the turn (PTAG)", () => {
     await waitFor(() => expect(bridge.turns).toHaveLength(2))
     expect(bridge.turns[0]).toMatchObject({ step: 'generate', tags: ['debug', 'api'] })
     expect(bridge.turns[1]).toMatchObject({ step: 'refine', tags: ['debug', 'api'] })
-  }, 20000)
-})
-
-describe('Library only when the Claude session needs it (GLEAN-AC1)', () => {
-  /** A fresh session whose first turn (Retry, no Claude id yet) answers with the result; the next turn is a refine. */
-  async function firstTurn(u: ReturnType<typeof userEvent.setup>) {
-    const row = sessions.add({ intent: 'My idea text', claude_session_id: null })
-    renderApp(`/generator/${row.id}`)
-    await u.click(await screen.findByRole('button', { name: 'Retry' }, SLOW))
-    expect(await screen.findByLabelText('Refine message', {}, SLOW)).toBeInTheDocument()
-    return row
-  }
-  const refine = async (u: ReturnType<typeof userEvent.setup>) => {
-    await u.type(screen.getByLabelText('Refine message'), 'more')
-    await u.click(button('Send'))
-  }
-
-  it('the first turn sends the Library; a resumed turn with an unchanged Library omits it', async () => {
-    const u = userEvent.setup()
-    bridge.enqueue(replyOk(generated()), replyOk(generated()))
-    await firstTurn(u)
-    await refine(u)
-    await waitFor(() => expect(bridge.turns).toHaveLength(2))
-    expect(bridge.turns[0].libraryItems).toEqual([FEATURE, GITHUB])
-    expect(bridge.turns[1].claudeSessionId).toBe(CLAUDE_ID)
-    expect(bridge.turns[1].libraryItems).toEqual([]) // an omitted list reaches the wire as the schema default
-    expect(bridge.turns[0].libraryResumed).toBe(false)
-    expect(bridge.turns[1].libraryResumed).toBe(true) // the Library was omitted because it is unchanged
-  }, 20000)
-
-  it('a resumed turn sends the Library again when it changed since the last turn that sent it', async () => {
-    const u = userEvent.setup()
-    bridge.enqueue(replyOk(generated()), replyOk(generated()))
-    await firstTurn(u)
-    library.rows.push(libraryRow({ type: 'skill', name: 'new-skill' }))
-    vi.useFakeTimers({ toFake: ['Date'] }) // the cached Library is fresh for 30 s
-    vi.setSystemTime(Date.now() + 60_000)
-    try {
-      await refine(u)
-      await waitFor(() => expect(bridge.turns).toHaveLength(2))
-    } finally {
-      vi.useRealTimers()
-    }
-    expect(bridge.turns[1].claudeSessionId).toBe(CLAUDE_ID)
-    expect(bridge.turns[1].libraryItems.map((item) => item.name)).toEqual(['feature', 'github', 'new-skill'])
-    expect(bridge.turns[1].libraryResumed).toBe(false)
-  }, 20000)
-
-  it('a resumed turn sends the Library again when only an argument_hint changed', async () => {
-    const u = userEvent.setup()
-    bridge.enqueue(replyOk(generated()), replyOk(generated()))
-    await firstTurn(u)
-    const feature = library.rows.find((row) => row.name === 'feature')
-    if (!feature) throw new Error('seed row missing')
-    feature.argument_hint = '<story>'
-    vi.useFakeTimers({ toFake: ['Date'] }) // the cached Library is fresh for 30 s
-    vi.setSystemTime(Date.now() + 60_000)
-    try {
-      await refine(u)
-      await waitFor(() => expect(bridge.turns).toHaveLength(2))
-    } finally {
-      vi.useRealTimers()
-    }
-    expect(bridge.turns[1].claudeSessionId).toBe(CLAUDE_ID)
-    expect(bridge.turns[1].libraryItems.find((item) => item.name === 'feature')?.argument_hint).toBe('<story>')
-  }, 20000)
-
-  it('an emptied Library on a resumed turn is sent as [] and not flagged as resumed', async () => {
-    const u = userEvent.setup()
-    bridge.enqueue(replyOk(generated()), replyOk(generated()))
-    await firstTurn(u)
-    library.rows.length = 0
-    vi.useFakeTimers({ toFake: ['Date'] }) // the cached Library is fresh for 30 s
-    vi.setSystemTime(Date.now() + 60_000)
-    try {
-      await refine(u)
-      await waitFor(() => expect(bridge.turns).toHaveLength(2))
-    } finally {
-      vi.useRealTimers()
-    }
-    expect(bridge.turns[1].claudeSessionId).toBe(CLAUDE_ID)
-    expect(bridge.turns[1].libraryItems).toEqual([])
-    expect(bridge.turns[1].libraryResumed).toBe(false)
-  }, 20000)
-
-  it('a turn without a Claude session id sends the Library again (E14 restart)', async () => {
-    const u = userEvent.setup()
-    bridge.enqueue(replyOk(generated()), replyError(410, 'session_expired'), replyOk(generated(), CLAUDE_ID_2))
-    await firstTurn(u)
-    await refine(u)
-    expect(await screen.findByText('This Claude session has expired.')).toBeInTheDocument()
-    await u.click(button('Start new session with the saved conversation as context'))
-    await waitFor(() => expect(bridge.turns).toHaveLength(3))
-    expect(bridge.turns[1].libraryItems).toEqual([]) // resumed, unchanged
-    expect(bridge.turns[2].claudeSessionId).toBeNull()
-    expect(bridge.turns[2].libraryItems).toEqual([FEATURE, GITHUB])
   }, 20000)
 })

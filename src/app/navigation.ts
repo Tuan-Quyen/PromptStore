@@ -57,6 +57,8 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Tools',
     items: [
       ...(__BRIDGE_ENABLED__ ? BRIDGE_NAV_ITEMS : []),
+      // Reference data read from Supabase, so it is in the hosted build too (ADR-0023).
+      { label: 'Dictionary', to: '/dictionary', icon: 'book-a', tone: 'blue', isActive: (pathname) => pathname === '/dictionary' },
     ],
   },
 ]

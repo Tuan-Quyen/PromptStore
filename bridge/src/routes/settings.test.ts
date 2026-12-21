@@ -122,7 +122,6 @@ describe('PUT /api/settings writes the file and applies live (UISET-AC7)', () =>
         sessionId: '11111111-1111-4111-8111-111111111111',
         claudeSessionId: null,
         step: 'generate',
-        libraryItems: [],
         intent: 'make a reviewer',
       }),
     })

@@ -1,0 +1,890 @@
+{
+ "Back-end": {
+  "Node.js": {
+   "m": "Môi trường chạy JavaScript phía server, xây trên engine V8 của Chrome.",
+   "i": "Dùng I/O không chặn, hợp với API và ứng dụng realtime; dùng chung ngôn ngữ với front-end."
+  },
+  "Python": {
+   "m": "Ngôn ngữ đa dụng, cú pháp dễ đọc, hay dùng để viết server và xử lý dữ liệu.",
+   "i": "Hệ sinh thái mạnh về data và AI; tốc độ thực thi thường chậm hơn Go hay Java."
+  },
+  "Java": {
+   "m": "Ngôn ngữ hướng đối tượng, định kiểu tĩnh, chạy trên JVM, phổ biến cho hệ thống back-end doanh nghiệp.",
+   "i": "Chạy được trên nhiều nền tảng nhờ JVM; hệ sinh thái trưởng thành với Spring."
+  },
+  "Go": {
+   "m": "Ngôn ngữ biên dịch do Google tạo ra, đơn giản, có goroutine để xử lý đồng thời.",
+   "i": "Tạo ra một file thực thi duy nhất, khởi động nhanh, hợp với microservice và công cụ hạ tầng."
+  },
+  "C#": {
+   "m": "Ngôn ngữ hướng đối tượng của Microsoft, chạy trên .NET, dùng để viết API và dịch vụ server.",
+   "i": "Thường đi cùng ASP.NET Core; hỗ trợ async/await và định kiểu mạnh."
+  },
+  "PHP": {
+   "m": "Ngôn ngữ script chạy phía server, được thiết kế ban đầu cho web.",
+   "i": "Chạy rất nhiều website và CMS như WordPress; framework phổ biến là Laravel."
+  },
+  "Rust": {
+   "m": "Ngôn ngữ biên dịch an toàn bộ nhớ nhờ cơ chế ownership, không cần garbage collector.",
+   "i": "Hiệu năng gần C/C++, hợp với dịch vụ cần tốc độ và độ tin cậy cao; đường học khá dốc."
+  },
+  "Kotlin": {
+   "m": "Ngôn ngữ chạy trên JVM, ngắn gọn hơn Java và tương thích hoàn toàn với Java.",
+   "i": "Dùng cho back-end với Spring hoặc Ktor; cũng là ngôn ngữ chính của Android."
+  },
+  "Ruby": {
+   "m": "Ngôn ngữ script hướng đối tượng, cú pháp thân thiện với lập trình viên.",
+   "i": "Nổi tiếng nhờ Rails, phù hợp dựng sản phẩm nhanh; hiệu năng thô thấp hơn nhiều ngôn ngữ khác."
+  },
+  "NestJS": {
+   "m": "Framework Node.js dùng TypeScript, tổ chức code theo module, controller và provider.",
+   "i": "Có dependency injection sẵn, cấu trúc gần Angular; hợp với dự án lớn cần chuẩn hoá."
+  },
+  "Express": {
+   "m": "Framework web tối giản cho Node.js, cung cấp routing và middleware.",
+   "i": "Linh hoạt nhưng không áp cấu trúc; nhiều thư viện khác xây trên nền nó."
+  },
+  "Hono": {
+   "m": "Framework web nhỏ, nhanh, dùng Web Standards, chạy được trên Node.js và các môi trường edge.",
+   "i": "Hợp với Cloudflare Workers hay Bun; API gần Express nhưng nhẹ hơn nhiều."
+  },
+  "FastAPI": {
+   "m": "Framework Python hiện đại để viết API, dùng type hint và hỗ trợ async.",
+   "i": "Tự sinh tài liệu OpenAPI và kiểm tra dữ liệu bằng Pydantic."
+  },
+  "Django": {
+   "m": "Framework Python đầy đủ tính năng theo mô hình MTV, kèm ORM, admin và xác thực.",
+   "i": "Triết lý batteries-included, hợp với ứng dụng có nhiều trang quản trị và dữ liệu quan hệ."
+  },
+  "Spring Boot": {
+   "m": "Framework Java giúp dựng ứng dụng Spring nhanh với cấu hình tự động và server nhúng.",
+   "i": "Là lựa chọn phổ biến cho microservice và hệ thống doanh nghiệp."
+  },
+  "ASP.NET Core": {
+   "m": "Framework web đa nền tảng của Microsoft để xây API và ứng dụng web bằng C#.",
+   "i": "Hiệu năng cao, có dependency injection và middleware pipeline tích hợp sẵn."
+  },
+  "Laravel": {
+   "m": "Framework PHP có cú pháp gọn, kèm ORM Eloquent, queue và hệ thống migration.",
+   "i": "Hợp để dựng ứng dụng web nhanh; cộng đồng và hệ sinh thái package lớn."
+  },
+  "Gin": {
+   "m": "Framework web nhẹ cho Go, cung cấp routing nhanh và middleware.",
+   "i": "Thích hợp viết REST API hiệu năng cao với ít code mẫu."
+  },
+  "Ruby on Rails": {
+   "m": "Framework Ruby theo mô hình MVC, ưu tiên convention hơn configuration.",
+   "i": "Có sẵn ORM Active Record, scaffold và migration, giúp ra sản phẩm mẫu rất nhanh."
+  },
+  "REST API": {
+   "m": "Kiểu thiết kế API qua HTTP, mỗi resource có URL riêng và dùng các phương thức GET, POST, PUT, DELETE.",
+   "i": "Phổ biến, dễ cache và dễ hiểu; có thể bị thừa hoặc thiếu dữ liệu so với GraphQL."
+  },
+  "GraphQL": {
+   "m": "Ngôn ngữ truy vấn API, cho phép client chỉ định chính xác các trường dữ liệu cần lấy.",
+   "i": "Dùng một endpoint, giảm over-fetching; cache và kiểm soát độ phức tạp truy vấn khó hơn REST."
+  },
+  "gRPC": {
+   "m": "Framework gọi hàm từ xa của Google, dùng HTTP/2 và Protocol Buffers.",
+   "i": "Nhanh và gọn hơn JSON qua REST; thường dùng cho giao tiếp giữa các microservice."
+  },
+  "WebSocket": {
+   "m": "Giao thức giữ kết nối hai chiều lâu dài giữa client và server.",
+   "i": "Dùng cho chat, thông báo và dữ liệu realtime; khác HTTP ở chỗ server có thể chủ động đẩy dữ liệu."
+  },
+  "Webhook": {
+   "m": "Cơ chế một hệ thống tự gọi HTTP tới URL của bạn khi có sự kiện xảy ra.",
+   "i": "Thay cho việc polling; cần xác thực chữ ký và xử lý idempotent vì có thể gửi lặp."
+  },
+  "OpenAPI": {
+   "m": "Chuẩn mô tả REST API bằng file YAML hoặc JSON, trước đây gọi là Swagger.",
+   "i": "Dùng để sinh tài liệu, client SDK và kiểm thử hợp đồng API."
+  },
+  "Pagination": {
+   "m": "Kỹ thuật chia danh sách kết quả lớn thành từng trang khi trả về qua API.",
+   "i": "Có kiểu offset và kiểu cursor; cursor ổn định hơn khi dữ liệu thay đổi và nhanh hơn với dữ liệu lớn."
+  },
+  "API versioning": {
+   "m": "Cách đánh phiên bản cho API để thay đổi mà không làm hỏng client cũ.",
+   "i": "Thường đặt trong URL hoặc header; cần quy ước rõ khi nào được coi là thay đổi phá vỡ."
+  },
+  "Microservice": {
+   "m": "Kiến trúc chia hệ thống thành nhiều dịch vụ nhỏ, triển khai và mở rộng độc lập.",
+   "i": "Tăng linh hoạt cho đội lớn nhưng thêm độ phức tạp về mạng, dữ liệu và vận hành."
+  },
+  "Monolith": {
+   "m": "Kiến trúc đóng gói toàn bộ ứng dụng thành một khối triển khai duy nhất.",
+   "i": "Đơn giản để phát triển và triển khai lúc đầu; khó mở rộng riêng từng phần khi hệ thống lớn."
+  },
+  "Message queue": {
+   "m": "Hàng đợi trung gian lưu thông điệp để các dịch vụ gửi và nhận không đồng bộ.",
+   "i": "Giúp tách rời các thành phần và chịu tải đột biến; cần xử lý thông điệp trùng hoặc thất bại."
+  },
+  "Kafka": {
+   "m": "Nền tảng truyền sự kiện phân tán, lưu thông điệp thành log bền vững theo topic.",
+   "i": "Hợp với luồng dữ liệu lớn và cho phép đọc lại sự kiện; khác RabbitMQ ở mô hình log thay vì hàng đợi."
+  },
+  "RabbitMQ": {
+   "m": "Message broker mã nguồn mở, định tuyến thông điệp qua exchange tới các queue.",
+   "i": "Hợp với tác vụ nền và định tuyến linh hoạt; thông điệp thường bị xoá sau khi được xử lý."
+  },
+  "Redis": {
+   "m": "Kho dữ liệu key-value lưu trong bộ nhớ, truy cập rất nhanh.",
+   "i": "Dùng làm cache, session, hàng đợi và rate limiting; dữ liệu có thể mất nếu không bật lưu trữ."
+  },
+  "Cron job": {
+   "m": "Tác vụ được lên lịch chạy tự động theo thời điểm hoặc chu kỳ cố định.",
+   "i": "Dùng cho dọn dữ liệu, báo cáo, đồng bộ; cần tránh chạy trùng khi có nhiều instance."
+  },
+  "Background job": {
+   "m": "Công việc chạy ngầm ngoài luồng xử lý request, thường lấy từ hàng đợi.",
+   "i": "Dùng cho việc chậm như gửi email, xử lý file; cho phép retry khi lỗi."
+  },
+  "Authentication": {
+   "m": "Quá trình xác minh danh tính của người dùng hoặc hệ thống đang gọi API.",
+   "i": "Trả lời câu hỏi bạn là ai; khác Authorization là quyền được làm gì."
+  },
+  "Authorization": {
+   "m": "Quá trình quyết định một danh tính đã xác thực được phép làm gì.",
+   "i": "Thường dùng vai trò (RBAC) hoặc chính sách; phải kiểm tra ở server cho mỗi request."
+  },
+  "JWT": {
+   "m": "JSON Web Token, một chuỗi tự chứa thông tin và được ký để xác thực request.",
+   "i": "Server không cần lưu session, nhưng khó thu hồi sớm; nên đặt hạn ngắn."
+  },
+  "OAuth": {
+   "m": "Giao thức uỷ quyền cho phép ứng dụng truy cập tài nguyên thay người dùng mà không lộ mật khẩu.",
+   "i": "Là chuẩn đằng sau nút đăng nhập bằng Google; dùng access token có phạm vi giới hạn."
+  },
+  "Caching": {
+   "m": "Lưu tạm kết quả đã tính hoặc đã lấy để trả lời nhanh các lần sau.",
+   "i": "Giảm tải database; khó nhất là xác định khi nào cache hết hạn hoặc bị vô hiệu."
+  },
+  "Rate limiting": {
+   "m": "Giới hạn số request một client được gửi trong một khoảng thời gian.",
+   "i": "Chống lạm dụng và quá tải; thường trả về mã 429 khi vượt giới hạn."
+  },
+  "Retry": {
+   "m": "Tự động gửi lại một thao tác khi nó thất bại tạm thời.",
+   "i": "Nên dùng exponential backoff và giới hạn số lần; chỉ an toàn khi thao tác idempotent."
+  },
+  "Idempotency": {
+   "m": "Tính chất một thao tác thực hiện nhiều lần vẫn cho cùng kết quả như một lần.",
+   "i": "Quan trọng với thanh toán và retry; thường dùng idempotency key do client gửi lên."
+  },
+  "Logging": {
+   "m": "Ghi lại sự kiện và lỗi của ứng dụng để theo dõi và điều tra sự cố.",
+   "i": "Nên dùng log có cấu trúc và mức độ rõ ràng; không ghi mật khẩu hay dữ liệu nhạy cảm."
+  },
+  "Error handling": {
+   "m": "Cách ứng dụng bắt, phân loại và phản hồi khi có lỗi xảy ra.",
+   "i": "Cần trả mã lỗi và thông báo nhất quán, không lộ chi tiết nội bộ cho client."
+  },
+  "Performance": {
+   "m": "Mức độ nhanh và hiệu quả của back-end, đo bằng độ trễ, thông lượng và tài nguyên dùng.",
+   "i": "Cần đo trước khi tối ưu; điểm nghẽn thường là truy vấn database hoặc gọi dịch vụ ngoài."
+  }
+ },
+ "Game development": {
+  "Unity": {
+   "m": "Game engine đa nền tảng dùng C#, phổ biến cho game 2D, 3D, mobile và AR/VR.",
+   "i": "Có Asset Store lớn và dễ học; đặc biệt mạnh ở game mobile và indie."
+  },
+  "Unreal Engine": {
+   "m": "Game engine của Epic Games, dùng C++ và Blueprint, mạnh về đồ hoạ 3D chất lượng cao.",
+   "i": "Hay dùng cho game AAA và dựng phim ảo; nặng hơn Unity với dự án nhỏ."
+  },
+  "Godot": {
+   "m": "Game engine mã nguồn mở, nhẹ, dùng cảnh và node, có ngôn ngữ riêng GDScript.",
+   "i": "Hỗ trợ tốt 2D và miễn phí giấy phép; hệ sinh thái nhỏ hơn Unity."
+  },
+  "Phaser": {
+   "m": "Framework JavaScript mã nguồn mở để làm game 2D chạy trên trình duyệt.",
+   "i": "Hợp với game web và HTML5; không phải editor đầy đủ như Unity."
+  },
+  "Three.js": {
+   "m": "Thư viện JavaScript dựng đồ hoạ 3D trên web qua WebGL.",
+   "i": "Là thư viện render, không phải engine game đầy đủ; vật lý và logic game phải tự thêm."
+  },
+  "Roblox": {
+   "m": "Nền tảng tạo và chơi game do cộng đồng làm, có công cụ Roblox Studio.",
+   "i": "Dùng ngôn ngữ Luau, có sẵn multiplayer và kinh tế; game phải chạy trong nền tảng này."
+  },
+  "C#": {
+   "m": "Ngôn ngữ lập trình dùng để viết script gameplay trong Unity.",
+   "i": "Có quản lý bộ nhớ tự động, nên cần chú ý garbage collection gây giật khung hình."
+  },
+  "C++": {
+   "m": "Ngôn ngữ biên dịch hiệu năng cao, dùng viết engine và gameplay trong Unreal Engine.",
+   "i": "Kiểm soát bộ nhớ chi tiết nên nhanh, nhưng dễ lỗi và thời gian biên dịch lâu."
+  },
+  "GDScript": {
+   "m": "Ngôn ngữ script riêng của Godot, cú pháp gần Python.",
+   "i": "Tích hợp chặt với engine nên viết nhanh, nhưng chỉ dùng trong Godot."
+  },
+  "Blueprint": {
+   "m": "Hệ thống lập trình trực quan bằng sơ đồ node của Unreal Engine.",
+   "i": "Cho phép thiết kế gameplay không cần viết code; logic nặng vẫn nên chuyển sang C++."
+  },
+  "Lua": {
+   "m": "Ngôn ngữ script nhẹ, hay được nhúng vào game và engine.",
+   "i": "Dùng cho mod và logic gameplay; Roblox dùng biến thể Luau."
+  },
+  "HLSL": {
+   "m": "High-Level Shader Language, ngôn ngữ viết shader của Microsoft cho GPU.",
+   "i": "Dùng trong Unity và Unreal để viết hiệu ứng đồ hoạ chạy trên card đồ hoạ."
+  },
+  "Shader": {
+   "m": "Chương trình nhỏ chạy trên GPU để quyết định cách vẽ đỉnh và màu điểm ảnh.",
+   "i": "Tạo ra hiệu ứng như nước, phát sáng, hoạt hình; shader phức tạp làm giảm FPS."
+  },
+  "Texture": {
+   "m": "Ảnh 2D được áp lên bề mặt mô hình để tạo màu và chi tiết.",
+   "i": "Kích thước và định dạng nén ảnh hưởng lớn đến bộ nhớ và hiệu năng."
+  },
+  "Sprite": {
+   "m": "Hình ảnh 2D dùng để vẽ nhân vật, vật thể hoặc giao diện trong game.",
+   "i": "Thường gom nhiều sprite vào một sprite sheet hoặc atlas để giảm draw call."
+  },
+  "Particle system": {
+   "m": "Hệ thống tạo ra rất nhiều hạt nhỏ để mô phỏng lửa, khói, mưa, phép thuật.",
+   "i": "Số hạt lớn tốn GPU, nên giới hạn trên mobile."
+  },
+  "Lighting": {
+   "m": "Cách đặt và tính ánh sáng trong cảnh game để tạo hình khối và không khí.",
+   "i": "Có ánh sáng realtime và baked; realtime đẹp hơn nhưng tốn hiệu năng."
+  },
+  "Post-processing": {
+   "m": "Hiệu ứng áp lên toàn bộ hình ảnh sau khi cảnh đã được vẽ, như bloom hay color grading.",
+   "i": "Làm hình ảnh có phong cách riêng; dùng nhiều sẽ giảm hiệu năng."
+  },
+  "Tilemap": {
+   "m": "Cách dựng màn chơi 2D bằng các ô vuông ghép từ bộ tile có sẵn.",
+   "i": "Giúp xây level nhanh và tiết kiệm bộ nhớ; hợp với game platformer, RPG."
+  },
+  "LOD": {
+   "m": "Level of Detail, dùng mô hình ít chi tiết hơn cho vật thể ở xa camera.",
+   "i": "Giảm số đa giác phải vẽ, cải thiện FPS mà ít ảnh hưởng thị giác."
+  },
+  "Core loop": {
+   "m": "Chu trình hành động lặp lại chính của người chơi: làm gì, nhận thưởng, rồi làm tiếp.",
+   "i": "Quyết định game có cuốn hút lâu dài không; nên thử nghiệm sớm trước khi làm thêm nội dung."
+  },
+  "Physics": {
+   "m": "Hệ thống mô phỏng chuyển động và lực như trọng lực, va chạm, vật cứng.",
+   "i": "Dùng engine vật lý có sẵn; chạy theo bước thời gian cố định để kết quả ổn định."
+  },
+  "Collision": {
+   "m": "Việc phát hiện và xử lý khi hai vật thể trong game chạm hoặc chồng lên nhau.",
+   "i": "Dùng hình bao đơn giản như box hoặc sphere để nhanh; collision chính xác theo mesh thì tốn kém."
+  },
+  "AI enemy": {
+   "m": "Hành vi tự động của kẻ địch như tuần tra, đuổi theo, tấn công.",
+   "i": "Thường làm bằng state machine, behavior tree hoặc pathfinding; cần cân bằng độ khó."
+  },
+  "Level design": {
+   "m": "Việc thiết kế màn chơi gồm bố cục, thử thách và nhịp độ trải nghiệm.",
+   "i": "Định hướng người chơi bằng bố cục và tín hiệu thị giác; cần playtest để chỉnh."
+  },
+  "Game balance": {
+   "m": "Việc điều chỉnh số liệu và luật chơi để game công bằng và có độ khó phù hợp.",
+   "i": "Gồm sát thương, giá, tốc độ tiến triển; thường chỉnh dần dựa trên dữ liệu người chơi."
+  },
+  "Save system": {
+   "m": "Cơ chế lưu và nạp lại tiến trình của người chơi.",
+   "i": "Cần chọn dữ liệu cần lưu và có phiên bản dữ liệu để game cập nhật không làm hỏng save cũ."
+  },
+  "Inventory": {
+   "m": "Hệ thống quản lý vật phẩm mà người chơi đang sở hữu.",
+   "i": "Cần định nghĩa vật phẩm, số lượng, giới hạn chứa và việc hiển thị trên giao diện."
+  },
+  "Multiplayer": {
+   "m": "Chế độ nhiều người chơi cùng một game qua mạng hoặc cùng máy.",
+   "i": "Thêm độ phức tạp về đồng bộ trạng thái, độ trễ và chống gian lận."
+  },
+  "Leaderboard": {
+   "m": "Bảng xếp hạng điểm số hoặc thành tích của người chơi.",
+   "i": "Cần máy chủ lưu điểm và kiểm tra gian lận; thúc đẩy sự cạnh tranh và quay lại chơi."
+  },
+  "FPS": {
+   "m": "Frames per second, số khung hình game vẽ ra mỗi giây.",
+   "i": "Là thước đo độ mượt; mobile thường nhắm 30 hoặc 60 FPS ổn định."
+  },
+  "Draw call": {
+   "m": "Một lệnh CPU gửi cho GPU để vẽ một nhóm đối tượng.",
+   "i": "Quá nhiều draw call làm nghẽn CPU; giảm bằng batching và gom texture vào atlas."
+  },
+  "Object pooling": {
+   "m": "Kỹ thuật tạo sẵn và tái sử dụng đối tượng thay vì liên tục tạo và huỷ.",
+   "i": "Tránh giật do garbage collection; hay dùng cho đạn, hạt hiệu ứng, kẻ địch."
+  },
+  "Memory": {
+   "m": "Lượng RAM và bộ nhớ đồ hoạ mà game sử dụng khi chạy.",
+   "i": "Vượt giới hạn sẽ làm game bị tắt, nhất là trên mobile; texture và âm thanh chiếm nhiều nhất."
+  },
+  "Playtest": {
+   "m": "Buổi cho người thật chơi thử game để quan sát và thu phản hồi.",
+   "i": "Phát hiện lỗi thiết kế và chỗ gây khó hiểu mà đội phát triển không nhận ra."
+  },
+  "Mobile optimization": {
+   "m": "Tối ưu game cho điện thoại có CPU, GPU, pin và bộ nhớ hạn chế.",
+   "i": "Gồm giảm draw call, nén texture, hạn chế hiệu ứng; cũng cần để máy không nóng."
+  },
+  "Monetization": {
+   "m": "Cách game kiếm tiền, như quảng cáo, mua trong ứng dụng hoặc trả tiền một lần.",
+   "i": "Ảnh hưởng thiết kế game; làm quá tay sẽ khiến người chơi bỏ đi."
+  },
+  "ECS": {
+   "m": "Entity Component System, kiến trúc tách dữ liệu (component) khỏi logic (system), entity chỉ là định danh.",
+   "i": "Giúp xử lý số lượng lớn đối tượng nhanh nhờ bố trí dữ liệu thân thiện bộ nhớ đệm."
+  },
+  "Game loop": {
+   "m": "Vòng lặp trung tâm của game: nhận input, cập nhật trạng thái, rồi vẽ hình.",
+   "i": "Chạy liên tục mỗi khung hình; cần tách bước cập nhật vật lý khỏi tốc độ vẽ."
+  },
+  "Netcode": {
+   "m": "Phần code xử lý giao tiếp mạng và đồng bộ trạng thái giữa các người chơi.",
+   "i": "Chất lượng netcode quyết định cảm giác độ trễ; cần chọn mô hình như client-server hay peer-to-peer."
+  },
+  "Client prediction": {
+   "m": "Client tự dự đoán kết quả hành động của mình ngay mà không chờ server xác nhận.",
+   "i": "Làm điều khiển mượt dù có độ trễ; khi server khác kết quả, client phải sửa lại."
+  },
+  "Lag compensation": {
+   "m": "Kỹ thuật server bù độ trễ mạng, ví dụ tua lại thời gian để kiểm tra trúng đạn.",
+   "i": "Giúp bắn trúng công bằng với người có ping cao, nhưng đôi khi gây trúng sau khi đã nấp."
+  },
+  "Matchmaking": {
+   "m": "Hệ thống ghép người chơi vào cùng một trận dựa trên trình độ, ping hoặc vùng.",
+   "i": "Cần cân bằng thời gian chờ và độ công bằng của trận."
+  }
+ },
+ "Project manager": {
+  "Agile": {
+   "m": "Cách phát triển dự án theo vòng lặp ngắn, nhận phản hồi liên tục và thích nghi với thay đổi.",
+   "i": "Là triết lý chung; Scrum và Kanban là các khung cụ thể áp dụng nó."
+  },
+  "Scrum": {
+   "m": "Khung Agile làm việc theo sprint cố định với các vai trò Product Owner, Scrum Master và đội phát triển.",
+   "i": "Có các sự kiện định kỳ như planning, daily, review và retrospective."
+  },
+  "Kanban": {
+   "m": "Phương pháp quản lý công việc bằng bảng cột trạng thái và giới hạn số việc đang làm.",
+   "i": "Không có sprint cố định; tập trung vào luồng công việc liên tục và giảm tắc nghẽn."
+  },
+  "Waterfall": {
+   "m": "Mô hình làm tuần tự theo giai đoạn: yêu cầu, thiết kế, xây dựng, kiểm thử, bàn giao.",
+   "i": "Hợp với dự án yêu cầu rõ và ít đổi; khó xử lý thay đổi khi đã sang giai đoạn sau."
+  },
+  "Hybrid": {
+   "m": "Cách kết hợp phương pháp truyền thống và Agile trong cùng một dự án.",
+   "i": "Ví dụ lập kế hoạch tổng thể kiểu Waterfall nhưng thực hiện theo sprint."
+  },
+  "SAFe": {
+   "m": "Scaled Agile Framework, khung áp dụng Agile ở quy mô nhiều đội trong tổ chức lớn.",
+   "i": "Có thêm các cấp như Agile Release Train và PI Planning để phối hợp nhiều đội."
+  },
+  "Roadmap": {
+   "m": "Kế hoạch cấp cao thể hiện hướng đi và mục tiêu chính theo thời gian.",
+   "i": "Ít chi tiết hơn Gantt chart; dùng để thống nhất định hướng với các bên liên quan."
+  },
+  "Gantt chart": {
+   "m": "Biểu đồ thanh ngang thể hiện các công việc theo thời gian cùng sự phụ thuộc giữa chúng.",
+   "i": "Giúp thấy tiến độ và tác động khi một việc bị trễ; hợp với kế hoạch chi tiết."
+  },
+  "WBS": {
+   "m": "Work Breakdown Structure, cấu trúc chia nhỏ phạm vi dự án thành các gói công việc phân cấp.",
+   "i": "Là nền tảng để ước lượng, giao việc và lập lịch; tập trung vào sản phẩm bàn giao."
+  },
+  "Milestone": {
+   "m": "Cột mốc đánh dấu một thành quả hoặc sự kiện quan trọng của dự án.",
+   "i": "Không tốn thời gian riêng; dùng để theo dõi tiến độ và báo cáo."
+  },
+  "Timeline": {
+   "m": "Dòng thời gian thể hiện thứ tự và thời điểm các công việc hoặc sự kiện của dự án.",
+   "i": "Dạng đơn giản hơn Gantt chart, thường dùng để trình bày nhanh."
+  },
+  "Estimation": {
+   "m": "Việc ước tính công sức, thời gian hoặc chi phí cần cho một công việc.",
+   "i": "Có thể dùng giờ công hoặc story point; ước lượng chỉ là dự đoán và cần cập nhật khi biết thêm."
+  },
+  "Resource planning": {
+   "m": "Việc phân bổ con người, thiết bị và ngân sách cho các công việc của dự án.",
+   "i": "Giúp tránh quá tải hoặc thiếu người; cần xét kỹ năng và lịch sẵn có."
+  },
+  "Critical path": {
+   "m": "Chuỗi công việc phụ thuộc dài nhất quyết định thời gian hoàn thành tối thiểu của dự án.",
+   "i": "Việc nào trên đường găng bị trễ thì cả dự án trễ theo; việc ngoài đường găng có thời gian dự phòng."
+  },
+  "Sprint": {
+   "m": "Khoảng thời gian cố định, thường 1 đến 4 tuần, trong đó đội hoàn thành phần việc đã cam kết.",
+   "i": "Kết thúc sprint cần có sản phẩm có thể kiểm tra; phạm vi sprint không nên đổi giữa chừng."
+  },
+  "Daily standup": {
+   "m": "Cuộc họp ngắn hằng ngày để đội chia sẻ tiến độ, kế hoạch và vướng mắc.",
+   "i": "Nên kéo dài khoảng 15 phút; mục đích là đồng bộ, không phải báo cáo cho quản lý."
+  },
+  "Sprint planning": {
+   "m": "Cuộc họp đầu sprint để chọn việc từ backlog và lên kế hoạch thực hiện.",
+   "i": "Kết quả là mục tiêu sprint và danh sách việc đội cam kết hoàn thành."
+  },
+  "Retrospective": {
+   "m": "Cuộc họp cuối sprint để đội nhìn lại cách làm việc và chọn điều cải thiện.",
+   "i": "Tập trung vào quy trình và con người, cho ra hành động cụ thể cho sprint sau."
+  },
+  "Status report": {
+   "m": "Báo cáo định kỳ về tiến độ, rủi ro và vấn đề của dự án gửi các bên liên quan.",
+   "i": "Nên ngắn gọn, nêu rõ điều đã làm, kế hoạch tới và điều cần hỗ trợ."
+  },
+  "Meeting notes": {
+   "m": "Ghi chép nội dung, quyết định và việc cần làm sau một cuộc họp.",
+   "i": "Cần ghi rõ ai làm gì và hạn chót để tránh việc bị bỏ sót."
+  },
+  "Backlog": {
+   "m": "Danh sách ưu tiên các công việc hoặc yêu cầu chưa thực hiện của sản phẩm.",
+   "i": "Product Owner quản lý và sắp xếp; luôn thay đổi theo ưu tiên."
+  },
+  "Risk register": {
+   "m": "Bảng ghi các rủi ro của dự án cùng khả năng xảy ra, mức ảnh hưởng và cách xử lý.",
+   "i": "Cần cập nhật thường xuyên và có người chịu trách nhiệm cho từng rủi ro."
+  },
+  "Scope creep": {
+   "m": "Hiện tượng phạm vi dự án tăng dần do yêu cầu thêm không được kiểm soát.",
+   "i": "Gây trễ tiến độ và vượt ngân sách; phòng bằng quy trình change request."
+  },
+  "Change request": {
+   "m": "Đề xuất chính thức để thay đổi phạm vi, tiến độ hoặc ngân sách đã thống nhất.",
+   "i": "Cần đánh giá tác động trước khi duyệt."
+  },
+  "Budget": {
+   "m": "Tổng chi phí được duyệt cho dự án và cách phân bổ vào từng hạng mục.",
+   "i": "Cần theo dõi chi tiêu thực tế so với kế hoạch và có khoản dự phòng."
+  },
+  "Deadline": {
+   "m": "Thời hạn cuối cùng mà một công việc hoặc dự án phải hoàn thành.",
+   "i": "Khác milestone ở chỗ là mốc bắt buộc; cần cân nhắc cùng phạm vi và nguồn lực."
+  },
+  "Dependency": {
+   "m": "Mối quan hệ khi một công việc phải chờ công việc khác hoàn thành hoặc bắt đầu.",
+   "i": "Dependency chưa được quản lý là nguồn gây trễ; có thể là nội bộ hoặc từ bên ngoài."
+  },
+  "Blocker": {
+   "m": "Vấn đề đang chặn không cho một công việc hoặc đội tiếp tục tiến hành.",
+   "i": "Cần nêu sớm, ví dụ ở daily standup, và gán người xử lý."
+  },
+  "RACI": {
+   "m": "Ma trận phân vai Responsible, Accountable, Consulted, Informed cho từng công việc.",
+   "i": "Giúp rõ ai làm, ai chịu trách nhiệm cuối, ai cần tham vấn và ai chỉ cần biết."
+  },
+  "Jira": {
+   "m": "Công cụ quản lý công việc và dự án của Atlassian, mạnh về Scrum và Kanban.",
+   "i": "Có workflow tuỳ chỉnh, báo cáo và theo dõi lỗi; cấu hình có thể phức tạp."
+  },
+  "Trello": {
+   "m": "Công cụ quản lý công việc bằng bảng và thẻ kéo thả theo kiểu Kanban.",
+   "i": "Đơn giản, dễ dùng cho đội nhỏ; ít tính năng báo cáo và kế hoạch phức tạp."
+  },
+  "Asana": {
+   "m": "Công cụ quản lý công việc và dự án với danh sách, bảng và dòng thời gian.",
+   "i": "Hợp với phối hợp liên nhóm và theo dõi tiến độ, không riêng cho phát triển phần mềm."
+  },
+  "Notion": {
+   "m": "Công cụ không gian làm việc kết hợp ghi chú, tài liệu và cơ sở dữ liệu.",
+   "i": "Có thể dùng làm bảng công việc và wiki; linh hoạt nhưng cần tự thiết kế cấu trúc."
+  },
+  "MS Project": {
+   "m": "Phần mềm lập kế hoạch dự án của Microsoft, mạnh về Gantt chart, nguồn lực và đường găng.",
+   "i": "Hợp với dự án truyền thống có kế hoạch chi tiết; ít hợp quy trình Agile."
+  },
+  "ClickUp": {
+   "m": "Nền tảng quản lý công việc tất cả trong một, có nhiều dạng xem như danh sách, bảng, Gantt.",
+   "i": "Nhiều tính năng và tuỳ biến, đổi lại giao diện có thể phức tạp."
+  },
+  "Linear": {
+   "m": "Công cụ theo dõi công việc cho đội phần mềm, tập trung vào tốc độ và giao diện gọn.",
+   "i": "Có cycle và roadmap; ít tuỳ biến hơn Jira nhưng nhẹ và nhanh."
+  }
+ },
+ "Business analyst": {
+  "BRD": {
+   "m": "Business Requirements Document, tài liệu mô tả mục tiêu kinh doanh và yêu cầu ở mức nghiệp vụ.",
+   "i": "Trả lời vì sao cần làm; viết cho các bên liên quan kinh doanh, ít nói về giải pháp kỹ thuật."
+  },
+  "PRD": {
+   "m": "Product Requirements Document, tài liệu mô tả sản phẩm cần có tính năng gì và cho ai.",
+   "i": "Cầu nối giữa nhu cầu kinh doanh và đội phát triển; thường gồm mục tiêu, phạm vi và yêu cầu."
+  },
+  "SRS": {
+   "m": "Software Requirements Specification, tài liệu đặc tả chi tiết yêu cầu chức năng và phi chức năng của phần mềm.",
+   "i": "Chi tiết hơn BRD và PRD, là cơ sở cho thiết kế và kiểm thử."
+  },
+  "User story": {
+   "m": "Mô tả ngắn một nhu cầu từ góc nhìn người dùng, dạng: là một ..., tôi muốn ..., để ....",
+   "i": "Dùng trong Agile làm đơn vị công việc; đi kèm acceptance criteria để biết khi nào xong."
+  },
+  "Use case": {
+   "m": "Mô tả các bước tương tác giữa tác nhân và hệ thống để đạt một mục tiêu cụ thể.",
+   "i": "Chi tiết hơn user story, gồm luồng chính, luồng thay thế và luồng lỗi."
+  },
+  "Acceptance criteria": {
+   "m": "Các điều kiện cụ thể, kiểm tra được, để xác nhận một yêu cầu đã hoàn thành đúng.",
+   "i": "Thường viết dạng Given/When/Then; là cơ sở cho kiểm thử chấp nhận."
+  },
+  "Functional spec": {
+   "m": "Tài liệu mô tả chi tiết hệ thống sẽ hoạt động thế nào cho từng chức năng.",
+   "i": "Gần với đội phát triển hơn BRD; gồm luồng, quy tắc, dữ liệu và giao diện."
+  },
+  "BPMN": {
+   "m": "Business Process Model and Notation, chuẩn ký hiệu vẽ sơ đồ quy trình nghiệp vụ.",
+   "i": "Có ký hiệu thống nhất cho sự kiện, hoạt động, cổng quyết định và làn trách nhiệm."
+  },
+  "Flowchart": {
+   "m": "Sơ đồ dùng hình khối và mũi tên thể hiện các bước và nhánh quyết định của một quy trình.",
+   "i": "Đơn giản và dễ hiểu hơn BPMN, hợp với trình bày nhanh."
+  },
+  "UML": {
+   "m": "Unified Modeling Language, bộ sơ đồ chuẩn để mô hình hoá hệ thống phần mềm.",
+   "i": "Gồm use case, class, sequence và activity diagram; BA thường dùng use case và activity."
+  },
+  "ERD": {
+   "m": "Entity Relationship Diagram, sơ đồ thể hiện các thực thể dữ liệu và quan hệ giữa chúng.",
+   "i": "Với BA, dùng để mô tả dữ liệu nghiệp vụ trước khi thiết kế database chi tiết."
+  },
+  "Wireframe": {
+   "m": "Bản phác giao diện đơn giản, thể hiện bố cục và thành phần nhưng chưa có màu sắc, hình ảnh.",
+   "i": "Dùng để thống nhất yêu cầu màn hình sớm trước khi thiết kế đồ hoạ."
+  },
+  "User flow": {
+   "m": "Sơ đồ các bước một người dùng đi qua để hoàn thành mục tiêu trong sản phẩm.",
+   "i": "Tập trung vào đường đi giữa các màn hình, khác flowchart quy trình nghiệp vụ."
+  },
+  "Process mapping": {
+   "m": "Việc vẽ lại các bước, người tham gia và dữ liệu của một quy trình nghiệp vụ.",
+   "i": "Dùng để hiểu quy trình hiện tại, tìm điểm nghẽn và đề xuất cải tiến."
+  },
+  "Requirements gathering": {
+   "m": "Hoạt động thu thập nhu cầu và yêu cầu từ các bên liên quan.",
+   "i": "Dùng phỏng vấn, workshop, khảo sát hoặc quan sát; cần xác nhận lại để tránh thiếu và hiểu sai."
+  },
+  "Stakeholder interview": {
+   "m": "Buổi phỏng vấn trực tiếp người liên quan để hiểu nhu cầu, vấn đề và kỳ vọng của họ.",
+   "i": "Cần chuẩn bị câu hỏi mở và ghi lại; mỗi nhóm stakeholder có thể có góc nhìn khác nhau."
+  },
+  "Gap analysis": {
+   "m": "Phân tích khoảng cách giữa hiện trạng và trạng thái mong muốn.",
+   "i": "Kết quả là danh sách điều còn thiếu cần làm để đạt mục tiêu."
+  },
+  "Workshop": {
+   "m": "Buổi làm việc nhóm có tổ chức để cùng thu thập, thảo luận và thống nhất yêu cầu.",
+   "i": "Hiệu quả khi cần nhiều bên đồng thuận nhanh; cần người điều phối."
+  },
+  "Impact analysis": {
+   "m": "Đánh giá một thay đổi sẽ ảnh hưởng đến những phần nào của hệ thống, quy trình hay con người.",
+   "i": "Thực hiện trước khi duyệt change request để ước tính công sức và rủi ro."
+  },
+  "UAT": {
+   "m": "User Acceptance Testing, kiểm thử chấp nhận do người dùng hoặc nghiệp vụ thực hiện trước khi nghiệm thu.",
+   "i": "Xác nhận hệ thống đáp ứng nhu cầu nghiệp vụ, khác với kiểm thử kỹ thuật của QA."
+  },
+  "Backlog refinement": {
+   "m": "Hoạt động rà soát, làm rõ, chia nhỏ và ước lượng các mục trong backlog.",
+   "i": "Giúp các mục sẵn sàng cho sprint planning, thường lặp lại đều đặn."
+  },
+  "Jira": {
+   "m": "Công cụ quản lý công việc của Atlassian, BA dùng để ghi user story và theo dõi yêu cầu.",
+   "i": "Liên kết được yêu cầu với lỗi và tiến độ phát triển."
+  },
+  "Confluence": {
+   "m": "Công cụ wiki của Atlassian để viết và chia sẻ tài liệu nhóm.",
+   "i": "Hay dùng lưu BRD, SRS và biên bản họp; tích hợp chặt với Jira."
+  },
+  "Figma": {
+   "m": "Công cụ thiết kế giao diện chạy trên trình duyệt, cho nhiều người cùng chỉnh sửa.",
+   "i": "BA dùng xem và bình luận wireframe, mockup, hoặc vẽ bản phác nhanh."
+  },
+  "Miro": {
+   "m": "Bảng trắng trực tuyến để cộng tác vẽ sơ đồ, ghi chú và brainstorm.",
+   "i": "Hợp với workshop từ xa, vẽ user flow và process mapping."
+  },
+  "Draw.io": {
+   "m": "Công cụ vẽ sơ đồ miễn phí, dùng cho flowchart, BPMN, UML và ERD.",
+   "i": "Có thể lưu file tại chỗ hoặc trong các dịch vụ lưu trữ; còn gọi là diagrams.net."
+  },
+  "Excel": {
+   "m": "Phần mềm bảng tính của Microsoft, BA dùng để lập danh sách yêu cầu, phân tích và làm số liệu.",
+   "i": "Hợp với ma trận truy vết yêu cầu và phân tích dữ liệu đơn giản."
+  },
+  "SQL": {
+   "m": "Ngôn ngữ truy vấn cơ sở dữ liệu quan hệ.",
+   "i": "BA dùng để tự truy xuất dữ liệu, kiểm tra số liệu và hiểu cấu trúc dữ liệu nghiệp vụ."
+  },
+  "Business rule": {
+   "m": "Quy tắc nghiệp vụ quy định hoặc giới hạn cách tổ chức vận hành, ví dụ điều kiện giảm giá.",
+   "i": "Tồn tại độc lập với hệ thống; cần ghi rõ để lập trình đúng và kiểm thử."
+  },
+  "Scope": {
+   "m": "Phạm vi, tức những gì dự án hoặc sản phẩm sẽ làm và sẽ không làm.",
+   "i": "Nên ghi rõ cả phần ngoài phạm vi để tránh hiểu sai và scope creep."
+  },
+  "As-is": {
+   "m": "Mô tả trạng thái hoặc quy trình hiện tại trước khi thay đổi.",
+   "i": "Là điểm xuất phát để so sánh với to-be và tìm vấn đề."
+  },
+  "To-be": {
+   "m": "Mô tả trạng thái hoặc quy trình mong muốn sau khi cải tiến hoặc triển khai giải pháp.",
+   "i": "Cùng với as-is, là cơ sở cho gap analysis."
+  },
+  "Functional requirement": {
+   "m": "Yêu cầu mô tả hệ thống phải làm gì, tức chức năng và hành vi cụ thể.",
+   "i": "Ví dụ cho phép đăng nhập hoặc xuất báo cáo; khác yêu cầu phi chức năng về chất lượng."
+  },
+  "Non-functional requirement": {
+   "m": "Yêu cầu về chất lượng của hệ thống như hiệu năng, bảo mật, độ tin cậy, khả năng dùng.",
+   "i": "Khó đo hơn yêu cầu chức năng nên cần chỉ tiêu cụ thể, có số liệu."
+  },
+  "KPI": {
+   "m": "Key Performance Indicator, chỉ số đo mức độ đạt mục tiêu kinh doanh.",
+   "i": "BA dùng để xác định thành công của giải pháp; cần có mốc đo và mục tiêu cụ thể."
+  }
+ },
+ "Cloud và hạ tầng": {
+  "AWS": {
+   "m": "Amazon Web Services, nền tảng điện toán đám mây lớn của Amazon với hàng trăm dịch vụ.",
+   "i": "Có số dịch vụ và vùng hạ tầng nhiều nhất; cấu hình và tính phí khá phức tạp."
+  },
+  "Azure": {
+   "m": "Nền tảng điện toán đám mây của Microsoft.",
+   "i": "Tích hợp mạnh với hệ sinh thái Microsoft như Active Directory và .NET."
+  },
+  "Google Cloud": {
+   "m": "Nền tảng điện toán đám mây của Google, mạnh về dữ liệu, phân tích, Kubernetes và AI.",
+   "i": "Dùng chung hạ tầng mạng toàn cầu của Google."
+  },
+  "Vercel": {
+   "m": "Nền tảng triển khai ứng dụng web, tối ưu cho front-end và Next.js.",
+   "i": "Hỗ trợ deploy từ Git, bản xem trước theo từng nhánh và hàm serverless."
+  },
+  "Cloudflare": {
+   "m": "Nhà cung cấp mạng phân phối nội dung, DNS, bảo mật và nền tảng chạy code ở edge.",
+   "i": "Có Workers chạy gần người dùng; thường đặt phía trước website để tăng tốc và chống tấn công."
+  },
+  "DigitalOcean": {
+   "m": "Nhà cung cấp cloud tập trung vào sự đơn giản, gồm máy ảo (Droplet), database và Kubernetes.",
+   "i": "Giao diện dễ dùng, giá dễ đoán; ít dịch vụ hơn AWS."
+  },
+  "EC2": {
+   "m": "Elastic Compute Cloud, dịch vụ máy ảo của AWS.",
+   "i": "Cho chọn cấu hình CPU, RAM và hệ điều hành; bạn tự quản lý hệ điều hành và vá lỗi."
+  },
+  "S3": {
+   "m": "Simple Storage Service, dịch vụ lưu trữ đối tượng của AWS, chứa file dưới dạng bucket.",
+   "i": "Bền vững và gần như không giới hạn dung lượng; dùng lưu ảnh, backup, file tĩnh."
+  },
+  "Lambda": {
+   "m": "Dịch vụ serverless của AWS chạy hàm theo sự kiện mà không cần quản lý máy chủ.",
+   "i": "Tính tiền theo lần chạy; có giới hạn thời gian chạy và độ trễ khởi động nguội."
+  },
+  "RDS": {
+   "m": "Relational Database Service, dịch vụ cơ sở dữ liệu quan hệ được quản lý của AWS.",
+   "i": "AWS lo sao lưu, vá lỗi và failover; hỗ trợ PostgreSQL, MySQL và nhiều loại khác."
+  },
+  "Cloud Run": {
+   "m": "Dịch vụ của Google Cloud chạy container không cần quản lý máy chủ, tự mở rộng theo request.",
+   "i": "Có thể giảm về 0 khi không có truy cập; hợp với API chạy dạng container."
+  },
+  "CloudFront": {
+   "m": "Dịch vụ CDN của AWS phân phối nội dung từ các điểm gần người dùng.",
+   "i": "Thường đặt trước S3 hoặc ứng dụng để giảm độ trễ và tải cho server gốc."
+  },
+  "Load balancer": {
+   "m": "Thành phần chia đều request đến nhiều server phía sau.",
+   "i": "Tăng khả năng chịu tải và sẵn sàng; thường kiểm tra sức khoẻ để loại server lỗi."
+  },
+  "CDN": {
+   "m": "Content Delivery Network, mạng máy chủ phân tán lưu bản sao nội dung gần người dùng.",
+   "i": "Giảm độ trễ và tải cho server gốc; hợp với file tĩnh như ảnh, JS, CSS."
+  },
+  "DNS": {
+   "m": "Domain Name System, hệ thống chuyển tên miền thành địa chỉ IP.",
+   "i": "Cấu hình bằng các bản ghi như A, CNAME, MX; thay đổi cần thời gian lan truyền."
+  },
+  "VPC": {
+   "m": "Virtual Private Cloud, mạng riêng ảo tách biệt trong cloud nơi bạn đặt tài nguyên.",
+   "i": "Cho tự định nghĩa dải IP, subnet và quy tắc truy cập."
+  },
+  "Subnet": {
+   "m": "Mạng con chia ra từ một dải IP lớn của VPC.",
+   "i": "Subnet public truy cập được từ internet, subnet private thì không; dùng để tách lớp hệ thống."
+  },
+  "Firewall": {
+   "m": "Hệ thống lọc lưu lượng mạng theo quy tắc cho phép hoặc chặn.",
+   "i": "Chỉ nên mở các cổng cần thiết; trên cloud thường là security group hoặc network ACL."
+  },
+  "VPN": {
+   "m": "Virtual Private Network, kênh mã hoá nối an toàn giữa máy hoặc mạng qua internet.",
+   "i": "Dùng để truy cập mạng nội bộ từ xa hoặc nối văn phòng với cloud."
+  },
+  "SSL/TLS": {
+   "m": "Giao thức mã hoá dữ liệu giữa client và server, nền của HTTPS; TLS là bản kế nhiệm SSL.",
+   "i": "Cần chứng chỉ hợp lệ và gia hạn; bảo vệ dữ liệu khi truyền, không bảo vệ khi lưu."
+  },
+  "Reverse proxy": {
+   "m": "Máy chủ đứng trước các server ứng dụng, nhận request thay và chuyển tiếp vào bên trong.",
+   "i": "Dùng để cân bằng tải, chấm dứt TLS và cache; Nginx là ví dụ phổ biến."
+  },
+  "IAM": {
+   "m": "Identity and Access Management, hệ thống quản lý ai được truy cập tài nguyên cloud và làm được gì.",
+   "i": "Nên áp dụng nguyên tắc quyền tối thiểu; cấu hình sai là nguyên nhân phổ biến gây lộ dữ liệu."
+  },
+  "Autoscaling": {
+   "m": "Tự động tăng hoặc giảm số lượng tài nguyên theo tải thực tế.",
+   "i": "Giúp chịu tải đột biến và tiết kiệm chi phí; cần đặt ngưỡng và giới hạn hợp lý."
+  },
+  "Backup": {
+   "m": "Bản sao dữ liệu hoặc hệ thống được lưu riêng để khôi phục khi mất hoặc hỏng.",
+   "i": "Chỉ có giá trị khi đã thử khôi phục; cần xác định tần suất và thời gian lưu."
+  },
+  "Monitoring": {
+   "m": "Theo dõi liên tục sức khoẻ và hiệu năng của hệ thống qua chỉ số, log và cảnh báo.",
+   "i": "Giúp phát hiện sự cố sớm; cần đặt cảnh báo có ý nghĩa để tránh nhiễu."
+  },
+  "Multi-region": {
+   "m": "Triển khai hệ thống ở nhiều vùng địa lý của nhà cung cấp cloud.",
+   "i": "Tăng khả năng chịu sự cố và giảm độ trễ; đổi lại tốn kém và đồng bộ dữ liệu phức tạp."
+  },
+  "Cost optimization": {
+   "m": "Giảm chi phí cloud mà vẫn đáp ứng nhu cầu hiệu năng.",
+   "i": "Gồm chọn cấu hình đúng cỡ, tắt tài nguyên không dùng và dùng gói cam kết."
+  },
+  "FinOps": {
+   "m": "Thực hành quản lý tài chính cho cloud, kết hợp đội kỹ thuật, tài chính và kinh doanh.",
+   "i": "Tập trung vào minh bạch chi phí và trách nhiệm chi tiêu, không chỉ cắt giảm."
+  },
+  "Serverless": {
+   "m": "Mô hình chạy code mà nhà cung cấp lo máy chủ, tự mở rộng và tính tiền theo mức dùng.",
+   "i": "Vẫn có máy chủ phía sau nhưng bạn không quản lý; cần lưu ý cold start và giới hạn thời gian chạy."
+  },
+  "Container": {
+   "m": "Gói đóng ứng dụng cùng thư viện cần thiết, chạy cô lập và nhất quán trên mọi môi trường.",
+   "i": "Nhẹ hơn máy ảo vì dùng chung kernel hệ điều hành; Docker là công cụ phổ biến."
+  },
+  "Virtual machine": {
+   "m": "Máy tính ảo mô phỏng bằng phần mềm, có hệ điều hành riêng trên một máy vật lý.",
+   "i": "Cô lập mạnh hơn container nhưng nặng và khởi động chậm hơn."
+  },
+  "Edge computing": {
+   "m": "Chạy tính toán ở các điểm gần người dùng thay vì tại trung tâm dữ liệu xa.",
+   "i": "Giảm độ trễ; môi trường thường bị giới hạn về thời gian chạy và thư viện."
+  }
+ },
+ "Technical architect": {
+  "Clean architecture": {
+   "m": "Cách tổ chức code theo lớp đồng tâm, trong đó logic nghiệp vụ ở lõi và không phụ thuộc framework.",
+   "i": "Phụ thuộc chỉ hướng vào trong; dễ kiểm thử nhưng thêm nhiều lớp và code mẫu."
+  },
+  "Hexagonal architecture": {
+   "m": "Kiến trúc đặt lõi ứng dụng ở giữa, giao tiếp với bên ngoài qua các port và adapter.",
+   "i": "Còn gọi là ports and adapters; tách nghiệp vụ khỏi database, UI và dịch vụ ngoài."
+  },
+  "DDD": {
+   "m": "Domain-Driven Design, thiết kế phần mềm xoay quanh mô hình nghiệp vụ và ngôn ngữ chung với chuyên gia.",
+   "i": "Có khái niệm như bounded context, aggregate; đáng dùng khi nghiệp vụ phức tạp."
+  },
+  "CQRS": {
+   "m": "Command Query Responsibility Segregation, tách mô hình ghi dữ liệu khỏi mô hình đọc dữ liệu.",
+   "i": "Cho tối ưu riêng từng phía nhưng thêm độ phức tạp và có thể bị trễ đồng bộ."
+  },
+  "Event sourcing": {
+   "m": "Lưu trạng thái hệ thống dưới dạng chuỗi sự kiện đã xảy ra thay vì trạng thái hiện tại.",
+   "i": "Có lịch sử đầy đủ và dựng lại được trạng thái; truy vấn và thay đổi lược đồ sự kiện khó hơn."
+  },
+  "Modular monolith": {
+   "m": "Ứng dụng triển khai một khối nhưng chia thành các module có ranh giới rõ ràng.",
+   "i": "Là bước đệm giữa monolith và microservice, dễ vận hành hơn microservice."
+  },
+  "SOLID": {
+   "m": "Năm nguyên tắc thiết kế hướng đối tượng: Single responsibility, Open/closed, Liskov, Interface segregation, Dependency inversion.",
+   "i": "Giúp code dễ mở rộng và bảo trì; là chỉ dẫn, không nên áp dụng máy móc."
+  },
+  "Design patterns": {
+   "m": "Các giải pháp thiết kế đã được đúc kết cho những vấn đề lặp lại, như Factory, Observer, Strategy.",
+   "i": "Cho từ vựng chung giữa các lập trình viên; dùng sai chỗ sẽ gây thừa phức tạp."
+  },
+  "Dependency injection": {
+   "m": "Kỹ thuật cung cấp các thành phần phụ thuộc từ bên ngoài thay vì để lớp tự tạo.",
+   "i": "Giảm ràng buộc và giúp thay bằng bản giả khi kiểm thử; thường dùng container DI của framework."
+  },
+  "Low coupling": {
+   "m": "Nguyên tắc giữ cho các module phụ thuộc lẫn nhau ít nhất có thể.",
+   "i": "Giúp sửa một phần mà ít ảnh hưởng phần khác; thường đi cùng high cohesion."
+  },
+  "Separation of concerns": {
+   "m": "Nguyên tắc chia hệ thống thành các phần, mỗi phần lo một mối quan tâm riêng.",
+   "i": "Ví dụ tách giao diện, nghiệp vụ và dữ liệu; làm code dễ hiểu và dễ thay đổi."
+  },
+  "Tech stack selection": {
+   "m": "Việc chọn ngôn ngữ, framework, database và công cụ cho dự án.",
+   "i": "Cân nhắc yêu cầu, kỹ năng đội, hệ sinh thái và chi phí vận hành; nên ghi lại lý do bằng ADR."
+  },
+  "Code standards": {
+   "m": "Bộ quy ước chung về cách viết, đặt tên và tổ chức code trong đội.",
+   "i": "Nên tự động hoá bằng linter và formatter để khỏi tranh luận khi review."
+  },
+  "Refactoring": {
+   "m": "Cải thiện cấu trúc bên trong của code mà không đổi hành vi bên ngoài.",
+   "i": "Cần có test để bảo đảm hành vi không đổi; khác với viết lại từ đầu."
+  },
+  "Code review": {
+   "m": "Quá trình đồng nghiệp xem xét code trước khi gộp vào nhánh chính.",
+   "i": "Giúp bắt lỗi, chia sẻ kiến thức và giữ chuẩn code; nên tập trung vào các thay đổi nhỏ."
+  },
+  "Technical debt": {
+   "m": "Chi phí phải trả sau này do chọn giải pháp nhanh nhưng chưa tốt trong hiện tại.",
+   "i": "Không phải lúc nào cũng xấu nếu có chủ đích; cần theo dõi và trả dần."
+  },
+  "Monorepo": {
+   "m": "Cách lưu nhiều dự án hoặc package trong cùng một kho mã nguồn.",
+   "i": "Dễ chia sẻ code và thay đổi đồng bộ; cần công cụ build để không phải xây lại mọi thứ."
+  },
+  "Scalability": {
+   "m": "Khả năng hệ thống xử lý tải tăng lên bằng cách thêm tài nguyên.",
+   "i": "Có mở rộng chiều dọc (máy mạnh hơn) và chiều ngang (thêm máy); chiều ngang cần thiết kế phù hợp."
+  },
+  "Maintainability": {
+   "m": "Mức độ dễ hiểu, sửa và mở rộng hệ thống theo thời gian.",
+   "i": "Phụ thuộc vào cấu trúc code, test và tài liệu; ảnh hưởng trực tiếp chi phí dài hạn."
+  },
+  "Performance": {
+   "m": "Mức độ nhanh và hiệu quả của hệ thống, đo bằng độ trễ, thông lượng và tài nguyên tiêu thụ.",
+   "i": "Ở cấp kiến trúc là chọn cách thiết kế đạt mục tiêu hiệu năng; cần đo trước khi tối ưu."
+  },
+  "Testability": {
+   "m": "Mức độ dễ kiểm thử hệ thống một cách tự động và độc lập.",
+   "i": "Tăng khi có low coupling và dependency injection; code khó test thường là dấu hiệu thiết kế kém."
+  },
+  "Observability": {
+   "m": "Khả năng hiểu trạng thái bên trong hệ thống từ dữ liệu nó phát ra, gồm log, metric và trace.",
+   "i": "Rộng hơn monitoring ở chỗ giúp tìm nguyên nhân của sự cố chưa từng gặp."
+  },
+  "ADR": {
+   "m": "Architecture Decision Record, bản ghi ngắn về một quyết định kiến trúc, bối cảnh và lý do chọn.",
+   "i": "Giúp người sau hiểu vì sao hệ thống như vậy; nên ghi cả phương án đã loại."
+  },
+  "Sequence diagram": {
+   "m": "Sơ đồ UML thể hiện thứ tự các thông điệp trao đổi giữa các thành phần theo thời gian.",
+   "i": "Hợp để mô tả luồng gọi giữa dịch vụ hoặc một use case cụ thể."
+  },
+  "ERD": {
+   "m": "Entity Relationship Diagram, sơ đồ thể hiện các bảng hoặc thực thể dữ liệu và quan hệ giữa chúng.",
+   "i": "Ở góc độ kiến trúc, dùng để thiết kế lược đồ database, khoá và ràng buộc."
+  },
+  "API contract": {
+   "m": "Thoả thuận về endpoint, dữ liệu vào ra và lỗi của API giữa bên cung cấp và bên dùng.",
+   "i": "Cho phép các đội làm song song; thường viết bằng OpenAPI và kiểm thử hợp đồng."
+  },
+  "RFC": {
+   "m": "Request for Comments, tài liệu đề xuất thay đổi kỹ thuật để cả đội góp ý trước khi quyết định.",
+   "i": "Khác ADR ở chỗ RFC là đề xuất đang thảo luận, còn ADR ghi lại quyết định đã chốt."
+  }
+ }
+}

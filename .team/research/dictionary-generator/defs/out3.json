@@ -1,0 +1,894 @@
+{
+ "Mobile": {
+  "Swift": {
+   "m": "Ngôn ngữ lập trình của Apple để viết ứng dụng iOS, iPadOS, macOS và watchOS.",
+   "i": "Là ngôn ngữ chính thay thế Objective-C; an toàn kiểu dữ liệu, thường đi cùng SwiftUI hoặc UIKit."
+  },
+  "Kotlin": {
+   "m": "Ngôn ngữ lập trình chạy trên JVM, là ngôn ngữ ưu tiên của Google để viết ứng dụng Android.",
+   "i": "Tương thích hoàn toàn với Java, có null safety và coroutine; còn dùng được cho đa nền tảng qua Kotlin Multiplatform."
+  },
+  "Dart": {
+   "m": "Ngôn ngữ lập trình do Google phát triển, là ngôn ngữ dùng để viết ứng dụng Flutter.",
+   "i": "Biên dịch AOT ra mã máy khi phát hành và hỗ trợ hot reload khi phát triển."
+  },
+  "Java": {
+   "m": "Ngôn ngữ lập trình hướng đối tượng, từng là ngôn ngữ chính để viết ứng dụng Android.",
+   "i": "Nhiều dự án Android cũ vẫn viết bằng Java; dự án mới thường chuyển sang Kotlin."
+  },
+  "TypeScript": {
+   "m": "Tập mở rộng của JavaScript có thêm kiểu tĩnh, dùng để viết ứng dụng React Native và Expo.",
+   "i": "Giúp bắt lỗi kiểu dữ liệu lúc biên dịch và hỗ trợ gợi ý code tốt hơn trong editor."
+  },
+  "Flutter": {
+   "m": "Framework của Google dùng một codebase Dart để xây ứng dụng cho iOS, Android, web và desktop.",
+   "i": "Tự vẽ giao diện bằng engine riêng thay vì dùng widget gốc của hệ điều hành."
+  },
+  "React Native": {
+   "m": "Framework của Meta dùng JavaScript hoặc TypeScript và React để xây ứng dụng di động chạy trên iOS và Android.",
+   "i": "Render ra component giao diện gốc của hệ điều hành, khác với Flutter tự vẽ giao diện."
+  },
+  "Expo": {
+   "m": "Bộ công cụ và nền tảng xây dựng trên React Native giúp phát triển, build và phát hành ứng dụng nhanh hơn.",
+   "i": "Cung cấp sẵn nhiều module native, dịch vụ build đám mây và cập nhật OTA, giảm việc cấu hình Xcode hay Android Studio."
+  },
+  "SwiftUI": {
+   "m": "Framework giao diện khai báo của Apple để dựng UI cho các nền tảng Apple bằng Swift.",
+   "i": "Giao diện được mô tả theo state; thay thế dần UIKit kiểu imperative."
+  },
+  "Jetpack Compose": {
+   "m": "Bộ công cụ UI khai báo hiện đại của Android, viết giao diện bằng các hàm Kotlin thay vì XML.",
+   "i": "Giao diện tự cập nhật khi state thay đổi, thay thế dần hệ thống View truyền thống."
+  },
+  "Kotlin Multiplatform": {
+   "m": "Công nghệ của JetBrains cho phép dùng chung code Kotlin giữa Android, iOS và các nền tảng khác.",
+   "i": "Thường chỉ chia sẻ logic nghiệp vụ và dữ liệu, còn UI có thể vẫn viết native riêng cho từng nền tảng."
+  },
+  "Push notification": {
+   "m": "Thông báo được server gửi đến thiết bị người dùng, kể cả khi ứng dụng không mở.",
+   "i": "Dựa trên dịch vụ như FCM của Google và APNs của Apple; cần người dùng cấp quyền nhận thông báo."
+  },
+  "Deep link": {
+   "m": "Liên kết mở thẳng đến một màn hình hoặc nội dung cụ thể bên trong ứng dụng di động.",
+   "i": "Gồm URI scheme, Universal Links (iOS) và App Links (Android); dùng cho marketing, chia sẻ và điều hướng từ thông báo."
+  },
+  "Offline mode": {
+   "m": "Chế độ cho phép ứng dụng vẫn dùng được một phần hoặc toàn bộ khi thiết bị mất kết nối mạng.",
+   "i": "Thường cần lưu cache cục bộ và cơ chế đồng bộ lại dữ liệu khi có mạng, kèm xử lý xung đột."
+  },
+  "In-app purchase": {
+   "m": "Tính năng bán nội dung số hoặc gói đăng ký ngay trong ứng dụng thông qua hệ thống thanh toán của store.",
+   "i": "Apple và Google thường bắt buộc dùng hệ thống này cho hàng hóa số và thu một phần phí; cần xác thực biên lai phía server."
+  },
+  "Biometric login": {
+   "m": "Đăng nhập bằng đặc điểm sinh trắc học của người dùng như vân tay hoặc khuôn mặt.",
+   "i": "Dùng Face ID, Touch ID hoặc BiometricPrompt; thường chỉ mở khóa thông tin đăng nhập đã lưu an toàn trên máy."
+  },
+  "Camera": {
+   "m": "Tính năng truy cập camera của thiết bị để chụp ảnh, quay video hoặc quét mã trong ứng dụng.",
+   "i": "Cần xin quyền camera từ người dùng và xử lý tốt trường hợp bị từ chối hoặc thiết bị không có camera."
+  },
+  "GPS": {
+   "m": "Tính năng lấy vị trí địa lý của thiết bị bằng vệ tinh, kết hợp Wi-Fi và mạng di động (Global Positioning System).",
+   "i": "Tốn pin, cần quyền vị trí; theo dõi vị trí nền bị hệ điều hành hạn chế và duyệt nghiêm ngặt khi lên store."
+  },
+  "Bluetooth": {
+   "m": "Công nghệ kết nối không dây tầm ngắn để ứng dụng giao tiếp với thiết bị ngoại vi như tai nghe hay cảm biến.",
+   "i": "Ứng dụng IoT thường dùng Bluetooth Low Energy (BLE) để tiết kiệm pin; cần quyền Bluetooth trên iOS và Android."
+  },
+  "Background task": {
+   "m": "Công việc ứng dụng thực hiện khi không hiển thị trên màn hình, như đồng bộ dữ liệu hoặc tải tệp.",
+   "i": "Hệ điều hành giới hạn thời gian chạy và tần suất để tiết kiệm pin, nên cần dùng API chuyên dụng như WorkManager hay BGTaskScheduler."
+  },
+  "App Store": {
+   "m": "Cửa hàng ứng dụng chính thức của Apple để phân phối ứng dụng iOS, iPadOS và macOS.",
+   "i": "Ứng dụng phải qua App Review trước khi phát hành và tuân thủ App Store Review Guidelines."
+  },
+  "Google Play": {
+   "m": "Cửa hàng ứng dụng chính thức của Google để phân phối ứng dụng Android.",
+   "i": "Quản lý phát hành qua Google Play Console, hỗ trợ các track kiểm thử nội bộ, closed, open và production."
+  },
+  "TestFlight": {
+   "m": "Dịch vụ của Apple để phân phối bản build iOS cho người thử nghiệm trước khi phát hành lên App Store.",
+   "i": "Hỗ trợ tester nội bộ và tester bên ngoài; bản build bên ngoài cần qua bước Beta App Review."
+  },
+  "Fastlane": {
+   "m": "Bộ công cụ mã nguồn mở tự động hóa việc build, ký, kiểm thử và phát hành ứng dụng di động.",
+   "i": "Thường chạy trong CI để tự động đẩy bản build lên TestFlight hoặc Google Play."
+  },
+  "Code signing": {
+   "m": "Quá trình ký số vào ứng dụng bằng chứng chỉ để chứng minh nguồn gốc và chưa bị chỉnh sửa.",
+   "i": "iOS cần certificate và provisioning profile; Android cần keystore. Mất khóa ký Android có thể khiến không cập nhật được ứng dụng."
+  },
+  "Staged rollout": {
+   "m": "Cách phát hành bản cập nhật cho một tỷ lệ phần trăm người dùng trước rồi tăng dần.",
+   "i": "Giúp phát hiện lỗi nghiêm trọng sớm với ít người bị ảnh hưởng; có thể tạm dừng khi crash tăng."
+  },
+  "OTA update": {
+   "m": "Cập nhật qua mạng (over-the-air) phần JavaScript hoặc tài nguyên của ứng dụng mà không cần qua duyệt store.",
+   "i": "Dùng với React Native hoặc Expo (EAS Update); không thay đổi được code native và vẫn phải tuân thủ chính sách của store."
+  },
+  "Performance": {
+   "m": "Mức độ ứng dụng di động phản hồi nhanh, mượt và dùng ít tài nguyên như CPU, bộ nhớ.",
+   "i": "Thường đo bằng tốc độ khung hình, thời gian khởi động và mức dùng bộ nhớ trên cả máy yếu."
+  },
+  "Cold start": {
+   "m": "Lần khởi động ứng dụng khi tiến trình chưa chạy, phải tải và khởi tạo từ đầu.",
+   "i": "Chậm hơn warm start; là chỉ số quan trọng ảnh hưởng ấn tượng đầu tiên và tỷ lệ người dùng bỏ app."
+  },
+  "Battery usage": {
+   "m": "Mức pin mà ứng dụng tiêu thụ trên thiết bị khi chạy hoặc hoạt động nền.",
+   "i": "Bị ảnh hưởng nhiều bởi GPS, mạng, wake lock và tác vụ nền; hệ điều hành có thể hạn chế app tốn pin."
+  },
+  "Crash reporting": {
+   "m": "Việc tự động thu thập và gửi báo cáo lỗi khi ứng dụng bị crash về server để phân tích.",
+   "i": "Báo cáo gồm stack trace, thiết bị và phiên bản hệ điều hành để tìm nguyên nhân; cần symbolication cho iOS."
+  },
+  "Crashlytics": {
+   "m": "Dịch vụ báo cáo crash thời gian thực của Firebase dành cho ứng dụng di động.",
+   "i": "Gom nhóm crash theo nguyên nhân và cho biết số người dùng bị ảnh hưởng, giúp ưu tiên sửa lỗi."
+  },
+  "Permission": {
+   "m": "Quyền mà người dùng cấp cho ứng dụng để truy cập tính năng nhạy cảm như camera, vị trí hay danh bạ.",
+   "i": "Nên xin đúng lúc cần dùng, giải thích lý do và xử lý khi người dùng từ chối."
+  },
+  "Safe area": {
+   "m": "Vùng màn hình không bị che bởi tai thỏ, thanh trạng thái, thanh điều hướng hay home indicator.",
+   "i": "Đặt nội dung quan trọng trong safe area để không bị cắt hoặc chồng lên các thành phần hệ thống."
+  },
+  "Tablet layout": {
+   "m": "Bố cục giao diện được điều chỉnh cho màn hình lớn của máy tính bảng thay vì phóng to giao diện điện thoại.",
+   "i": "Thường dùng nhiều cột như master-detail và breakpoint theo kích thước màn hình; cũng cần xét xoay ngang và chia đôi màn hình."
+  },
+  "Retrofit": {
+   "m": "Thư viện HTTP client của Square cho Android và Java, biến API REST thành interface Java hoặc Kotlin.",
+   "i": "Chạy trên nền OkHttp và dùng converter như Gson hay Moshi để chuyển JSON thành đối tượng."
+  },
+  "OkHttp": {
+   "m": "Thư viện HTTP client của Square cho Android và Java để gửi yêu cầu mạng.",
+   "i": "Hỗ trợ connection pooling, cache và interceptor; là nền tảng bên dưới của Retrofit."
+  },
+  "Dio": {
+   "m": "Thư viện HTTP client phổ biến của Dart và Flutter để gọi API.",
+   "i": "Mạnh hơn package http cơ bản nhờ interceptor, hủy yêu cầu, upload tệp và cấu hình timeout."
+  },
+  "Room": {
+   "m": "Thư viện lưu trữ của Android Jetpack, là lớp trừu tượng trên SQLite với kiểm tra truy vấn lúc biên dịch.",
+   "i": "Định nghĩa bằng Entity, DAO và Database; hỗ trợ trả dữ liệu dạng Flow hoặc LiveData."
+  },
+  "Core Data": {
+   "m": "Framework của Apple để quản lý đồ thị đối tượng và lưu trữ dữ liệu cục bộ trong ứng dụng.",
+   "i": "Thường dùng SQLite bên dưới và có thể đồng bộ iCloud qua CloudKit; không phải là một cơ sở dữ liệu quan hệ thuần."
+  },
+  "Realm": {
+   "m": "Cơ sở dữ liệu di động hướng đối tượng chạy trực tiếp trên thiết bị, thay thế cho SQLite.",
+   "i": "Truy cập dữ liệu như đối tượng thường và tự cập nhật theo thời gian thực; hiện nằm trong hệ sinh thái MongoDB."
+  },
+  "Hilt": {
+   "m": "Thư viện dependency injection của Android xây dựng trên Dagger, giúp khởi tạo và cung cấp phụ thuộc.",
+   "i": "Giảm code cấu hình so với Dagger thuần nhờ các component được định nghĩa sẵn theo vòng đời Android."
+  },
+  "Riverpod": {
+   "m": "Thư viện quản lý state và dependency injection cho Flutter, là bản cải tiến của Provider.",
+   "i": "Không phụ thuộc BuildContext và kiểm tra nhiều lỗi lúc biên dịch, dễ test hơn Provider."
+  },
+  "Bloc": {
+   "m": "Mẫu và thư viện quản lý state cho Flutter, tách logic khỏi giao diện bằng luồng event và state.",
+   "i": "Giao diện gửi event vào Bloc và nhận state mới qua stream; rõ ràng, dễ test nhưng nhiều code mẫu hơn."
+  },
+  "RxJava": {
+   "m": "Thư viện lập trình reactive cho JVM, xử lý luồng dữ liệu bất đồng bộ bằng Observable.",
+   "i": "Từng rất phổ biến trên Android; nay nhiều dự án mới chuyển sang Kotlin Coroutines và Flow."
+  },
+  "Combine": {
+   "m": "Framework reactive của Apple để xử lý giá trị thay đổi theo thời gian bằng Publisher và Subscriber.",
+   "i": "Dùng cùng SwiftUI để ràng buộc dữ liệu; có thể được thay dần bởi async/await và Observation."
+  },
+  "MVVM": {
+   "m": "Mẫu kiến trúc Model-View-ViewModel, tách giao diện khỏi logic trình bày bằng ViewModel giữ state cho View.",
+   "i": "View quan sát ViewModel nên dễ test logic mà không cần giao diện; là mẫu phổ biến trên Android và SwiftUI."
+  },
+  "MVI": {
+   "m": "Mẫu kiến trúc Model-View-Intent, trong đó state chỉ thay đổi một chiều qua intent của người dùng.",
+   "i": "Mỗi màn hình có một state bất biến duy nhất nên dễ tái hiện lỗi, đổi lại tốn nhiều code mẫu hơn MVVM."
+  },
+  "State management": {
+   "m": "Cách tổ chức, lưu và cập nhật dữ liệu trạng thái của ứng dụng để giao diện luôn đồng bộ.",
+   "i": "Cần chọn khi state dùng chung nhiều màn hình; ví dụ Riverpod, Bloc, Redux hay ViewModel."
+  },
+  "Navigation": {
+   "m": "Cơ chế chuyển đổi giữa các màn hình trong ứng dụng di động và quản lý ngăn xếp màn hình.",
+   "i": "Gồm điều hướng ngăn xếp, tab và modal; cần xử lý nút Back và truyền tham số giữa màn hình."
+  },
+  "Local cache": {
+   "m": "Dữ liệu được lưu tạm trên thiết bị để hiển thị nhanh và giảm số lần gọi mạng.",
+   "i": "Cần chiến lược hết hạn và làm mới để tránh hiển thị dữ liệu cũ; là nền tảng cho offline mode."
+  },
+  "Background service": {
+   "m": "Thành phần chạy ngầm trong ứng dụng để thực hiện công việc dài mà không cần giao diện.",
+   "i": "Trên Android hiện đại bị giới hạn nghiêm ngặt, tác vụ lâu thường dùng foreground service kèm thông báo hoặc WorkManager."
+  }
+ },
+ "Front-end": {
+  "HTML": {
+   "m": "Ngôn ngữ đánh dấu mô tả cấu trúc và nội dung của trang web.",
+   "i": "Dùng thẻ ngữ nghĩa như header, nav, main giúp trình đọc màn hình và công cụ tìm kiếm hiểu trang tốt hơn."
+  },
+  "CSS": {
+   "m": "Ngôn ngữ định kiểu mô tả giao diện của trang web như màu sắc, bố cục và phông chữ.",
+   "i": "Bố cục hiện đại dùng Flexbox và Grid; có thể viết trực tiếp hoặc qua công cụ như Tailwind."
+  },
+  "JavaScript": {
+   "m": "Ngôn ngữ lập trình chạy trong trình duyệt để tạo tương tác và xử lý logic cho trang web.",
+   "i": "Cũng chạy được phía server bằng Node.js; là nền tảng của hầu hết framework front-end."
+  },
+  "TypeScript": {
+   "m": "Tập mở rộng của JavaScript có thêm kiểu tĩnh, được biên dịch ra JavaScript để chạy.",
+   "i": "Giúp bắt lỗi sớm và hỗ trợ gợi ý code; gần như là mặc định trong các dự án React, Angular lớn."
+  },
+  "React": {
+   "m": "Thư viện JavaScript của Meta để xây giao diện từ các component và cập nhật theo state.",
+   "i": "Chỉ lo phần giao diện; định tuyến, lấy dữ liệu thường cần thêm thư viện hoặc framework như Next.js."
+  },
+  "Next.js": {
+   "m": "Framework xây dựng trên React của Vercel, hỗ trợ routing, render phía server và tối ưu cho production.",
+   "i": "Cho phép chọn SSR, tạo trang tĩnh hoặc render phía client theo từng trang; có cả API route."
+  },
+  "Vue": {
+   "m": "Framework JavaScript tiến bộ để xây giao diện web theo component với cú pháp template dễ tiếp cận.",
+   "i": "Có hệ thống reactivity tích hợp và Composition API; thường đi cùng Pinia và Vue Router."
+  },
+  "Nuxt": {
+   "m": "Framework xây dựng trên Vue, hỗ trợ routing theo tệp, SSR và tạo trang tĩnh.",
+   "i": "Vai trò với Vue giống Next.js với React."
+  },
+  "Angular": {
+   "m": "Framework front-end đầy đủ của Google, dùng TypeScript để xây ứng dụng web quy mô lớn.",
+   "i": "Có sẵn routing, form, HTTP client và dependency injection nên mang tính áp đặt cấu trúc hơn React."
+  },
+  "Svelte": {
+   "m": "Framework front-end biên dịch component thành JavaScript thuần lúc build thay vì dùng virtual DOM.",
+   "i": "Bundle thường nhỏ và code ngắn gọn; SvelteKit là framework đầy đủ đi kèm."
+  },
+  "Astro": {
+   "m": "Framework web tập trung vào website nhiều nội dung, mặc định gửi ra ít hoặc không có JavaScript.",
+   "i": "Dùng mô hình islands để chỉ tải JavaScript cho phần tương tác, có thể kết hợp component React, Vue, Svelte."
+  },
+  "Tailwind CSS": {
+   "m": "Framework CSS theo hướng utility-first, tạo giao diện bằng các class nhỏ gắn trực tiếp vào HTML.",
+   "i": "Giúp dựng nhanh và nhất quán nhờ design token, đổi lại markup dài hơn."
+  },
+  "shadcn/ui": {
+   "m": "Bộ component giao diện xây trên Radix UI và Tailwind, được sao chép vào dự án thay vì cài như thư viện.",
+   "i": "Vì mã nằm trong repo nên tùy biến tự do, nhưng phải tự bảo trì và cập nhật."
+  },
+  "Material UI": {
+   "m": "Thư viện component React triển khai ngôn ngữ thiết kế Material Design của Google.",
+   "i": "Có sẵn nhiều component và hệ thống theme; nhanh để dựng, nhưng giao diện dễ giống mặc định nếu không tùy biến."
+  },
+  "Responsive": {
+   "m": "Cách thiết kế giao diện tự co giãn và sắp xếp lại để phù hợp nhiều kích thước màn hình.",
+   "i": "Dựa vào media query, layout linh hoạt và hình ảnh co giãn; thường thiết kế mobile-first."
+  },
+  "Dark mode": {
+   "m": "Chế độ giao diện nền tối, chữ sáng, giúp dễ nhìn trong môi trường thiếu sáng.",
+   "i": "Nên dùng biến màu theme và theo prefers-color-scheme; cần kiểm tra lại độ tương phản."
+  },
+  "Animation": {
+   "m": "Hiệu ứng chuyển động của phần tử giao diện để phản hồi thao tác hoặc dẫn dắt sự chú ý.",
+   "i": "Nên ưu tiên animate transform và opacity cho mượt, và tôn trọng prefers-reduced-motion."
+  },
+  "Design system": {
+   "m": "Bộ tiêu chuẩn thiết kế và component tái sử dụng giúp giao diện của sản phẩm nhất quán.",
+   "i": "Gồm design token, component, quy tắc dùng; ở front-end thường được triển khai thành thư viện component và Storybook."
+  },
+  "UI/UX": {
+   "m": "Thiết kế giao diện (User Interface) và trải nghiệm người dùng (User Experience) của sản phẩm.",
+   "i": "UI là hình thức hiển thị; UX là cảm nhận và hiệu quả khi dùng. Front-end phải hiện thực cả hai."
+  },
+  "TanStack Query": {
+   "m": "Thư viện lấy, cache và đồng bộ dữ liệu từ server (server state) cho ứng dụng front-end.",
+   "i": "Lo sẵn cache, refetch, retry và trạng thái loading hay error; trước đây tên là React Query."
+  },
+  "Redux": {
+   "m": "Thư viện quản lý state toàn cục theo mô hình một store và luồng dữ liệu một chiều.",
+   "i": "Thường dùng qua Redux Toolkit để giảm code mẫu; chỉ nên dùng khi state dùng chung đủ phức tạp."
+  },
+  "Zustand": {
+   "m": "Thư viện quản lý state nhẹ cho React, dùng store dạng hook đơn giản.",
+   "i": "Ít code mẫu hơn Redux và không cần Provider bao quanh ứng dụng."
+  },
+  "React Hook Form": {
+   "m": "Thư viện quản lý form cho React dựa trên hook, tối ưu số lần render lại.",
+   "i": "Thường kết hợp với Zod để kiểm tra dữ liệu nhập vào."
+  },
+  "Zod": {
+   "m": "Thư viện khai báo schema và kiểm tra dữ liệu cho TypeScript, tự suy ra kiểu từ schema.",
+   "i": "Dùng để validate form và dữ liệu từ API lúc chạy, nơi kiểu TypeScript không còn tác dụng."
+  },
+  "GraphQL": {
+   "m": "Ngôn ngữ truy vấn API cho phép client yêu cầu chính xác các trường dữ liệu cần dùng.",
+   "i": "Khác REST ở chỗ chỉ có một endpoint và client tự chọn dữ liệu; giảm over-fetching nhưng cache phức tạp hơn."
+  },
+  "Vite": {
+   "m": "Công cụ build và dev server cho front-end, khởi động nhanh nhờ dùng ES module gốc của trình duyệt.",
+   "i": "Dùng Rollup để đóng gói production và có hot module replacement nhanh."
+  },
+  "Webpack": {
+   "m": "Công cụ đóng gói module JavaScript cùng tài nguyên thành các bundle để triển khai.",
+   "i": "Cấu hình linh hoạt nhưng phức tạp và chậm hơn Vite; còn phổ biến trong dự án cũ."
+  },
+  "Storybook": {
+   "m": "Công cụ phát triển và trưng bày component giao diện một cách độc lập với ứng dụng.",
+   "i": "Dùng làm tài liệu sống cho design system và để kiểm thử hình ảnh từng trạng thái component."
+  },
+  "ESLint": {
+   "m": "Công cụ phân tích tĩnh phát hiện lỗi và vi phạm quy tắc code JavaScript và TypeScript.",
+   "i": "Cấu hình bằng bộ quy tắc, thường chạy trong editor và CI; khác Prettier vốn chỉ định dạng code."
+  },
+  "Vitest": {
+   "m": "Framework kiểm thử đơn vị cho JavaScript và TypeScript, tích hợp với Vite.",
+   "i": "API tương thích Jest nên dễ chuyển đổi, chạy nhanh nhờ dùng chung cấu hình Vite."
+  },
+  "Playwright": {
+   "m": "Framework kiểm thử end-to-end của Microsoft, điều khiển trình duyệt thật để kiểm tra luồng người dùng.",
+   "i": "Hỗ trợ Chromium, Firefox và WebKit, tự động chờ phần tử và ghi lại trace để gỡ lỗi."
+  },
+  "Performance": {
+   "m": "Tốc độ tải và độ mượt khi tương tác của trang web, ảnh hưởng đến trải nghiệm và SEO.",
+   "i": "Đo bằng Lighthouse và Core Web Vitals; cải thiện qua giảm kích thước bundle, tối ưu ảnh và cache."
+  },
+  "Core Web Vitals": {
+   "m": "Bộ chỉ số của Google đo trải nghiệm trang: LCP (tải), INP (tương tác) và CLS (ổn định bố cục).",
+   "i": "Là một tín hiệu xếp hạng tìm kiếm; đo được bằng dữ liệu thực địa và công cụ như Lighthouse."
+  },
+  "Lazy loading": {
+   "m": "Kỹ thuật chỉ tải tài nguyên như ảnh hoặc code khi thực sự cần, thường lúc sắp xuất hiện trên màn hình.",
+   "i": "Giảm thời gian tải ban đầu; không nên áp dụng cho nội dung đầu trang vì làm chậm LCP."
+  },
+  "Accessibility": {
+   "m": "Việc thiết kế trang web để mọi người, kể cả người khuyết tật, đều sử dụng được.",
+   "i": "Gồm thẻ ngữ nghĩa, ARIA, điều hướng bằng bàn phím, độ tương phản; tiêu chuẩn tham chiếu là WCAG."
+  },
+  "SEO": {
+   "m": "Tối ưu công cụ tìm kiếm (Search Engine Optimization), giúp trang web được xếp hạng tốt hơn trên kết quả tìm kiếm.",
+   "i": "Ở front-end gồm thẻ meta, cấu trúc tiêu đề, sitemap và nội dung render được cho bot; ứng dụng chỉ render phía client thường khó hơn."
+  },
+  "SSR": {
+   "m": "Server-side rendering: server render HTML đầy đủ cho mỗi yêu cầu trước khi gửi đến trình duyệt.",
+   "i": "Cải thiện tải lần đầu và SEO so với render phía client, đổi lại tốn tài nguyên server và cần hydration."
+  },
+  "i18n": {
+   "m": "Quốc tế hóa (internationalization): chuẩn bị ứng dụng để hỗ trợ nhiều ngôn ngữ và vùng miền.",
+   "i": "Gồm tách chuỗi văn bản, định dạng ngày, số, tiền tệ và hỗ trợ chữ viết từ phải sang trái; l10n là bước bản địa hóa cụ thể."
+  },
+  "Loading state": {
+   "m": "Trạng thái giao diện hiển thị khi dữ liệu hoặc thao tác đang được xử lý.",
+   "i": "Thường dùng skeleton hoặc spinner để người dùng biết hệ thống đang làm việc và tránh bấm lặp."
+  },
+  "Empty state": {
+   "m": "Trạng thái giao diện hiển thị khi không có dữ liệu để cho thấy, như danh sách rỗng.",
+   "i": "Nên giải thích lý do và gợi ý hành động tiếp theo thay vì để màn hình trống."
+  },
+  "Error state": {
+   "m": "Trạng thái giao diện hiển thị khi thao tác hoặc tải dữ liệu thất bại.",
+   "i": "Nên nói rõ chuyện gì xảy ra, cách khắc phục và cho phép thử lại, không chỉ hiện mã lỗi."
+  }
+ },
+ "UI/UX design": {
+  "Figma": {
+   "m": "Công cụ thiết kế giao diện trên nền web cho phép nhiều người cùng chỉnh sửa theo thời gian thực.",
+   "i": "Dùng cho wireframe, prototype và design system; có Dev Mode để lập trình viên lấy thông số."
+  },
+  "FigJam": {
+   "m": "Bảng trắng cộng tác trực tuyến của Figma dùng cho brainstorm, vẽ sơ đồ và user flow.",
+   "i": "Khác Figma ở chỗ phục vụ ý tưởng và thảo luận, không phải thiết kế giao diện chi tiết."
+  },
+  "Framer": {
+   "m": "Công cụ thiết kế và xuất bản website, cho phép dựng trang có tương tác và animation mà ít cần code.",
+   "i": "Thiết kế xong có thể đưa lên web trực tiếp, khác Figma chủ yếu dừng ở bản thiết kế."
+  },
+  "Adobe XD": {
+   "m": "Công cụ thiết kế giao diện và prototype của Adobe.",
+   "i": "Adobe đã ngừng phát triển thêm; nhiều đội đã chuyển sang Figma."
+  },
+  "Sketch": {
+   "m": "Công cụ thiết kế giao diện vector chạy trên macOS, được dùng nhiều trong thiết kế UI.",
+   "i": "Là một trong những công cụ đi đầu cho UI, nhưng chỉ chạy trên Mac nên khả năng cộng tác kém hơn Figma."
+  },
+  "Zeplin": {
+   "m": "Công cụ bàn giao thiết kế, giúp lập trình viên xem thông số, tài nguyên và style từ file thiết kế.",
+   "i": "Vai trò dần được Dev Mode của Figma thay thế."
+  },
+  "UI": {
+   "m": "Giao diện người dùng (User Interface): phần hình thức mà người dùng nhìn thấy và thao tác trên sản phẩm.",
+   "i": "Gồm màu sắc, chữ, nút, bố cục; khác UX vốn quan tâm toàn bộ trải nghiệm và hiệu quả sử dụng."
+  },
+  "Design system": {
+   "m": "Bộ tiêu chuẩn, component và nguyên tắc thiết kế dùng chung để sản phẩm nhất quán.",
+   "i": "Gồm design token, thư viện component và hướng dẫn sử dụng, giúp thiết kế và code đồng bộ."
+  },
+  "Component": {
+   "m": "Thành phần giao diện đóng gói sẵn, có thể tái sử dụng như nút, ô nhập hay thẻ.",
+   "i": "Thường có nhiều variant và trạng thái như hover, disabled, error; xây dựng bằng Auto Layout trong Figma."
+  },
+  "Typography": {
+   "m": "Cách chọn và sắp xếp chữ gồm phông chữ, cỡ chữ, độ đậm và khoảng cách dòng.",
+   "i": "Quyết định khả năng đọc và thứ bậc thông tin; thường gói thành type scale trong design system."
+  },
+  "Color palette": {
+   "m": "Bảng màu được chọn sẵn để dùng nhất quán trong sản phẩm.",
+   "i": "Thường gồm màu chủ đạo, màu phụ, màu trung tính và màu trạng thái; cần kiểm tra độ tương phản."
+  },
+  "Icon": {
+   "m": "Biểu tượng hình ảnh nhỏ biểu diễn hành động hoặc đối tượng trong giao diện.",
+   "i": "Nên cùng một bộ, cùng nét vẽ và kích thước; nên kèm nhãn khi ý nghĩa không rõ ràng."
+  },
+  "Grid": {
+   "m": "Hệ thống lưới chia cột và khoảng cách để căn chỉnh bố cục nhất quán.",
+   "i": "Thường dùng lưới 12 cột cho web hoặc lưới theo bước 8px; số cột đổi theo kích thước màn hình."
+  },
+  "Spacing": {
+   "m": "Khoảng cách giữa các phần tử giao diện, gồm padding và margin.",
+   "i": "Thường theo một thang cố định, ví dụ bội số của 4 hoặc 8px, để tạo nhịp điệu và nhóm nội dung."
+  },
+  "Dark mode": {
+   "m": "Phiên bản giao diện nền tối với chữ và thành phần sáng, thay thế cho chế độ sáng.",
+   "i": "Không chỉ đảo màu mà cần thiết kế lại bảng màu, độ nổi khối và độ tương phản."
+  },
+  "Responsive": {
+   "m": "Thiết kế giao diện thích ứng được với nhiều kích thước màn hình và thiết bị.",
+   "i": "Cần định nghĩa breakpoint và cách bố cục sắp xếp lại cho từng cỡ màn hình."
+  },
+  "UX": {
+   "m": "Trải nghiệm người dùng (User Experience): toàn bộ cảm nhận và hiệu quả khi người dùng tương tác với sản phẩm.",
+   "i": "Bao gồm nghiên cứu, luồng, cấu trúc thông tin và khả năng sử dụng, không chỉ vẻ ngoài."
+  },
+  "User flow": {
+   "m": "Sơ đồ các bước người dùng đi qua để hoàn thành một mục tiêu trong sản phẩm.",
+   "i": "Dùng để phát hiện bước thừa hoặc ngõ cụt trước khi thiết kế chi tiết màn hình."
+  },
+  "Wireframe": {
+   "m": "Bản phác thảo bố cục màn hình ở mức đơn giản, tập trung vào cấu trúc chứ chưa có màu sắc hay hình ảnh.",
+   "i": "Dùng để thống nhất bố cục và nội dung sớm với chi phí thấp, trước khi làm mockup."
+  },
+  "Prototype": {
+   "m": "Bản mẫu tương tác của thiết kế, cho phép bấm và chuyển màn hình như sản phẩm thật.",
+   "i": "Dùng để kiểm thử với người dùng trước khi lập trình; khác mockup vốn chỉ là hình tĩnh."
+  },
+  "Mockup": {
+   "m": "Bản thiết kế tĩnh có độ hoàn thiện cao về màu sắc, chữ và hình ảnh, cho thấy giao diện cuối cùng.",
+   "i": "Nằm giữa wireframe và prototype; chưa có tương tác."
+  },
+  "Information architecture": {
+   "m": "Cách tổ chức, phân nhóm và đặt tên nội dung để người dùng dễ tìm và hiểu.",
+   "i": "Thể hiện qua sitemap, cấu trúc menu và nhãn; có thể kiểm tra bằng card sorting."
+  },
+  "Microinteraction": {
+   "m": "Phản hồi nhỏ của giao diện cho một hành động đơn lẻ, như nút đổi trạng thái khi bấm hay hiệu ứng thích bài.",
+   "i": "Giúp người dùng biết hệ thống đã nhận thao tác; nên ngắn và không gây xao nhãng."
+  },
+  "UX writing": {
+   "m": "Việc viết chữ trong giao diện như nhãn nút, thông báo lỗi và hướng dẫn để người dùng hiểu và hành động đúng.",
+   "i": "Ngắn gọn, rõ ràng, đúng giọng điệu thương hiệu; khác copywriting vốn nhằm thuyết phục bán hàng."
+  },
+  "Usability testing": {
+   "m": "Phương pháp quan sát người dùng thực hiện nhiệm vụ trên sản phẩm để tìm vấn đề khó dùng.",
+   "i": "Thường chỉ cần khoảng 5 người cho mỗi vòng để phát hiện phần lớn vấn đề lớn; có thể làm với prototype."
+  },
+  "User research": {
+   "m": "Hoạt động tìm hiểu nhu cầu, hành vi và vấn đề của người dùng để định hướng thiết kế.",
+   "i": "Gồm phỏng vấn, khảo sát, quan sát; chia thành nghiên cứu định tính và định lượng."
+  },
+  "Persona": {
+   "m": "Hồ sơ nhân vật đại diện cho một nhóm người dùng mục tiêu, dựa trên dữ liệu nghiên cứu.",
+   "i": "Giúp đội cùng hiểu mục tiêu và nỗi đau của người dùng; kém giá trị nếu chỉ dựa vào phỏng đoán."
+  },
+  "Heuristic evaluation": {
+   "m": "Phương pháp chuyên gia rà soát giao diện theo bộ nguyên tắc khả dụng để tìm lỗi trải nghiệm.",
+   "i": "Thường dùng 10 heuristic của Nielsen; nhanh và rẻ hơn kiểm thử với người dùng nhưng không thay thế được."
+  },
+  "Heatmap": {
+   "m": "Biểu đồ nhiệt thể hiện nơi người dùng bấm, di chuột hoặc cuộn nhiều nhất trên một trang.",
+   "i": "Công cụ như Hotjar hay Microsoft Clarity cung cấp; cho biết hành vi nhưng không giải thích lý do."
+  },
+  "Minimalist": {
+   "m": "Phong cách thiết kế tối giản, bỏ bớt chi tiết thừa, dùng nhiều khoảng trắng và ít màu sắc.",
+   "i": "Giúp tập trung vào nội dung chính nhưng đừng đánh đổi sự rõ ràng của chức năng."
+  },
+  "Material Design": {
+   "m": "Hệ thống thiết kế của Google với quy tắc về bố cục, màu sắc, chuyển động và component.",
+   "i": "Là chuẩn giao diện mặc định trên Android; có nhiều phiên bản cải tiến theo thời gian."
+  },
+  "Glassmorphism": {
+   "m": "Phong cách thiết kế dùng nền mờ trong suốt như kính, có viền sáng mảnh và đổ bóng nhẹ.",
+   "i": "Dễ gây khó đọc nếu độ tương phản thấp; hiệu ứng blur cũng tốn tài nguyên trên máy yếu."
+  },
+  "Bento grid": {
+   "m": "Bố cục chia nội dung thành các ô vuông, chữ nhật kích thước khác nhau, như hộp cơm bento.",
+   "i": "Phổ biến ở trang giới thiệu sản phẩm để trình bày nhiều tính năng gọn gàng."
+  },
+  "Flat design": {
+   "m": "Phong cách thiết kế phẳng, bỏ đổ bóng và hiệu ứng nổi khối, chỉ dùng màu và hình khối đơn giản.",
+   "i": "Gọn và dễ mở rộng, nhưng đôi khi khó nhận biết phần tử nào bấm được."
+  },
+  "Accessibility": {
+   "m": "Thiết kế để người dùng đa dạng, kể cả người khuyết tật, đều dùng được sản phẩm.",
+   "i": "Gồm độ tương phản, cỡ chữ, vùng chạm, nhãn cho trình đọc màn hình; tham chiếu WCAG."
+  },
+  "Contrast": {
+   "m": "Sự khác biệt về độ sáng hoặc màu giữa chữ và nền, quyết định khả năng đọc.",
+   "i": "WCAG AA yêu cầu tỷ lệ tối thiểu 4.5:1 cho chữ thường và 3:1 cho chữ lớn."
+  }
+ },
+ "DevOps và SRE": {
+  "GitHub Actions": {
+   "m": "Dịch vụ CI/CD tích hợp trong GitHub, chạy workflow tự động khi có sự kiện như push hay pull request.",
+   "i": "Workflow viết bằng YAML trong .github/workflows, dùng các action có sẵn từ marketplace."
+  },
+  "GitLab CI": {
+   "m": "Hệ thống CI/CD tích hợp trong GitLab, cấu hình pipeline bằng tệp .gitlab-ci.yml.",
+   "i": "Pipeline chia thành stage và job, chạy trên các runner do GitLab hoặc tự dựng."
+  },
+  "Jenkins": {
+   "m": "Máy chủ tự động hóa mã nguồn mở dùng để build, kiểm thử và triển khai (CI/CD).",
+   "i": "Mở rộng bằng plugin và Jenkinsfile; linh hoạt nhưng cần tự vận hành và bảo trì."
+  },
+  "Argo CD": {
+   "m": "Công cụ continuous delivery theo GitOps cho Kubernetes, tự đồng bộ cluster với trạng thái khai báo trong Git.",
+   "i": "Git là nguồn sự thật duy nhất; Argo CD phát hiện và có thể tự sửa khi cluster lệch khỏi cấu hình."
+  },
+  "CircleCI": {
+   "m": "Dịch vụ CI/CD trên đám mây, cấu hình pipeline bằng tệp YAML.",
+   "i": "Hỗ trợ cache, chạy song song và orb (gói cấu hình tái sử dụng)."
+  },
+  "Docker": {
+   "m": "Nền tảng đóng gói ứng dụng cùng phụ thuộc vào container để chạy giống nhau ở mọi môi trường.",
+   "i": "Image là bản đóng gói bất biến, container là phiên bản đang chạy; nhẹ hơn máy ảo vì dùng chung kernel."
+  },
+  "Kubernetes": {
+   "m": "Hệ thống điều phối container tự động triển khai, mở rộng và quản lý ứng dụng trên một cụm máy.",
+   "i": "Tự khởi động lại container lỗi và cân bằng tải; khái niệm chính gồm Pod, Deployment, Service."
+  },
+  "Helm": {
+   "m": "Trình quản lý gói cho Kubernetes, đóng gói các manifest thành chart có thể cấu hình.",
+   "i": "Cho phép cài đặt, nâng cấp và rollback ứng dụng bằng một lệnh, với giá trị tùy chỉnh trong values.yaml."
+  },
+  "Docker Compose": {
+   "m": "Công cụ định nghĩa và chạy ứng dụng nhiều container trên một máy bằng một tệp YAML.",
+   "i": "Thường dùng cho môi trường phát triển và thử nghiệm; không thay thế Kubernetes cho production quy mô lớn."
+  },
+  "Terraform": {
+   "m": "Công cụ Infrastructure as Code khai báo hạ tầng đám mây bằng mã và tự tạo, thay đổi theo mã đó.",
+   "i": "Dùng state để theo dõi tài nguyên và lệnh plan để xem trước thay đổi; hỗ trợ nhiều nhà cung cấp cloud."
+  },
+  "Ansible": {
+   "m": "Công cụ tự động hóa cấu hình và triển khai máy chủ bằng playbook YAML, không cần cài agent.",
+   "i": "Kết nối qua SSH và có tính idempotent, chạy lại nhiều lần vẫn cho cùng kết quả."
+  },
+  "Nginx": {
+   "m": "Máy chủ web hiệu năng cao, thường dùng làm reverse proxy và bộ cân bằng tải.",
+   "i": "Cũng phục vụ tệp tĩnh và xử lý SSL/TLS; cấu hình bằng tệp nginx.conf."
+  },
+  "Linux": {
+   "m": "Hệ điều hành mã nguồn mở là nền tảng của phần lớn máy chủ và container.",
+   "i": "Kỹ năng cốt lõi của DevOps: quản lý tiến trình, quyền tệp, mạng và systemd."
+  },
+  "Bash": {
+   "m": "Shell dòng lệnh phổ biến trên Linux, dùng để chạy lệnh và viết script tự động hóa.",
+   "i": "Hợp cho tác vụ ngắn và gắn kết công cụ; script phức tạp nên chuyển sang ngôn ngữ như Python."
+  },
+  "Pulumi": {
+   "m": "Công cụ Infrastructure as Code cho phép khai báo hạ tầng bằng ngôn ngữ lập trình như TypeScript hay Python.",
+   "i": "Khác Terraform ở chỗ dùng ngôn ngữ đa dụng thay vì HCL, nên có sẵn vòng lặp, hàm và test."
+  },
+  "Prometheus": {
+   "m": "Hệ thống giám sát mã nguồn mở thu thập metric dạng chuỗi thời gian bằng cách kéo từ các endpoint.",
+   "i": "Truy vấn bằng PromQL và gửi cảnh báo qua Alertmanager; thường đi cùng Grafana."
+  },
+  "Grafana": {
+   "m": "Nền tảng trực quan hóa dữ liệu, dựng dashboard từ metric, log và trace.",
+   "i": "Là lớp hiển thị, lấy dữ liệu từ nhiều nguồn như Prometheus hay Loki; có thể thiết lập cảnh báo."
+  },
+  "Datadog": {
+   "m": "Nền tảng giám sát trên đám mây gộp metric, log, trace và cảnh báo của hạ tầng và ứng dụng.",
+   "i": "Là dịch vụ trả phí, tiện dùng ngay nhưng chi phí có thể tăng nhanh theo lượng dữ liệu."
+  },
+  "Sentry": {
+   "m": "Dịch vụ theo dõi lỗi và hiệu năng ứng dụng, thu thập exception kèm stack trace và ngữ cảnh.",
+   "i": "Gom lỗi giống nhau thành issue và liên kết với phiên bản phát hành để xác định bản gây lỗi."
+  },
+  "OpenTelemetry": {
+   "m": "Chuẩn và bộ công cụ mã nguồn mở để thu thập trace, metric và log từ ứng dụng theo cách độc lập nhà cung cấp.",
+   "i": "Giúp đổi nền tảng giám sát mà không phải sửa lại code đo đạc."
+  },
+  "ELK": {
+   "m": "Bộ ba Elasticsearch, Logstash và Kibana dùng để thu thập, lưu trữ, tìm kiếm và hiển thị log.",
+   "i": "Thường thêm Beats để gửi log; Elastic Stack là tên gọi hiện tại của bộ này."
+  },
+  "Alerting": {
+   "m": "Cơ chế tự động gửi cảnh báo khi chỉ số vượt ngưỡng hoặc có dấu hiệu sự cố.",
+   "i": "Nên cảnh báo theo triệu chứng ảnh hưởng người dùng; quá nhiều cảnh báo gây alert fatigue."
+  },
+  "On-call": {
+   "m": "Chế độ trực luân phiên, trong đó một kỹ sư sẵn sàng xử lý sự cố ngoài giờ.",
+   "i": "Cần lịch trực công bằng, runbook rõ ràng và kênh leo thang như PagerDuty hay Opsgenie."
+  },
+  "Deployment": {
+   "m": "Quá trình đưa phiên bản mới của ứng dụng lên môi trường chạy như staging hoặc production.",
+   "i": "Nên tự động hóa qua pipeline và có sẵn cách rollback; khác release là việc mở tính năng cho người dùng."
+  },
+  "Rollback": {
+   "m": "Việc quay lại phiên bản ổn định trước đó khi bản triển khai mới gặp lỗi.",
+   "i": "Nhanh nhất khi build cũ còn sẵn; thay đổi schema cơ sở dữ liệu có thể làm rollback khó."
+  },
+  "Blue-green": {
+   "m": "Chiến lược triển khai chạy hai môi trường giống nhau, chuyển lưu lượng sang môi trường mới khi sẵn sàng.",
+   "i": "Cho phép chuyển và quay lại gần như tức thì, đổi lại tốn gấp đôi tài nguyên."
+  },
+  "Canary": {
+   "m": "Chiến lược triển khai cho một phần nhỏ người dùng dùng bản mới trước, rồi mở rộng dần nếu ổn.",
+   "i": "Khác blue-green ở chỗ tăng lưu lượng dần theo chỉ số giám sát; cần theo dõi chặt tỷ lệ lỗi."
+  },
+  "Feature flag": {
+   "m": "Công tắc trong code cho phép bật hoặc tắt một tính năng mà không cần triển khai lại.",
+   "i": "Tách việc deploy khỏi release, hỗ trợ thử nghiệm dần; cần dọn các flag cũ để tránh nợ kỹ thuật."
+  },
+  "Incident": {
+   "m": "Sự kiện làm gián đoạn hoặc suy giảm dịch vụ, cần được xử lý khẩn cấp.",
+   "i": "Thường phân mức độ nghiêm trọng, có người chỉ huy sự cố (incident commander) và được ghi lại để rút kinh nghiệm."
+  },
+  "Postmortem": {
+   "m": "Báo cáo phân tích sau sự cố, mô tả diễn biến, nguyên nhân gốc và các việc cần làm để không lặp lại.",
+   "i": "Nên theo hướng blameless, tập trung vào quy trình và hệ thống thay vì quy lỗi cho cá nhân."
+  },
+  "SLO": {
+   "m": "Service Level Objective: mục tiêu nội bộ về chất lượng dịch vụ, ví dụ 99,9% yêu cầu thành công.",
+   "i": "Dựa trên SLI (chỉ số đo được) và tạo ra error budget; chặt hơn SLA cam kết với khách."
+  },
+  "SLA": {
+   "m": "Service Level Agreement: thỏa thuận chính thức với khách hàng về mức dịch vụ, thường kèm bồi thường khi vi phạm.",
+   "i": "Là cam kết hợp đồng, khác SLO là mục tiêu nội bộ; SLO thường đặt chặt hơn SLA."
+  },
+  "Uptime": {
+   "m": "Tỷ lệ thời gian hệ thống hoạt động bình thường trong một khoảng thời gian.",
+   "i": "Thường tính theo phần trăm, ví dụ 99,9% tương ứng khoảng 8,8 giờ ngừng mỗi năm."
+  }
+ },
+ "Video và media": {
+  "Premiere Pro": {
+   "m": "Phần mềm dựng video chuyên nghiệp của Adobe trên máy tính.",
+   "i": "Thường dùng cùng After Effects và Audition trong hệ sinh thái Adobe."
+  },
+  "After Effects": {
+   "m": "Phần mềm của Adobe chuyên làm hiệu ứng hình ảnh và motion graphics.",
+   "i": "Làm việc theo layer và keyframe; thường dùng để tạo chuyển động, titles, khác Premiere vốn tập trung vào dựng."
+  },
+  "DaVinci Resolve": {
+   "m": "Phần mềm dựng video của Blackmagic Design, nổi tiếng với công cụ chỉnh màu.",
+   "i": "Gộp dựng, chỉnh màu, hiệu ứng và âm thanh trong một ứng dụng; có bản miễn phí."
+  },
+  "CapCut": {
+   "m": "Ứng dụng dựng video đơn giản của ByteDance, phổ biến để làm clip ngắn trên điện thoại.",
+   "i": "Có sẵn mẫu, phụ đề tự động và hiệu ứng; phù hợp video mạng xã hội."
+  },
+  "Final Cut Pro": {
+   "m": "Phần mềm dựng video chuyên nghiệp của Apple chạy trên macOS.",
+   "i": "Dùng timeline từ tính (magnetic timeline) và tối ưu cho phần cứng Apple."
+  },
+  "Remotion": {
+   "m": "Framework cho phép tạo video bằng code React, mỗi khung hình là một component được render.",
+   "i": "Phù hợp video tạo tự động hoặc theo dữ liệu; render bằng FFmpeg."
+  },
+  "FFmpeg": {
+   "m": "Bộ công cụ dòng lệnh mã nguồn mở để chuyển đổi, cắt ghép và xử lý video, âm thanh.",
+   "i": "Là nền tảng bên dưới của nhiều phần mềm video; mạnh cho xử lý hàng loạt và tự động hóa."
+  },
+  "Script": {
+   "m": "Kịch bản văn bản của video, gồm lời thoại và mô tả nội dung từng đoạn.",
+   "i": "Viết trước khi quay hoặc dựng để kiểm soát độ dài, thông điệp và nhịp video."
+  },
+  "Storyboard": {
+   "m": "Chuỗi hình phác thảo từng cảnh, cho thấy khung hình, hành động và thứ tự của video trước khi quay.",
+   "i": "Giúp thống nhất ý tưởng hình ảnh và tiết kiệm thời gian quay, dựng."
+  },
+  "Hook": {
+   "m": "Đoạn mở đầu video, thường vài giây đầu, nhằm giữ chân người xem ngay lập tức.",
+   "i": "Quyết định tỷ lệ xem tiếp, nhất là ở video ngắn, nơi người xem lướt qua rất nhanh."
+  },
+  "Voice-over": {
+   "m": "Giọng đọc được thu riêng và ghép vào video để dẫn dắt hoặc giải thích.",
+   "i": "Người nói không xuất hiện trên hình; có thể là giọng người hoặc giọng tổng hợp bằng AI."
+  },
+  "B-roll": {
+   "m": "Cảnh quay bổ trợ chèn lên cảnh chính để minh họa nội dung và che các chỗ cắt.",
+   "i": "Giúp video đỡ đơn điệu; khác A-roll là cảnh chính, như người nói trực tiếp trước ống kính."
+  },
+  "CTA": {
+   "m": "Call to action: lời kêu gọi hành động cụ thể cho người xem, như đăng ký, bấm link hay mua hàng.",
+   "i": "Thường đặt ở cuối video hoặc những điểm quan trọng; nên chỉ một hành động rõ ràng."
+  },
+  "Thumbnail": {
+   "m": "Ảnh đại diện của video hiển thị trước khi người xem bấm vào.",
+   "i": "Cùng tiêu đề, ảnh này ảnh hưởng mạnh đến tỷ lệ bấm xem trên YouTube."
+  },
+  "Subtitle": {
+   "m": "Dòng chữ hiển thị trên video thể hiện lời thoại hoặc bản dịch.",
+   "i": "Giúp xem khi tắt tiếng và hỗ trợ người khiếm thính; thường xuất ra tệp SRT hoặc VTT, hoặc ghi cứng vào hình."
+  },
+  "Transition": {
+   "m": "Hiệu ứng chuyển từ cảnh này sang cảnh khác, như mờ dần, trượt hoặc cắt thẳng.",
+   "i": "Nên dùng tiết chế; cắt thẳng (cut) là kiểu phổ biến nhất và ít gây xao nhãng."
+  },
+  "Color grading": {
+   "m": "Quá trình chỉnh màu sắc của video để tạo phong cách, cảm xúc và sự đồng nhất giữa các cảnh.",
+   "i": "Thường làm sau bước color correction vốn chỉnh cho màu chính xác, cân bằng sáng và trắng."
+  },
+  "Motion graphics": {
+   "m": "Đồ họa chuyển động như chữ, biểu tượng và hình khối được làm hoạt hình trong video.",
+   "i": "Dùng để giải thích thông tin, làm tiêu đề hay logo; thường làm bằng After Effects."
+  },
+  "Sound design": {
+   "m": "Việc tạo và sắp xếp hiệu ứng âm thanh để làm tăng cảm xúc và độ chân thực của video.",
+   "i": "Gồm tiếng động, âm môi trường và hiệu ứng chuyển cảnh; khác nhạc nền vốn là phần giai điệu."
+  },
+  "Background music": {
+   "m": "Nhạc phát ở nền video để tạo không khí mà không lấn át lời thoại.",
+   "i": "Nên hạ âm lượng khi có tiếng nói và dùng nhạc có bản quyền hợp lệ."
+  },
+  "Jump cut": {
+   "m": "Kiểu cắt giữa hai đoạn của cùng một cảnh quay, tạo cảm giác nhảy thời gian.",
+   "i": "Thường dùng để cắt bỏ chỗ ngập ngừng, giữ nhịp nhanh trong vlog và video ngắn."
+  },
+  "Green screen": {
+   "m": "Kỹ thuật quay trước phông xanh để sau đó tách nền và thay bằng hình khác (chroma key).",
+   "i": "Cần ánh sáng đều và chủ thể không mặc màu xanh lá để tách nền sạch."
+  },
+  "TikTok": {
+   "m": "Nền tảng video ngắn dạng dọc, nơi nội dung được đề xuất theo thuật toán.",
+   "i": "Video thường dọc 9:16, cần hook mạnh trong vài giây đầu."
+  },
+  "YouTube Shorts": {
+   "m": "Định dạng video ngắn dạng dọc của YouTube.",
+   "i": "Có giới hạn độ dài và hiển thị trong tab riêng; dùng chung kênh với video dài."
+  },
+  "Reels": {
+   "m": "Định dạng video ngắn dạng dọc của Instagram và Facebook.",
+   "i": "Dùng tỷ lệ 9:16 và được đề xuất cho cả người chưa theo dõi."
+  },
+  "9:16": {
+   "m": "Tỷ lệ khung hình dọc, dùng cho video trên điện thoại như TikTok, Reels và Shorts.",
+   "i": "Độ phân giải thường gặp là 1080x1920; cần chừa vùng an toàn cho giao diện nền tảng che phía trên và dưới."
+  },
+  "16:9": {
+   "m": "Tỷ lệ khung hình ngang chuẩn của màn hình rộng, dùng cho video trên YouTube, TV và máy tính.",
+   "i": "Độ phân giải thường gặp là 1920x1080 (Full HD)."
+  },
+  "4K": {
+   "m": "Độ phân giải video khoảng 3840x2160 điểm ảnh, gấp bốn lần Full HD.",
+   "i": "Cho hình ảnh sắc nét nhưng tốn dung lượng và sức máy khi dựng; không phải video nào cũng cần."
+  },
+  "Vlog": {
+   "m": "Video nhật ký, trong đó người làm nội dung kể lại cuộc sống hay trải nghiệm theo phong cách cá nhân.",
+   "i": "Thường quay thẳng, dựng nhanh và nhấn mạnh cá tính hơn là độ trau chuốt."
+  },
+  "Product demo": {
+   "m": "Video trình diễn sản phẩm đang dùng, cho thấy tính năng và cách giải quyết vấn đề của khách hàng.",
+   "i": "Nên tập trung vào lợi ích với người xem và đi thẳng vào luồng sử dụng chính, không giới thiệu lan man."
+  }
+ },
+ "Forward deployed engineer (FDE)": {
+  "Customer discovery": {
+   "m": "Giai đoạn tìm hiểu vấn đề, quy trình và nhu cầu thật của khách hàng trước khi xây giải pháp.",
+   "i": "Thường qua phỏng vấn và quan sát; mục tiêu là xác định đúng vấn đề thay vì vội đề xuất tính năng."
+  },
+  "Requirements gathering": {
+   "m": "Việc thu thập và ghi lại các yêu cầu chức năng và phi chức năng từ khách hàng cho giải pháp.",
+   "i": "Cần xác nhận lại với các bên liên quan và ưu tiên hóa để tránh phạm vi bị phình ra."
+  },
+  "Demo": {
+   "m": "Buổi trình diễn giải pháp đang chạy cho khách hàng để lấy phản hồi.",
+   "i": "Nên dùng dữ liệu và kịch bản sát bài toán của khách, và chuẩn bị sẵn phương án khi lỗi."
+  },
+  "Workshop": {
+   "m": "Buổi làm việc nhóm có hướng dẫn giữa kỹ sư và khách hàng để cùng xác định vấn đề hoặc thiết kế giải pháp.",
+   "i": "Khác demo ở chỗ cùng tham gia làm thay vì chỉ trình bày."
+  },
+  "Stakeholder": {
+   "m": "Người hoặc nhóm có lợi ích hay ảnh hưởng đến dự án, như người dùng, quản lý và bộ phận IT của khách.",
+   "i": "Cần xác định ai quyết định, ai dùng và ai bị ảnh hưởng để làm việc đúng người."
+  },
+  "On-site": {
+   "m": "Làm việc trực tiếp tại văn phòng hoặc địa điểm của khách hàng thay vì từ xa.",
+   "i": "Giúp hiểu bối cảnh thực tế và xây dựng quan hệ, một đặc trưng của vai trò forward deployed."
+  },
+  "Prototype": {
+   "m": "Bản mẫu chạy được ở mức tối thiểu để kiểm chứng ý tưởng giải pháp với khách hàng.",
+   "i": "Làm nhanh để lấy phản hồi sớm; thường không đủ chất lượng để đưa thẳng vào production."
+  },
+  "Proof of concept": {
+   "m": "Bản thử nghiệm nhỏ chứng minh một giải pháp hoặc công nghệ khả thi với bài toán cụ thể.",
+   "i": "Trả lời câu hỏi có làm được không; khác MVP vốn là sản phẩm tối thiểu đã dùng được."
+  },
+  "MVP": {
+   "m": "Minimum Viable Product: phiên bản sản phẩm tối thiểu có đủ tính năng cốt lõi để người dùng thật dùng thử.",
+   "i": "Dùng để kiểm chứng giá trị với chi phí thấp rồi cải tiến theo phản hồi."
+  },
+  "Custom integration": {
+   "m": "Tích hợp được xây riêng để kết nối sản phẩm với hệ thống đặc thù của khách hàng.",
+   "i": "Dùng khi không có connector sẵn; cần xử lý ánh xạ dữ liệu, xác thực và lỗi riêng của hệ thống đó."
+  },
+  "API integration": {
+   "m": "Việc kết nối hai hệ thống phần mềm thông qua API để trao đổi dữ liệu hoặc chức năng.",
+   "i": "Cần chú ý xác thực, giới hạn tốc độ, retry và thay đổi phiên bản của API bên kia."
+  },
+  "Data pipeline": {
+   "m": "Chuỗi bước tự động thu thập, biến đổi và chuyển dữ liệu từ nguồn đến nơi lưu trữ hoặc sử dụng.",
+   "i": "Có thể chạy theo lô hoặc theo luồng; cần giám sát chất lượng dữ liệu và xử lý khi một bước lỗi."
+  },
+  "AI agent": {
+   "m": "Hệ thống dùng mô hình ngôn ngữ để tự lập kế hoạch và gọi công cụ nhằm hoàn thành nhiệm vụ.",
+   "i": "Khác chatbot ở khả năng thực hiện hành động; cần giới hạn quyền, ghi log và kiểm tra kết quả."
+  },
+  "Python": {
+   "m": "Ngôn ngữ lập trình đa dụng, phổ biến cho script, xử lý dữ liệu và AI.",
+   "i": "Có nhiều thư viện sẵn nên FDE dùng để dựng nhanh tích hợp và pipeline dữ liệu."
+  },
+  "TypeScript": {
+   "m": "Tập mở rộng của JavaScript có thêm kiểu tĩnh, dùng cho cả giao diện và dịch vụ backend.",
+   "i": "Hữu ích khi cần dựng nhanh ứng dụng web hoặc API ngay tại dự án của khách với kiểu dữ liệu an toàn."
+  },
+  "SQL": {
+   "m": "Ngôn ngữ truy vấn dùng để đọc, ghi và phân tích dữ liệu trong cơ sở dữ liệu quan hệ.",
+   "i": "Kỹ năng cơ bản của FDE để khám phá dữ liệu của khách và kiểm tra kết quả."
+  },
+  "Docker": {
+   "m": "Công cụ đóng gói ứng dụng vào container để chạy giống nhau ở mọi môi trường.",
+   "i": "Giúp triển khai giải pháp vào hạ tầng của khách nhất quán, nhất là khi môi trường của họ khác biệt."
+  },
+  "Terraform": {
+   "m": "Công cụ Infrastructure as Code để khai báo và tạo hạ tầng đám mây bằng mã.",
+   "i": "Giúp dựng lại môi trường của khách lặp đi lặp lại được và có thể rà soát thay đổi."
+  },
+  "REST API": {
+   "m": "Kiểu API web dùng các phương thức HTTP như GET và POST trên các tài nguyên, thường trả về JSON.",
+   "i": "Là cách tích hợp phổ biến nhất; cần nắm mã trạng thái, xác thực và phân trang."
+  },
+  "Webhook": {
+   "m": "Cơ chế một hệ thống tự gọi HTTP đến URL của hệ thống khác khi có sự kiện xảy ra.",
+   "i": "Khác polling ở chỗ đẩy ngay khi có sự kiện; nên xác thực chữ ký và xử lý idempotent do có thể gửi lặp."
+  },
+  "Pilot": {
+   "m": "Giai đoạn triển khai thử với một nhóm người dùng hoặc phạm vi nhỏ trước khi mở rộng.",
+   "i": "Cần tiêu chí thành công đo được; khác proof of concept ở chỗ chạy trong điều kiện sử dụng thật."
+  },
+  "Production deployment": {
+   "m": "Việc đưa giải pháp vào môi trường thật phục vụ người dùng của khách hàng.",
+   "i": "Cần kiểm thử, giám sát, phương án rollback và quy trình xin duyệt phù hợp với khách."
+  },
+  "SSO": {
+   "m": "Single sign-on: đăng nhập một lần để dùng nhiều ứng dụng nhờ nhà cung cấp danh tính của tổ chức.",
+   "i": "Thường dùng SAML hoặc OIDC với Okta, Azure AD; hầu như là yêu cầu bắt buộc của khách doanh nghiệp."
+  },
+  "Data migration": {
+   "m": "Việc chuyển dữ liệu từ hệ thống cũ sang hệ thống mới, kèm làm sạch và ánh xạ định dạng.",
+   "i": "Rủi ro nằm ở chất lượng dữ liệu; nên chạy thử, đối chiếu số liệu và có kế hoạch quay lui."
+  },
+  "Troubleshooting": {
+   "m": "Quá trình xác định và khắc phục nguyên nhân của sự cố trong hệ thống đang chạy.",
+   "i": "Thường đi từ tái hiện lỗi, xem log, thu hẹp nguyên nhân; trong môi trường khách thường bị hạn chế quyền truy cập."
+  },
+  "Runbook": {
+   "m": "Tài liệu hướng dẫn từng bước vận hành hệ thống và xử lý các tình huống thường gặp.",
+   "i": "Giúp người vận hành của khách tự xử lý sự cố mà không cần người xây dựng ban đầu."
+  },
+  "Handover": {
+   "m": "Việc bàn giao giải pháp, tài liệu và kiến thức cho đội của khách hàng để họ tự vận hành.",
+   "i": "Gồm tài liệu, runbook, buổi hướng dẫn và danh sách các điểm còn tồn đọng."
+  },
+  "Training": {
+   "m": "Hoạt động đào tạo người dùng hoặc đội vận hành của khách để họ dùng được giải pháp.",
+   "i": "Nên theo vai trò (người dùng cuối, quản trị) và để lại tài liệu hoặc bản ghi để xem lại."
+  }
+ }
+}

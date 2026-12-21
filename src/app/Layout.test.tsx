@@ -68,6 +68,7 @@ describe('Categories group in the shell (PROM-T8)', () => {
       'Inbox',
       'Generator',
       'Generator history',
+      'Dictionary',
     ])
     const engineer = db.categories.find((c) => c.name === 'Engineer')!
     expect(within(nav()).getByRole('link', { name: 'Engineer' })).toHaveAttribute('href', `/prompts?category=${engineer.id}`)

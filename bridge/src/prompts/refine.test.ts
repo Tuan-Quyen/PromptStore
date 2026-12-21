@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Message } from '@shared/generator'
 import { buildRefinePrompt } from './refine'
-import { LIBRARY_EMPTIED_NOTICE, LIBRARY_RESUMED_NOTICE, TAGS_NOTICE } from './shared'
+import { SUMMARY_LANGUAGE_RULE, TAGS_NOTICE } from './shared'
 
 const files = [{ path: 'prompt.md', content: 'FILE-ONE-BODY $& $1' }]
 
@@ -29,16 +29,41 @@ describe('buildRefinePrompt', () => {
   it('states the fixed prompt rules', () => {
     const out = buildRefinePrompt({ intent: 'x', files, message: 'm' })
     expect(out).toContain('kebab-case')
-    expect(out).toContain('Vietnamese with full diacritics')
+    expect(out).toContain("Keep the file's current language")
     expect(out).toContain('Never generate a skill, an MCP server configuration or a plugin')
   })
 
-  it('refine keeps Vietnamese and English variable names', () => {
+  it('the summary follows the language of the idea, not of the file (DICT-T15)', () => {
+    const out = buildRefinePrompt({ intent: 'làm app bán bánh online', files, message: 'shorter' })
+    expect(out).toContain(SUMMARY_LANGUAGE_RULE)
+  })
+
+  it('refine keeps the file language and its section names, English or older Vietnamese', () => {
     const out = buildRefinePrompt({ intent: 'x', files, message: 'đổi tên biến thành tiếng Việt' })
-    expect(out).toContain('Vietnamese with full diacritics')
-    expect(out).toContain('English snake_case ASCII')
+    expect(out).toContain("Keep the file's current language and its section names")
+    expect(out).toContain('Goal, Context, Requirements, Constraints, Done when')
     expect(out).toContain('Mục tiêu, Bối cảnh, Yêu cầu, Ràng buộc, Đầu ra')
+    expect(out).toContain('English snake_case ASCII')
     expect(out).toContain('keep the sections the prompt already has')
+  })
+
+  it('refine keeps a final "## Keywords" section and adds no keyword unless the message asks (DICT-T17)', () => {
+    const out = buildRefinePrompt({ intent: 'x', files, message: 'm' })
+    expect(out).toContain('a last "## Keywords" section')
+    expect(out).toMatch(/keep it and its lines as they are/)
+    expect(out).toMatch(/never add a keyword that is not there unless the message asks/)
+    expect(out).toMatch(/Old prompts without it stay valid/)
+    expect(out).toMatch(/keep its precise professional terms, never rewrite them into everyday words/)
+    expect(out).toMatch(/up to 7 bullets for an idea that builds something, 5 otherwise/)
+  })
+
+  it('DICT-AC6: refine keeps the opening call lines character for character unless the message removes one', () => {
+    const out = buildRefinePrompt({ intent: 'x', files, message: 'm' })
+    expect(out).toContain('Use the Skill tool: <name>')
+    expect(out).toContain('Use the plugin: <name>')
+    expect(out).toContain('Use the MCP server: <name>')
+    expect(out).toContain('Keep these opening lines character for character, in order, unless the message asks to remove one')
+    expect(out).toContain('never add a call line the file does not have')
   })
 
   it('E14: replays history and says the files win', () => {
@@ -52,13 +77,8 @@ describe('buildRefinePrompt', () => {
     expect(buildRefinePrompt({ intent: 'x', files, message: 'm' })).not.toContain('name="history"')
   })
 
-  it('AC22: carries the selected Library items so references stay exact', () => {
-    const libraryItems = [{ type: 'command' as const, plugin: 'tt', name: 'feature', description: null }]
-    const out = buildRefinePrompt({ intent: 'x', files, message: 'm', libraryItems })
-    expect(out).toContain('name="library_items"')
-    expect(out).toContain('"reference": "/tt:feature"')
-    expect(out).toContain('exactly its "reference" text')
-    expect(buildRefinePrompt({ intent: 'x', files, message: 'm' })).not.toContain('library_items')
+  it('no Library block, notice or catalog words, whatever the input', () => {
+    expect(buildRefinePrompt({ intent: 'x', files, message: 'm', ...({ libraryItems: [{ type: 'skill', name: 'a' }] } as object) })).not.toMatch(/library_items|\bLibrary\b/)
   })
 
   it('hostile message and file content stay verbatim inside blocks of a collision-free tag', () => {
@@ -73,19 +93,26 @@ describe('buildRefinePrompt', () => {
   })
 })
 
-/** GSPLIT AC4: files under __snapshots__/ were captured from the code before the shared pieces moved. */
+/** Golden files under __snapshots__/; DICT-T4 regenerated them after the Library block went and the rules turned English. */
+describe('refine keeps the build-prompt limits (DICT-T16)', () => {
+  const out = buildRefinePrompt({ intent: 'i', files: [{ path: 'prompt.md', content: 'x' }], message: 'làm tốt hơn' })
+
+  it('adds no sign-up, offline, languages, notifications, payments, named technology or new {{variable}} unless the message asks', () => {
+    expect(out).toMatch(/Unless the message asks for it, add no sign-up or accounts, offline mode, languages, notifications, payments, named technology, and no new \{\{variable\}\}/)
+    expect(out).toMatch(/keep the existing ones and the interface-language and simplest-technology constraints/)
+  })
+
+  it('keeps existing placeholders instead of asking for new ones', () => {
+    expect(out).not.toContain('for the parts the user will fill in later')
+    expect(out).toMatch(/Keep the \{\{variable\}\} placeholders the file already has/)
+  })
+})
+
 describe('refine golden snapshots', () => {
   const base = { intent: 'INTENT-TEXT', files, message: 'make it shorter' }
-  const libraryItems = [
-    { type: 'command' as const, plugin: 'tt', name: 'feature', description: 'Build a feature', argument_hint: '<idea>' },
-    { type: 'skill' as const, plugin: 'tt', name: 'review', description: null },
-  ]
   const cases: Array<[string, Parameters<typeof buildRefinePrompt>[0]]> = [
     ['plain', base],
     ['history', { ...base, history }],
-    ['library-items', { ...base, libraryItems }],
-    ['library-resumed', { ...base, libraryItems: [], libraryResumed: true }],
-    ['library-emptied', { ...base, libraryItems: [], libraryEmptied: true }],
     ['categories', { ...base, categories: ['Writing', 'Coding'] }],
     [
       'hostile',
@@ -97,7 +124,7 @@ describe('refine golden snapshots', () => {
     ],
   ]
 
-  it('refine prompt is byte-identical to the golden snapshots taken before GSPLIT', async () => {
+  it('refine prompt is byte-identical to the golden snapshots (DICT: English rules, no Library)', async () => {
     for (const [name, input] of cases) {
       await expect(buildRefinePrompt(input)).toMatchFileSnapshot(`__snapshots__/refine-${name}.txt`)
     }
@@ -117,7 +144,7 @@ describe('buildRefinePrompt tags (PTAG)', () => {
       expect(out).not.toContain('existing_tags')
       expect(out).not.toContain(TAGS_NOTICE)
       expect(out).toContain('- "tags": 1-3 tags')
-      expect(out).toContain('exception to the Vietnamese rule')
+      expect(out).toContain('The tags are lowercase English')
     }
   })
 })
@@ -131,18 +158,5 @@ describe('buildRefinePrompt categories (GCAT)', () => {
   })
   it('no categories: no block', () => {
     expect(buildRefinePrompt({ intent: 'x', files, message: 'm' })).not.toContain('categories')
-  })
-
-  it('libraryEmptied adds the now-empty notice, not the resumed reminder', () => {
-    const out = buildRefinePrompt({ intent: 'x', files, message: 'm', libraryItems: [], libraryEmptied: true })
-    expect(out).toContain(LIBRARY_EMPTIED_NOTICE)
-    expect(out).not.toContain(LIBRARY_RESUMED_NOTICE)
-  })
-
-  it('GLEAN-AC9: libraryResumed adds the reminder, not the block; without it none', () => {
-    const out = buildRefinePrompt({ intent: 'x', files, message: 'm', libraryItems: [], libraryResumed: true })
-    expect(out).toContain(LIBRARY_RESUMED_NOTICE)
-    expect(out).not.toContain('name="library_items"')
-    expect(buildRefinePrompt({ intent: 'x', files, message: 'm', libraryItems: [] })).not.toContain(LIBRARY_RESUMED_NOTICE)
   })
 })

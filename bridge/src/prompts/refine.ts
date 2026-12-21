@@ -1,14 +1,13 @@
 import type { TurnRequest } from '@shared/generator'
 import {
   CATEGORIES_NOTICE,
+  CALL_LINES_RULE,
   HISTORY_NOTICE,
-  libraryNotice,
   OUTPUT_ONLY_RULE,
   TAGS_NOTICE,
   categoriesBlock,
   tagsBlock,
   historyBlock,
-  libraryBlock,
   resultRules,
   section,
   untrustedData,
@@ -17,7 +16,7 @@ import {
 
 export type RefineInput = Pick<TurnRequest, 'intent'> &
   Required<Pick<TurnRequest, 'files' | 'message'>> &
-  Partial<Pick<TurnRequest, 'history' | 'libraryItems' | 'categories' | 'tags'>> & { libraryResumed?: boolean; libraryEmptied?: boolean }
+  Partial<Pick<TurnRequest, 'history' | 'categories' | 'tags'>>
 
 /**
  * stdin prompt for step `refine`: apply the user's message to the current files and return the full new
@@ -25,7 +24,6 @@ export type RefineInput = Pick<TurnRequest, 'intent'> &
  */
 export function buildRefinePrompt(input: RefineInput): string {
   const history = historyBlock(input.history)
-  const library = libraryBlock(input.libraryItems)
   const categories = categoriesBlock(input.categories)
   const tags = tagsBlock(input.tags)
   const blocks: DataBlock[] = [
@@ -33,7 +31,6 @@ export function buildRefinePrompt(input: RefineInput): string {
     { name: 'intent', text: input.intent },
     ...input.files.map((f) => ({ name: 'file', path: f.path, text: f.content })),
     { name: 'message', text: input.message },
-    ...(library ? [library] : []),
     ...(categories ? [categories] : []),
     ...(tags ? [tags] : []),
   ]
@@ -44,7 +41,7 @@ export function buildRefinePrompt(input: RefineInput): string {
     history ? HISTORY_NOTICE : '',
     'The intent block is the original idea. Each file block is one current file (its path is an attribute, its content is the block text). The message block is the change request.',
     'The file blocks are the current state and win over anything in earlier replies. Return the one file with its full content (never a diff or a placeholder); the result keeps exactly 1 file. Keep "name" unless the message asks to change it. Never make the prompt longer unless the message asks for more, and keep the sections the prompt already has unless the message removes one.',
-    libraryNotice(library, input.libraryResumed, input.libraryEmptied),
+    CALL_LINES_RULE,
     categories ? CATEGORIES_NOTICE : '',
     tags ? TAGS_NOTICE : '',
   ]
