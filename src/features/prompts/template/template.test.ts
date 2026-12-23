@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isValidDefault, isValidName, parseTemplate, placeholder, renderTemplate, setDefault, unfilledVariables } from './template';
+import { isValidDefault, isValidName, offsetAfterSetDefault, parseTemplate, placeholder, renderTemplate, setDefault, unfilledVariables } from './template';
 
 describe('parseTemplate', () => {
   it('AC23: returns variables in first-appearance order with defaults', () => {
@@ -180,3 +180,47 @@ describe('setDefault', () => {
     expect(parseTemplate(setDefault('Hi {{a}}', 'a', 'there'))).toEqual([{ name: 'a', default: 'there' }]);
   });
 });
+
+// The exact syntax, pinned against the scanner that replaced the single regex (I20).
+describe('syntax edge cases', () => {
+  it.each([
+    ['{{a|{{b}}', [{ name: 'a', default: '{{b' }]],
+    ['{{a|{{a|x}}', [{ name: 'a', default: '{{a|x' }]],
+    ['{{a|{b}}}', [{ name: 'a', default: '{b' }]],
+    ['{{{a}}}', [{ name: 'a', default: null }]],
+    ['{{\na\n}}', [{ name: 'a', default: null }]],
+    ['{{a|x\ny}}', []],
+    ['{{a|x}y}}', []],
+    ['{{a|x\n{{b}}', [{ name: 'b', default: null }]],
+    ['{{a|x}y}} {{b|z}}', [{ name: 'b', default: 'z' }]],
+  ])('parses %j', (content, expected) => {
+    expect(parseTemplate(content)).toEqual(expected)
+  })
+
+  it('replaces exactly the matched braces and leaves the rest', () => {
+    expect(renderTemplate('{{a|{b}}}', {})).toBe('{b}')
+    expect(renderTemplate('{{{a}}}', { a: 'x' })).toBe('{x}')
+    expect(setDefault('{{{a}}}', 'a', 'z')).toBe('{{{a|z}}}')
+  })
+})
+
+describe('offsetAfterSetDefault (I71)', () => {
+  const content = '{{a}} mid {{a|long}} {{b}}'
+
+  it('shifts an offset by the rewrites before it, so it stays on the same text', () => {
+    for (const offset of [0, 5, 7, 20, content.length]) {
+      const moved = offsetAfterSetDefault(content, 'a', 'xy', offset)
+      expect(setDefault(content, 'a', 'xy').slice(moved)).toBe(setDefault(content.slice(offset), 'a', 'xy'))
+    }
+  })
+
+  it('puts an offset inside a rewritten placeholder just after its }}', () => {
+    expect(offsetAfterSetDefault(content, 'a', 'xy', 2)).toBe('{{a|xy}}'.length)
+    expect(offsetAfterSetDefault(content, 'a', 'xy', 12)).toBe('{{a|xy}} mid {{a|xy}}'.length)
+  })
+
+  it('leaves an offset inside another variable, or with a refused value, where it is', () => {
+    expect(offsetAfterSetDefault('{{b}} {{a}}', 'a', 'xy', 2)).toBe(2)
+    expect(offsetAfterSetDefault(content, 'a', 'x}y', 7)).toBe(7)
+  })
+})

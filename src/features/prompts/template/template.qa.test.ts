@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseTemplate, renderTemplate, unfilledVariables } from './template'
+import { parseTemplate, renderTemplate, setDefault, unfilledVariables } from './template'
 
 const timed = <T>(fn: () => T): { ms: number; value: T } => {
   const t = performance.now()
@@ -81,8 +81,10 @@ describe('QA template: live-preview performance (E5)', () => {
   const BUDGET_MS = 250
   const cases: Array<[string, string]> = [
     ['{{ x50000', '{{'.repeat(50_000)],
-    // 100 KB of '{{a|' takes ~5 s (quadratic [^}]* scan, finding F7); 1000 repeats must stay fast.
-    ['{{a| x1000 (no closing)', '{{a|'.repeat(1_000)],
+    // 100 KB of unclosed '{{a|' must not rescan the same default run from every head (I20).
+    ['{{a| x25000 (no closing)', '{{a|'.repeat(25_000)],
+    ['{{a| x25000 then a newline', '{{a|'.repeat(25_000) + '\n'],
+    ['{{a| x25000 then one }', '{{a|'.repeat(25_000) + '}'],
     ['{{ <spaces> unclosed', '{{' + ' '.repeat(100_000)],
     ['{{a<spaces> x', '{{a' + ' '.repeat(50_000) + '{{a'.repeat(10_000)],
     ['100k plain text', 'x'.repeat(100_000)],
@@ -96,6 +98,15 @@ describe('QA template: live-preview performance (E5)', () => {
         unfilledVariables(text, {})
       })
       expect(ms).toBeLessThan(BUDGET_MS)
+    })
+  }
+
+  for (const tail of ['', '\n', '}']) {
+    it(`set default over 25,000 unclosed {{a| with tail ${JSON.stringify(tail)} stays under ${BUDGET_MS} ms`, () => {
+      const text = '{{a|'.repeat(25_000) + tail
+      const { ms, value } = timed(() => setDefault(text, 'a', 'z'))
+      expect(ms).toBeLessThan(BUDGET_MS)
+      expect(value).toBe(text)
     })
   }
 })

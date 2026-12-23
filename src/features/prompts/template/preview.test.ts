@@ -5,7 +5,7 @@ describe('toSegments', () => {
   it('marks only unfilled placeholders', () => {
     expect(toSegments('Hi {{ name }}, {{tone|warm}}!', {})).toEqual([
       { text: 'Hi ', unfilled: false },
-      { text: '{{name}}', unfilled: true },
+      { text: '{{ name }}', unfilled: true },
       { text: ', warm!', unfilled: false },
     ])
   })
@@ -17,5 +17,13 @@ describe('toSegments', () => {
   })
   it('returns the content as one segment when there are no variables', () => {
     expect(toSegments('plain', {})).toEqual([{ text: 'plain', unfilled: false }])
+  })
+  it('keeps U+E000 and U+E001 typed in the content or in a default (I30)', () => {
+    const content = 'A \uE000x\uE001 {{d|\uE000y\uE001}}'
+    expect(toSegments(content, {})).toEqual([{ text: 'A \uE000x\uE001 \uE000y\uE001', unfilled: false }])
+  })
+  it('drops empty segments', () => {
+    expect(toSegments('{{a|}}', {})).toEqual([])
+    expect(toSegments('{{a}}', {})).toEqual([{ text: '{{a}}', unfilled: true }])
   })
 })

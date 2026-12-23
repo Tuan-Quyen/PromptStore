@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { CopyButton } from '@/components/CopyButton'
 import { Button } from '@/components/ui/button'
 import {
@@ -38,6 +38,7 @@ export function QuickUseDialog({ prompt, missing, onOpenChange, onCloseAutoFocus
   const rendered = useMemo(() => renderTemplate(prompt.content, values), [prompt.content, values])
   const unfilled = useMemo(() => unfilledVariables(prompt.content, values), [prompt.content, values])
   const blank = rendered.trim() === ''
+  const blankId = useId()
 
   return (
     <Dialog open onOpenChange={onOpenChange}>
@@ -69,11 +70,16 @@ export function QuickUseDialog({ prompt, missing, onOpenChange, onCloseAutoFocus
               Cancel
             </Button>
           </DialogClose>
+          {/* Always mounted, so the reason is announced when Copy becomes disabled. */}
+          <p id={blankId} aria-live="polite" className={blank ? 'self-center text-sm text-muted-foreground' : 'sr-only'}>
+            {blank ? 'Nothing to copy: the result is empty.' : ''}
+          </p>
           <CopyButton
             variant="default"
             text={rendered}
             label={`Copy "${prompt.title.trim()}"`}
             disabled={blank}
+            aria-describedby={blank ? blankId : undefined}
             message={copiedMessage(missing)}
             onCopied={() => onOpenChange(false)}
           >

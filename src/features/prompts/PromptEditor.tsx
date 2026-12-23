@@ -41,7 +41,7 @@ import { useCreatePrompt, useUpdatePrompt } from './hooks'
 import { isTagsRefused, TAGS_SAVE_REFUSED } from './tags'
 import { TagInput, type TagInputHandle } from './TagInput'
 import { CONTENT_MAX, DESCRIPTION_MAX, promptFormSchema, TITLE_MAX, type PromptFormValues } from './schema'
-import { isValidName, parseTemplate, placeholder, setDefault } from './template/template'
+import { isValidName, offsetAfterSetDefault, parseTemplate, placeholder, setDefault } from './template/template'
 import { setVariableMeta, VARIABLE_META_MAX, type VariableMeta, type VariableMetaEntry } from './template/variableMeta'
 import { CONTENT_WOULD_EXCEED, NAME_ERROR, VariablePanel, type RowErrors } from './VariablePanel'
 
@@ -108,11 +108,11 @@ export function PromptEditor({ row, defaultCategoryId = null }: Props) {
   const isDirty = formDirty || pendingTag
   const [deleting, setDeleting] = useState(false)
   const [picking, setPicking] = useState(false)
-  // The Content field, whether it was ever focused (never focused: insert at the end), the selection the next insert
-  // replaces, and the caret to restore once the inserted text has rendered.
+  // The Content field, its selection when it last lost focus (null = never focused: insert at the end), and the caret to
+  // restore once the inserted text has rendered. The blurred field's own selection is not kept by the browser once the
+  // editor rewrites the content, hence the copy.
   const textarea = useRef<HTMLTextAreaElement | null>(null)
-  const touched = useRef(false)
-  const insertRange = useRef({ start: 0, end: 0 })
+  const blurredSelection = useRef<{ start: number; end: number } | null>(null)
   const pendingCaret = useRef<number | null>(null)
   // Set right before the editor itself leaves (after create or delete) so the unsaved-changes guard lets it pass.
   const leaving = useRef(false)
@@ -166,21 +166,16 @@ export function PromptEditor({ row, defaultCategoryId = null }: Props) {
     field.setSelectionRange(caret, caret)
   }, [content])
 
-  /** Remembers the selection the next insert replaces; a field never focused inserts at the end. */
-  function captureSelection() {
+  /** `text` over the selection as it is now: the live one while Content has focus, else the remembered one. */
+  function insertText(text: string) {
+    const current = form.getValues('content')
     const field = textarea.current
-    const end = form.getValues('content').length
-    insertRange.current =
-      field && touched.current ? { start: field.selectionStart, end: field.selectionEnd } : { start: end, end }
+    const range =
+      field && document.activeElement === field
+        ? { start: field.selectionStart, end: field.selectionEnd }
+        : (blurredSelection.current ?? { start: current.length, end: current.length })
+    return insertAtSelection(current, range.start, range.end, text)
   }
-
-  function openPicker() {
-    captureSelection()
-    setPicking(true)
-  }
-
-  const insertText = (text: string) =>
-    insertAtSelection(form.getValues('content'), insertRange.current.start, insertRange.current.end, text)
 
   /** Text at the caret and the chip together (LIB-AC13-AC16); the picker already checked the limit (LIB-E9). */
   function insertReference(item: PromptRef) {
@@ -192,7 +187,7 @@ export function PromptEditor({ row, defaultCategoryId = null }: Props) {
     form.setValue('refs', addRef(form.getValues('refs'), item), { shouldDirty: true, shouldValidate: validate })
   }
 
-  /** Quick-add (PTE-AC7-AC11): `{{name}}` over the remembered selection; returns the message to show, or null when inserted. */
+  /** Quick-add (PTE-AC7-AC11): `{{name}}` over the current selection; returns the message to show, or null when inserted. */
   function quickAdd(name: string): string | null {
     if (!isValidName(name)) return NAME_ERROR
     const inserted = insertText(placeholder(name))
@@ -204,11 +199,20 @@ export function PromptEditor({ row, defaultCategoryId = null }: Props) {
 
   // Stable callbacks: the panel's rows are memoised (PTE-E16). `form` methods are stable.
   const changeDefault = useCallback(
-    (name: string, value: string) =>
-      form.setValue('content', setDefault(form.getValues('content'), name, value), {
+    (name: string, value: string) => {
+      const current = form.getValues('content')
+      const selection = blurredSelection.current
+      if (selection) {
+        blurredSelection.current = {
+          start: offsetAfterSetDefault(current, name, value, selection.start),
+          end: offsetAfterSetDefault(current, name, value, selection.end),
+        }
+      }
+      form.setValue('content', setDefault(current, name, value), {
         shouldDirty: true,
         shouldValidate: form.formState.isSubmitted,
-      }),
+      })
+    },
     [form],
   )
   const changeMeta = useCallback(
@@ -457,7 +461,6 @@ export function PromptEditor({ row, defaultCategoryId = null }: Props) {
                     errors={rowErrors}
                     onDefault={changeDefault}
                     onMeta={changeMeta}
-                    onQuickAddOpen={captureSelection}
                     onQuickAdd={quickAdd}
                   />
                 )}
@@ -470,7 +473,7 @@ export function PromptEditor({ row, defaultCategoryId = null }: Props) {
                         <div className="flex items-center justify-between gap-2">
                           <FormLabel>Content</FormLabel>
                           {__BRIDGE_ENABLED__ && (
-                            <Button type="button" variant="outline" size="sm" onClick={openPicker}>
+                            <Button type="button" variant="outline" size="sm" onClick={() => setPicking(true)}>
                               <Icon name="library" play="hover" aria-hidden="true" />
                               Insert from Library
                             </Button>
@@ -486,8 +489,10 @@ export function PromptEditor({ row, defaultCategoryId = null }: Props) {
                               field.ref(element)
                               textarea.current = element
                             }}
-                            onFocus={() => {
-                              touched.current = true
+                            onBlur={(event) => {
+                              const { selectionStart: start, selectionEnd: end } = event.currentTarget
+                              blurredSelection.current = { start, end }
+                              field.onBlur()
                             }}
                           />
                         </FormControl>

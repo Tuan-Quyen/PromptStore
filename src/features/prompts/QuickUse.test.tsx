@@ -301,6 +301,25 @@ describe('template: dialog (PQU-AC2..AC4, E1, E2)', () => {
     expect(within(d).getByRole('button', { name: 'Copy "Greeting"' })).toBeEnabled()
   })
 
+  it('a disabled Copy shows its reason and exposes it as the button\'s accessible description', async () => {
+    const user = userEvent.setup()
+    const { d } = await open(user, '{{name|}}')
+    const reason = 'Nothing to copy: the result is empty.'
+    const copy = within(d).getByRole('button', { name: 'Copy "Greeting"' })
+    expect(copy).toBeDisabled()
+    expect(copy).toHaveAccessibleDescription(reason)
+    const region = within(d).getByText(reason)
+    expect(region).toHaveAttribute('aria-live', 'polite')
+    await user.type(field('name'), 'x')
+    expect(copy).toBeEnabled()
+    expect(copy).not.toHaveAccessibleDescription()
+    expect(within(d).queryByText(reason)).not.toBeInTheDocument()
+    // The live region stays mounted, so the reason is announced when Copy becomes disabled again.
+    expect(region).toBeInTheDocument()
+    await user.clear(field('name'))
+    expect(region).toHaveTextContent(reason)
+  })
+
   it('the Copy toast names missing Library references', async () => {
     const user = userEvent.setup()
     db.add({

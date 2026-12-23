@@ -27,8 +27,6 @@ type Props = {
   /** Rewrites every occurrence of `name` to carry `value` as its default. */
   onDefault: (name: string, value: string) => void
   onMeta: (name: string, patch: Partial<VariableMeta>) => void
-  /** Called on the opener click, before focus leaves Content: the editor remembers the selection. */
-  onQuickAddOpen: () => void
   /** Inserts `{{name}}`; returns the message to show, or null when it was inserted. */
   onQuickAdd: (name: string) => string | null
 }
@@ -140,7 +138,7 @@ const VariableRow = memo(function VariableRow({ name, defaultValue, hint, exampl
  * Names are read-only here (rename and delete are Content edits). It owns only the quick-add input state and never
  * touches the textarea (system design § Editor).
  */
-export function VariablePanel({ variables, defaults, meta, errors, onDefault, onMeta, onQuickAddOpen, onQuickAdd }: Props) {
+export function VariablePanel({ variables, defaults, meta, errors, onDefault, onMeta, onQuickAdd }: Props) {
   const headingId = useId()
   const messageId = useId()
   const [adding, setAdding] = useState(false)
@@ -157,7 +155,6 @@ export function VariablePanel({ variables, defaults, meta, errors, onDefault, on
   }, [adding])
 
   function open() {
-    onQuickAddOpen()
     setName('')
     setMessage(null)
     setAdding(true)

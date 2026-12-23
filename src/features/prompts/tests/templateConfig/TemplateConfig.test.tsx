@@ -221,6 +221,94 @@ describe('quick-add (PTE-AC7-AC11, E4)', () => {
     await waitFor(() => expect(area()).toHaveValue('a {{bar}} b'))
   })
 
+  describe('quick-add after editing Content or a Default inserts at the current caret and loses no text', () => {
+    /** Focuses Content with the selection `[start, end)`. */
+    async function select(user: ReturnType<typeof userEvent.setup>, start: number, end = start) {
+      await user.click(area())
+      area().setSelectionRange(start, end)
+    }
+    /** Names the variable in the open field and presses Add. */
+    async function add(user: ReturnType<typeof userEvent.setup>) {
+      await user.type(nameInput(), 'x')
+      await user.click(screen.getByRole('button', { name: 'Add' }))
+    }
+
+    it('Content edited while the field is open', async () => {
+      const user = userEvent.setup()
+      await open({ content: 'one two' })
+      await select(user, 0)
+      await user.click(addButton())
+      await select(user, 3)
+      await user.keyboard(' and')
+      await add(user)
+      await waitFor(() => expect(area()).toHaveValue('one and{{x}} two'))
+    })
+
+    it('text selected at opening, then retyped, is not replaced', async () => {
+      const user = userEvent.setup()
+      await open({ content: 'a foo b' })
+      await select(user, 2, 5)
+      await user.click(addButton())
+      await user.click(area())
+      area().setSelectionRange(2, 5)
+      await user.keyboard('hello')
+      await add(user)
+      await waitFor(() => expect(area()).toHaveValue('a hello{{x}} b'))
+    })
+
+    it('Content first focused after the field opened', async () => {
+      const user = userEvent.setup()
+      await open({ content: 'Hello world' })
+      await user.click(addButton())
+      await select(user, 5)
+      await add(user)
+      await waitFor(() => expect(area()).toHaveValue('Hello{{x}} world'))
+    })
+
+    it('a Default edited while the field is open', async () => {
+      const user = userEvent.setup()
+      await open({ content: '{{a}} mid tail' })
+      await select(user, 9)
+      await user.click(addButton())
+      await user.click(field('Default for a'))
+      await user.keyboard('long')
+      await add(user)
+      await waitFor(() => expect(area()).toHaveValue('{{a|long}} mid{{x}} tail'))
+    })
+
+    it('a Default edited before the field opens', async () => {
+      const user = userEvent.setup()
+      await open({ content: '{{a}} mid tail' })
+      await select(user, 9)
+      await user.click(field('Default for a'))
+      await user.keyboard('long')
+      await user.click(addButton())
+      await add(user)
+      await waitFor(() => expect(area()).toHaveValue('{{a|long}} mid{{x}} tail'))
+    })
+
+    it('a caret inside a rewritten placeholder moves just after it', async () => {
+      const user = userEvent.setup()
+      await open({ content: '{{a}} tail' })
+      await select(user, 2)
+      await user.click(field('Default for a'))
+      await user.keyboard('v')
+      await user.click(addButton())
+      await add(user)
+      await waitFor(() => expect(area()).toHaveValue('{{a|v}}{{x}} tail'))
+    })
+
+    it('a Default edited with Content never focused still appends at the end', async () => {
+      const user = userEvent.setup()
+      await open({ content: '{{a}} tail' })
+      await user.click(field('Default for a'))
+      await user.keyboard('v')
+      await user.click(addButton())
+      await add(user)
+      await waitFor(() => expect(area()).toHaveValue('{{a|v}} tail{{x}}'))
+    })
+  })
+
   it.each(['1bad', 'a b', '', '   '])('refuses %j with a message and keeps focus in the input (AC10)', async (bad) => {
     const user = userEvent.setup()
     await open({ content: 'keep' })
