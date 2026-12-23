@@ -3,6 +3,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BridgeProgress, TurnErrorAlert, turnErrorMessage } from '../../BridgeProgress'
 import type { TurnErrorCode } from '../../machine'
 
+// jsdom does not turn keys into clicks, so these model the browser: Enter clicks from an unprevented keydown;
+// Space clicks on keyup, and only preventing the keyup stops it everywhere (Firefox ignores the keydown's).
+function enter(button: HTMLElement, repeat = false) {
+  if (fireEvent.keyDown(button, { key: 'Enter', repeat })) fireEvent.click(button)
+}
+function spaceDown(button: HTMLElement, repeat = false) {
+  fireEvent.keyDown(button, { key: ' ', repeat })
+}
+function spaceUp(button: HTMLElement) {
+  if (fireEvent.keyUp(button, { key: ' ' })) fireEvent.click(button)
+}
+
 describe('BridgeProgress (PROM-AC40)', () => {
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => vi.useRealTimers())
@@ -33,6 +45,48 @@ describe('BridgeProgress (PROM-AC40)', () => {
     rerender(<BridgeProgress label="Applying your changes…" onCancel={() => {}} canceling={false} />)
     act(() => void vi.advanceTimersByTime(2000))
     expect(cancel).not.toHaveFocus()
+  })
+
+  it('a key pressed again or held right after the run appears does not cancel; a later press and a mouse click do', () => {
+    const onCancel = vi.fn()
+    render(<BridgeProgress label="Generating files…" onCancel={onCancel} canceling={false} />)
+    const cancel = screen.getByRole('button', { name: 'Cancel' })
+
+    // A key that went down on Generate, released on Cancel.
+    spaceUp(cancel)
+    // A second press of a double press.
+    act(() => void vi.advanceTimersByTime(260))
+    enter(cancel)
+    spaceDown(cancel)
+    spaceUp(cancel)
+    // A Space pressed within the grace and released after it.
+    spaceDown(cancel)
+    act(() => void vi.advanceTimersByTime(300))
+    spaceUp(cancel)
+    // A key still held long after the grace.
+    act(() => void vi.advanceTimersByTime(5000))
+    enter(cancel, true)
+    spaceDown(cancel, true)
+    spaceUp(cancel)
+    expect(onCancel).not.toHaveBeenCalled()
+
+    // Fresh presses cancel at once; so does a Space held after a fresh keydown, on release.
+    enter(cancel)
+    expect(onCancel).toHaveBeenCalledTimes(1)
+    spaceDown(cancel)
+    spaceDown(cancel, true)
+    spaceUp(cancel)
+    expect(onCancel).toHaveBeenCalledTimes(2)
+    // Other keys are left alone.
+    expect(fireEvent.keyDown(cancel, { key: 'Tab' })).toBe(true)
+    expect(fireEvent.keyDown(cancel, { key: 'Escape' })).toBe(true)
+  })
+
+  it('a mouse or assistive-tech click cancels at once, also within the grace', () => {
+    const onCancel = vi.fn()
+    render(<BridgeProgress label="Generating files…" onCancel={onCancel} canceling={false} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(onCancel).toHaveBeenCalledTimes(1)
   })
 
   it('canceling disables Cancel and says Canceling…', () => {

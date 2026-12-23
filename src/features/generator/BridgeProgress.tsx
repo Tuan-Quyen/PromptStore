@@ -35,6 +35,9 @@ export function turnErrorMessage(code: TurnErrorCode): string {
   }
 }
 
+/** After the run appears, a fresh Enter or Space this soon is the second press of a double press. */
+const KEY_GRACE_MS = 500
+
 type BridgeProgressProps = {
   /** e.g. "Generating files…", "Applying your changes…" */
   label: string
@@ -47,7 +50,14 @@ export function BridgeProgress({ label, onCancel, canceling }: BridgeProgressPro
   const [elapsed, setElapsed] = useState(0)
   // Focus Cancel once, when the run appears; later label changes leave focus where the user put it.
   const cancel = useRef<HTMLButtonElement>(null)
-  useEffect(() => cancel.current?.focus(), [])
+  // Cancel takes focus under the user's fingers, so a key only presses it after a fresh keydown past the grace.
+  // Clicks (mouse, assistive tech) are not guarded.
+  const shownAt = useRef(0)
+  const freshPress = useRef(false)
+  useEffect(() => {
+    shownAt.current = Date.now()
+    cancel.current?.focus()
+  }, [])
   useEffect(() => {
     const start = Date.now()
     const timer = setInterval(() => setElapsed(Math.floor((Date.now() - start) / 1000)), 1000)
@@ -64,7 +74,24 @@ export function BridgeProgress({ label, onCancel, canceling }: BridgeProgressPro
         </span>
         <span className="text-muted-foreground tabular-nums">{elapsed} s</span>
       </div>
-      <Button ref={cancel} type="button" variant="outline" size="sm" disabled={canceling} onClick={onCancel}>
+      <Button
+        ref={cancel}
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={canceling}
+        onClick={onCancel}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return
+          if (event.repeat || Date.now() - shownAt.current < KEY_GRACE_MS) event.preventDefault()
+          else freshPress.current = true
+        }}
+        onKeyUp={(event) => {
+          // Space clicks on keyup, and Firefox does so even when the keydown was prevented.
+          if (event.key === ' ' && !freshPress.current) event.preventDefault()
+          freshPress.current = false
+        }}
+      >
         {canceling ? 'Canceling…' : 'Cancel'}
       </Button>
     </div>
