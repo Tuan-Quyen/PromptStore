@@ -10,189 +10,210 @@
       "id": "I1",
       "title": "Run RLS live test and apply migration",
       "type": "debt",
-      "status": "open",
+      "status": "wontfix",
       "severity": "major",
       "priority": "P3",
       "area": "DB",
-      "source": "prompt-store-m1, -finish qa, notRun"
+      "source": "prompt-store-m1, -finish qa, notRun",
+      "desc": "Triage 2026-12-22, obsolete: 0001-0008 are on hosted (ARCHITECTURE § Data) and test:live passed 26/26 (.team/stories/DICT.json notes, DICT-T9, 2026-12-20)."
     },
     {
       "id": "I2",
       "title": "Check real login, reload, expiry, admin:create",
       "type": "debt",
       "status": "open",
-      "severity": "major",
+      "severity": "minor",
       "priority": "P3",
       "area": "AUTH",
-      "source": "prompt-store-m1, auth-admin-bootstrap qa, notRun"
+      "source": "prompt-store-m1, auth-admin-bootstrap qa, notRun",
+      "desc": "One live pass: npm run dev starts Vite and bridge (AC51, from I47), real login, reload, session expiry, admin:create. No recorded result."
     },
     {
       "id": "I6",
       "title": "Template delete bumps derived prompts updated_at",
       "type": "bug",
-      "status": "open",
+      "status": "wontfix",
       "severity": "minor",
       "priority": "P3",
       "area": "DB",
-      "source": "prompt-store-m1#F4"
+      "source": "prompt-store-m1#F4",
+      "desc": "Triage 2026-12-22, unreachable: nothing in src, bridge, scripts or shared writes or reads source_template_id (grep empty; PRODUCT BR-6: it stays unused)."
     },
     {
       "id": "I7",
       "title": "Category name stored untrimmed",
       "type": "bug",
       "status": "open",
-      "severity": "minor",
+      "severity": "trivial",
       "priority": "P3",
       "area": "DB",
-      "source": "prompt-store-m1#F5"
+      "source": "prompt-store-m1#F5",
+      "desc": "App path trims (src/features/categories/schema.ts:9); only a direct API write can store an untrimmed name."
     },
     {
       "id": "I8",
       "title": "Migration lock note understates auth.users lock",
       "type": "debt",
       "status": "open",
-      "severity": "minor",
+      "severity": "trivial",
       "priority": "P3",
       "area": "DB",
-      "source": "prompt-store-m1#F6"
+      "source": "prompt-store-m1#F6",
+      "desc": "Comment only: supabase/migrations/0001_init.sql header says the FK lock is for an instant; it is held until commit. 0001 is already applied."
     },
     {
       "id": "I9",
       "title": "Vite config extensionless imports warn on start",
       "type": "debt",
       "status": "open",
-      "severity": "minor",
+      "severity": "trivial",
       "priority": "P3",
       "area": "SETUP",
-      "source": "prompt-store-m1 qa run, spec-17"
+      "source": "prompt-store-m1 qa run, spec-17",
+      "desc": "vite.config.ts:6 still imports './shared/constants' without extension. Warning not re-observed in triage."
     },
     {
       "id": "I10",
       "title": "No explicit table grants to authenticated",
-      "type": "bug",
-      "status": "needs-info",
+      "type": "debt",
+      "status": "open",
       "severity": "minor",
       "priority": "P3",
       "area": "DB",
-      "source": "prompt-store-m1#F7"
+      "source": "prompt-store-m1#F7",
+      "desc": "Hosted works (test:live 26/26, 2026-12-20). 0001 has no table grants and relies on Supabase default privileges; matters only when migrating a new project."
     },
     {
       "id": "I11",
       "title": "Plain insert before RPC suppresses Other",
       "type": "bug",
       "status": "open",
-      "severity": "minor",
+      "severity": "trivial",
       "priority": "P3",
       "area": "DB",
-      "source": "fix-i3-i5#F3 dba review"
+      "source": "fix-i3-i5#F3 dba review",
+      "desc": "The app disables category creation until ensure_default_categories succeeds (ARCHITECTURE § Default categories); only a direct API insert hits this."
     },
     {
       "id": "I12",
       "title": "Design docs still say security invoker, UPDATE-only trigger",
       "type": "debt",
       "status": "open",
-      "severity": "minor",
+      "severity": "trivial",
       "priority": "P3",
-      "area": "DB",
-      "source": "fix-i3-i5 qa run, spec drift"
+      "area": "DOCS",
+      "source": "fix-i3-i5 qa run, spec drift",
+      "desc": ".team/adr/ADR-0005-category-invariants-in-database.md:14 and :16 differ from 0001 (trigger also on INSERT, RPC is security definer)."
     },
     {
       "id": "I13",
       "title": "Typed asterisk in search also matches any char",
       "type": "bug",
       "status": "open",
-      "severity": "minor",
+      "severity": "trivial",
       "priority": "P3",
       "area": "PROMPTS",
-      "source": "prompt-store-m2#F4"
+      "source": "prompt-store-m2#F4",
+      "desc": "src/lib/searchPattern.ts:13 sends * as _ (PostgREST has no escape for it)."
     },
     {
       "id": "I14",
-      "title": "Run M2 live DB checks (AC13, AC16, AC19,",
+      "title": "Live check prompt search with LIKE metacharacters",
       "type": "debt",
       "status": "open",
-      "severity": "major",
+      "severity": "minor",
       "priority": "P3",
-      "area": "DB",
-      "source": "prompt-store-m2 qa run, notRun"
+      "area": "PROMPTS",
+      "source": "prompt-store-m2 qa run, notRun",
+      "desc": "Seeding, move and updated_at checks passed (test:live 26/26). Left: PROM-AC17/E9, search a prompt holding _ \\ % * live (covers I84)."
     },
     {
       "id": "I15",
       "title": "Check AC49 focus ring, AC50 no h-scroll live",
       "type": "debt",
-      "status": "open",
+      "status": "duplicate",
       "severity": "minor",
       "priority": "P3",
       "area": "UI",
-      "source": "prompt-store-m2 qa run, notRun"
+      "source": "prompt-store-m2 qa run, notRun",
+      "desc": "Duplicate of I26 (focus ring with Tab order, h-scroll with 1024px)."
     },
     {
       "id": "I16",
       "title": "Search query can span title/content boundary",
       "type": "bug",
       "status": "open",
-      "severity": "minor",
+      "severity": "trivial",
       "priority": "P3",
       "area": "DB",
-      "source": "prompt-store-m2 qa run, AC17"
+      "source": "prompt-store-m2 qa run, AC17",
+      "desc": "search_text = lower(title || ' ' || content), supabase/migrations/0001_init.sql."
     },
     {
       "id": "I17",
       "title": "Quadratic pickTag blocks bridge event loop",
       "type": "bug",
       "status": "open",
-      "severity": "minor",
+      "severity": "trivial",
       "priority": "P3",
       "area": "BRIDGE",
-      "source": "prompt-store-core#F3"
+      "source": "prompt-store-core#F3",
+      "desc": "bridge/src/prompts/shared.ts:49; needs the user's own text to hold many consecutive user_data_N names."
     },
     {
       "id": "I18",
       "title": "History message payload and at unbounded",
       "type": "bug",
       "status": "open",
-      "severity": "minor",
+      "severity": "trivial",
       "priority": "P3",
       "area": "GENERATOR",
-      "source": "prompt-store-core#F4"
+      "source": "prompt-store-core#F4",
+      "desc": "shared/generator/schemas.ts Message: payload z.json(), at has no max. Route is token-protected, local only."
     },
     {
       "id": "I19",
       "title": "zipEntries trusts unvalidated export name",
       "type": "bug",
-      "status": "open",
+      "status": "wontfix",
       "severity": "minor",
       "priority": "P3",
       "area": "EXPORT",
-      "source": "prompt-store-core#F5"
+      "source": "prompt-store-core#F5",
+      "desc": "Triage 2026-12-22, obsolete: .zip export removed (ADR-0007); no zipEntries in src or shared."
     },
     {
       "id": "I20",
-      "title": "Template regex quadratic on unclosed \"{{a\\",
+      "title": "Template regex quadratic on unclosed {{a|",
       "type": "bug",
       "status": "open",
-      "area": "P3",
-      "source": "open"
+      "severity": "minor",
+      "priority": "P3",
+      "area": "PROMPTS",
+      "source": "prompt-store-core#F7",
+      "desc": "Record repaired from .team/archive/prompt-store-core. src/features/prompts/template/template.ts:13; parseTemplate on '{{a|' x25000 (100k chars) took 2.0 s on 2026-12-22."
     },
     {
       "id": "I21",
       "title": "checkFiles throws on non-string file value",
       "type": "bug",
       "status": "open",
-      "severity": "minor",
+      "severity": "trivial",
       "priority": "P3",
       "area": "GENERATOR",
-      "source": "prompt-store-core#F8"
+      "source": "prompt-store-core#F8",
+      "desc": "shared/generator/files.ts:74; both callers pass schema-checked strings."
     },
     {
       "id": "I22",
-      "title": "Live check: claude.exe tree kill, 50-file, schema",
+      "title": "Live check Windows claude.exe tree kill",
       "type": "debt",
       "status": "open",
-      "severity": "major",
+      "severity": "trivial",
       "priority": "P3",
       "area": "BRIDGE",
-      "source": "prompt-store-core qa run, notRun"
+      "source": "prompt-store-core qa run, notRun",
+      "desc": "bridge/src/claude/killTree.ts win32 taskkill path, never run with real grandchildren. 50-file part dropped (result is 1 file); live --json-schema turn goes with I25."
     },
     {
       "id": "I23",
@@ -209,107 +230,117 @@
       "title": "Install gitleaks and run secret scan",
       "type": "debt",
       "status": "open",
-      "severity": "minor",
+      "severity": "trivial",
       "priority": "P3",
       "area": "SETUP",
-      "source": "prompt-store-core qa run, notRun"
+      "source": "prompt-store-core qa run, notRun",
+      "desc": "Triage recommends wontfix: user 2026-12-09 'ko cần cài git leaks chỉ để làm việc này' (said on another story). Waits for the user's call."
     },
     {
       "id": "I25",
-      "title": "Live generator and builder save walkthrough, real Supabase",
+      "title": "Live Generator walkthrough with Library links, real Supabase",
       "type": "debt",
-      "status": "new",
-      "severity": "major",
+      "status": "open",
+      "severity": "minor",
       "priority": "P3",
       "area": "GENERATOR",
-      "source": "prompt-store-genui, -finish qa, notRun"
+      "source": "prompt-store-genui, -finish qa, notRun",
+      "desc": "One live pass: idea that matches an installed item, generate, refine, Save to store and update. Covers I67. Builder part dropped (page removed)."
     },
     {
       "id": "I26",
-      "title": "Check dark theme, Tab order, 1024px, screen reader",
+      "title": "Check dark theme, keyboard focus, 1024px, screen reader",
       "type": "debt",
-      "status": "new",
+      "status": "open",
       "severity": "minor",
       "priority": "P3",
       "area": "UI",
-      "source": "builder/genui/finish qa runs, notRun"
+      "source": "builder/genui/finish qa runs, notRun",
+      "desc": "Covers Tab order, AC49 focus ring and AC50 no horizontal scroll (from I15)."
     },
     {
       "id": "I27",
       "title": "Edited files skip size cap before save/refine",
       "type": "bug",
-      "status": "new",
+      "status": "open",
       "severity": "minor",
       "priority": "P3",
       "area": "GENERATOR",
-      "source": "prompt-store-genui#F1"
+      "source": "prompt-store-genui#F1",
+      "desc": "ResultView.tsx textarea has no max and files.ts:checkFiles no length rule; over 100,000 chars save fails at the DB check and refine at TurnRequest (400)."
     },
     {
       "id": "I28",
       "title": "Preview drops value of __proto__ variable",
       "type": "bug",
-      "status": "new",
-      "severity": "minor",
+      "status": "open",
+      "severity": "trivial",
       "priority": "P3",
-      "area": "BUILDER",
-      "source": "prompt-store-builder#F1"
+      "area": "PROMPTS",
+      "source": "prompt-store-builder#F1",
+      "desc": "Now in quick use. template/preview.ts marked[name] assignment; repro: Copy 'X', preview '{{__proto__}}'. Tests: template/known.qa.test.ts F1."
     },
     {
       "id": "I30",
       "title": "Preview differs from Copy for U+E000, {{ a",
       "type": "bug",
-      "status": "new",
-      "severity": "minor",
+      "status": "open",
+      "severity": "trivial",
       "priority": "P3",
-      "area": "BUILDER",
-      "source": "prompt-store-builder#F3"
+      "area": "PROMPTS",
+      "source": "prompt-store-builder#F3",
+      "desc": "Now in quick use. template/preview.ts; unfilled {{ a }} previews as {{a}}. Tests: template/known.qa.test.ts N1, N1b."
     },
     {
       "id": "I32",
       "title": "Cancel during assistant write leaves orphan pair",
       "type": "bug",
-      "status": "new",
-      "severity": "minor",
+      "status": "open",
+      "severity": "trivial",
       "priority": "P3",
       "area": "GENERATOR",
-      "source": "prompt-store-genui#F2, not reproduced"
+      "source": "prompt-store-genui#F2, not reproduced",
+      "desc": "useGeneratorSession.ts:execute stores the reply, then cancel writes status canceled; the result shows on reload."
     },
     {
       "id": "I33",
       "title": "Interrupted alert flashes before autostart",
       "type": "bug",
-      "status": "new",
+      "status": "open",
       "severity": "minor",
-      "priority": "P3",
+      "priority": "P2",
       "area": "GENERATOR",
-      "source": "prompt-store-genui#F3"
+      "source": "prompt-store-genui#F3",
+      "desc": "machine.ts:initialState marks an empty new session interrupted; SessionPage.tsx autostarts in useEffect, so every new generation renders the error alert first."
     },
     {
       "id": "I34",
       "title": "BridgeProgress does not focus Cancel button",
       "type": "bug",
-      "status": "new",
+      "status": "open",
       "severity": "minor",
       "priority": "P3",
       "area": "GENERATOR",
-      "source": "prompt-store-genui leftovers"
+      "source": "prompt-store-genui leftovers",
+      "desc": "BridgeProgress.tsx has no focus handling (RefineChat.tsx does)."
     },
     {
       "id": "I35",
       "title": "Copy disabled without hint on blank render",
       "type": "enhancement",
-      "status": "new",
-      "severity": "minor",
+      "status": "open",
+      "severity": "trivial",
       "priority": "P3",
-      "area": "BUILDER",
-      "source": "prompt-store-builder leftovers"
+      "area": "PROMPTS",
+      "source": "prompt-store-builder leftovers",
+      "desc": "QuickUseDialog.tsx: CopyButton disabled={blank}, no hint."
     },
     {
       "id": "I37",
       "title": "RefineChat panel not collapsible",
       "type": "enhancement",
-      "status": "new",
-      "severity": "minor",
+      "status": "open",
+      "severity": "trivial",
       "priority": "P3",
       "area": "GENERATOR",
       "source": "prompt-store-genui leftovers"
@@ -318,27 +349,29 @@
       "id": "I38",
       "title": "healthCopy duplicates HealthBadge reasons",
       "type": "debt",
-      "status": "new",
+      "status": "open",
       "severity": "trivial",
       "priority": "P3",
       "area": "GENERATOR",
-      "source": "prompt-store-genui leftovers"
+      "source": "prompt-store-genui leftovers",
+      "desc": "BridgeProgress.tsx:9 HEALTH_COPY vs components/HealthBadge.tsx:20 VIEWS."
     },
     {
       "id": "I39",
       "title": "Router test heading assertion race-prone",
       "type": "debt",
-      "status": "new",
+      "status": "open",
       "severity": "trivial",
       "priority": "P3",
       "area": "TEST",
-      "source": "prompt-store-genui#F4"
+      "source": "prompt-store-genui#F4",
+      "desc": "src/app/router.test.tsx:28,121; flake never reproduced."
     },
     {
       "id": "I40",
       "title": "src/main.test.tsx timed out once under load",
       "type": "debt",
-      "status": "new",
+      "status": "open",
       "severity": "trivial",
       "priority": "P3",
       "area": "TEST",
@@ -346,440 +379,482 @@
     },
     {
       "id": "I41",
-      "title": "Four react-refresh lint warnings in generator",
+      "title": "Three react-refresh lint warnings in generator",
       "type": "debt",
-      "status": "new",
+      "status": "open",
       "severity": "trivial",
       "priority": "P3",
       "area": "GENERATOR",
-      "source": "genui, finish lint"
+      "source": "genui, finish lint",
+      "desc": "eslint 2026-12-22: BridgeProgress.tsx:24,29 and RefineChat.tsx:14."
     },
     {
       "id": "I42",
       "title": "Stale test name in generatorFlow test",
       "type": "debt",
-      "status": "new",
+      "status": "open",
       "severity": "trivial",
       "priority": "P3",
       "area": "TEST",
-      "source": "prompt-store-genui#F5"
+      "source": "prompt-store-genui#F5",
+      "desc": "tests/flow/generatorFlow.test.tsx:601 name still says history keeps its placeholder until PROM-T22."
     },
     {
       "id": "I43",
       "title": "Export disabled on any dirty field",
       "type": "bug",
-      "status": "new",
+      "status": "wontfix",
       "severity": "minor",
       "priority": "P3",
       "area": "EXPORT",
-      "source": "prompt-store-finish, stricter than AC58"
+      "source": "prompt-store-finish, stricter than AC58",
+      "desc": "Triage 2026-12-22, obsolete: export removed (ADR-0007, ARCHITECTURE § Editor save)."
     },
     {
       "id": "I45",
       "title": "__proto__ path dropped from zip",
       "type": "bug",
-      "status": "new",
+      "status": "wontfix",
       "severity": "minor",
       "priority": "P3",
       "area": "EXPORT",
-      "source": "prompt-store-finish#F1, security"
+      "source": "prompt-store-finish#F1, security",
+      "desc": "Triage 2026-12-22, obsolete: zip export removed (ADR-0007); shared/generator/files.ts:60 uses Object.fromEntries."
     },
     {
       "id": "I46",
       "title": ".env.example BRIDGE_TOKEN example looks real",
       "type": "bug",
-      "status": "new",
+      "status": "wontfix",
       "severity": "minor",
       "priority": "P3",
       "area": "SETUP",
-      "source": "prompt-store-finish#F2, security"
+      "source": "prompt-store-finish#F2, security",
+      "desc": "Triage 2026-12-22, obsolete: .env.example has no BRIDGE_TOKEN line (moved to .data/bridge.json, ADR-0010)."
     },
     {
       "id": "I47",
       "title": "Run npm run dev check (AC51, SHA256 guard)",
       "type": "debt",
-      "status": "new",
+      "status": "duplicate",
       "severity": "minor",
       "priority": "P3",
       "area": "SETUP",
-      "source": "prompt-store-finish, auth-admin-bootstrap qa, notRun"
+      "source": "prompt-store-finish, auth-admin-bootstrap qa, notRun",
+      "desc": "Duplicate of I2 (the login pass needs npm run dev, AC51). SHA256 guard no longer exists (ADR-0011)."
     },
     {
       "id": "I48",
       "title": "Bare npx vitest run starts live project",
       "type": "debt",
-      "status": "new",
+      "status": "open",
       "severity": "minor",
-      "priority": "P3",
+      "priority": "P2",
       "area": "TEST",
-      "source": "prompt-store-finish qa incident"
+      "source": "prompt-store-finish qa incident",
+      "desc": "vitest.config.ts default run includes 'live': reads .env, writes to real Supabase as LIVE_TEST users. npm test is safe."
     },
     {
       "id": "I49",
       "title": "CI runs twice on PR branches",
       "type": "debt",
-      "status": "new",
-      "severity": "minor",
+      "status": "open",
+      "severity": "trivial",
       "priority": "P3",
       "area": "CI",
-      "source": "prompt-store#F1, infra review"
+      "source": "prompt-store#F1, infra review",
+      "desc": ".github/workflows/ci.yml: push and pull_request without branch filter."
     },
     {
       "id": "I50",
       "title": "CI cancel-in-progress also cancels main runs",
       "type": "debt",
-      "status": "new",
-      "severity": "minor",
+      "status": "open",
+      "severity": "trivial",
       "priority": "P3",
       "area": "CI",
-      "source": "prompt-store#F2, infra review"
+      "source": "prompt-store#F2, infra review",
+      "desc": ".github/workflows/ci.yml: cancel-in-progress: true for every ref."
     },
     {
       "id": "I51",
       "title": "CI actions pinned by tag, not SHA",
       "type": "debt",
-      "status": "new",
-      "severity": "minor",
+      "status": "open",
+      "severity": "trivial",
       "priority": "P3",
       "area": "CI",
-      "source": "prompt-store#S1, security"
+      "source": "prompt-store#S1, security",
+      "desc": "ci.yml:20-21 actions/*@v4; job has contents: read and no secrets."
     },
     {
       "id": "I52",
       "title": "CI checkout leaves GITHUB_TOKEN in .git/config",
       "type": "debt",
-      "status": "new",
-      "severity": "minor",
+      "status": "open",
+      "severity": "trivial",
       "priority": "P3",
       "area": "CI",
-      "source": "prompt-store#S2, security"
+      "source": "prompt-store#S2, security",
+      "desc": "ci.yml:20 no persist-credentials: false; token is read-only."
     },
     {
       "id": "I53",
       "title": "DB rollback leaves 0001 schema_migrations row",
       "type": "debt",
-      "status": "new",
+      "status": "wontfix",
       "severity": "minor",
       "priority": "P3",
       "area": "DB",
-      "source": "release dba N2"
+      "source": "release dba N2",
+      "desc": "Triage 2026-12-22, done: documented in .team/docs/runbooks/prompt-store.md:183."
     },
     {
       "id": "I55",
       "title": "README says dev checks .env, only bridge vars",
       "type": "debt",
-      "status": "new",
+      "status": "wontfix",
       "severity": "trivial",
       "priority": "P3",
       "area": "DOCS",
-      "source": "release devops, README section 4"
+      "source": "release devops, README section 4",
+      "desc": "Triage 2026-12-22, done: README.md:107 now states what checkEnv rejects, warns on and creates."
     },
     {
       "id": "I56",
-      "title": "Run npm audit and vite build",
+      "title": "Run npm audit",
       "type": "debt",
-      "status": "new",
+      "status": "open",
       "severity": "minor",
-      "priority": "P3",
+      "priority": "P2",
       "area": "SETUP",
-      "source": "release qa, notRun"
+      "source": "release qa, notRun",
+      "desc": "vite build part done: CI runs npm run build and verify:dist (ci.yml). No audit step or recorded audit."
     },
     {
       "id": "I57",
       "title": "Install actionlint, see first GitHub Actions run",
       "type": "debt",
-      "status": "new",
-      "severity": "minor",
+      "status": "open",
+      "severity": "trivial",
       "priority": "P3",
       "area": "CI",
-      "source": "release qa, notRun"
+      "source": "release qa, notRun",
+      "desc": "The repo is on GitHub now; run results were not checked in triage."
     },
     {
       "id": "I58",
       "title": "Bare 422 treated as admin exists",
       "type": "bug",
-      "status": "new",
+      "status": "wontfix",
       "severity": "minor",
       "priority": "P3",
       "area": "SETUP",
-      "source": "auth-admin-bootstrap#F3, security"
+      "source": "auth-admin-bootstrap#F3, security",
+      "desc": "Triage 2026-12-22, obsolete: scripts/adminBootstrap.ts:promote now looks the user up and exits 1 when not found; a bare 422 also prints a hint."
     },
     {
       "id": "I59",
       "title": "getEnv throw leaves auth status loading",
       "type": "bug",
-      "status": "new",
+      "status": "wontfix",
       "severity": "minor",
       "priority": "P3",
       "area": "AUTH",
-      "source": "auth-admin-bootstrap#F6, review"
+      "source": "auth-admin-bootstrap#F6, review",
+      "desc": "Triage 2026-12-22, obsolete: getEnv is gone; src/lib/env.ts:getBuildDefaults never throws and AuthProvider reads no env (ADR-0011)."
     },
     {
       "id": "I60",
       "title": "Admin email SHA-256 guessable by dictionary",
       "type": "enhancement",
-      "status": "new",
+      "status": "wontfix",
       "severity": "minor",
       "priority": "P3",
       "area": "AUTH",
-      "source": "auth-admin-bootstrap#F2, accepted local"
+      "source": "auth-admin-bootstrap#F2, accepted local",
+      "desc": "Triage 2026-12-22, obsolete: no admin hash in the bundle; the gate is app_metadata.role (ADR-0011, scripts/verifyDist.ts header)."
     },
     {
       "id": "I61",
       "title": "Specs still name VITE_ADMIN_EMAIL",
       "type": "debt",
-      "status": "new",
+      "status": "wontfix",
       "severity": "minor",
       "priority": "P3",
       "area": "DOCS",
-      "source": "auth-admin-bootstrap qa, spec drift"
+      "source": "auth-admin-bootstrap qa, spec drift",
+      "desc": "Triage 2026-12-22, obsolete: old specs are archived; only ADR-0011 names it, as the removed variable."
     },
     {
       "id": "I62",
       "title": "Scan route lacks single-flight",
       "type": "bug",
-      "status": "new",
-      "severity": "minor",
+      "status": "open",
+      "severity": "trivial",
       "priority": "P3",
       "area": "LIBRARY",
-      "source": "library-catalog#F2, qa run"
+      "source": "library-catalog#F2, qa run",
+      "desc": "bridge/src/routes/library.ts:15 scans per request; one tab is deduped by TanStack Query."
     },
     {
       "id": "I63",
       "title": "Truncated alert always says Too many items",
       "type": "bug",
-      "status": "new",
+      "status": "wontfix",
       "severity": "minor",
       "priority": "P3",
       "area": "LIBRARY",
-      "source": "library-catalog#F3, qa run"
+      "source": "library-catalog#F3, qa run",
+      "desc": "Triage 2026-12-22, obsolete: LibraryPage.tsx:ScanNotes now says 'Not everything is listed' and names the 500 items / 2,000 files stop."
     },
     {
       "id": "I64",
       "title": "Quadratic comment regex stalls frontmatter parse",
       "type": "bug",
-      "status": "new",
+      "status": "wontfix",
       "severity": "minor",
       "priority": "P3",
       "area": "LIBRARY",
-      "source": "library-catalog#F4, qa run"
+      "source": "library-catalog#F4, qa run",
+      "desc": "Triage 2026-12-22, fixed in code: shared/libraryFiles.ts:495 stripComment is a linear scan; 100k-space frontmatter parsed in under 1 ms."
     },
     {
       "id": "I65",
       "title": "NUL in scanned description fails whole Sync",
       "type": "bug",
-      "status": "new",
+      "status": "wontfix",
       "severity": "minor",
       "priority": "P3",
       "area": "LIBRARY",
-      "source": "library-catalog#F5, qa run"
+      "source": "library-catalog#F5, qa run",
+      "desc": "Triage 2026-12-22, obsolete: no Sync, the scan stores nothing (ADR-0022); shared/libraryFiles.ts:556 drops control characters."
     },
     {
       "id": "I66",
       "title": "Verify 0002 up-down-up and run rls.live tests (AC5,",
       "type": "debt",
-      "status": "new",
+      "status": "wontfix",
       "severity": "major",
       "priority": "P3",
       "area": "DB",
-      "source": "library-catalog qa notRun, R14, R17"
+      "source": "library-catalog qa notRun, R14, R17",
+      "desc": "Triage 2026-12-22, obsolete: 0002 is applied and later migrations build on it; rls.live passed 26/26 (DICT-T9). Up-down-up never ran and is moot."
     },
     {
       "id": "I67",
       "title": "Live Generator turn with Library items on real",
       "type": "debt",
-      "status": "new",
+      "status": "duplicate",
       "severity": "minor",
       "priority": "P3",
       "area": "GENERATOR",
-      "source": "library-catalog qa notRun, R12, R13"
+      "source": "library-catalog qa notRun, R12, R13",
+      "desc": "Duplicate of I25 (turn with linked installed items)."
     },
     {
       "id": "I68",
-      "title": "Check scan on real ~/.claude and Claude desktop",
+      "title": "Live check Library scan on real ~/.claude",
       "type": "debt",
-      "status": "new",
+      "status": "open",
       "severity": "minor",
       "priority": "P3",
       "area": "LIBRARY",
-      "source": "library-catalog qa notRun, R9, R10"
+      "source": "library-catalog qa notRun, R9, R10",
+      "desc": "One pass on the Library page: real skills, plugins, MCP names and claude.ai connectors; then stop the bridge and check the error state (from I69)."
     },
     {
       "id": "I69",
       "title": "Library list load-fail and bridge-down live checks",
       "type": "debt",
-      "status": "new",
+      "status": "duplicate",
       "severity": "trivial",
       "priority": "P3",
       "area": "LIBRARY",
-      "source": "library-catalog qa notRun, AC8, E13"
+      "source": "library-catalog qa notRun, AC8, E13",
+      "desc": "Duplicate of I68. The Supabase list is gone; only the bridge-down state remains."
     },
     {
       "id": "I71",
       "title": "Quick-add inserts at stale selection range",
       "type": "bug",
-      "status": "new",
+      "status": "open",
       "severity": "minor",
-      "priority": "P3",
+      "priority": "P2",
       "area": "PROMPTS",
-      "source": "prompts-template-editor F2"
+      "source": "prompts-template-editor F2",
+      "desc": "PromptEditor.tsx:captureSelection runs when the field opens; editing Content before Add can put {{name}} over other text."
     },
     {
       "id": "I72",
       "title": "No DB-side size cap on prompts.variables",
       "type": "debt",
-      "status": "new",
-      "severity": "minor",
+      "status": "open",
+      "severity": "trivial",
       "priority": "P3",
       "area": "DB",
-      "source": "prompts-template-editor F3, F4"
+      "source": "prompts-template-editor F3, F4",
+      "desc": "0003 checks only jsonb object; owner-only writes."
     },
     {
       "id": "I73",
-      "title": "Live check hint and e.g. in quick-use dialog",
+      "title": "Live check quick use: hint, e.g., star, focus",
       "type": "debt",
-      "status": "new",
+      "status": "open",
       "severity": "minor",
       "priority": "P3",
       "area": "PROMPTS",
-      "source": "prompts-template-editor qa notRun, AC18-AC22"
+      "source": "prompts-template-editor qa notRun, AC18-AC22",
+      "desc": "One pass on the prompt list: hint and e.g. in the fill dialog (AC18-AC22), card star click, focus after a failed copy (PQU-E1, from I76)."
     },
     {
       "id": "I74",
-      "title": "Live glass check: login, session screen, fallback",
+      "title": "Live visual check: login, session, fallback, inbox, history",
       "type": "debt",
-      "status": "new",
+      "status": "open",
       "severity": "minor",
       "priority": "P3",
       "area": "UI",
-      "source": "prompts-template-editor qa notRun, AC30-32, E11, E17"
+      "source": "prompts-template-editor qa notRun, AC30-32, E11, E17",
+      "desc": "Glass on login and session screen and its fallback (AC30-32, E11, E17); ui-refresh login, inbox drafts, history rows (from I75)."
     },
     {
       "id": "I75",
       "title": "Live check ui-refresh: login, inbox drafts, history rows",
       "type": "debt",
-      "status": "new",
+      "status": "duplicate",
       "severity": "minor",
       "priority": "P3",
       "area": "UI",
-      "source": "ui-refresh qa notRun"
+      "source": "ui-refresh qa notRun",
+      "desc": "Duplicate of I74."
     },
     {
       "id": "I76",
       "title": "Live check card star click, focus after failed",
       "type": "debt",
-      "status": "new",
+      "status": "duplicate",
       "severity": "minor",
       "priority": "P3",
       "area": "PROMPTS",
-      "source": "prompts-quick-use qa notRun, PQU-E1"
+      "source": "prompts-quick-use qa notRun, PQU-E1",
+      "desc": "Duplicate of I73."
     },
     {
       "id": "I77",
       "title": "Verify 0003 applied as prompt_variables; run live asserts",
       "type": "debt",
-      "status": "new",
+      "status": "wontfix",
       "severity": "minor",
       "priority": "P3",
       "area": "DB",
-      "source": "prompts-template-editor qa notRun, migration name differs"
+      "source": "prompts-template-editor qa notRun, migration name differs",
+      "desc": "Triage 2026-12-22, done: rls.live.test.ts:206 (0003 applied) and :658 (prompts.variables) passed in test:live 26/26 (DICT-T9)."
     },
     {
       "id": "I78",
       "title": "Hosted bundle still ships library scan sync mutation",
       "type": "debt",
-      "status": "new",
+      "status": "wontfix",
       "severity": "minor",
       "area": "LIBRARY",
-      "source": "DEPLOY#F1"
+      "source": "DEPLOY#F1",
+      "desc": "Triage 2026-12-22, obsolete: sync code removed (ADR-0022); scripts/verifyDist.ts:30 fails the build on /api/library/scan or library_items."
     },
     {
       "id": "I79",
       "title": "CSP connect-src hardcodes Supabase origin",
       "type": "debt",
-      "status": "new",
-      "severity": "minor",
+      "status": "open",
+      "severity": "trivial",
+      "priority": "P3",
       "area": "CI",
-      "source": "DEPLOY#F4"
+      "source": "DEPLOY#F4",
+      "desc": "vercel.json; pinned on purpose (ADR-0011) and checked by verify:dist. Cost: a new Supabase project needs an edit."
     },
     {
       "id": "I80",
       "title": "verifyDist tests skip secret-key and CSP hash checks",
       "type": "debt",
-      "status": "new",
+      "status": "open",
       "severity": "minor",
+      "priority": "P3",
       "area": "TEST",
-      "source": "DEPLOY#F8"
+      "source": "DEPLOY#F8",
+      "desc": "scripts/verifyDist.test.ts has no case for SECRET_KEY or the inline-script hash (scripts/verifyDist.ts checkDist)."
     },
     {
       "id": "I81",
       "title": "Removed frontmatter argument-hint is never cleared",
       "type": "bug",
-      "status": "new",
+      "status": "wontfix",
       "severity": "minor",
       "area": "LIBRARY",
       "source": "GLEAN dba gate, user 2026-12-10",
       "escaped": "GLEAN",
-      "desc": "model.ts:154 classify keeps old hint when file drops argument-hint (same for description). Repro: add, delete hint line, re-drop; row keeps hint."
+      "desc": "Triage 2026-12-22, obsolete: the classify/re-add path is gone; rows are rebuilt from each scan, nothing stored (ADR-0022, library/model.ts:flattenScan)."
     },
     {
       "id": "I82",
       "title": "Second empty-Library turn gets stale reminder",
       "type": "bug",
-      "status": "new",
+      "status": "wontfix",
       "severity": "minor",
       "area": "GENERATOR",
       "source": "GLEAN code-reviewer F5, user 2026-12-10",
       "escaped": "GLEAN",
-      "desc": "libraryDigest.ts:23: turn k empties Library, turn k+1 still empty matches digest, bridge adds LIBRARY_RESUMED_NOTICE contradicting EMPTIED. Repro: 3-turn, emptied turn 2."
+      "desc": "Triage 2026-12-22, obsolete: libraryDigest.ts and the Library block are gone; Claude gets no Library list (ADR-0023, routes/generator.ts:runGenerate)."
     },
     {
       "id": "I83",
       "title": "Khmer default-ignorable chars survive cleaner",
       "type": "bug",
-      "status": "new",
-      "severity": "minor",
+      "status": "open",
+      "severity": "trivial",
+      "priority": "P3",
       "area": "LIBRARY",
       "source": "GLEAN security round 1, user 2026-12-10",
       "escaped": "GLEAN",
-      "desc": "libraryFiles.ts:117 INVISIBLE misses U+17B4/17B5, U+2065, U+FFF0-FFF8, U+E0080-E0FFF. Add \\p{Default_Ignorable_Code_Point}. Repro: cleanDescription(a+U+17B4+b) !== ab."
+      "desc": "shared/libraryFiles.ts:548 INVISIBLE still misses U+17B4/17B5, U+2065, U+FFF0-FFF8 (repro a+U+17B4+b keeps length 3). Display only: descriptions no longer reach Claude."
     },
     {
       "id": "I84",
       "title": "Library search or() escaping unverified live",
       "type": "debt",
-      "status": "new",
+      "status": "duplicate",
       "severity": "minor",
       "area": "LIBRARY",
       "source": "PAGE gates 2026-12-11",
-      "desc": "library/api.ts:orSearch: PostgREST or() unescape of _ and \\ unverified live; seed a prompt with those chars and search it."
+      "desc": "Duplicate of I14. library/api.ts:orSearch was removed; the live search-escaping check remains for prompts."
     },
     {
       "id": "I85",
       "title": "listPage awaits commands head count serially",
       "type": "debt",
-      "status": "new",
+      "status": "wontfix",
       "severity": "trivial",
       "area": "LIBRARY",
       "source": "PAGE gates 2026-12-11",
-      "desc": "library/api.ts:listPage awaits the commands head count after fetchPage; Promise.all saves one RTT per page when type=all."
+      "desc": "Triage 2026-12-22, obsolete: src/features/library/api.ts removed (ADR-0022)."
     },
     {
       "id": "I86",
       "title": "Tag chip counts truncated past 1000 prompts",
       "type": "debt",
-      "status": "new",
+      "status": "open",
       "severity": "trivial",
+      "priority": "P3",
       "area": "PROMPTS",
       "source": "PAGE gates 2026-12-11",
-      "desc": "listViewTags/listTags select('tags') has no range; PostgREST max-rows 1000 truncates chip counts. Accepted risk, see design list-pagination.md."
+      "desc": "prompts/api.ts:187,194 select('tags') without range; PostgREST max-rows truncates. Accepted risk, design list-pagination.md."
     },
     {
       "id": "I87",
       "title": "No GIN index on prompts.tags",
       "type": "debt",
-      "status": "new",
+      "status": "open",
       "severity": "trivial",
+      "priority": "P3",
       "area": "DB",
       "source": "PAGE gates 2026-12-11",
       "desc": "Server-side tag filter has no GIN index on prompts.tags. Revisit past ~5k prompts per user (0007 comment)."
@@ -788,38 +863,41 @@
       "id": "I88",
       "title": "useSaveDraft leaves tag chip counts stale",
       "type": "bug",
-      "status": "new",
+      "status": "open",
       "severity": "trivial",
+      "priority": "P3",
       "area": "PROMPTS",
       "source": "PAGE gates 2026-12-11",
-      "desc": "src/features/inbox/hooks.ts:32 useSaveDraft invalidates promptKeys.lists but not viewTagsAll; chip counts stale until next mount."
+      "desc": "src/features/inbox/hooks.ts:32 invalidates promptKeys.lists only, not viewTagsAll or tags (prompts/hooks.ts:refreshLists)."
     },
     {
       "id": "I89",
       "title": "servePage test double sorts by localeCompare, DB differs",
       "type": "debt",
-      "status": "new",
+      "status": "wontfix",
       "severity": "trivial",
       "area": "TEST",
       "source": "PAGE gates 2026-12-11",
-      "desc": "src/features/library/servePage.ts sorts with localeCompare while DB uses en_US.UTF-8 collation; order may differ for names with - . _ so tests may not match live."
+      "desc": "Triage 2026-12-22, obsolete: src/features/library/servePage.ts removed (ADR-0022)."
     },
     {
       "id": "I90",
       "title": "genIcons validatePart allowlist lacks unit test",
       "type": "debt",
-      "status": "new",
-      "severity": "minor",
+      "status": "open",
+      "severity": "trivial",
+      "priority": "P3",
       "area": "UI",
       "source": "VIVID gates 2026-12-11",
-      "desc": "scripts/genIcons.ts validatePart allowlist and unknown-verb error have no unit test."
+      "desc": "scripts/genIcons.ts:964 validatePart and unknown-verb error have no unit test (genIcons.test.ts)."
     },
     {
       "id": "I91",
       "title": "No drift test for generated icon data",
       "type": "debt",
-      "status": "new",
-      "severity": "minor",
+      "status": "open",
+      "severity": "trivial",
+      "priority": "P3",
       "area": "UI",
       "source": "VIVID gates 2026-12-11",
       "desc": "Generated src/components/icons/data.ts and motion.css can go stale vs scripts/genIcons.ts and source.json. Add test re-running generator in memory and comparing."
@@ -828,21 +906,23 @@
       "id": "I92",
       "title": "validateAnimCss denylist is bypassable",
       "type": "debt",
-      "status": "new",
-      "severity": "minor",
+      "status": "open",
+      "severity": "trivial",
+      "priority": "P3",
       "area": "UI",
       "source": "VIVID gates 2026-12-11",
-      "desc": "Security: genIcons.ts validateAnimCss denylist bypassable (image-set(), unscoped selector breakout; keys/spec numbers unchecked). Needs write access to vendored source.json."
+      "desc": "Security: genIcons.ts:985 validateAnimCss denylist bypassable (image-set(), unscoped selector breakout; keys/spec numbers unchecked). Needs write access to vendored source.json."
     },
     {
       "id": "I93",
       "title": "CopyButton copied check icon has no motion",
       "type": "enhancement",
-      "status": "new",
-      "severity": "minor",
+      "status": "open",
+      "severity": "trivial",
+      "priority": "P3",
       "area": "UI",
       "source": "ICON gates 2026-12-11",
-      "desc": "src/components/CopyButton.tsx copied-state check icon has no once motion."
+      "desc": "src/components/CopyButton.tsx copied check has a CSS fade/zoom but no icon once motion (play undefined)."
     }
   ]
 }
