@@ -122,8 +122,7 @@ describe('QA: E15 server-side 409', () => {
 })
 
 describe('QA: F3 probe, interrupted alert before autostart', () => {
-  // Known open defect F3 (non-blocking): observed failing; drop `.fails` once fixed.
-  it.fails('a fresh idea session with autostart never renders the interrupted alert', async () => {
+  it('a fresh idea session with autostart never renders the interrupted alert', async () => {
     bridge.enqueue(replyError(502, 'claude_failed')) // outcome irrelevant: only the first commits matter
     const row = sessions.add({ messages: [], claude_session_id: null })
     let seen = false

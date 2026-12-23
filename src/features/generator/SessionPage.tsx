@@ -113,7 +113,9 @@ function Session({ sessionId }: { sessionId: string }) {
   const { turn } = state
   const busy = session.busy
   const canceling = turn.kind === 'canceling'
-  const error = turn.kind === 'error' ? turn : null
+  // A new session reads as `interrupted` until the autostart effect has submitted it: that is not a failure to show.
+  const awaitingAutostart = autostart && turn.kind === 'error' && turn.code === 'interrupted' && state.session?.messages.length === 0
+  const error = turn.kind === 'error' && !awaitingAutostart ? turn : null
   const retryAlert = (code: TurnErrorCode) => (
     <TurnErrorAlert
       code={code}

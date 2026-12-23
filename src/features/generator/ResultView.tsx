@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { GeneratedFile, GenerationResult } from "@shared/generator";
+import { MAX_FILE_CONTENT, type GeneratedFile, type GenerationResult } from "@shared/generator";
 import { callLine, type LinkRef } from "@shared/library";
 import { MarkdownPreview } from "@/components/MarkdownPreview";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,8 @@ import { RefineChat, type RefineTurn } from "./RefineChat";
 import { SaveToStoreDialog } from "./SaveToStoreDialog";
 import { InstalledToolsUsed } from "./InstalledToolsUsed";
 import { withoutLine } from "./links";
+
+const TOO_LONG = `The prompt is too long. The limit is ${MAX_FILE_CONTENT.toLocaleString("en-US")} characters. Delete some text to save it or ask for changes.`;
 
 export type ResultViewProps = {
   result: GenerationResult;
@@ -55,6 +57,8 @@ export function ResultView({
   const [seen, setSeen] = useState(result);
   const [saving, setSaving] = useState(false);
 
+  const tooLong = text.length > MAX_FILE_CONTENT;
+
   if (seen !== result) {
     setSeen(result);
     setText(file.content);
@@ -96,7 +100,7 @@ export function ResultView({
           {toolbarExtra}
           <Button
             type="button"
-            disabled={refining}
+            disabled={refining || tooLong}
             onClick={() => setSaving(true)}
           >
             Save to store
@@ -121,8 +125,15 @@ export function ResultView({
               value={text}
               readOnly={refining}
               aria-busy={refining}
+              aria-invalid={tooLong}
+              aria-describedby={tooLong ? "result-editor-error" : undefined}
               onChange={(e) => setText(e.target.value)}
             />
+            {tooLong && (
+              <p id="result-editor-error" className="text-sm text-destructive">
+                {TOO_LONG}
+              </p>
+            )}
           </div>
           <InstalledToolsUsed links={shownLinks} removeDisabled={refining} onRemove={removeLink} />
           <RefineChat
@@ -130,7 +141,7 @@ export function ResultView({
             running={refining}
             canceling={canceling}
             error={refineError}
-            blockedReason={blockedReason}
+            blockedReason={blockedReason ?? (tooLong ? "Shorten the prompt to send." : null)}
             onSend={(message) => onRefine(message, current)}
             onCancel={onCancelRefine}
           />

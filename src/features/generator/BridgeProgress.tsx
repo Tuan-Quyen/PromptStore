@@ -1,29 +1,11 @@
 import { Icon } from '@/components/Icon'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { healthCopy } from '@/components/HealthBadge'
 import { Button } from '@/components/ui/button'
-import type { HealthState } from '@/lib/bridge'
 import { recoveryFor, type TurnErrorCode } from './machine'
 
-/** Health labels and reasons, same wording as HealthBadge (DESIGN.md Copy: Health). `ok` has none. */
-const HEALTH_COPY: Record<Exclude<HealthState, 'ok'>, { label: string; reason: string }> = {
-  loading: { label: 'Checking…', reason: 'Checking the bridge…' },
-  claude_missing: { label: 'Claude CLI missing', reason: 'Install the Claude CLI (see README), then check again.' },
-  not_configured: { label: 'Bridge not connected', reason: 'Connect the bridge to use the Library, the Generator and the Inbox.' },
-  unreachable: { label: 'Bridge unreachable', reason: 'Start the bridge, then check again.' },
-  unauthorized: {
-    label: 'Bridge rejected the token',
-    reason: 'The bridge rejected the token. Reconnect it in Settings.',
-  },
-  forbidden: {
-    label: 'Wrong address',
-    reason: "The bridge doesn't accept this page's address.",
-  },
-}
-
-export function healthCopy(state: Exclude<HealthState, 'ok'>) {
-  return HEALTH_COPY[state]
-}
+export { healthCopy }
 
 /** User-facing line for a failed turn (DESIGN.md Copy: Generator errors, E14). */
 export function turnErrorMessage(code: TurnErrorCode): string {
@@ -37,13 +19,13 @@ export function turnErrorMessage(code: TurnErrorCode): string {
     case 'session_expired':
       return 'This Claude session has expired.'
     case 'not_configured':
-      return HEALTH_COPY.not_configured.reason
+      return healthCopy('not_configured').reason
     case 'unreachable':
-      return HEALTH_COPY.unreachable.reason
+      return healthCopy('unreachable').reason
     case 'unauthorized':
-      return HEALTH_COPY.unauthorized.reason
+      return healthCopy('unauthorized').reason
     case 'forbidden':
-      return HEALTH_COPY.forbidden.reason
+      return healthCopy('forbidden').reason
     case 'interrupted':
       return 'The last request did not finish.'
     case 'persist_failed':
@@ -63,6 +45,9 @@ type BridgeProgressProps = {
 /** Spinner, status sentence, seconds since it appeared and [Cancel] (PROM-AC40). */
 export function BridgeProgress({ label, onCancel, canceling }: BridgeProgressProps) {
   const [elapsed, setElapsed] = useState(0)
+  // Focus Cancel once, when the run appears; later label changes leave focus where the user put it.
+  const cancel = useRef<HTMLButtonElement>(null)
+  useEffect(() => cancel.current?.focus(), [])
   useEffect(() => {
     const start = Date.now()
     const timer = setInterval(() => setElapsed(Math.floor((Date.now() - start) / 1000)), 1000)
@@ -79,7 +64,7 @@ export function BridgeProgress({ label, onCancel, canceling }: BridgeProgressPro
         </span>
         <span className="text-muted-foreground tabular-nums">{elapsed} s</span>
       </div>
-      <Button type="button" variant="outline" size="sm" disabled={canceling} onClick={onCancel}>
+      <Button ref={cancel} type="button" variant="outline" size="sm" disabled={canceling} onClick={onCancel}>
         {canceling ? 'Canceling…' : 'Cancel'}
       </Button>
     </div>

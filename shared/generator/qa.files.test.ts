@@ -37,7 +37,12 @@ describe('QA checkFiles reasons (AC59, AC38a, D4)', () => {
   })
 })
 
-// F8 (non-blocking): checkFiles throws TypeError for a non-string file value from stored jsonb; no passing test possible.
+describe('QA checkFiles on stored jsonb (F8, I21)', () => {
+  it('a non-string file value is a reason, never a throw', () => {
+    const stored = JSON.parse('{"p.md": null}') as Record<string, unknown>
+    expect(checkFiles(stored)).toEqual({ ok: false, reason: 'main file is not text' })
+  })
+})
 
 describe('QA files record and duplicates (E16)', () => {
   it('filesToRecord keeps __proto__ and constructor as own keys, no prototype change', () => {

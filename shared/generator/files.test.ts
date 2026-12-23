@@ -45,3 +45,16 @@ describe('mainContent', () => {
     expect(mainContent({ 'a.md': 'x', 'b.md': 'y' })).toBeNull()
   })
 })
+
+describe('checkFiles values (I21, I27)', () => {
+  it('checkFiles returns a reason for a non-string value and for content over the limit', () => {
+    for (const value of [null, 1, {}, undefined, ['x']]) {
+      expect(checkFiles({ 'a.md': value })).toEqual({ ok: false, reason: 'main file is not text' })
+    }
+    expect(checkFiles({ 'a.md': 'x'.repeat(100_000) })).toEqual({ ok: true })
+    expect(checkFiles({ 'a.md': 'x'.repeat(100_001) })).toEqual({
+      ok: false,
+      reason: 'the prompt is longer than 100,000 characters, so delete some text',
+    })
+  })
+})

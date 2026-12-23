@@ -6,12 +6,12 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { healthQueryOptions, toHealthState, type HealthState } from '@/lib/bridge'
 import { cn } from '@/lib/utils'
 
-type StateView = { label: string; icon: IconName; tone: string; reason: string | null }
+type StateView = { label: string; icon: IconName; tone: string; reason: string }
 
-// Copy and colours from DESIGN.md (Copy: Health labels / reasons). Icon + text, never colour alone.
+// Copy and colours from DESIGN.md (Copy: Health labels / reasons), the Generator reads it too. Icon + text, never colour alone.
 const VIEWS: Record<HealthState, StateView> = {
-  loading: { label: 'Checking…', icon: 'circle-dashed', tone: 'text-muted-foreground', reason: null },
-  ok: { label: 'Bridge OK', icon: 'circle-check', tone: 'text-success', reason: null },
+  loading: { label: 'Checking…', icon: 'circle-dashed', tone: 'text-muted-foreground', reason: 'Checking the bridge…' },
+  ok: { label: 'Bridge OK', icon: 'circle-check', tone: 'text-success', reason: '' },
   claude_missing: {
     label: 'Claude CLI missing',
     icon: 'triangle-exclamation-point',
@@ -42,6 +42,11 @@ const VIEWS: Record<HealthState, StateView> = {
     tone: 'text-destructive',
     reason: "The bridge doesn't accept this page's address.",
   },
+}
+
+/** Label and reason of a state that is not `ok`; the same words wherever the bridge state is shown. */
+export function healthCopy(state: Exclude<HealthState, 'ok'>) {
+  return VIEWS[state]
 }
 
 /**
@@ -75,8 +80,6 @@ export function HealthBadge({ className, onConnect }: { className?: string; onCo
         <PopoverContent align="start" className="w-72 space-y-3 text-sm">
           {state === 'ok' ? (
             <p>{version ? `Claude CLI ${version}` : 'Claude CLI available'}</p>
-          ) : state === 'loading' ? (
-            <p>Checking the bridge…</p>
           ) : (
             <p>{view.reason}</p>
           )}

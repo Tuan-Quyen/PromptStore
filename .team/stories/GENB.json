@@ -1,0 +1,111 @@
+{
+  "v": 2,
+  "key": "GENB",
+  "slug": "generator-batch",
+  "title": "Generator fixes (batch B2)",
+  "area": "GENERATOR",
+  "status": "done",
+  "pipeline": "fix",
+  "gates": [
+    "code-reviewer",
+    "security"
+  ],
+  "contract": {
+    "scope": "No interrupted alert on a new generation (I33); text over 100,000 characters blocks Save and Refine with a clear message (I27); checkFiles never throws (I21); Cancel gets focus when a run starts (I34); one source for bridge health copy (I38).",
+    "accept": [
+      "src/features/generator/tests/flow/generatorFlow.test.tsx::a new generation never renders the interrupted alert; a really interrupted session still does",
+      "src/features/generator/tests/result/ResultView.test.tsx::over 100,000 characters disables Save and Send and names the limit; exactly 100,000 does not",
+      "shared/generator/files.test.ts::checkFiles returns a reason for a non-string value and for content over the limit",
+      "src/features/generator/tests/clarify/BridgeProgress.test.tsx::Cancel has focus when the progress appears",
+      "src/components/HealthBadge.test.tsx::the badge and the Generator show the same label and reason for each state"
+    ],
+    "out": [
+      "Changes to health wording",
+      "Other Generator backlog issues",
+      "ISSUES.md and TASKS.md in the commit"
+    ]
+  },
+  "tickets": [
+    {
+      "id": "GENB-T1",
+      "title": "Fix I33, I27, I21, I34, I38",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "src/features/generator/SessionPage.tsx",
+        "src/features/generator/machine.ts",
+        "src/features/generator/ResultView.tsx",
+        "src/features/generator/BridgeProgress.tsx",
+        "src/components/HealthBadge.tsx",
+        "shared/generator/files.ts",
+        "shared/generator/schemas.ts"
+      ],
+      "depends": [],
+      "closed": "2026-12-23"
+    }
+  ],
+  "issues": [
+    {
+      "id": "I21",
+      "title": "checkFiles throws on non-string file value",
+      "type": "bug",
+      "status": "fixed",
+      "severity": "trivial",
+      "priority": "P3",
+      "area": "GENERATOR",
+      "source": "prompt-store-core#F8",
+      "ticket": "GENB-T1",
+      "closed": "2026-12-23"
+    },
+    {
+      "id": "I27",
+      "title": "Edited files skip size cap before save/refine",
+      "type": "bug",
+      "status": "fixed",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "GENERATOR",
+      "source": "prompt-store-genui#F1",
+      "ticket": "GENB-T1",
+      "closed": "2026-12-23"
+    },
+    {
+      "id": "I33",
+      "title": "Interrupted alert flashes before autostart",
+      "type": "bug",
+      "status": "fixed",
+      "severity": "minor",
+      "priority": "P2",
+      "area": "GENERATOR",
+      "source": "prompt-store-genui#F3",
+      "ticket": "GENB-T1",
+      "closed": "2026-12-23"
+    },
+    {
+      "id": "I34",
+      "title": "BridgeProgress does not focus Cancel button",
+      "type": "bug",
+      "status": "fixed",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "GENERATOR",
+      "source": "prompt-store-genui leftovers",
+      "ticket": "GENB-T1",
+      "closed": "2026-12-23"
+    },
+    {
+      "id": "I38",
+      "title": "healthCopy duplicates HealthBadge reasons",
+      "type": "debt",
+      "status": "fixed",
+      "severity": "trivial",
+      "priority": "P3",
+      "area": "GENERATOR",
+      "source": "prompt-store-genui leftovers",
+      "ticket": "GENB-T1",
+      "closed": "2026-12-23"
+    }
+  ],
+  "decisions": [],
+  "closed": "2026-12-23"
+}

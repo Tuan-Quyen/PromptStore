@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -203,4 +203,35 @@ describe('save entry', () => {
       tags: [],
     })
   })
+})
+
+describe('result view, length limit (I27)', () => {
+  const MESSAGE = 'The prompt is too long. The limit is 100,000 characters. Delete some text to save it or ask for changes.'
+  const setEditor = (length: number) => fireEvent.change(editor(), { target: { value: 'a'.repeat(length) } })
+
+  it('over 100,000 characters disables Save and Send and names the limit; exactly 100,000 does not', async () => {
+    const user = userEvent.setup()
+    const onRefine = vi.fn()
+    renderWithApp(<ResultView {...props({ onRefine })} />)
+    const message = screen.getByRole('textbox', { name: 'Refine message' })
+    await user.type(message, 'shorter')
+
+    setEditor(100_001)
+    expect(screen.getByRole('button', { name: 'Save to store' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
+    await user.type(message, '{Control>}{Enter}{/Control}')
+    expect(onRefine).not.toHaveBeenCalled()
+    expect(screen.getByText(MESSAGE)).toBeInTheDocument()
+    expect(editor()).toHaveAttribute('aria-invalid', 'true')
+    expect(editor()).toHaveAccessibleDescription(MESSAGE)
+
+    setEditor(100_000)
+    expect(screen.queryByText(MESSAGE)).not.toBeInTheDocument()
+    expect(editor()).toHaveAttribute('aria-invalid', 'false')
+    expect(editor()).not.toHaveAttribute('aria-describedby')
+    expect(screen.getByRole('button', { name: 'Save to store' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled()
+    await user.type(message, '{Control>}{Enter}{/Control}')
+    expect(onRefine).toHaveBeenCalledTimes(1)
+  }, 20_000)
 })

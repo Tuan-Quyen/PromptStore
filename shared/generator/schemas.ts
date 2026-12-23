@@ -1,11 +1,10 @@
 import { z } from 'zod'
-import { checkFiles, filesToRecord } from './files'
+import { checkFiles, filesToRecord, MAX_FILE_CONTENT } from './files'
 import { LinkRefs } from '../library'
 import { KeywordPick, pickKey } from '../dictionary'
 import { SafePath } from './safePath'
 import { TAG_MAX_LENGTH, normalizeTag } from '../tags'
 
-export const MAX_FILE_CONTENT = 100_000
 export const MAX_FILES = 50
 export const MAX_INTENT = 4000
 export const MAX_MESSAGE = 4000

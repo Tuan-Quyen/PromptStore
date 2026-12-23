@@ -194,17 +194,6 @@
       "desc": "Record repaired from .team/archive/prompt-store-core. src/features/prompts/template/template.ts:13; parseTemplate on '{{a|' x25000 (100k chars) took 2.0 s on 2026-12-22."
     },
     {
-      "id": "I21",
-      "title": "checkFiles throws on non-string file value",
-      "type": "bug",
-      "status": "open",
-      "severity": "trivial",
-      "priority": "P3",
-      "area": "GENERATOR",
-      "source": "prompt-store-core#F8",
-      "desc": "shared/generator/files.ts:74; both callers pass schema-checked strings."
-    },
-    {
       "id": "I22",
       "title": "Live check Windows claude.exe tree kill",
       "type": "debt",
@@ -259,17 +248,6 @@
       "desc": "Covers Tab order, AC49 focus ring and AC50 no horizontal scroll (from I15)."
     },
     {
-      "id": "I27",
-      "title": "Edited files skip size cap before save/refine",
-      "type": "bug",
-      "status": "open",
-      "severity": "minor",
-      "priority": "P3",
-      "area": "GENERATOR",
-      "source": "prompt-store-genui#F1",
-      "desc": "ResultView.tsx textarea has no max and files.ts:checkFiles no length rule; over 100,000 chars save fails at the DB check and refine at TurnRequest (400)."
-    },
-    {
       "id": "I28",
       "title": "Preview drops value of __proto__ variable",
       "type": "bug",
@@ -303,28 +281,6 @@
       "desc": "useGeneratorSession.ts:execute stores the reply, then cancel writes status canceled; the result shows on reload."
     },
     {
-      "id": "I33",
-      "title": "Interrupted alert flashes before autostart",
-      "type": "bug",
-      "status": "open",
-      "severity": "minor",
-      "priority": "P2",
-      "area": "GENERATOR",
-      "source": "prompt-store-genui#F3",
-      "desc": "machine.ts:initialState marks an empty new session interrupted; SessionPage.tsx autostarts in useEffect, so every new generation renders the error alert first."
-    },
-    {
-      "id": "I34",
-      "title": "BridgeProgress does not focus Cancel button",
-      "type": "bug",
-      "status": "open",
-      "severity": "minor",
-      "priority": "P3",
-      "area": "GENERATOR",
-      "source": "prompt-store-genui leftovers",
-      "desc": "BridgeProgress.tsx has no focus handling (RefineChat.tsx does)."
-    },
-    {
       "id": "I35",
       "title": "Copy disabled without hint on blank render",
       "type": "enhancement",
@@ -344,17 +300,6 @@
       "priority": "P3",
       "area": "GENERATOR",
       "source": "prompt-store-genui leftovers"
-    },
-    {
-      "id": "I38",
-      "title": "healthCopy duplicates HealthBadge reasons",
-      "type": "debt",
-      "status": "open",
-      "severity": "trivial",
-      "priority": "P3",
-      "area": "GENERATOR",
-      "source": "prompt-store-genui leftovers",
-      "desc": "BridgeProgress.tsx:9 HEALTH_COPY vs components/HealthBadge.tsx:20 VIEWS."
     },
     {
       "id": "I39",

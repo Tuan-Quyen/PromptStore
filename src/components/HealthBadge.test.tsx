@@ -2,7 +2,8 @@ import { QueryClient, QueryClientProvider, notifyManager } from '@tanstack/react
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearBridgeConfig } from '@/lib/connection/bridgeConfig'
-import { HealthBadge } from './HealthBadge'
+import { healthCopy as generatorCopy } from '@/features/generator/BridgeProgress'
+import { HealthBadge, healthCopy } from './HealthBadge'
 
 // Real `healthQueryOptions` and `getHealth`; only `fetch` is patched (the network boundary).
 const okBody = { bridge: 'ok', claude: { available: true, version: '2.1.333' } }
@@ -237,5 +238,29 @@ describe('HealthBadge polling and announcements', () => {
     click(label('Bridge not connected'))
     await settle()
     expect(screen.queryByRole('button', { name: 'Connect…' })).not.toBeInTheDocument()
+  })
+})
+
+describe('HealthBadge and the Generator share one copy (I38)', () => {
+  const states = [
+    ['loading', () => new Promise<Response>(() => {})],
+    ['claude_missing', async () => json(missingBody)],
+    ['unreachable', async () => new Response('', { status: 502 })],
+    ['unauthorized', async () => errorJson('unauthorized', 401)],
+    ['forbidden', async () => new Response('Blocked request', { status: 403 })],
+    ['not_configured', null],
+  ] as const
+
+  it.each(states)('the badge and the Generator show the same label and reason for each state: %s', async (state, reply) => {
+    if (reply) setReplies([reply])
+    else clearBridgeConfig()
+    renderBadge()
+    await settle()
+    await tick(1_000)
+    expect(generatorCopy(state)).toBe(healthCopy(state))
+    const { label: name, reason } = generatorCopy(state)
+    click(label(name))
+    await settle()
+    expect(screen.getByText(reason)).toBeInTheDocument()
   })
 })

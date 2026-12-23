@@ -1,5 +1,5 @@
 import { StrictMode } from 'react'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -252,6 +252,88 @@ describe('idea to result (GNOCL, PROM-AC29, E15, LIB-AC21, AC22)', () => {
     expect(await screen.findByText('My idea text')).toBeInTheDocument()
     expect(button('Generate')).toBeEnabled()
   })
+})
+
+/** Records every node ever inserted or retexted, so an alert that lives for one commit only is still seen. */
+function watchFor(text: string) {
+  let seen = false
+  const check = (records: MutationRecord[]) => {
+    for (const r of records) {
+      const nodes = r.type === 'characterData' ? [r.target] : Array.from(r.addedNodes)
+      if (nodes.some((n) => n.textContent?.includes(text))) seen = true
+    }
+  }
+  const observer = new MutationObserver(check)
+  observer.observe(document.body, { childList: true, subtree: true, characterData: true })
+  return () => {
+    check(observer.takeRecords())
+    observer.disconnect()
+    return seen
+  }
+}
+
+describe('interrupted alert and autostart (I33)', () => {
+  const INTERRUPTED = 'The last request did not finish.'
+
+  async function generateFromIdeaPage() {
+    const u = userEvent.setup()
+    renderApp('/generator', { strict: true })
+    await u.type(await screen.findByLabelText('Your idea'), 'A reviewer for pull requests')
+    const submit = screen.getByRole('button', { name: 'Generate' })
+    await waitFor(() => expect(submit).toBeEnabled())
+    const seen = watchFor(INTERRUPTED)
+    await u.click(submit)
+    return seen
+  }
+
+  it('a new generation never renders the interrupted alert; a really interrupted session still does', async () => {
+    bridge.enqueue(replyOk(generated()))
+    const seen = await generateFromIdeaPage()
+    expect(await screen.findByRole('heading', { level: 1, name: 'pr-reviewer' }, SLOW)).toBeInTheDocument()
+    expect(seen()).toBe(false)
+
+    // A stored message that never got its reply.
+    cleanup()
+    openStored([user('generate', {})])
+    expect(await screen.findByText(INTERRUPTED, {}, SLOW)).toBeInTheDocument()
+
+    // An empty session opened without the autostart flag (reload, history).
+    cleanup()
+    openStored([], { claude_session_id: null })
+    expect(await screen.findByText(INTERRUPTED, {}, SLOW)).toBeInTheDocument()
+    expect(bridge.turns).toHaveLength(1)
+  }, 30_000)
+
+  it('an autostart that cannot save shows its own error, never the interrupted alert', async () => {
+    sessions.fail('update')
+    const seen = await generateFromIdeaPage()
+    expect(await screen.findByText("Couldn't save the session. Try again.", {}, SLOW)).toBeInTheDocument()
+    expect(seen()).toBe(false)
+    expect(bridge.turns).toHaveLength(0)
+  }, 20_000)
+})
+
+describe('focus on Cancel (I34)', () => {
+  it('after Generate on the idea page, focus is on Cancel and stays where the user puts it when the label changes', async () => {
+    const u = userEvent.setup()
+    let answerKeywords!: (res: Response) => void
+    bridge.keywordsScript = () => new Promise<Response>((resolve) => (answerKeywords = resolve))
+    bridge.enqueue(hang)
+    renderApp('/generator', { strict: true })
+    await u.type(await screen.findByLabelText('Your idea'), 'A reviewer for pull requests')
+    const submit = screen.getByRole('button', { name: 'Generate' })
+    await waitFor(() => expect(submit).toBeEnabled())
+    await u.click(submit)
+
+    await progress('Choosing the right keywords for your idea…')
+    expect(button('Cancel')).toHaveFocus()
+
+    const history = screen.getByRole('link', { name: 'History' })
+    history.focus()
+    answerKeywords(Response.json({ keywords: [] }))
+    await progress('Writing your prompt…')
+    expect(history).toHaveFocus()
+  }, 20_000)
 })
 
 describe('sessions saved before GNOCL (clarify messages)', () => {

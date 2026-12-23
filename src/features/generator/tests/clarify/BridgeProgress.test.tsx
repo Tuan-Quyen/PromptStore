@@ -24,6 +24,17 @@ describe('BridgeProgress (PROM-AC40)', () => {
     expect(onCancel).toHaveBeenCalledTimes(1)
   })
 
+  it('Cancel has focus when the progress appears', () => {
+    const { rerender } = render(<BridgeProgress label="Generating files…" onCancel={() => {}} canceling={false} />)
+    const cancel = screen.getByRole('button', { name: 'Cancel' })
+    expect(cancel).toHaveFocus()
+
+    cancel.blur()
+    rerender(<BridgeProgress label="Applying your changes…" onCancel={() => {}} canceling={false} />)
+    act(() => void vi.advanceTimersByTime(2000))
+    expect(cancel).not.toHaveFocus()
+  })
+
   it('canceling disables Cancel and says Canceling…', () => {
     const onCancel = vi.fn()
     render(<BridgeProgress label="Generating files…" onCancel={onCancel} canceling />)
@@ -48,6 +59,7 @@ describe('BridgeProgress (PROM-AC40)', () => {
   it('stops its timer on unmount', () => {
     const { unmount } = render(<BridgeProgress label="x" onCancel={() => {}} canceling={false} />)
     unmount()
+    vi.advanceTimersByTime(0) // jsdom's own `selectionchange` timer from focusing Cancel; the 1 s interval would stay
     expect(vi.getTimerCount()).toBe(0)
   })
 })
