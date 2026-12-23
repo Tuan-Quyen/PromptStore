@@ -1,0 +1,132 @@
+{
+  "v": 2,
+  "key": "TCI",
+  "slug": "ci-test-batch",
+  "title": "Test and CI fixes (batch B3)",
+  "area": "CI",
+  "status": "done",
+  "pipeline": "fix",
+  "gates": [
+    "code-reviewer",
+    "security"
+  ],
+  "contract": {
+    "scope": "Bare vitest run never selects live (I48); npm audit recorded and handled (I56); master CI runs never cancelled, even queued (I50); checkout keeps no token (I52); checkDist secret-key and CSP-hash checks tested (I80).",
+    "accept": [
+      "npx vitest list --filesOnly lists no *.live.test.ts; the npm run test:live command with list instead of run lists only supabase/tests/rls.live.test.ts",
+      "scripts/verifyDist.test.ts::a full sb_secret_ key shape fails, the bare prefix passes",
+      "scripts/verifyDist.test.ts::an inline script fails when its hash is missing from the CSP and passes when present",
+      ".github/workflows/ci.yml: two master pushes get different concurrency groups; two pushes on another ref share one and cancel",
+      ".github/workflows/ci.yml: checkout has persist-credentials: false and no later step uses the token",
+      "npm audit result recorded in docs/runbook.md with a fix or an accept reason per advisory"
+    ],
+    "out": [
+      "Running test:live",
+      "Major upgrades, npm audit fix --force, an audit step in CI",
+      "I49, I51, I57",
+      "ISSUES.md and TASKS.md in the commit"
+    ]
+  },
+  "tickets": [
+    {
+      "id": "TCI-T1",
+      "title": "Fix I48 and I80",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "vitest.config.ts",
+        "vitest.live.config.ts",
+        "package.json",
+        "tsconfig.json",
+        "README.md",
+        "scripts/verifyDist.test.ts"
+      ],
+      "depends": [],
+      "closed": "2026-12-23"
+    },
+    {
+      "id": "TCI-T2",
+      "title": "Fix I50, I52 and I56",
+      "owner": "devops",
+      "status": "done",
+      "files": [
+        ".github/workflows/ci.yml",
+        "package.json",
+        "package-lock.json",
+        "docs/runbook.md"
+      ],
+      "depends": [
+        "TCI-T1"
+      ],
+      "closed": "2026-12-23"
+    }
+  ],
+  "issues": [
+    {
+      "id": "I48",
+      "title": "Bare npx vitest run starts live project",
+      "type": "debt",
+      "status": "fixed",
+      "severity": "minor",
+      "priority": "P2",
+      "area": "TEST",
+      "source": "prompt-store-finish qa incident",
+      "ticket": "TCI-T1",
+      "closed": "2026-12-23"
+    },
+    {
+      "id": "I50",
+      "title": "CI cancel-in-progress also cancels main runs",
+      "type": "debt",
+      "status": "fixed",
+      "severity": "trivial",
+      "priority": "P3",
+      "area": "CI",
+      "source": "prompt-store#F2, infra review",
+      "ticket": "TCI-T2",
+      "closed": "2026-12-23"
+    },
+    {
+      "id": "I52",
+      "title": "CI checkout leaves GITHUB_TOKEN in .git/config",
+      "type": "debt",
+      "status": "fixed",
+      "severity": "trivial",
+      "priority": "P3",
+      "area": "CI",
+      "source": "prompt-store#S2, security",
+      "ticket": "TCI-T2",
+      "closed": "2026-12-23"
+    },
+    {
+      "id": "I56",
+      "title": "Run npm audit",
+      "type": "debt",
+      "status": "fixed",
+      "severity": "minor",
+      "priority": "P2",
+      "area": "SETUP",
+      "source": "release qa, notRun",
+      "ticket": "TCI-T2",
+      "closed": "2026-12-23"
+    },
+    {
+      "id": "I80",
+      "title": "verifyDist tests skip secret-key and CSP hash checks",
+      "type": "debt",
+      "status": "fixed",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "TEST",
+      "source": "DEPLOY#F8",
+      "ticket": "TCI-T1",
+      "closed": "2026-12-23"
+    }
+  ],
+  "decisions": [],
+  "suggest": [
+    "devops",
+    "writer"
+  ],
+  "closed": "2026-12-23"
+}

@@ -147,3 +147,38 @@ describe('UISET-AC9/AC10: Supabase host in the CSP connect-src', () => {
     expect(problems.some((p) => p.includes('connect-src'))).toBe(false)
   })
 })
+
+describe('I80: Supabase secret key', () => {
+  // Assembled at run time so no key-shaped literal sits in the repo for secret scanners.
+  const fakeKey = ['sb', 'secret', 'FAKE'.repeat(6)].join('_')
+
+  it('a full sb_secret_ key shape fails, the bare prefix passes', () => {
+    expect(run(clean(`var k="${fakeKey}"`)).problems).toEqual(['assets/index.js: contains a Supabase secret key (sb_secret_...)'])
+    // supabase-js ships the bare prefix as a string.
+    expect(run(clean('k.startsWith("sb_secret_")')).problems).toEqual([])
+  })
+
+  it('never prints the key', () => {
+    const { problems, notes } = run(clean(`var k="${fakeKey}"`))
+    expect(problems).toHaveLength(1)
+    expect([...problems, ...notes].join('\n')).not.toContain('FAKE')
+  })
+})
+
+describe('I80: inline <script> CSP hash', () => {
+  const BODY = 'window.__FAKE_BOOT__ = 1'
+  // sha256 of BODY, computed outside the code under test (openssl dgst -sha256 -binary | base64).
+  const HASH = "'sha256-zEHS2jStEwMCjVjPwQ5kM16pIx9q59ikjWG2A1CJoi8='"
+  const html = (script: string): DistFile[] => [{ name: 'index.html', text: `<html><head>${script}</head></html>` }]
+  const withScriptSrc = (hash: string) => `${CSP}; script-src 'self' ${hash}`
+
+  it('an inline script fails when its hash is missing from the CSP and passes when present', () => {
+    const files = html(`<script>${BODY}</script>`)
+    expect(run(files).problems).toEqual([`index.html: inline <script> hash ${HASH} is not in the vercel.json CSP`])
+    expect(run(files, goodEnv, false, withScriptSrc(HASH)).problems).toEqual([])
+  })
+
+  it('does not check a <script src>', () => {
+    expect(run(html('<script type="module" crossorigin src="/assets/index.js"></script>')).problems).toEqual([])
+  })
+})

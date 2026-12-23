@@ -203,7 +203,8 @@ src/lib/           Supabase client, env, bridge client
 supabase/          migrations/0001_init.sql, 0002_library_catalog.sql, 0003_prompt_variables.sql, 0004_library_sync_prune.sql, 0005_library_argument_hint.sql, 0006_prompt_source_session.sql, 0007_prompt_tags.sql, rollback/0004_library_sync_prune.down.sql, tests/ (live RLS, SQL)
 docs/runbook.md    Runbook phát hành bản Library (tiếng Anh)
 vite.config.ts     Dev server (cổng 4717, strictPort; không proxy /api)
-vitest.config.ts   Projects: unit, bridge, live
+vitest.config.ts   Projects: unit, bridge
+vitest.live.config.ts  Project live (chỉ `npm run test:live`; `npx vitest run` không chạy)
 scripts/           admin:create (user admin + role qua Admin API), bridge:token, prompt:send, genIcons (icons:gen), verify:dist
 ```
 

@@ -1,9 +1,9 @@
 import path from 'node:path'
 import react from '@vitejs/plugin-react'
-import { loadEnv } from 'vite'
 import { defineConfig } from 'vitest/config'
 
 // Standalone on purpose: never import vite.config.ts (it loads the real .env).
+// The live tests have their own config, vitest.live.config.ts: never add them here.
 const root = import.meta.dirname
 const alias = {
   '@': path.resolve(root, 'src'),
@@ -39,17 +39,6 @@ export default defineConfig({
           environment: 'node',
           include: ['bridge/**/*.test.ts', 'scripts/**/*.test.ts'],
           env: fakeEnv,
-        },
-      },
-      {
-        // Own config: reads .env (mode `live-test`), only these prefixes.
-        extends: false,
-        resolve: { alias },
-        test: {
-          name: 'live',
-          environment: 'node',
-          include: ['supabase/tests/**/*.live.test.ts'],
-          env: loadEnv('live-test', root, ['VITE_SUPABASE_', 'LIVE_TEST_']),
         },
       },
     ],

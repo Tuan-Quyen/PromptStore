@@ -95,3 +95,17 @@ The dictionary (32 domains, 1,299 keywords) is stored in Supabase, never bundled
 - Apply: Supabase connector `apply_migration` with `supabase/migrations/0007_prompt_tags.sql` (never `supabase db push`, see 0004's header). Hosted: applied 2026-12-10 as `20261210170005`.
 - Verify: `npm run test:live` (case `schema: migration 0007 applied`).
 - Rollback: `supabase/rollback/0007_prompt_tags.down.sql` (drops the column; every stored tag is lost). Roll back only after the build that reads `tags` is replaced.
+
+## Dependency audit
+
+CI has no audit step; run it by hand.
+
+Re-run: `npm audit` (reads `package-lock.json` and queries the registry; changes nothing; exit 1 when anything is found). Never `npm audit fix --force`. Get an explicit OK before a major upgrade. After any fix, check `git diff package-lock.json` holds only the intended packages, then run `npm ci`, `npm run check`, `npm run build`, `npm run verify:dist`.
+
+### 2026-12-24
+
+- `npm audit` before: 1 vulnerability (info 0, low 1, moderate 0, high 0, critical 0).
+- [GHSA-fchq-xxfc-3c5m](https://github.com/advisories/GHSA-fchq-xxfc-3c5m), `hono` <4.13.26, low (CVSS 3.7): the AWS Lambda adapters put the `Host` header into the request URL unchecked (path confusion behind an Application Load Balancer).
+  - Exposure: none found. The bridge serves with `@hono/node-server` (`bridge/src/server.ts`) and nothing in `bridge/`, `src/`, `shared/` or `scripts/` imports a Lambda adapter.
+  - Fix: applied anyway (same major), `hono` 4.13.23 to 4.13.26 (`^4.13.26`); no other package changed.
+- `npm audit` after: 0 vulnerabilities.

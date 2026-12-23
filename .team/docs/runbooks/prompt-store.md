@@ -89,9 +89,9 @@ Troubleshooting table: `README.md` section "Xử lý sự cố" (bridge unreacha
 
 | Command | What it does | Needs |
 |---|---|---|
-| `npm run check` | `typecheck` + `lint` + `npm test`, in that order, stops at the first failure. Same gate as CI. | nothing |
+| `npm run check` | `typecheck` + `lint` + `npm test`, in that order, stops at the first failure. CI runs the same three, then `build` and `verify:dist`. | nothing |
 | `npm test` | Vitest projects `unit` and `bridge`. Fake env pinned in `vitest.config.ts`; `.env` is not read; no Supabase, no Claude. | nothing |
-| `npm run test:live` | Vitest project `live` (`supabase/tests/**/*.live.test.ts`): RLS isolation on a real Supabase project. Manual only, never in CI. | `.env` with `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, four `LIVE_TEST_*` values; migration applied; two existing confirmed throwaway users |
+| `npm run test:live` | Loads its own config `vitest.live.config.ts`, the only one with project `live` (`supabase/tests/**/*.live.test.ts`): RLS isolation on a real Supabase project. Manual only, never in CI. | `.env` (or `.env.local`, `.env.live-test[.local]`) with `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, four `LIVE_TEST_*` values; migration applied; two existing confirmed throwaway users |
 
 Run `npm run check` before every push. Run `test:live` after changing the migration or any RLS policy.
 
@@ -101,23 +101,21 @@ File: `.github/workflows/ci.yml`, workflow name `CI`.
 
 - Triggers: `push`, `pull_request`, `workflow_dispatch` (all unfiltered).
 - Permissions: `contents: read`. No secrets are used or needed.
-- Concurrency: group `ci-<workflow>-<ref>`, `cancel-in-progress: true`.
-- Job `check`: `ubuntu-latest`, 10 minute timeout. Steps: `actions/checkout@v4`, `actions/setup-node@v4` (Node from `.nvmrc`, i.e. 24, npm cache), `npm ci`, `npm run typecheck`, `npm run lint`, `npm test`.
+- Concurrency: on `master`, group `ci-<workflow>-<run_id>` (one per run) and `cancel-in-progress: false`, so a newer run never cancels another. On other refs, group `ci-<workflow>-<ref>` and `cancel-in-progress: true`.
+- Job `check`: `ubuntu-latest`, 10 minute timeout. Steps: `actions/checkout@v4` (`persist-credentials: false`), `actions/setup-node@v4` (Node from `.nvmrc`, i.e. 24, npm cache), `npm ci`, `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`, `npm run verify:dist`.
 
 Reading a failure:
 1. GitHub > Actions > the failed `CI` run > job `check`; the first red step is the cause (later steps are skipped).
-2. Reproduce locally with the same Node: `nvm use`, `npm ci`, then the failing command (`npm run typecheck`, `npm run lint` or `npm test`), or `npm run check` for all three.
+2. Reproduce locally with the same Node: `nvm use`, `npm ci`, then the failing command (`npm run typecheck`, `npm run lint`, `npm test`, `npm run build`, or `npm run verify:dist` after a build), or `npm run check` for the first three.
 3. `npm ci` failing usually means `package.json` and `package-lock.json` disagree: run `npm install` locally and commit the lock file.
-4. A run marked "cancelled" was superseded by a newer push to the same ref; look at the newer run.
+4. Outside `master`, a run marked "cancelled" may have been superseded by a newer run on the same ref; look at the newer run.
 
 Re-run: Actions > `CI` > Run workflow (pick the branch), or "Re-run jobs" on the failed run. CLI: `gh workflow run CI --ref <branch>`.
 
 ### Known CI caveats (accepted or deferred)
 
 - PR branches run CI twice (the `push` and the `pull_request` triggers are both unfiltered). Accepted: the cost is small for a personal repo.
-- `cancel-in-progress: true` also applies to `master`, so a quick second push can cancel the run of the first. Accepted.
 - Actions are pinned by tag (`@v4`), not by commit SHA. Deferred.
-- `actions/checkout` keeps its default `persist-credentials`. Deferred; the token is read-only (`contents: read`).
 
 ## 4. Release and tag (first release v0.1.0)
 
