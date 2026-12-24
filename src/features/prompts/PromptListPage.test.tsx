@@ -490,7 +490,7 @@ describe('search (PROM-AC17, E9)', () => {
     vi.useRealTimers()
     await waitFor(() => expect(titles().sort()).toEqual(['Other', 'SEO brief']))
     // The page and the tags of the view are asked once each.
-    expect(db.patterns).toEqual(['%SEO%', '%SEO%'])
+    expect(db.patterns).toEqual(['SEO', 'SEO'])
   })
 
   it('trims q, and a blank q is no q (D20)', async () => {
@@ -554,8 +554,8 @@ describe('search (PROM-AC17, E9)', () => {
       else await waitFor(() => expect(titles()).toEqual(expected))
     }
     expect(screen.queryByText("Couldn't load prompts")).not.toBeInTheDocument()
-    // Each search asks twice (the page, the tags of the view) with the same escaped pattern.
-    expect([...new Set(db.patterns)]).toEqual(['%\\%%', '%\\_%', '%a, "b" it\'s%'])
+    // Each search asks twice (the page, the tags of the view) with the same pattern.
+    expect([...new Set(db.patterns)]).toEqual(['%', '_', 'a, "b" it\'s'])
   })
 
   it('"/" focuses the search field unless the user is already typing in a field', async () => {

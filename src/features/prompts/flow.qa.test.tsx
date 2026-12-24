@@ -1,7 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { toIlike } from '@/lib/searchPattern'
 import type { FakePromptsDb } from './fakePromptsDb'
 import { addCategory, ID, renderApp, setupDb } from './qaHarness'
 
@@ -132,22 +131,16 @@ describe('guards and write paths through the real shell', () => {
     expect(order).toEqual(['Old starred edited', 'Newest'])
   })
 
-  it('search text with LIKE metacharacters, comma and quotes is one escaped pattern through the shell (E9)', async () => {
+  it('search text with LIKE metacharacters, comma and quotes stays literal through the shell (E9)', async () => {
     db.add({ id: ID.p1, title: 'Sale 50%_off, "now"', content: 'x' })
     db.add({ id: ID.p2, title: 'Sale 500 off', content: 'y' })
     const user = userEvent.setup()
     renderApp('/prompts')
     await screen.findByRole('heading', { level: 2, name: 'Sale 500 off' })
     await user.type(screen.getByRole('textbox', { name: 'Search prompts' }), '50%_off, "now"')
-    await waitFor(() => expect(db.patterns.at(-1)).toBe('%50\\%\\_off, "now"%'))
+    await waitFor(() => expect(db.patterns.at(-1)).toBe('50%_off, "now"'))
     await waitFor(() => expect(screen.queryByRole('heading', { level: 2, name: 'Sale 500 off' })).not.toBeInTheDocument())
     expect(screen.getByRole('heading', { level: 2, name: 'Sale 50%_off, "now"' })).toBeInTheDocument()
     expect(toastMock.error).not.toHaveBeenCalled()
-  })
-})
-
-describe('F4: PostgREST reads * in ilike as %', () => {
-  it('a typed asterisk is not sent as a raw * in the pattern', () => {
-    expect(toIlike('a*b')).not.toContain('*')
   })
 })

@@ -27,7 +27,7 @@ React 19 + Vite + TypeScript, Tailwind CSS + shadcn/ui (radix-ui), TanStack Quer
    - Mở Dashboard → SQL Editor, dán toàn bộ nội dung file và chạy; hoặc
    - Dùng Supabase CLI: `supabase link --project-ref <project-ref>` rồi `supabase db push`.
 
-   Migration tạo các bảng `categories`, `prompts`, `generator_sessions`, các trigger/index liên quan và bật RLS với policy theo `user_id` (mỗi user chỉ thấy dữ liệu của mình). Danh mục mặc định được app tạo (RPC `ensure_default_categories`) mỗi phiên sau khi qua admin gate, chỉ khi user chưa có danh mục nào, nên chạy lặp lại vẫn an toàn.
+   Migration tạo các bảng `categories`, `prompts`, `generator_sessions`, các trigger/index liên quan và bật RLS với policy theo `user_id` (mỗi user chỉ thấy dữ liệu của mình). Danh mục mặc định được app tạo (RPC `ensure_default_categories`) mỗi phiên sau khi qua admin gate, chỉ khi user chưa có danh mục nào (từ `0011`: riêng "Other" luôn được bổ sung nếu thiếu), nên chạy lặp lại vẫn an toàn.
 
    > **Cảnh báo xoá dữ liệu**: bản có Library cần thêm `supabase/migrations/0002_library_catalog.sql`. Migration này `TRUNCATE` bảng `prompts` và `generator_sessions` (xoá **toàn bộ prompt và phiên Generator của mọi user**, không backup, không khôi phục được); `categories` được giữ. Không có bước tự động nào áp dụng nó: bạn tự chạy, chỉ sau khi đã quyết định bỏ dữ liệu cũ. Thứ tự và cách làm: [`docs/runbook.md`](docs/runbook.md). Project mới tạo xong chạy `0001` rồi `0002` là được (bảng còn trống).
 
@@ -36,6 +36,8 @@ React 19 + Vite + TypeScript, Tailwind CSS + shadcn/ui (radix-ui), TanStack Quer
    Thêm `supabase/migrations/0003_prompt_variables.sql` (chạy sau `0002`, cùng cách áp dụng): thêm cột `prompts.variables` (jsonb, mặc định `{}`) cho Hint/Example của biến template. Chỉ thêm cột, không xoá hay sửa dữ liệu. Áp dụng **trước** khi chạy bản mới: thiếu cột này thì mọi thao tác đọc prompt đều lỗi. Rollback thủ công nằm trong comment của file (mất mọi Hint/Example đã lưu).
 
    Thêm `supabase/migrations/0009_authenticated_grants.sql` và `0010_prompt_variables_size.sql` (sau `0008`, cùng cách áp dụng; **chưa áp dụng** trên project hosted hiện tại): `0009` cấp quyền đọc/ghi tường minh cho `authenticated` trên `categories`, `prompts`, `generator_sessions` (bắt buộc với project Supabase mới, tạo từ 2026-05-30, vì không còn các quyền này theo mặc định; nếu thiếu thì app báo lỗi 42501); `0010` giới hạn kích thước `prompts.variables`. Không file nào sửa hay xoá dữ liệu. Câu SQL kiểm tra trước khi chạy và cách rollback: [`docs/runbook.md`](docs/runbook.md).
+
+   Thêm `supabase/migrations/0011_category_invariants.sql` (cùng cách áp dụng, không phụ thuộc `0009`/`0010`; **chưa áp dụng** trên project hosted hiện tại): tên danh mục luôn được cắt khoảng trắng ở hai đầu và luôn có danh mục hệ thống "Other". File này **có sửa tên danh mục cũ** còn khoảng trắng thừa (trùng tên thì thêm số, ví dụ `Design (2)`), không xoá danh mục hay prompt nào. Xem [`docs/runbook.md`](docs/runbook.md).
 
    > **Không dùng `supabase db push` với repo này khi nó đang như hiện tại**: lịch sử migration trên remote dùng version dạng timestamp, không khớp 0001..0004 local, nên push bị từ chối, hoặc sau một lần `migration repair` sai sẽ chạy lại 0001/0002 và 0002 `TRUNCATE` prompt.
 
@@ -202,7 +204,7 @@ src/app/           App shell, router, layout, theme
 src/features/      auth, prompts, categories, library, generator
 src/components/    Component dùng chung (HealthBadge, CopyButton, ui/ ...)
 src/lib/           Supabase client, env, bridge client
-supabase/          migrations/0001_init.sql, 0002_library_catalog.sql, 0003_prompt_variables.sql, 0004_library_sync_prune.sql, 0005_library_argument_hint.sql, 0006_prompt_source_session.sql, 0007_prompt_tags.sql, 0009_authenticated_grants.sql, 0010_prompt_variables_size.sql, rollback/0004_library_sync_prune.down.sql, tests/ (live RLS, SQL)
+supabase/          migrations/0001_init.sql, 0002_library_catalog.sql, 0003_prompt_variables.sql, 0004_library_sync_prune.sql, 0005_library_argument_hint.sql, 0006_prompt_source_session.sql, 0007_prompt_tags.sql, 0009_authenticated_grants.sql, 0010_prompt_variables_size.sql, 0011_category_invariants.sql, rollback/0004_library_sync_prune.down.sql, tests/ (live RLS, SQL)
 docs/runbook.md    Runbook phát hành bản Library (tiếng Anh)
 vite.config.ts     Dev server (cổng 4717, strictPort; không proxy /api)
 vitest.config.ts   Projects: unit, bridge

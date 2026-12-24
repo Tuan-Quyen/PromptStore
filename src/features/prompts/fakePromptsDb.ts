@@ -8,8 +8,7 @@ import type { PromptListItem } from './api'
 
 // In-memory stand-in for `public.prompts`, patched at the `supabase.from('prompts')` boundary (the `fakeSupabase`
 // double). Other tables and the RPC go to the categories double, so the list page and the sidebar share one setup.
-// It models what the list relies on: `search_text` = lower(title || ' ' || content) matched by ILIKE with the
-// default `\` escape, order starred first then `updated_at` desc, `update ... select` returning the touched rows.
+// It models what the list relies on: the search `or(title.imatch."..",content.imatch."..")`, order starred first then `updated_at` desc, `update ... select` returning the touched rows.
 // A row without `variables` gets `{}`, as the migration default does (PTE-E12).
 // The Library (what the editor and cards read for missing references) is the bridge scan, patched at `scanLibrary`:
 // `library` is a plain row list served as the scan it flattens to.
@@ -56,17 +55,21 @@ export function makePrompt(overrides: Partial<PromptRow> = {}): PromptRow {
   }
 }
 
-/** LIKE pattern to RegExp: `%` any run, `_` one char, `\x` the literal x; case-insensitive (ILIKE). */
-export function likeToRegExp(pattern: string): RegExp {
-  let source = ''
-  for (let i = 0; i < pattern.length; i++) {
-    const c = pattern[i]
-    if (c === '\\') source += (pattern[++i] ?? '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    else if (c === '%') source += '[\\s\\S]*'
-    else if (c === '_') source += '[\\s\\S]'
-    else source += c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+/**
+ * Reads an `or()` list of `column.imatch."value"` as PostgREST does (inside the quotes `\x` is x) and runs each value as
+ * a case-insensitive regex, as `~*` does (`.` also matches a newline). Anything else throws. The `u` flag rejects a
+ * stray `{`, `}` or `]` and needless escapes.
+ */
+function parseSearch(filters: string): Array<{ column: 'title' | 'content'; source: string; regex: RegExp }> {
+  const item = /(title|content)\.imatch\."((?:[^"\\]|\\[\s\S])*)"(,(?=.)|$)/y
+  const parsed = []
+  while (item.lastIndex < filters.length || !parsed.length) {
+    const match = item.exec(filters)
+    if (!match) throw new Error(`fake: cannot read or(${filters})`)
+    const source = match[2].replace(/\\([\s\S])/g, '$1')
+    parsed.push({ column: match[1] as 'title' | 'content', source, regex: new RegExp(source, 'ius') })
   }
-  return new RegExp(`^${source}$`, 'i')
+  return parsed
 }
 
 export function createFakePromptsDb() {
@@ -81,7 +84,7 @@ export function createFakePromptsDb() {
     library: [] as LibraryRow[],
     /** What the UI asked for, e.g. `list`, `favorite:p1:true`, `delete:p1`, in call order. */
     calls: [] as string[],
-    /** The ILIKE patterns sent, in order. */
+    /** The regex of each search sent, as the server decodes it, in order. */
     patterns: [] as string[],
     /** The `.range(from, to)` of each paged select, in order. */
     ranges: [] as Array<[number, number]>,
@@ -151,7 +154,7 @@ export function createFakePromptsDb() {
     private eqs: Array<[string, unknown]> = []
     private ins: Array<[string, unknown[]]> = []
     private selected = false
-    private like: RegExp | null = null
+    private search: ReturnType<typeof parseSearch> | null = null
     private counted = false
     private head = false
     private tagsAll: string[] | null = null
@@ -207,10 +210,9 @@ export function createFakePromptsDb() {
       this.ins.push([column, values])
       return this
     }
-    ilike(column: string, pattern: string) {
-      if (column !== 'search_text') throw new Error(`fake: ilike on ${column}`)
-      db.patterns.push(pattern)
-      this.like = likeToRegExp(pattern)
+    or(filters: string) {
+      this.search = parseSearch(filters)
+      db.patterns.push(this.search[0].source)
       return this
     }
     order(column?: string) {
@@ -277,9 +279,9 @@ export function createFakePromptsDb() {
         return run('get', `get:${id}`, () => ({ data: this.matches()[0] ? { ...this.matches()[0] } : null }))
       }
       return run('list', this.head ? 'count' : 'list', () => {
-        const like = this.like
+        const search = this.search
         let hit = this.matches()
-          .filter((r) => !like || like.test(`${r.title} ${r.content}`.toLowerCase()))
+          .filter((r) => !search || search.some((f) => f.regex.test(r[f.column])))
           .sort(
             (a, b) =>
               (a.is_favorite !== b.is_favorite ? (a.is_favorite ? -1 : 1) : Date.parse(b.updated_at) - Date.parse(a.updated_at)) ||

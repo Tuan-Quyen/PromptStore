@@ -34,16 +34,27 @@ export const KEYWORDS_TIMEOUT_MS = 45_000
 
 const invalid = (c: Context, message = 'Invalid request') => c.json(errorBody('invalid_request', message), 400)
 
-/** Parses the body as JSON and validates it; null when it is not valid JSON or fails the schema. */
-async function parseBody<T extends z.ZodType>(c: Context, schema: T): Promise<z.infer<T> | null> {
+/**
+ * The one validation failure the caller is told about: a history message over its size limit (I18). Path and limit are ours, never
+ * the content.
+ */
+function sizeMessage(error: z.ZodError): string | undefined {
+  const issue = error.issues.find(
+    (i) => i.path[0] === 'history' && (i.path[2] === 'payload' || i.path[2] === 'at') && (i.code === 'custom' || i.code === 'too_big'),
+  )
+  return issue && `${issue.path.join('.')}: ${issue.message}`
+}
+
+/** Parses the body as JSON and validates it; `data` is null when it is not valid JSON or fails the schema. */
+async function parseBody<T extends z.ZodType>(c: Context, schema: T): Promise<{ data: z.infer<T> | null; reason?: string | undefined }> {
   let raw: unknown
   try {
     raw = await c.req.json()
   } catch {
-    return null
+    return { data: null }
   }
   const parsed = schema.safeParse(raw)
-  return parsed.success ? parsed.data : null
+  return parsed.success ? { data: parsed.data } : { data: null, reason: sizeMessage(parsed.error) }
 }
 
 /** One `claude -p` call of a turn: bin, max turns, timeout and signal are fixed by the route. */
@@ -127,8 +138,8 @@ export function generatorRoute({ runner, runs, bin, getTimeoutMs }: GeneratorRou
   }
 
   app.post('/generator/turn', async (c) => {
-    const req = await parseBody(c, TurnRequest)
-    if (!req) return invalid(c)
+    const { data: req, reason } = await parseBody(c, TurnRequest)
+    if (!req) return invalid(c, reason)
     const turn = plan(req)
     if (!turn) return invalid(c, 'files and message are required for refine')
 
@@ -143,7 +154,7 @@ export function generatorRoute({ runner, runs, bin, getTimeoutMs }: GeneratorRou
 
   // Step K (ADR-0023): choose keywords for the idea from the names the browser sends. Only pairs that were sent come back.
   app.post('/generator/keywords', async (c) => {
-    const req = await parseBody(c, KeywordsRequest)
+    const { data: req } = await parseBody(c, KeywordsRequest)
     if (!req) return invalid(c)
 
     return withRun(c, req.sessionId, async (signal) => {
@@ -163,7 +174,7 @@ export function generatorRoute({ runner, runs, bin, getTimeoutMs }: GeneratorRou
   })
 
   app.post('/generator/cancel', async (c) => {
-    const req = await parseBody(c, CancelRequest)
+    const { data: req } = await parseBody(c, CancelRequest)
     if (!req) return invalid(c)
     return c.json({ canceled: await runs.cancel(req.sessionId) })
   })

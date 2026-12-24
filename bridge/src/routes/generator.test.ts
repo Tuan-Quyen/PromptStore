@@ -90,6 +90,23 @@ describe('POST /api/generator/turn validation', () => {
   })
 })
 
+describe('POST /api/generator/turn: oversized history (I18)', () => {
+  const msg = { role: 'user', step: 'generate', payload: {}, at: '2026-01-01T00:00:00Z' }
+
+  it.each([
+    ['payload', { payload: { message: `SECRET${'a'.repeat(1_000_000)}` } }, 'history.1.payload: larger than 1000000 characters as JSON'],
+    ['at', { at: `SECRET${'a'.repeat(64)}` }, 'history.1.at: longer than 64 characters'],
+  ])('400 names the field and limit, never the content: %s', async (_name, over, message) => {
+    const runner = vi.fn<Runner>()
+    const res = await post(appWith(runner), '/api/generator/turn', turn({ history: [msg, { ...msg, ...over }] }))
+    expect(res.status).toBe(400)
+    const text = await res.text()
+    expect(JSON.parse(text).error).toEqual({ code: 'invalid_request', message })
+    expect(text).not.toContain('SECRET')
+    expect(runner).not.toHaveBeenCalled()
+  })
+})
+
 const dictionary = [
   { domain: 'Core technical', keywords: ['idempotency', 'API', 'Payments'] },
   { domain: 'Security', keywords: ['OAuth', 'Rate limiting'] },
