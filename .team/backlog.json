@@ -389,17 +389,6 @@
       "desc": "Duplicate of I2 (the login pass needs npm run dev, AC51). SHA256 guard no longer exists (ADR-0011)."
     },
     {
-      "id": "I48",
-      "title": "Bare npx vitest run starts live project",
-      "type": "debt",
-      "status": "open",
-      "severity": "minor",
-      "priority": "P2",
-      "area": "TEST",
-      "source": "prompt-store-finish qa incident",
-      "desc": "vitest.config.ts default run includes 'live': reads .env, writes to real Supabase as LIVE_TEST users. npm test is safe."
-    },
-    {
       "id": "I49",
       "title": "CI runs twice on PR branches",
       "type": "debt",
@@ -411,17 +400,6 @@
       "desc": ".github/workflows/ci.yml: push and pull_request without branch filter."
     },
     {
-      "id": "I50",
-      "title": "CI cancel-in-progress also cancels main runs",
-      "type": "debt",
-      "status": "open",
-      "severity": "trivial",
-      "priority": "P3",
-      "area": "CI",
-      "source": "prompt-store#F2, infra review",
-      "desc": ".github/workflows/ci.yml: cancel-in-progress: true for every ref."
-    },
-    {
       "id": "I51",
       "title": "CI actions pinned by tag, not SHA",
       "type": "debt",
@@ -431,17 +409,6 @@
       "area": "CI",
       "source": "prompt-store#S1, security",
       "desc": "ci.yml:20-21 actions/*@v4; job has contents: read and no secrets."
-    },
-    {
-      "id": "I52",
-      "title": "CI checkout leaves GITHUB_TOKEN in .git/config",
-      "type": "debt",
-      "status": "open",
-      "severity": "trivial",
-      "priority": "P3",
-      "area": "CI",
-      "source": "prompt-store#S2, security",
-      "desc": "ci.yml:20 no persist-credentials: false; token is read-only."
     },
     {
       "id": "I53",
@@ -464,17 +431,6 @@
       "area": "DOCS",
       "source": "release devops, README section 4",
       "desc": "Triage 2026-12-22, done: README.md:107 now states what checkEnv rejects, warns on and creates."
-    },
-    {
-      "id": "I56",
-      "title": "Run npm audit",
-      "type": "debt",
-      "status": "open",
-      "severity": "minor",
-      "priority": "P2",
-      "area": "SETUP",
-      "source": "release qa, notRun",
-      "desc": "vite build part done: CI runs npm run build and verify:dist (ci.yml). No audit step or recorded audit."
     },
     {
       "id": "I57",
@@ -716,17 +672,6 @@
       "area": "CI",
       "source": "DEPLOY#F4",
       "desc": "vercel.json; pinned on purpose (ADR-0011) and checked by verify:dist. Cost: a new Supabase project needs an edit."
-    },
-    {
-      "id": "I80",
-      "title": "verifyDist tests skip secret-key and CSP hash checks",
-      "type": "debt",
-      "status": "open",
-      "severity": "minor",
-      "priority": "P3",
-      "area": "TEST",
-      "source": "DEPLOY#F8",
-      "desc": "scripts/verifyDist.test.ts has no case for SECRET_KEY or the inline-script hash (scripts/verifyDist.ts checkDist)."
     },
     {
       "id": "I81",
