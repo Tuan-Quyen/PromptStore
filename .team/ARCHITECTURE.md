@@ -155,7 +155,7 @@ Supabase Postgres; schema in `supabase/migrations/` (0001–0008 on the remote; 
 ## Library
 A live, read-only mirror of Claude Code **user scope** on this machine, read from the bridge on each use; nothing stored in Supabase or the browser. Dev build only. ADR-0022 (decision), ADR-0006 (scan route); design `.team/system-design/library-local-scan.md`, story `.team/stories/LLOCAL.json`.
 - Building blocks:
-  - Bridge: `routes/library.ts:libraryRoute` (`GET /api/library/scan`, reads nothing from the request, 404 `claude_dir_not_found`, 500 fixed text); `library/scan.ts` (read-only user-scope reader, fixed roots, field-by-field projection, caps), `library/frontmatter.ts`.
+  - Bridge: `routes/library.ts:libraryRoute` (`GET /api/library/scan`, reads nothing from the request, 404 `claude_dir_not_found`, 500 fixed text; concurrent requests share one running scan, no cache); `library/scan.ts` (read-only user-scope reader, fixed roots, field-by-field projection, caps), `library/frontmatter.ts`.
   - Shared: `shared/library.ts` (strict `LibraryScan`, `ScanConnector`, `SkippedEntry`, `scanEntryCount`, `PromptRef`, `refKey`, `LIBRARY_NAME`, `referenceText`, limits), `shared/libraryFiles.ts` (frontmatter parsers, `cleanDescription`).
   - Frontend `src/features/library/`: `hooks.ts` (`libraryScanQuery`, `useLibraryScan`, `useLibrary`), `model.ts` (`flattenScan`, `refStatus`, `buildMirror`, `mirrorCounts`, `usedRefs`), `LibraryPage`/`LibraryList`/`LibraryDetail`, `LibraryPicker`, `RefChip`.
   - Never read: `~/.claude.json` `projects`, project `.mcp.json`, local/project plugins. MCP values (command, args, url, env, headers) never enter the result; the strict schema rejects unknown keys. Unreadable source → `skipped`; over `LIBRARY_MAX_ITEMS` → `truncated`.

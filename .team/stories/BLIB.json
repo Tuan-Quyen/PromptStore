@@ -1,0 +1,93 @@
+{
+  "v": 2,
+  "key": "BLIB",
+  "slug": "bridge-library-batch",
+  "title": "Bridge and Library fixes (batch B4)",
+  "area": "BRIDGE",
+  "status": "done",
+  "pipeline": "fix",
+  "gates": [
+    "code-reviewer",
+    "security",
+    "qa"
+  ],
+  "contract": {
+    "scope": "pickTag no longer quadratic and still collision-free (I17); concurrent scan requests share one running scan, nothing kept after it settles (I62); cleaner drops U+17B4, U+17B5, U+2065, U+FFF0 to U+FFF8 (I83).",
+    "accept": [
+      "bridge/src/prompts/generate.test.ts::pickTag work stays linear on many consecutive user_data_N names, proven without a tight time threshold",
+      "bridge/src/prompts/generate.test.ts::the chosen tag is a substring of no name, text or path, including user_data_1 inside user_data_12",
+      "bridge/src/routes/library.test.ts::concurrent requests run one scan and all get its result; a request after it settles scans again",
+      "bridge/src/routes/library.test.ts::a failed shared scan answers the fixed 500 text to every waiter and the next request scans again",
+      "shared/libraryFiles.test.ts::U+17B4, U+17B5, U+2065 and U+FFF0 to U+FFF8 are stripped, ordinary Khmer text is unchanged"
+    ],
+    "out": [
+      "Caching finished scan results",
+      "New features, other backlog issues",
+      "npm run test:live, push, merge",
+      "ISSUES.md and TASKS.md in the commit"
+    ]
+  },
+  "tickets": [
+    {
+      "id": "BLIB-T1",
+      "title": "Fix I17, I62 and I83",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "bridge/src/prompts/shared.ts",
+        "bridge/src/prompts/generate.test.ts",
+        "bridge/src/routes/library.ts",
+        "bridge/src/routes/library.test.ts",
+        "shared/libraryFiles.ts",
+        "shared/libraryFiles.test.ts",
+        ".team/ARCHITECTURE.md"
+      ],
+      "depends": [],
+      "closed": "2026-12-24"
+    }
+  ],
+  "issues": [
+    {
+      "id": "I17",
+      "title": "Quadratic pickTag blocks bridge event loop",
+      "type": "bug",
+      "status": "fixed",
+      "severity": "trivial",
+      "priority": "P3",
+      "area": "BRIDGE",
+      "source": "prompt-store-core#F3",
+      "ticket": "BLIB-T1",
+      "closed": "2026-12-24"
+    },
+    {
+      "id": "I62",
+      "title": "Scan route lacks single-flight",
+      "type": "bug",
+      "status": "fixed",
+      "severity": "trivial",
+      "priority": "P3",
+      "area": "LIBRARY",
+      "source": "library-catalog#F2, qa run",
+      "ticket": "BLIB-T1",
+      "closed": "2026-12-24"
+    },
+    {
+      "id": "I83",
+      "title": "Khmer default-ignorable chars survive cleaner",
+      "type": "bug",
+      "status": "fixed",
+      "severity": "trivial",
+      "priority": "P3",
+      "area": "LIBRARY",
+      "source": "GLEAN security round 1, user 2026-12-10",
+      "escaped": "GLEAN",
+      "ticket": "BLIB-T1",
+      "closed": "2026-12-24"
+    }
+  ],
+  "decisions": [],
+  "suggest": [
+    "writer"
+  ],
+  "closed": "2026-12-24"
+}

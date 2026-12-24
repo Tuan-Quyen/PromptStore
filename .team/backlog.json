@@ -139,17 +139,6 @@
       "desc": "search_text = lower(title || ' ' || content), supabase/migrations/0001_init.sql."
     },
     {
-      "id": "I17",
-      "title": "Quadratic pickTag blocks bridge event loop",
-      "type": "bug",
-      "status": "open",
-      "severity": "trivial",
-      "priority": "P3",
-      "area": "BRIDGE",
-      "source": "prompt-store-core#F3",
-      "desc": "bridge/src/prompts/shared.ts:49; needs the user's own text to hold many consecutive user_data_N names."
-    },
-    {
       "id": "I18",
       "title": "History message payload and at unbounded",
       "type": "bug",
@@ -477,17 +466,6 @@
       "desc": "Triage 2026-12-22, obsolete: old specs are archived; only ADR-0011 names it, as the removed variable."
     },
     {
-      "id": "I62",
-      "title": "Scan route lacks single-flight",
-      "type": "bug",
-      "status": "open",
-      "severity": "trivial",
-      "priority": "P3",
-      "area": "LIBRARY",
-      "source": "library-catalog#F2, qa run",
-      "desc": "bridge/src/routes/library.ts:15 scans per request; one tab is deduped by TanStack Query."
-    },
-    {
       "id": "I63",
       "title": "Truncated alert always says Too many items",
       "type": "bug",
@@ -672,18 +650,6 @@
       "source": "GLEAN code-reviewer F5, user 2026-12-10",
       "escaped": "GLEAN",
       "desc": "Triage 2026-12-22, obsolete: libraryDigest.ts and the Library block are gone; Claude gets no Library list (ADR-0023, routes/generator.ts:runGenerate)."
-    },
-    {
-      "id": "I83",
-      "title": "Khmer default-ignorable chars survive cleaner",
-      "type": "bug",
-      "status": "open",
-      "severity": "trivial",
-      "priority": "P3",
-      "area": "LIBRARY",
-      "source": "GLEAN security round 1, user 2026-12-10",
-      "escaped": "GLEAN",
-      "desc": "shared/libraryFiles.ts:548 INVISIBLE still misses U+17B4/17B5, U+2065, U+FFF0-FFF8 (repro a+U+17B4+b keeps length 3). Display only: descriptions no longer reach Claude."
     },
     {
       "id": "I84",

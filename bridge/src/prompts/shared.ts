@@ -48,9 +48,18 @@ export type DataBlock = { name: string; text: string; path?: string }
 /** Smallest `user_data[_n]` tag that occurs in none of the data, so no data can close or fake a block. */
 function pickTag(blocks: readonly DataBlock[]): string {
   const haystacks = blocks.flatMap((b) => [b.name, b.text, b.path ?? ''])
-  let tag = 'user_data'
-  for (let n = 1; haystacks.some((h) => h.includes(tag)); n++) tag = `user_data_${n}`
-  return tag
+  if (!haystacks.some((h) => h.includes('user_data'))) return 'user_data'
+  // One pass, not one per candidate. `user_data_12` also contains `user_data_1`, so every digit prefix is taken.
+  // 15 digits are enough: reaching a 15-digit candidate would need more matches than a string can hold.
+  const taken = new Set<string>()
+  for (const h of haystacks) {
+    for (const [, digits = ''] of h.matchAll(/user_data_(\d{1,15})/g)) {
+      for (let end = 1; end <= digits.length; end++) taken.add(digits.slice(0, end))
+    }
+  }
+  let n = 1
+  while (taken.has(String(n))) n++
+  return `user_data_${n}`
 }
 
 /**
