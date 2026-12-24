@@ -88,6 +88,20 @@ export const Message = z.object({
 })
 export type Message = z.infer<typeof Message>
 
+/**
+ * I18, request side only: stored rows are read with `Message`, so an old session always opens. Largest payload the app creates, every
+ * character escaped to 6 (\u0001): one file 6 x MAX_FILE_CONTENT (600,000) + MAX_MESSAGE or MAX_INTENT (24,000) + summary (12,000) +
+ * keywords, links, names, category and tags (< 10,000) = under 650,000. `at` is an ISO time (at most 27).
+ */
+export const MAX_HISTORY_PAYLOAD = 1_000_000
+export const MAX_HISTORY_AT = 64
+const HistoryMessage = Message.extend({
+  payload: Message.shape.payload.refine((p) => JSON.stringify(p).length <= MAX_HISTORY_PAYLOAD, {
+    message: `larger than ${MAX_HISTORY_PAYLOAD} characters as JSON`,
+  }),
+  at: Message.shape.at.max(MAX_HISTORY_AT, `longer than ${MAX_HISTORY_AT} characters`),
+})
+
 export const TurnRequest = z.object({
   sessionId: z.uuid(),
   claudeSessionId: z.uuid().nullable(),
@@ -106,7 +120,7 @@ export const TurnRequest = z.object({
   intent: z.string().min(1).max(MAX_INTENT),
   files: z.array(GeneratedFile).min(1).max(MAX_FILES).optional(),
   message: z.string().min(1).max(MAX_MESSAGE).optional(),
-  history: z.array(Message).max(MAX_HISTORY).optional(),
+  history: z.array(HistoryMessage).max(MAX_HISTORY).optional(),
 })
 export type TurnRequest = z.infer<typeof TurnRequest>
 

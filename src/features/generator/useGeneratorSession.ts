@@ -87,6 +87,7 @@ const sessionKey = (id: string) => ['generator', 'session', id] as const
  * `claude_session_id` only when the reducer accepts the reply, then `TURN_OK`; or `setStatus`, then `TURN_FAILED`.
  * Cancel (D5) aborts the
  * fetch, asks the bridge to stop the child (failure ignored), writes `canceled` and returns to the step before.
+ * Once the reply is in, Cancel does nothing: the reply is being stored and the turn ends with it (I32).
  * Nothing is written when the row is loaded.
  */
 export function useGeneratorSession(sessionId: string) {
@@ -117,15 +118,20 @@ export function useGeneratorSession(sessionId: string) {
   const controller = useRef<AbortController | null>(null)
   const running = useRef<Promise<void>>(Promise.resolve())
   const started = useRef<number | null>(null)
+  const replied = useRef(false) // the running turn has its reply: too late to cancel
 
   const turn = machine?.turn
   const runs = machine?.runs ?? 0
   useEffect(() => {
     if (!turn || turn.kind !== 'running' || started.current === runs) return
     started.current = runs
+    replied.current = false
     const ctrl = new AbortController()
     controller.current = ctrl
-    running.current = execute(sessionId, turn, ctrl.signal, () => latest.current, dispatch, queryClient)
+    const onReply = () => {
+      replied.current = true
+    }
+    running.current = execute(sessionId, turn, ctrl.signal, () => latest.current, dispatch, queryClient, onReply)
   }, [turn, runs, sessionId, queryClient])
 
   // Leaving the page aborts the call in flight; the stored user message is then an "interrupted" turn (AC61).
@@ -149,7 +155,7 @@ export function useGeneratorSession(sessionId: string) {
 
   const cancel = useCallback(() => {
     const state = latest.current
-    if (!state || state.turn.kind !== 'running') return
+    if (!state || state.turn.kind !== 'running' || replied.current) return
     dispatch({ type: 'CANCEL' })
     controller.current?.abort()
     const previous = running.current
@@ -195,6 +201,7 @@ async function execute(
   current: () => MachineState | null,
   dispatch: (event: HookEvent) => void,
   queryClient: QueryClient,
+  onReply: () => void,
 ): Promise<void> {
   const fail = async (code: TurnErrorCode) => {
     try {
@@ -244,6 +251,7 @@ async function execute(
     return fail(err instanceof BridgeError ? err.code : 'unreachable')
   }
   if (signal.aborted) return
+  onReply()
 
   const ok: MachineEvent = { type: 'TURN_OK', claudeSessionId: reply.claudeSessionId, data: reply.data, at: now() }
   const state = afterPicks ?? current()

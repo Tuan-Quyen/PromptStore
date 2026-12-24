@@ -40,17 +40,6 @@
       "desc": "Triage 2026-12-22, unreachable: nothing in src, bridge, scripts or shared writes or reads source_template_id (grep empty; PRODUCT BR-6: it stays unused)."
     },
     {
-      "id": "I7",
-      "title": "Category name stored untrimmed",
-      "type": "bug",
-      "status": "open",
-      "severity": "trivial",
-      "priority": "P3",
-      "area": "DB",
-      "source": "prompt-store-m1#F5",
-      "desc": "App path trims (src/features/categories/schema.ts:9); only a direct API write can store an untrimmed name."
-    },
-    {
       "id": "I8",
       "title": "Migration lock note understates auth.users lock",
       "type": "debt",
@@ -73,17 +62,6 @@
       "desc": "vite.config.ts:6 still imports './shared/constants' without extension. Warning not re-observed in triage."
     },
     {
-      "id": "I11",
-      "title": "Plain insert before RPC suppresses Other",
-      "type": "bug",
-      "status": "open",
-      "severity": "trivial",
-      "priority": "P3",
-      "area": "DB",
-      "source": "fix-i3-i5#F3 dba review",
-      "desc": "The app disables category creation until ensure_default_categories succeeds (ARCHITECTURE § Default categories); only a direct API insert hits this."
-    },
-    {
       "id": "I12",
       "title": "Design docs still say security invoker, UPDATE-only trigger",
       "type": "debt",
@@ -93,17 +71,6 @@
       "area": "DOCS",
       "source": "fix-i3-i5 qa run, spec drift",
       "desc": ".team/adr/ADR-0005-category-invariants-in-database.md:14 and :16 differ from 0001 (trigger also on INSERT, RPC is security definer)."
-    },
-    {
-      "id": "I13",
-      "title": "Typed asterisk in search also matches any char",
-      "type": "bug",
-      "status": "open",
-      "severity": "trivial",
-      "priority": "P3",
-      "area": "PROMPTS",
-      "source": "prompt-store-m2#F4",
-      "desc": "src/lib/searchPattern.ts:13 sends * as _ (PostgREST has no escape for it)."
     },
     {
       "id": "I14",
@@ -126,28 +93,6 @@
       "area": "UI",
       "source": "prompt-store-m2 qa run, notRun",
       "desc": "Duplicate of I26 (focus ring with Tab order, h-scroll with 1024px)."
-    },
-    {
-      "id": "I16",
-      "title": "Search query can span title/content boundary",
-      "type": "bug",
-      "status": "open",
-      "severity": "trivial",
-      "priority": "P3",
-      "area": "DB",
-      "source": "prompt-store-m2 qa run, AC17",
-      "desc": "search_text = lower(title || ' ' || content), supabase/migrations/0001_init.sql."
-    },
-    {
-      "id": "I18",
-      "title": "History message payload and at unbounded",
-      "type": "bug",
-      "status": "open",
-      "severity": "trivial",
-      "priority": "P3",
-      "area": "GENERATOR",
-      "source": "prompt-store-core#F4",
-      "desc": "shared/generator/schemas.ts Message: payload z.json(), at has no max. Route is token-protected, local only."
     },
     {
       "id": "I19",
@@ -224,17 +169,6 @@
       "area": "PROMPTS",
       "source": "prompt-store-builder#F3",
       "desc": "Now in quick use. template/preview.ts; unfilled {{ a }} previews as {{a}}. Tests: template/known.qa.test.ts N1, N1b."
-    },
-    {
-      "id": "I32",
-      "title": "Cancel during assistant write leaves orphan pair",
-      "type": "bug",
-      "status": "open",
-      "severity": "trivial",
-      "priority": "P3",
-      "area": "GENERATOR",
-      "source": "prompt-store-genui#F2, not reproduced",
-      "desc": "useGeneratorSession.ts:execute stores the reply, then cancel writes status canceled; the result shows on reload."
     },
     {
       "id": "I35",
@@ -713,28 +647,6 @@
       "area": "UI",
       "source": "ICON gates 2026-12-11",
       "desc": "src/components/CopyButton.tsx copied check has a CSS fade/zoom but no icon once motion (play undefined)."
-    },
-    {
-      "id": "I96",
-      "title": "verify:dist misses legacy service_role JWT",
-      "type": "bug",
-      "status": "open",
-      "severity": "minor",
-      "priority": "P2",
-      "area": "SETUP",
-      "source": "TCI gates 2026-12-24 (batch B3)",
-      "desc": "scripts/verifyDist.ts SECRET_KEY matches only sb_secret_; a service_role JWT set as the publishable key would ship and bypass RLS. Reproduced with a fake JWT."
-    },
-    {
-      "id": "I97",
-      "title": "Editor loses focus in two dialog cases",
-      "type": "bug",
-      "status": "open",
-      "severity": "minor",
-      "priority": "P3",
-      "area": "PROMPTS",
-      "source": "live check 2026-12-24 after merging batch B6",
-      "desc": "PromptEditor.tsx: focus drops to body after Esc on Discard unsaved changes, and after inserting a Library item identical to the selected text. Reproduced live."
     }
   ]
 }

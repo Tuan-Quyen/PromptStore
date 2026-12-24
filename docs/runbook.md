@@ -120,6 +120,19 @@ The dictionary (32 domains, 1,299 keywords) is stored in Supabase, never bundled
 - Verify: `select convalidated from pg_constraint where conname = 'prompts_variables_size_check';` returns true.
 - Rollback: `supabase/rollback/0010_prompt_variables_size.down.sql` (drops the check; no data changes).
 
+## Migration 0011 (trimmed category names, "Other" always there)
+
+- NOT applied. A trigger trims `categories.name` on every insert and update (the whitespace of JavaScript's `trim()`), old names are cleaned, and `ensure_default_categories()` always leaves one system "Other".
+- Before applying, list the rows that will change (read-only) and keep the output, as the rollback does not restore old names:
+  ```sql
+  select id, user_id, to_json(name) as name, is_system from public.categories where name <> btrim(name, E' \t\n\x0B\f\r\u00A0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF');
+  ```
+  - No category or prompt is deleted. A name already taken after the trim gets a number: `Design` and `Design<tab>` become `Design` and `Design (2)`. A name of only whitespace becomes `Untitled`. Rename them in the app if you like.
+- Effect at the next sign-in: a user without the system "Other" gets it. An ordinary category named "Other" (any case) becomes it, with its prompts, and can no longer be renamed or deleted. Deleted default categories do not come back.
+- Apply: as 0009. Independent of 0009, 0010 and of any build; the app works before and after.
+- Verify: the listing above returns no row; after a sign-in, `select user_id, name from public.categories where is_system;` returns one "Other" for that user.
+- Rollback: `supabase/rollback/0011_category_invariants.down.sql` (drops the trigger, restores the 0001 functions; cleaned names and added "Other" rows stay).
+
 ## Dependency audit
 
 CI has no audit step; run it by hand.

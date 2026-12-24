@@ -37,12 +37,12 @@ describe('prompts api (against the in-memory DB double)', () => {
     expect((await list({ favorites: true, categoryId: 'c1' })).map((r) => r.id)).toEqual(['a'])
   })
 
-  it('list searches title or content, any case (PROM-AC17) and sends one trimmed, escaped ILIKE pattern', async () => {
+  it('list searches title or content, any case (PROM-AC17) and sends the trimmed text', async () => {
     db.add({ id: 't', title: 'SEO brief', content: 'x' })
     db.add({ id: 'c', title: 'y', content: 'optimise seo' })
     db.add({ id: 'n', title: 'other', content: 'z' })
     expect((await list({ q: '  SeO ' })).map((r) => r.id).sort()).toEqual(['c', 't'])
-    expect(db.patterns).toEqual(['%SeO%'])
+    expect(db.patterns).toEqual(['SeO'])
   })
 
   it('list treats % _ \\ , and quotes as literal text (PROM-E9)', async () => {
@@ -59,6 +59,40 @@ describe('prompts api (against the in-memory DB double)', () => {
     expect(await ids('\\')).toEqual(['bs'])
     expect(await ids('a, b')).toEqual(['cm'])
     expect(await ids('"hi" it\'s')).toEqual(['qt'])
+  })
+
+  // I13. The expected set is plain case-insensitive substring of the title or of the content, not the code under test.
+  it('a typed * matches only that character; % _ and backslash stay literal; rows and total agree (I13)', async () => {
+    const texts = [
+      'a*b', 'a-b', 'aXXb', 'a%b', 'a_b', 'a\\b', 'a\\\\b', 'say "hi"', 'x, y', 'f(x)', 'fx', 'v1.2', 'v102', '[x]', '{{name}}', '{name}',
+      '^top', 'top', 'cost$', 'cost', 'a|b', 'ab', 'aab', 'a+b', 'ab?', '***=a', 'TIẾNG VIỆT Ở ĐÂY', 'tiếng việt',
+    ]
+    texts.forEach((t, i) => db.add({ id: `t${i}`, title: t, content: '-' }))
+    texts.forEach((t, i) => db.add({ id: `c${i}`, title: '-', content: `line one\n${t}` }))
+    const queries = [
+      '*', 'a*b', '%', '_', '\\', 'a\\b', '"', '"hi"', ',', '(', ')', 'f(x)', '.', 'v1.2', '[', '[x]', '{{name}}', '^', '^top', '$', 'cost$', '|',
+      'a|b', '+', 'a+b', '?', 'ab?', '***=', 'tiếng việt', 'Ở ĐÂY',
+    ]
+    for (const q of queries) {
+      const wanted = [...db.rows].filter((r) => [r.title, r.content].some((v) => v.toLowerCase().includes(q.toLowerCase()))).map((r) => r.id)
+      const page = await listPage({ ...first, q })
+      expect({ q, total: page.total }).toEqual({ q, total: wanted.length })
+      expect({ q, extra: page.rows.filter((r) => !wanted.includes(r.id)).map((r) => r.id) }).toEqual({ q, extra: [] })
+      expect(page.rows.length).toBe(Math.min(wanted.length, 20))
+    }
+  })
+
+  it('a phrase matches only wholly inside title or content, without any new migration (I16)', async () => {
+    db.add({ id: 'split', title: 'Weekly report', content: 'Summary of sales', tags: ['split'] })
+    db.add({ id: 'title', title: 'Report summary', content: 'x', tags: ['title'] })
+    db.add({ id: 'content', title: 'y', content: 'the report summary', tags: ['content'] })
+    const found = async (q: string) => (await list({ q })).map((r) => r.id).sort()
+    expect(await found('report summary')).toEqual(['content', 'title'])
+    expect(await found('weekly REPORT')).toEqual(['split'])
+    expect(await found('summary of')).toEqual(['split'])
+    // The count, the past-the-last-page path and the chip counts use the same filter.
+    expect(await listPage({ ...first, q: 'report summary', page: 3 })).toMatchObject({ total: 2, page: 1 })
+    expect((await listViewTags({ ...empty, q: 'report summary' })).flatMap((r) => r.tags).sort()).toEqual(['content', 'title'])
   })
 
   it('list throws the PostgREST error object as is', async () => {

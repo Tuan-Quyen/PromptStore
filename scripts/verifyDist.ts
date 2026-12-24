@@ -1,5 +1,5 @@
 // `npm run verify:dist [dist-dir]`: post-build gate for the hosted (Vercel) bundle. Run after `npm run build`.
-// Fails on: a Supabase secret key, bridge code leftovers (BRIDGE_TOKEN, the library_items table (Library is bridge-only), bridge-only /api routes, the bridge storage key), dictionary data (the seed path or a known meaning), the plain
+// Fails on: a Supabase secret key (sb_secret_ or a legacy service_role JWT), bridge code leftovers (BRIDGE_TOKEN, the library_items table (Library is bridge-only), bridge-only /api routes, the bridge storage key), dictionary data (the seed path or a known meaning), the plain
 // ADMIN_EMAIL, or an inline <script> whose sha256 is missing from the CSP in vercel.json. On a Vercel build
 // (process.env.VERCEL set) it also fails on blank VITE_SUPABASE_* and on a Supabase host missing from the CSP connect-src. The admin gate is an account role: no admin value
 // is built in, so there is no admin hash to look for.
@@ -12,6 +12,8 @@ import { pathToFileURL } from 'node:url'
 const TEXT_FILE = /\.(html|js|css|map|json|txt)$/i
 // supabase-js ships the bare "sb_secret_" prefix as a string; only a full key shape counts.
 const SECRET_KEY = /sb_secret_[A-Za-z0-9_-]{16,}/
+// Header and dot of a JWT; the payload segment is captured by lookahead, so one candidate never swallows the next.
+const JWT_PAYLOAD = /eyJ[A-Za-z0-9_-]*\.(?=([A-Za-z0-9_-]+)\.)/g
 const INLINE_SCRIPT = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi
 // Bridge-only strings. Deliberately not listed: /api/broadcast (a supabase-js vendor string).
 // The bridge pairing storage key (src/lib/connection/bridgeConfig.ts:BRIDGE_STORAGE_KEY); pairing code is dev only.
@@ -50,6 +52,15 @@ function connectSrcAllows(csp: string, host: string): boolean {
   })
 }
 
+/** True when a JWT payload segment says `role: service_role`; anything that does not decode to that is not one. */
+function isServiceRole(segment: string): boolean {
+  try {
+    return JSON.parse(Buffer.from(segment, 'base64url').toString('utf8'))?.role === 'service_role'
+  } catch {
+    return false
+  }
+}
+
 /** Pure check of the built files. `notes` are non-failing one-liners (names only). */
 export function checkDist(files: DistFile[], { csp, env, vercel }: DistOptions): { problems: string[]; notes: string[] } {
   const problems: string[] = []
@@ -78,6 +89,9 @@ export function checkDist(files: DistFile[], { csp, env, vercel }: DistOptions):
 
   for (const { name, text } of files) {
     if (SECRET_KEY.test(text)) problems.push(`${name}: contains a Supabase secret key (sb_secret_...)`)
+    if ([...text.matchAll(JWT_PAYLOAD)].some(([, payload]) => isServiceRole(payload!))) {
+      problems.push(`${name}: contains a Supabase service_role key (legacy JWT)`)
+    }
     for (const needle of BRIDGE_LEFTOVERS) {
       if (text.includes(needle)) problems.push(`${name}: contains ${needle} (bridge code not removed from the hosted build)`)
     }

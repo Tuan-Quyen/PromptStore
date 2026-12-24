@@ -1,0 +1,198 @@
+{
+  "v": 2,
+  "key": "LEFT",
+  "slug": "leftover-bugs-batch",
+  "title": "Leftover small bugs before push (batch B7)",
+  "area": "FIX",
+  "status": "done",
+  "pipeline": "fix",
+  "gates": [
+    "code-reviewer",
+    "security",
+    "dba",
+    "qa"
+  ],
+  "contract": {
+    "scope": "Eight small bugs: category name trim and missing Other (migration files only), literal search per field, service_role JWT in the build, size limits on history messages, cancel during save, editor focus.",
+    "accept": [
+      "scripts/verifyDist.test.ts::a service_role JWT fails the build and is not printed, an anon JWT passes (I96)",
+      "supabase/tests/category_invariants.sql::no name with outer whitespace is stored; old rows are cleaned, collisions included (I7)",
+      "supabase/tests/category_invariants.sql::ensure_default_categories() always leaves a system Other, even with existing categories (I11)",
+      "src/features/prompts/api.test.ts::a typed * matches only that character; % _ and backslash stay literal; rows and total agree (I13)",
+      "src/features/prompts/api.test.ts::a phrase matches only wholly inside title or content, without any new migration (I16)",
+      "shared/generator/schemas.test.ts::oversized payload or at is refused clearly; app values and old sessions pass (I18)",
+      "src/features/generator/useGeneratorSession.test.tsx::cancel while the reply is saved leaves page and stored row agreeing (I32)",
+      "src/features/prompts/PromptEditor.test.tsx::Esc on Discard returns focus; identical Library insert leaves the caret after it (I97)"
+    ],
+    "out": [
+      "Applying anything on hosted Supabase, npm run test:live, reading .env",
+      "Edits to migrations 0001 to 0010",
+      "New features, other backlog issues, running the live app",
+      "Push, merge, ISSUES.md and TASKS.md in the commit"
+    ]
+  },
+  "tickets": [
+    {
+      "id": "LEFT-T1",
+      "title": "Trim category names, always create Other",
+      "owner": "dba",
+      "status": "done",
+      "files": [
+        "supabase/migrations/0011_category_invariants.sql",
+        "supabase/rollback/0011_category_invariants.down.sql",
+        "supabase/tests/category_invariants.sql",
+        "docs/runbook.md"
+      ],
+      "depends": [],
+      "closed": "2026-12-24"
+    },
+    {
+      "id": "LEFT-T2",
+      "title": "Search literally, per field",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "src/lib/searchPattern.ts",
+        "src/features/prompts/api.ts",
+        "src/features/prompts/fakePromptsDb.ts"
+      ],
+      "depends": [],
+      "closed": "2026-12-24"
+    },
+    {
+      "id": "LEFT-T3",
+      "title": "Refuse service_role JWT, limit history messages",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "scripts/verifyDist.ts",
+        "scripts/verifyDist.test.ts",
+        "shared/generator/schemas.ts",
+        "bridge/src/routes/generator.ts"
+      ],
+      "depends": [],
+      "closed": "2026-12-24"
+    },
+    {
+      "id": "LEFT-T4",
+      "title": "Fix cancel during save and editor focus",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "src/features/generator/useGeneratorSession.ts",
+        "src/features/prompts/PromptEditor.tsx"
+      ],
+      "depends": [],
+      "closed": "2026-12-24"
+    }
+  ],
+  "issues": [
+    {
+      "id": "I7",
+      "title": "Category name stored untrimmed",
+      "type": "bug",
+      "status": "fixed",
+      "severity": "trivial",
+      "priority": "P3",
+      "area": "DB",
+      "source": "prompt-store-m1#F5",
+      "ticket": "LEFT-T1",
+      "closed": "2026-12-24"
+    },
+    {
+      "id": "I11",
+      "title": "Plain insert before RPC suppresses Other",
+      "type": "bug",
+      "status": "fixed",
+      "severity": "trivial",
+      "priority": "P3",
+      "area": "DB",
+      "source": "fix-i3-i5#F3 dba review",
+      "ticket": "LEFT-T1",
+      "closed": "2026-12-24"
+    },
+    {
+      "id": "I13",
+      "title": "Typed asterisk in search also matches any char",
+      "type": "bug",
+      "status": "fixed",
+      "severity": "trivial",
+      "priority": "P3",
+      "area": "PROMPTS",
+      "source": "prompt-store-m2#F4",
+      "ticket": "LEFT-T2",
+      "closed": "2026-12-24"
+    },
+    {
+      "id": "I16",
+      "title": "Search query can span title/content boundary",
+      "type": "bug",
+      "status": "fixed",
+      "severity": "trivial",
+      "priority": "P3",
+      "area": "DB",
+      "source": "prompt-store-m2 qa run, AC17",
+      "ticket": "LEFT-T2",
+      "closed": "2026-12-24"
+    },
+    {
+      "id": "I18",
+      "title": "History message payload and at unbounded",
+      "type": "bug",
+      "status": "fixed",
+      "severity": "trivial",
+      "priority": "P3",
+      "area": "GENERATOR",
+      "source": "prompt-store-core#F4",
+      "ticket": "LEFT-T3",
+      "closed": "2026-12-24"
+    },
+    {
+      "id": "I96",
+      "title": "verify:dist misses legacy service_role JWT",
+      "type": "bug",
+      "status": "fixed",
+      "severity": "minor",
+      "priority": "P2",
+      "area": "SETUP",
+      "source": "TCI gates 2026-12-24 (batch B3)",
+      "ticket": "LEFT-T3",
+      "closed": "2026-12-24"
+    },
+    {
+      "id": "I32",
+      "title": "Cancel during assistant write leaves orphan pair",
+      "type": "bug",
+      "status": "fixed",
+      "severity": "trivial",
+      "priority": "P3",
+      "area": "GENERATOR",
+      "source": "prompt-store-genui#F2, not reproduced",
+      "ticket": "LEFT-T4",
+      "closed": "2026-12-24"
+    },
+    {
+      "id": "I97",
+      "title": "Editor loses focus in two dialog cases",
+      "type": "bug",
+      "status": "fixed",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "PROMPTS",
+      "source": "live check 2026-12-24 after merging batch B6",
+      "ticket": "LEFT-T4",
+      "closed": "2026-12-24"
+    }
+  ],
+  "decisions": [
+    {
+      "date": "2026-12-24",
+      "by": "root session (task brief)",
+      "text": "Không cần chạy app thật; session gốc sẽ thử sau khi merge. Covers the not-run checks of qa and security: live search on real PostgREST, focus in a real browser."
+    }
+  ],
+  "suggest": [
+    "writer"
+  ],
+  "closed": "2026-12-24"
+}

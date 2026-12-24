@@ -1,12 +1,12 @@
 /**
- * Turns the user's search text into an ILIKE pattern that matches it literally anywhere (PROM-E9).
- * The backslash, `%` and `_` are LIKE metacharacters, so each gets a leading backslash (the default LIKE escape);
- * one pass over all three means the escapes added for `%` and `_` are not escaped again.
- * PostgREST rewrites every `*` in a like/ilike value to `%` before the query runs and has no escape for it, so a typed
- * `*` is sent as `_` (one-character wildcard): it still matches a literal asterisk, and can also match another character.
- * Commas, parentheses and quotes need no handling: the pattern is the value of one filter, never part of an
- * `or(...)` list.
+ * Turns the user's search text into the inside of a PostgREST `or(...)`: the title or the content holds that exact
+ * text, any case (PROM-AC17, E9). Each column is matched on its own, so a phrase cannot span the two.
+ * `imatch` is Postgres `~*`, a regex: every metacharacter gets a backslash. Unlike like/ilike, PostgREST does not
+ * rewrite `*` in it. The regex is then double-quoted for the or() list, where `\` and `"` take one more backslash, so
+ * `,` `.` `(` `)` in it are not read as list syntax.
  */
-export function toIlike(q: string): string {
-  return `%${q.replace(/[\\%_]/g, (c) => `\\${c}`).replaceAll('*', '_')}%`
+export function toSearchFilter(q: string): string {
+  const regex = q.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')
+  const value = `"${regex.replace(/[\\"]/g, '\\$&')}"`
+  return `title.imatch.${value},content.imatch.${value}`
 }

@@ -3,7 +3,7 @@ import { DELETE_CHUNK, deleteInChunks, type DeleteManyResult } from '@/lib/chunk
 import { supabase } from '@/lib/supabase'
 import type { PromptFilters } from './keys'
 import { pageCount, pageRange } from '@/lib/pagination'
-import { toIlike } from '@/lib/searchPattern'
+import { toSearchFilter } from '@/lib/searchPattern'
 import { applyTagEdit, type TagEdit } from './bulkTags'
 import { tagCounts } from './tags'
 import type { VariableMeta } from './template/variableMeta'
@@ -44,15 +44,15 @@ export function tagsLiteral(tags: readonly string[]): string {
   return `{${tags.map((t) => `"${t.replace(/[\\"]/g, (c) => `\\${c}`)}"`).join(',')}}`
 }
 
-/** Favorites / category / `q` filters of a view, as the list shows them. `q` matches title or content, case-insensitive, as literal text (PROM-AC17, E9) through the generated `search_text` column. */
+/** Favorites / category / `q` filters of a view, as the list shows them. `q` matches title or content, case-insensitive, as literal text (PROM-AC17, E9). */
 function filtered<Q>(query: Q, filters: Partial<PromptFilters>): Q {
   // Typed by what it uses only: the full PostgREST builder type is too deep for TypeScript to pass through a generic constraint.
-  type Chain = { eq: (c: string, v: unknown) => Chain; ilike: (c: string, p: string) => Chain }
+  type Chain = { eq: (c: string, v: unknown) => Chain; or: (filters: string) => Chain }
   let next = query as unknown as Chain
   if (filters.favorites) next = next.eq('is_favorite', true)
   if (filters.categoryId) next = next.eq('category_id', filters.categoryId)
   const q = filters.q?.trim()
-  if (q) next = next.ilike('search_text', toIlike(q))
+  if (q) next = next.or(toSearchFilter(q))
   return next as unknown as Q
 }
 

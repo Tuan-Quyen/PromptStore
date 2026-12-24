@@ -109,15 +109,17 @@ export function PromptEditor({ row, defaultCategoryId = null }: Props) {
   const [deleting, setDeleting] = useState(false)
   const [picking, setPicking] = useState(false)
   // The Content field, its selection when it last lost focus (null = never focused: insert at the end), and the caret to
-  // restore once the inserted text has rendered. The blurred field's own selection is not kept by the browser once the
+  // restore once the inserted text has rendered (a new object per insert: the text may equal the selection). The blurred field's own selection is not kept by the browser once the
   // editor rewrites the content, hence the copy.
   const textarea = useRef<HTMLTextAreaElement | null>(null)
   const blurredSelection = useRef<{ start: number; end: number } | null>(null)
-  const pendingCaret = useRef<number | null>(null)
+  const [pendingCaret, setPendingCaret] = useState<{ at: number } | null>(null)
   // The buttons that open the dialogs, to return focus to; `picked` marks a picker closed by an insert.
   const insertButton = useRef<HTMLButtonElement | null>(null)
   const deleteButton = useRef<HTMLButtonElement | null>(null)
   const picked = useRef(false)
+  // What had focus when the Discard dialog opened; it has no trigger, so Radix would focus nothing on close.
+  const beforeDiscard = useRef<HTMLElement | null>(null)
   // Set right before the editor itself leaves (after create or delete) so the unsaved-changes guard lets it pass.
   const leaving = useRef(false)
   // The Template config split, and whether the last failed Save left only Hint/Example errors to focus.
@@ -162,13 +164,11 @@ export function PromptEditor({ row, defaultCategoryId = null }: Props) {
   // After an insert the controlled field has taken the new value: put focus back in Content with the caret after the
   // inserted text. The picker's close leaves focus alone after an insert (see its `onCloseAutoFocus`).
   useEffect(() => {
-    const caret = pendingCaret.current
     const field = textarea.current
-    if (caret === null || !field) return
-    pendingCaret.current = null
+    if (!pendingCaret || !field) return
     field.focus()
-    field.setSelectionRange(caret, caret)
-  }, [content])
+    field.setSelectionRange(pendingCaret.at, pendingCaret.at)
+  }, [pendingCaret])
 
   /** `text` over the selection as it is now: the live one while Content has focus, else the remembered one. */
   function insertText(text: string) {
@@ -185,7 +185,7 @@ export function PromptEditor({ row, defaultCategoryId = null }: Props) {
   function insertReference(item: PromptRef) {
     const inserted = insertText(referenceText(item))
     if (!inserted) return
-    pendingCaret.current = inserted.caret
+    setPendingCaret({ at: inserted.caret })
     picked.current = true
     const validate = form.formState.isSubmitted
     form.setValue('content', inserted.content, { shouldDirty: true, shouldValidate: validate })
@@ -197,7 +197,7 @@ export function PromptEditor({ row, defaultCategoryId = null }: Props) {
     if (!isValidName(name)) return NAME_ERROR
     const inserted = insertText(placeholder(name))
     if (!inserted) return CONTENT_WOULD_EXCEED
-    pendingCaret.current = inserted.caret
+    setPendingCaret({ at: inserted.caret })
     form.setValue('content', inserted.content, { shouldDirty: true, shouldValidate: form.formState.isSubmitted })
     return null
   }
@@ -593,7 +593,16 @@ export function PromptEditor({ row, defaultCategoryId = null }: Props) {
       )}
 
       <AlertDialog open={blocker.state === 'blocked'}>
-        <AlertDialogContent onEscapeKeyDown={() => blocker.state === 'blocked' && blocker.reset()}>
+        <AlertDialogContent
+          onEscapeKeyDown={() => blocker.state === 'blocked' && blocker.reset()}
+          onOpenAutoFocus={() => {
+            beforeDiscard.current = document.activeElement as HTMLElement | null
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            beforeDiscard.current?.focus()
+          }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>Discard unsaved changes?</AlertDialogTitle>
             <AlertDialogDescription>Your edits will be lost.</AlertDialogDescription>
@@ -602,7 +611,12 @@ export function PromptEditor({ row, defaultCategoryId = null }: Props) {
             <AlertDialogCancel onClick={() => blocker.state === 'blocked' && blocker.reset()}>
               Keep editing
             </AlertDialogCancel>
-            <AlertDialogAction onClick={() => blocker.state === 'blocked' && blocker.proceed()}>
+            <AlertDialogAction
+              onClick={() => {
+                beforeDiscard.current = null // leaving: focus must not be pulled back
+                if (blocker.state === 'blocked') blocker.proceed()
+              }}
+            >
               Discard
             </AlertDialogAction>
           </AlertDialogFooter>

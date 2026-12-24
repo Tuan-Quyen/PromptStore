@@ -182,3 +182,34 @@ describe('I80: inline <script> CSP hash', () => {
     expect(run(html('<script type="module" crossorigin src="/assets/index.js"></script>')).problems).toEqual([])
   })
 })
+
+describe('I96: legacy service_role JWT', () => {
+  // Built at run time so no JWT literal sits in the repo.
+  const b64 = (v: unknown) => Buffer.from(typeof v === 'string' ? v : JSON.stringify(v)).toString('base64url')
+  const jwt = (payload: unknown) => [b64({ alg: 'HS256', typ: 'JWT' }), b64(payload), b64('fake-signature')].join('.')
+  const service = jwt({ iss: 'supabase', role: 'service_role' })
+  const anon = jwt({ iss: 'supabase', role: 'anon' })
+  const PROBLEM = 'assets/index.js: contains a Supabase service_role key (legacy JWT)'
+
+  it('a service_role JWT fails the build and is not printed, an anon JWT passes (I96)', () => {
+    const { problems, notes } = run(clean(`var k="${service}"`))
+    expect(problems).toEqual([PROBLEM])
+    const out = [...problems, ...notes].join('\n')
+    for (const part of service.split('.')) expect(out).not.toContain(part)
+    expect(run(clean(`var k="${anon}"`)).problems).toEqual([])
+  })
+
+  it('finds it next to an anon JWT, and glued behind another eyJ run', () => {
+    expect(run(clean(`var a="${anon}",k="${service}"`)).problems).toEqual([PROBLEM])
+    expect(run(clean(`var k="eyJx.${service}"`)).problems).toEqual([PROBLEM])
+  })
+
+  it.each([
+    ['payload is not JSON', jwt('not json')],
+    ['payload is JSON null', jwt('null')],
+    ['two segments only', `${b64({ alg: 'x' })}.${b64({ role: 'service_role' })}`],
+    ['junk', 'eyJ.@@@.sig eyJabc.def.ghi'],
+  ])('does not crash or fail on a look-alike: %s', (_name, text) => {
+    expect(run(clean(`var k="${text}"`)).problems).toEqual([])
+  })
+})

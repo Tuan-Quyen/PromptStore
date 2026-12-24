@@ -94,6 +94,37 @@ describe('GenerationResult', () => {
   })
 })
 
+describe('history message size limits (I18)', () => {
+  const base = { sessionId: uuid, claudeSessionId: null, step: 'generate', intent: 'x' }
+  const msg = { role: 'user', step: 'generate', payload: {}, at: '2026-01-01T00:00:00.000Z' }
+  const send = (over: object) => TurnRequest.safeParse({ ...base, history: [{ ...msg, ...over }] })
+  const issuesOf = (over: object) => send(over).error?.issues.map((i) => [i.path.join('.'), i.message])
+  /** A string payload of exactly `n` characters as JSON (two of them are the quotes). */
+  const sized = (n: number) => rep(n - 2)
+
+  it('oversized payload or at is refused clearly; app values and old sessions pass (I18)', () => {
+    expect(send({ payload: sized(1_000_000) }).success).toBe(true)
+    expect(issuesOf({ payload: sized(1_000_001) })).toEqual([['history.0.payload', 'larger than 1000000 characters as JSON']])
+    expect(send({ at: rep(64) }).success).toBe(true)
+    expect(issuesOf({ at: rep(65) })).toEqual([['history.0.at', 'longer than 64 characters']])
+  })
+
+  it('accepts the largest values the app can create, every character escaped', () => {
+    const worst = (n: number) => rep(n, '\u0001')
+    const file = { path: rep(200), content: worst(100_000) }
+    const links = Array.from({ length: MAX_LINKS }, (_, i) => ({ type: 'plugin', plugin: rep(128), name: `${i}${rep(127)}` }))
+    const keywords = Array.from({ length: MAX_KEYWORDS }, (_, i) => ({ domain: rep(64), keyword: `${i}${rep(62)}` }))
+    const user = { message: worst(4000), files: [file], keywords, links }
+    const reply = { name: rep(64), summary: worst(2000), files: [file], category: worst(40), tags: [worst(32), worst(32), worst(32)] }
+    expect(send({ payload: user, at: new Date(8.64e15).toISOString() }).success).toBe(true)
+    expect(send({ role: 'assistant', payload: reply }).success).toBe(true)
+  })
+
+  it('the stored-row schema has no size limit, so an old session still opens', () => {
+    expect(ok(Message, { ...msg, payload: sized(1_000_001), at: rep(65) })).toBe(true)
+  })
+})
+
 describe('Message', () => {
   // `clarify` stays a valid stored step: sessions saved before GNOCL hold such messages (read only).
   const msg = { role: 'user', step: 'clarify', payload: { answers: [] }, at: '2026-12-02T00:00:00.000Z' }
