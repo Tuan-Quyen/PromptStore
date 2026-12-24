@@ -94,7 +94,7 @@
       "id": "I14",
       "title": "Live check prompt search with metacharacters",
       "type": "check",
-      "status": "open",
+      "status": "verified",
       "severity": "minor",
       "priority": "P2",
       "area": "PROMPTS",
@@ -105,7 +105,8 @@
         "src/features/prompts/api.ts"
       ],
       "accept": "Searching each of _ \\ % * ( ) . , \" returns only prompts holding that literal text, in title or content.",
-      "needs": "Dev app running, user signed in to hosted Supabase; throwaway prompts created and deleted afterwards."
+      "needs": "Dev app running, user signed in to hosted Supabase; throwaway prompts created and deleted afterwards.",
+      "closed": "2026-12-24"
     },
     {
       "id": "I15",
@@ -457,7 +458,7 @@
       "id": "I68",
       "title": "Live check Library scan on real ~/.claude",
       "type": "check",
-      "status": "open",
+      "status": "verified",
       "severity": "minor",
       "priority": "P2",
       "area": "LIBRARY",
@@ -468,7 +469,8 @@
         "bridge/src/library/scan.ts"
       ],
       "accept": "Skills, plugins, MCP names, claude.ai connectors match this machine; bridge stopped shows an error; Scan again recovers after restart.",
-      "needs": "Dev app with bridge paired, user signed in; the bridge must be one the session may stop and restart."
+      "needs": "Dev app with bridge paired, user signed in; the bridge must be one the session may stop and restart.",
+      "closed": "2026-12-24"
     },
     {
       "id": "I69",

@@ -6,11 +6,11 @@ Next ID: I98
 
 | ID | Title | Type | Severity | Priority | Area | Status | Story | Source |
 |---|---|---|---|---|---|---|---|---|
-| I14 | Live check prompt search with metacharacters | check | minor | P2 | PROMPTS | open | – | prompt-store-m2 qa run, notRun |
+| I14 | Live check prompt search with metacharacters | check | minor | P2 | PROMPTS | verified | – | prompt-store-m2 qa run, notRun |
 | I33 | Interrupted alert flashes before autostart | bug | minor | P2 | GENERATOR | fixed | GENB | prompt-store-genui#F3 |
 | I48 | Bare npx vitest run starts live project | debt | minor | P2 | TEST | fixed | TCI | prompt-store-finish qa incident |
 | I56 | Run npm audit | debt | minor | P2 | SETUP | fixed | TCI | release qa, notRun |
-| I68 | Live check Library scan on real ~/.claude | check | minor | P2 | LIBRARY | open | – | library-catalog qa notRun, R9, R10 |
+| I68 | Live check Library scan on real ~/.claude | check | minor | P2 | LIBRARY | verified | – | library-catalog qa notRun, R9, R10 |
 | I71 | Quick-add inserts at stale selection range | bug | minor | P2 | PROMPTS | fixed | TMPLB | prompts-template-editor F2 |
 | I96 | verify:dist misses legacy service_role JWT | bug | minor | P2 | SETUP | fixed | LEFT | TCI gates 2026-12-24 (batch B3) |
 | I1 | Run RLS live test and apply migration | debt | major | P3 | DB | wontfix | – | prompt-store-m1, -finish qa, notRun |
