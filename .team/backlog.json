@@ -1,6 +1,6 @@
 {
   "v": 2,
-  "nextIssue": 95,
+  "nextIssue": 97,
   "sprint": {
     "current": null,
     "next": null
@@ -186,7 +186,7 @@
       "id": "I22",
       "title": "Live check Windows claude.exe tree kill",
       "type": "debt",
-      "status": "open",
+      "status": "wontfix",
       "severity": "trivial",
       "priority": "P3",
       "area": "BRIDGE",
@@ -197,7 +197,7 @@
       "id": "I23",
       "title": "Check Linux/macOS kill and real client-disconnect abort",
       "type": "debt",
-      "status": "open",
+      "status": "wontfix",
       "severity": "minor",
       "priority": "P3",
       "area": "BRIDGE",
@@ -381,7 +381,7 @@
       "id": "I49",
       "title": "CI runs twice on PR branches",
       "type": "debt",
-      "status": "open",
+      "status": "wontfix",
       "severity": "trivial",
       "priority": "P3",
       "area": "CI",
@@ -392,7 +392,7 @@
       "id": "I51",
       "title": "CI actions pinned by tag, not SHA",
       "type": "debt",
-      "status": "open",
+      "status": "wontfix",
       "severity": "trivial",
       "priority": "P3",
       "area": "CI",
@@ -425,7 +425,7 @@
       "id": "I57",
       "title": "Install actionlint, see first GitHub Actions run",
       "type": "debt",
-      "status": "open",
+      "status": "wontfix",
       "severity": "trivial",
       "priority": "P3",
       "area": "CI",
@@ -780,6 +780,17 @@
       "area": "UI",
       "source": "ICON gates 2026-12-11",
       "desc": "src/components/CopyButton.tsx copied check has a CSS fade/zoom but no icon once motion (play undefined)."
+    },
+    {
+      "id": "I96",
+      "title": "verify:dist misses legacy service_role JWT",
+      "type": "bug",
+      "status": "open",
+      "severity": "minor",
+      "priority": "P2",
+      "area": "SETUP",
+      "source": "TCI gates 2026-12-24 (batch B3)",
+      "desc": "scripts/verifyDist.ts SECRET_KEY matches only sb_secret_; a service_role JWT set as the publishable key would ship and bypass RLS. Reproduced with a fake JWT."
     }
   ]
 }
