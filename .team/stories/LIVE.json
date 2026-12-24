@@ -4,10 +4,8 @@
   "slug": "live-check-batch",
   "title": "Live checks after fixes (batch B6)",
   "area": "TEST",
-  "status": "todo",
+  "status": "done",
   "pipeline": "direct",
-  "step": "live check",
-  "next": "User accepts or runs by hand: real screen reader, successful copy, plain-card click",
   "gates": [
     "qa"
   ],
@@ -31,27 +29,30 @@
       "id": "LIVE-T1",
       "title": "Live Generator walkthrough (I25)",
       "owner": "developer",
-      "status": "todo",
+      "status": "done",
       "files": [],
-      "depends": []
+      "depends": [],
+      "closed": "2026-12-24"
     },
     {
       "id": "LIVE-T2",
       "title": "Check theme, keyboard, 1024px, accessibility (I26)",
       "owner": "developer",
-      "status": "todo",
+      "status": "done",
       "files": [],
-      "depends": []
+      "depends": [],
+      "closed": "2026-12-24"
     },
     {
       "id": "LIVE-T3",
       "title": "Check quick use dialog, star, focus (I73)",
       "owner": "developer",
-      "status": "todo",
+      "status": "done",
       "files": [],
       "depends": [
         "LIVE-T1"
-      ]
+      ],
+      "closed": "2026-12-24"
     }
   ],
   "issues": [
@@ -59,54 +60,39 @@
       "id": "I25",
       "title": "Live Generator walkthrough with Library links, real Supabase",
       "type": "debt",
-      "status": "open",
+      "status": "fixed",
       "severity": "minor",
       "priority": "P3",
       "area": "GENERATOR",
       "source": "prompt-store-genui, -finish qa, notRun",
-      "desc": "One live pass: idea that matches an installed item, generate, refine, Save to store and update. Covers I67. Builder part dropped (page removed).",
-      "ticket": "LIVE-T1"
+      "ticket": "LIVE-T1",
+      "closed": "2026-12-24"
     },
     {
       "id": "I26",
       "title": "Check dark theme, keyboard focus, 1024px, screen reader",
       "type": "debt",
-      "status": "open",
+      "status": "fixed",
       "severity": "minor",
       "priority": "P3",
       "area": "UI",
       "source": "builder/genui/finish qa runs, notRun",
-      "desc": "Covers Tab order, AC49 focus ring and AC50 no horizontal scroll (from I15).",
-      "ticket": "LIVE-T2"
+      "ticket": "LIVE-T2",
+      "closed": "2026-12-24"
     },
     {
       "id": "I73",
       "title": "Live check quick use: hint, e.g., star, focus",
       "type": "debt",
-      "status": "open",
+      "status": "fixed",
       "severity": "minor",
       "priority": "P3",
       "area": "PROMPTS",
       "source": "prompts-template-editor qa notRun, AC18-AC22",
-      "desc": "One pass on the prompt list: hint and e.g. in the fill dialog (AC18-AC22), card star click, focus after a failed copy (PQU-E1, from I76).",
-      "ticket": "LIVE-T3"
+      "ticket": "LIVE-T3",
+      "closed": "2026-12-24"
     }
   ],
-  "findings": [
-    {
-      "id": "F1",
-      "title": "Closing some dialogs drops focus to body",
-      "by": "qa",
-      "severity": "minor",
-      "blocking": false,
-      "status": "open",
-      "test": "Generator session with a result: focus Save to store, Enter, Esc; document.activeElement is body. Same in the editor: Insert from Library, Delete",
-      "owner": "LIVE-T2",
-      "file": "src/features/generator/SaveToStoreDialog.tsx",
-      "detail": "Against DESIGN.md:137 (focus returns to the trigger). Also PromptEditor.tsx:562 and :570. Dialogs opened by state pass no onCloseAutoFocus."
-    }
-  ],
-  "questions": [],
   "decisions": [
     {
       "date": "2026-12-24",
@@ -114,11 +100,5 @@
       "text": "-B6: ok (one more [TEST B6] session for I25, delete the [TEST B6] data, make F1 an issue; said in the root session)"
     }
   ],
-  "notes": [
-    "Check-only batch: qa does all three tickets; owner says developer only because the board allows builder owners.",
-    "I25 live, all steps pass in two sessions. The second idea named frontend-design: item matched, call line first and kept after a refine, ref saved and shown as 1 ref, not missing. An idea that names no item links nothing (ADR-0023).",
-    "I26 live: dark and light, focus ring, 1024 and 1440 px, dialog trap, accessibility tree pass; Tab order partial on long lists; F1 fails; real screen reader not run.",
-    "I73 live: AC16, AC18-AC23, star, Cancel/Esc focus, failed copy (focus stays on Copy) pass. Not run: successful copy (the pane denies the clipboard), plain-card click (existing prompts only).",
-    "Checked on 72cfff4, 2026-12-24. qa verdict: PASS (not run), so no hook moved a status. F1 is I95 in story FOCUS. Test data deleted: 29 prompts, 32 sessions, as before."
-  ]
+  "closed": "2026-12-24"
 }

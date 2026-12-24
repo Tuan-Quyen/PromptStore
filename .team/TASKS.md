@@ -9,7 +9,6 @@ Sprint: none open
 | Story | Title | Status | Step | Round | Open blockers | Next |
 |---|---|---|---|---|---|---|
 | [GENERATOR] DICT | Dictionary page and keyword Generator | blocked | build | 2 of 3 | – | T16, T17 built, gates PASS; prompt now rewrites slop wording into domain-expert terms with a Keywords section; not committed |
-| [TEST] LIVE | Live checks after fixes (batch B6) | todo | live check | 0 of 3 | – | User accepts or runs by hand: real screen reader, successful copy, plain-card click |
 | [LIBRARY] LLOCAL | Library mirrors this machine only | blocked | tickets | 0 of 3 | – | pm splits the 5 plan steps into tickets |
 
 ## [BRIDGE] BLIB — Bridge and Library fixes (batch B4) · done
@@ -108,13 +107,13 @@ Sprint: none open
 | LEFT-T3 | Refuse service_role JWT, limit history messages | developer | done | – | – | scripts/verifyDist.ts scripts/verifyDist.test.ts shared/generator/schemas.ts bridge/src/routes/generator.ts |
 | LEFT-T4 | Fix cancel during save and editor focus | developer | done | – | – | src/features/generator/useGeneratorSession.ts src/features/prompts/PromptEditor.tsx |
 
-## [TEST] LIVE — Live checks after fixes (batch B6) · todo
+## [TEST] LIVE — Live checks after fixes (batch B6) · done
 
 | Ticket | Title | Owner | Status | Sprint | Depends on | Files |
 |---|---|---|---|---|---|---|
-| LIVE-T1 | Live Generator walkthrough (I25) | developer | todo | – | – | – |
-| LIVE-T2 | Check theme, keyboard, 1024px, accessibility (I26) | developer | todo | – | – | – |
-| LIVE-T3 | Check quick use dialog, star, focus (I73) | developer | todo | – | LIVE-T1 | – |
+| LIVE-T1 | Live Generator walkthrough (I25) | developer | done | – | – | – |
+| LIVE-T2 | Check theme, keyboard, 1024px, accessibility (I26) | developer | done | – | – | – |
+| LIVE-T3 | Check quick use dialog, star, focus (I73) | developer | done | – | LIVE-T1 | – |
 
 ## [LIBRARY] LLOCAL — Library mirrors this machine only · blocked
 

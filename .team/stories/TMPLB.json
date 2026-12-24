@@ -44,10 +44,71 @@
         "src/features/prompts/QuickUse.test.tsx"
       ],
       "depends": [],
-      "closed": "2026-12-23"
+      "closed": "2026-12-24"
     }
   ],
-  "issues": [],
+  "issues": [
+    {
+      "id": "I20",
+      "title": "Template regex quadratic on unclosed {{a|",
+      "type": "bug",
+      "status": "fixed",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "PROMPTS",
+      "source": "prompt-store-core#F7",
+      "ticket": "TMPLB-T1",
+      "closed": "2026-12-24"
+    },
+    {
+      "id": "I28",
+      "title": "Preview drops value of __proto__ variable",
+      "type": "bug",
+      "status": "fixed",
+      "severity": "trivial",
+      "priority": "P3",
+      "area": "PROMPTS",
+      "source": "prompt-store-builder#F1",
+      "ticket": "TMPLB-T1",
+      "closed": "2026-12-24"
+    },
+    {
+      "id": "I30",
+      "title": "Preview differs from Copy for U+E000, {{ a",
+      "type": "bug",
+      "status": "fixed",
+      "severity": "trivial",
+      "priority": "P3",
+      "area": "PROMPTS",
+      "source": "prompt-store-builder#F3",
+      "ticket": "TMPLB-T1",
+      "closed": "2026-12-24"
+    },
+    {
+      "id": "I35",
+      "title": "Copy disabled without hint on blank render",
+      "type": "enhancement",
+      "status": "fixed",
+      "severity": "trivial",
+      "priority": "P3",
+      "area": "PROMPTS",
+      "source": "prompt-store-builder leftovers",
+      "ticket": "TMPLB-T1",
+      "closed": "2026-12-24"
+    },
+    {
+      "id": "I71",
+      "title": "Quick-add inserts at stale selection range",
+      "type": "bug",
+      "status": "fixed",
+      "severity": "minor",
+      "priority": "P2",
+      "area": "PROMPTS",
+      "source": "prompts-template-editor F2",
+      "ticket": "TMPLB-T1",
+      "closed": "2026-12-24"
+    }
+  ],
   "decisions": [],
-  "closed": "2026-12-23"
+  "closed": "2026-12-24"
 }
