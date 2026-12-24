@@ -1,0 +1,66 @@
+{
+  "v": 2,
+  "key": "FOCUS",
+  "slug": "dialog-focus-return",
+  "title": "Dialogs return focus to their button",
+  "area": "UI",
+  "status": "done",
+  "pipeline": "fix",
+  "gates": [
+    "code-reviewer"
+  ],
+  "contract": {
+    "scope": "Closing Save to store, Insert from Library and Delete (editor) returns focus to the button that opened them, not body (DESIGN.md:137). Cause: dialogs opened by state have no trigger and pass no onCloseAutoFocus.",
+    "accept": [
+      "src/features/generator/tests/result/ResultView.test.tsx::Esc, Cancel and a successful save return focus to Save to store",
+      "src/features/prompts/PromptEditorPage.test.tsx::Esc on Insert from Library returns focus to its button",
+      "src/features/prompts/PromptEditorPage.test.tsx::picking a Library item still puts focus and caret in Content",
+      "src/features/prompts/PromptEditorPage.test.tsx::Esc, Cancel and a failed delete return focus to Delete"
+    ],
+    "out": [
+      "Other dialogs",
+      "bridge/src and shared/libraryFiles.ts (batch B4)",
+      "ISSUES.md and TASKS.md in the commit"
+    ]
+  },
+  "tickets": [
+    {
+      "id": "FOCUS-T1",
+      "title": "Fix I95",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "src/features/generator/ResultView.tsx",
+        "src/features/generator/SaveToStoreDialog.tsx",
+        "src/features/generator/tests/result/ResultView.test.tsx",
+        "src/features/library/LibraryPicker.tsx",
+        "src/features/prompts/PromptEditor.tsx",
+        "src/features/prompts/PromptEditorPage.test.tsx"
+      ],
+      "depends": [],
+      "closed": "2026-12-24"
+    }
+  ],
+  "issues": [
+    {
+      "id": "I95",
+      "title": "Closing some dialogs drops focus to body",
+      "type": "bug",
+      "status": "fixed",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "UI",
+      "source": "LIVE#F1, live check 2026-12-24",
+      "ticket": "FOCUS-T1",
+      "closed": "2026-12-24"
+    }
+  ],
+  "decisions": [
+    {
+      "date": "2026-12-24",
+      "by": "user",
+      "text": "-B6: ok (create the issue for F1 and fix it before the push; said in the root session)"
+    }
+  ],
+  "closed": "2026-12-24"
+}

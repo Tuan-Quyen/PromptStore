@@ -20,6 +20,7 @@ export type LibraryPickerProps = {
   onPick: (item: LibraryItemInput) => void
   /** False when inserting `text` would pass the content limit (LIB-E9): nothing is inserted, the picker stays open. */
   canInsert?: (text: string) => boolean
+  onCloseAutoFocus?: (event: Event) => void
 }
 
 const toItem = (row: LibraryRow): LibraryItemInput => ({
@@ -64,10 +65,10 @@ function failureHint(error: unknown): string {
 
 /** The Library scan in a dialog: pick one item to insert as a reference (ADR-0022). */
 export function LibraryPicker(props: LibraryPickerProps) {
-  const { open, onOpenChange } = props
+  const { open, onOpenChange, onCloseAutoFocus } = props
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent className="sm:max-w-2xl" onCloseAutoFocus={onCloseAutoFocus}>
         {/* Mounted only while open, so search and highlight reset on every open. */}
         <PickerBody {...props} />
       </DialogContent>

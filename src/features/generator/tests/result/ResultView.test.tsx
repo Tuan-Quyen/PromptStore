@@ -205,6 +205,39 @@ describe('save entry', () => {
   })
 })
 
+describe('focus after Save to store closes (DESIGN.md:137)', () => {
+  it('Esc, Cancel and a successful save return focus to Save to store', async () => {
+    const user = userEvent.setup()
+    renderWithApp(<ResultView {...props()} />)
+    const opener = screen.getByRole('button', { name: 'Save to store' })
+    const open = async () => {
+      opener.focus()
+      await user.keyboard('{Enter}')
+      return screen.findByRole('dialog', { name: 'Save to store' })
+    }
+    const closed = async () => {
+      await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      await vi.waitFor(() => expect(opener).toHaveFocus())
+    }
+
+    await open()
+    await user.keyboard('{Escape}')
+    await closed()
+
+    await user.click(within(await open()).getByRole('button', { name: 'Cancel' }))
+    await closed()
+
+    await user.click(within(await open()).getByRole('button', { name: 'Close' }))
+    await closed()
+
+    const save = within(await open()).getByRole('button', { name: 'Save to store' })
+    await vi.waitFor(() => expect(save).toBeEnabled())
+    await user.click(save)
+    await vi.waitFor(() => expect(db.sent).toHaveLength(1))
+    await closed()
+  })
+})
+
 describe('result view, length limit (I27)', () => {
   const MESSAGE = 'The prompt is too long. The limit is 100,000 characters. Delete some text to save it or ask for changes.'
   const setEditor = (length: number) => fireEvent.change(editor(), { target: { value: 'a'.repeat(length) } })

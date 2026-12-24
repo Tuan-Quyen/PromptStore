@@ -114,6 +114,10 @@ export function PromptEditor({ row, defaultCategoryId = null }: Props) {
   const textarea = useRef<HTMLTextAreaElement | null>(null)
   const blurredSelection = useRef<{ start: number; end: number } | null>(null)
   const pendingCaret = useRef<number | null>(null)
+  // The buttons that open the dialogs, to return focus to; `picked` marks a picker closed by an insert.
+  const insertButton = useRef<HTMLButtonElement | null>(null)
+  const deleteButton = useRef<HTMLButtonElement | null>(null)
+  const picked = useRef(false)
   // Set right before the editor itself leaves (after create or delete) so the unsaved-changes guard lets it pass.
   const leaving = useRef(false)
   // The Template config split, and whether the last failed Save left only Hint/Example errors to focus.
@@ -156,7 +160,7 @@ export function PromptEditor({ row, defaultCategoryId = null }: Props) {
   const missingCount = refs.filter((ref) => refStatus(ref, library.data, scan.data) === 'missing').length
 
   // After an insert the controlled field has taken the new value: put focus back in Content with the caret after the
-  // inserted text. The dialog does not return focus itself (it has no trigger element to return it to).
+  // inserted text. The picker's close leaves focus alone after an insert (see its `onCloseAutoFocus`).
   useEffect(() => {
     const caret = pendingCaret.current
     const field = textarea.current
@@ -182,6 +186,7 @@ export function PromptEditor({ row, defaultCategoryId = null }: Props) {
     const inserted = insertText(referenceText(item))
     if (!inserted) return
     pendingCaret.current = inserted.caret
+    picked.current = true
     const validate = form.formState.isSubmitted
     form.setValue('content', inserted.content, { shouldDirty: true, shouldValidate: validate })
     form.setValue('refs', addRef(form.getValues('refs'), item), { shouldDirty: true, shouldValidate: validate })
@@ -337,6 +342,7 @@ export function PromptEditor({ row, defaultCategoryId = null }: Props) {
               </CopyButton>
               {row && (
                 <Button
+                  ref={deleteButton}
                   type="button"
                   variant="ghost"
                   className="text-destructive hover:bg-destructive/10 hover:text-destructive"
@@ -473,7 +479,7 @@ export function PromptEditor({ row, defaultCategoryId = null }: Props) {
                         <div className="flex items-center justify-between gap-2">
                           <FormLabel>Content</FormLabel>
                           {__BRIDGE_ENABLED__ && (
-                            <Button type="button" variant="outline" size="sm" onClick={() => setPicking(true)}>
+                            <Button ref={insertButton} type="button" variant="outline" size="sm" onClick={() => setPicking(true)}>
                               <Icon name="library" play="hover" aria-hidden="true" />
                               Insert from Library
                             </Button>
@@ -564,12 +570,21 @@ export function PromptEditor({ row, defaultCategoryId = null }: Props) {
         onOpenChange={setPicking}
         onPick={insertReference}
         canInsert={(text) => insertText(text) !== null}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          if (!picked.current) insertButton.current?.focus()
+          picked.current = false
+        }}
       />
 
       {deleting && row && (
         <DeletePromptDialog
           prompt={row}
           onClose={() => setDeleting(false)}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            deleteButton.current?.focus()
+          }}
           onDeleted={() => {
             leaving.current = true
             void navigate('/prompts', { replace: true })

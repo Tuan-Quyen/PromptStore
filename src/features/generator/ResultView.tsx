@@ -56,6 +56,7 @@ export function ResultView({
   const [text, setText] = useState(file.content);
   const [seen, setSeen] = useState(result);
   const [saving, setSaving] = useState(false);
+  const saveButton = useRef<HTMLButtonElement | null>(null);
 
   const tooLong = text.length > MAX_FILE_CONTENT;
 
@@ -99,6 +100,7 @@ export function ResultView({
           </Button>
           {toolbarExtra}
           <Button
+            ref={saveButton}
             type="button"
             disabled={refining || tooLong}
             onClick={() => setSaving(true)}
@@ -163,6 +165,10 @@ export function ResultView({
           tags={result.tags}
           sessionId={sessionId}
           onClose={() => setSaving(false)}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            saveButton.current?.focus();
+          }}
         />
       )}
     </div>

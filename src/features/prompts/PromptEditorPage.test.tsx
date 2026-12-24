@@ -487,6 +487,34 @@ describe('delete (PROM-AC12, AC13)', () => {
     expect(db.row(ID)).toBeDefined()
     expect(where()).toBe(`/prompts/${ID}`)
   })
+  it('Esc, Cancel and a failed delete return focus to Delete', async () => {
+    const user = userEvent.setup()
+    addPrompt()
+    db.fail('delete')
+    renderEditor([`/prompts/${ID}`])
+    await editHeading()
+    const opener = screen.getByRole('button', { name: 'Delete' })
+    const open = async () => {
+      opener.focus()
+      await user.keyboard('{Enter}')
+      return screen.findByRole('alertdialog')
+    }
+    const closed = async () => {
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+      await waitFor(() => expect(opener).toHaveFocus())
+    }
+
+    await open()
+    await user.keyboard('{Escape}')
+    await closed()
+
+    await user.click(within(await open()).getByRole('button', { name: 'Cancel' }))
+    await closed()
+
+    await user.click(within(await open()).getByRole('button', { name: 'Delete prompt' }))
+    await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith("Couldn't delete prompt. Try again."))
+    await closed()
+  })
 })
 
 describe('unsaved-changes guard (FL3)', () => {
@@ -658,6 +686,55 @@ describe('Library references (LIB-AC13-AC18, AC32, E9, E10, E13)', () => {
     await waitFor(() => expect(area()).toHaveFocus())
     expect(area().selectionStart).toBe('Run /technical-team:feature'.length)
     expect(screen.queryByText('No references. Use Insert from Library to add one.')).not.toBeInTheDocument()
+  })
+
+  it('Esc on Insert from Library returns focus to its button', async () => {
+    const user = userEvent.setup()
+    addPrompt({ content: 'keep' })
+    renderEditor([`/prompts/${ID}`])
+    await editHeading()
+    const opener = screen.getByRole('button', { name: 'Insert from Library' })
+    const open = async () => {
+      opener.focus()
+      await user.keyboard('{Enter}')
+      return screen.findByRole('dialog', { name: 'Insert from Library' })
+    }
+    const closed = async () => {
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      await waitFor(() => expect(opener).toHaveFocus())
+    }
+
+    await open()
+    await user.keyboard('{Escape}')
+    await closed()
+
+    await user.click(within(await open()).getByRole('button', { name: 'Close' }))
+    await closed()
+  })
+
+  it('picking a Library item still puts focus and caret in Content', async () => {
+    const user = userEvent.setup()
+    addPrompt({ content: 'Run  now' })
+    renderEditor([`/prompts/${ID}`])
+    await editHeading()
+    // A cancelled picker first: it must not change what a later pick does.
+    await user.click(screen.getByRole('button', { name: 'Insert from Library' }))
+    await user.keyboard('{Escape}')
+    await user.click(area())
+    area().setSelectionRange(4, 4)
+    await insert(user, 'feature')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    // The dialog's close handler runs on a timer after it unmounts: let it run before judging focus.
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(area()).toHaveFocus()
+    expect(area().selectionStart).toBe('Run /technical-team:feature'.length)
+    expect(area().selectionEnd).toBe('Run /technical-team:feature'.length)
+
+    // And a cancel after a pick returns to the button again.
+    const opener = screen.getByRole('button', { name: 'Insert from Library' })
+    await user.click(opener)
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(opener).toHaveFocus())
   })
 
   it('replaces the selected text (AC13)', async () => {

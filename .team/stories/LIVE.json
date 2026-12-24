@@ -7,7 +7,7 @@
   "status": "todo",
   "pipeline": "direct",
   "step": "live check",
-  "next": "User answers the two questions and says if F1 becomes an issue",
+  "next": "User accepts or runs by hand: real screen reader, successful copy, plain-card click",
   "gates": [
     "qa"
   ],
@@ -106,28 +106,19 @@
       "detail": "Against DESIGN.md:137 (focus returns to the trigger). Also PromptEditor.tsx:562 and :570. Dialogs opened by state pass no onCloseAutoFocus."
     }
   ],
-  "questions": [
+  "questions": [],
+  "decisions": [
     {
-      "q": "I25: allow one more [TEST B6] session whose idea names an installed item, to check call line, refs and refine?",
-      "options": [
-        "Yes, one more session",
-        "Accept as not run"
-      ]
-    },
-    {
-      "q": "Delete the [TEST B6] session and prompt?",
-      "options": [
-        "Delete both",
-        "Keep"
-      ]
+      "date": "2026-12-24",
+      "by": "user",
+      "text": "-B6: ok (one more [TEST B6] session for I25, delete the [TEST B6] data, make F1 an issue; said in the root session)"
     }
   ],
-  "decisions": [],
   "notes": [
     "Check-only batch: qa does all three tickets; owner says developer only because the board allows builder owners.",
-    "I25 live: Library, generate, refine, save, update, reload, History pass. Not run: installed-item match, call line, refs from the Generator (the idea named no item; links.ts needs the name or an equal keyword).",
+    "I25 live, all steps pass in two sessions. The second idea named frontend-design: item matched, call line first and kept after a refine, ref saved and shown as 1 ref, not missing. An idea that names no item links nothing (ADR-0023).",
     "I26 live: dark and light, focus ring, 1024 and 1440 px, dialog trap, accessibility tree pass; Tab order partial on long lists; F1 fails; real screen reader not run.",
     "I73 live: AC16, AC18-AC23, star, Cancel/Esc focus, failed copy (focus stays on Copy) pass. Not run: successful copy (the pane denies the clipboard), plain-card click (existing prompts only).",
-    "Checked on 72cfff4, 2026-12-24. qa verdict: PASS (not run), so no hook moved a status."
+    "Checked on 72cfff4, 2026-12-24. qa verdict: PASS (not run), so no hook moved a status. F1 is I95 in story FOCUS. Test data deleted: 29 prompts, 32 sessions, as before."
   ]
 }
