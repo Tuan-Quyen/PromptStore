@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { InboxDraft } from '@shared/inbox'
 import { useCategories } from '@/features/categories'
 import { create } from '@/features/prompts/api'
+import { refreshLists } from '@/features/prompts/hooks'
 import { promptKeys } from '@/features/prompts/keys'
 import { listInbox, removeInboxDraft } from '@/lib/bridge'
 import { toPromptInput } from './model'
@@ -29,7 +30,8 @@ export function useSaveDraft() {
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: inboxKeys.list })
-      void queryClient.invalidateQueries({ queryKey: promptKeys.lists })
+      refreshLists(queryClient)
+      void queryClient.invalidateQueries({ queryKey: promptKeys.tags })
     },
   })
 }

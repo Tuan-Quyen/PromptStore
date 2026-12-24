@@ -1,0 +1,103 @@
+{
+  "v": 2,
+  "key": "DBTAG",
+  "slug": "db-tag-batch",
+  "title": "Database and tag fixes (batch B5)",
+  "area": "DB",
+  "status": "done",
+  "pipeline": "fix",
+  "gates": [
+    "code-reviewer",
+    "dba",
+    "security"
+  ],
+  "contract": {
+    "scope": "Migration files 0009 (explicit authenticated grants, I10) and 0010 (size cap on prompts.variables, I72) with rollback and SQL tests, written only; saving an inbox draft refreshes tag counts (I88).",
+    "accept": [
+      "supabase/tests/authenticated_grants.sql passes with 0009 and fails without it on a database with no default table grants",
+      "0009 down file run by mistake where the grants come from Supabase defaults leaves the app's access intact",
+      "supabase/tests/prompt_variables_size.sql passes with 0010 and fails without it: the largest value the app can save is accepted, one over the cap is refused with 23514",
+      "0010 on data holding an oversized row neither cuts nor deletes it; a read-only SQL lists such rows",
+      "src/features/inbox/hooks.test.tsx::saving a draft refetches the tag chip counts"
+    ],
+    "out": [
+      "Applying anything on hosted Supabase, npm run test:live",
+      "Edits to migrations 0001 to 0008",
+      "bridge/src, shared/libraryFiles.ts",
+      "ISSUES.md and TASKS.md in the commit"
+    ]
+  },
+  "tickets": [
+    {
+      "id": "DBTAG-T1",
+      "title": "Fix I10 and I72",
+      "owner": "dba",
+      "status": "done",
+      "files": [
+        "supabase/migrations/0009_authenticated_grants.sql",
+        "supabase/migrations/0010_prompt_variables_size.sql",
+        "supabase/rollback/0009_authenticated_grants.down.sql",
+        "supabase/rollback/0010_prompt_variables_size.down.sql",
+        "supabase/tests/authenticated_grants.sql",
+        "supabase/tests/prompt_variables_size.sql",
+        "docs/runbook.md",
+        "README.md",
+        ".team/ARCHITECTURE.md"
+      ],
+      "depends": [],
+      "closed": "2026-12-24"
+    },
+    {
+      "id": "DBTAG-T2",
+      "title": "Fix I88",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "src/features/inbox/hooks.ts",
+        "src/features/inbox/hooks.test.tsx"
+      ],
+      "depends": [],
+      "closed": "2026-12-24"
+    }
+  ],
+  "issues": [
+    {
+      "id": "I10",
+      "title": "No explicit table grants to authenticated",
+      "type": "debt",
+      "status": "fixed",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "DB",
+      "source": "prompt-store-m1#F7",
+      "ticket": "DBTAG-T1",
+      "closed": "2026-12-24"
+    },
+    {
+      "id": "I72",
+      "title": "No DB-side size cap on prompts.variables",
+      "type": "debt",
+      "status": "fixed",
+      "severity": "trivial",
+      "priority": "P3",
+      "area": "DB",
+      "source": "prompts-template-editor F3, F4",
+      "ticket": "DBTAG-T1",
+      "closed": "2026-12-24"
+    },
+    {
+      "id": "I88",
+      "title": "useSaveDraft leaves tag chip counts stale",
+      "type": "bug",
+      "status": "fixed",
+      "severity": "trivial",
+      "priority": "P3",
+      "area": "PROMPTS",
+      "source": "PAGE gates 2026-12-11",
+      "ticket": "DBTAG-T2",
+      "closed": "2026-12-24"
+    }
+  ],
+  "decisions": [],
+  "closed": "2026-12-24"
+}

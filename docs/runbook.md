@@ -96,6 +96,30 @@ The dictionary (32 domains, 1,299 keywords) is stored in Supabase, never bundled
 - Verify: `npm run test:live` (case `schema: migration 0007 applied`).
 - Rollback: `supabase/rollback/0007_prompt_tags.down.sql` (drops the column; every stored tag is lost). Roll back only after the build that reads `tags` is replaced.
 
+## Migration 0009 (explicit grants to authenticated)
+
+- NOT applied. Grants `authenticated` select, insert, update, delete on `categories`, `prompts` and `generator_sessions`. Expected to change nothing on hosted, where Supabase's old defaults should already grant them (not checked on hosted). A new Supabase project (since 2026-05-30) does not grant them by default and needs it before the first sign-in (else 42501).
+- Apply only after a separate, explicit OK: Supabase connector `apply_migration` with `supabase/migrations/0009_authenticated_grants.sql`, or the SQL editor (never `supabase db push`).
+- Verify: the app lists prompts, categories and Generator history as before.
+- Rollback: `supabase/rollback/0009_authenticated_grants.down.sql`. First run this read-only query:
+  ```sql
+  select relname, relacl from pg_class where oid in ('public.categories'::regclass, 'public.prompts'::regclass, 'public.generator_sessions'::regclass);
+  ```
+  - A table whose `anon=` or `service_role=` entry has a lowercase `a`, `r`, `w` or `d` (`D` is truncate and does not count) keeps its grants, with a notice. Expected on hosted.
+  - Otherwise the file revokes them and the app stops working until 0009 is run again: do not run it on a project in use.
+
+## Migration 0010 (size cap on prompts.variables)
+
+- NOT applied. Adds check `prompts_variables_size_check`: `variables` printed as text is at most 40,000,000 bytes. The largest value the app can save is 35,993,333 (calculation in the file's header).
+- Before applying, list the rows over the cap (read-only). Expect no row:
+  ```sql
+  select id, user_id, octet_length(variables::text) as bytes from public.prompts where octet_length(variables::text) > 40000000 order by bytes desc;
+  ```
+  With such a row the migration fails whole (23514) and changes nothing: keep 0010 unapplied and decide what to do with that prompt first.
+- Apply: as 0009. Independent of 0009 and of any build.
+- Verify: `select convalidated from pg_constraint where conname = 'prompts_variables_size_check';` returns true.
+- Rollback: `supabase/rollback/0010_prompt_variables_size.down.sql` (drops the check; no data changes).
+
 ## Dependency audit
 
 CI has no audit step; run it by hand.

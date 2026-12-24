@@ -35,6 +35,8 @@ React 19 + Vite + TypeScript, Tailwind CSS + shadcn/ui (radix-ui), TanStack Quer
 
    Thêm `supabase/migrations/0003_prompt_variables.sql` (chạy sau `0002`, cùng cách áp dụng): thêm cột `prompts.variables` (jsonb, mặc định `{}`) cho Hint/Example của biến template. Chỉ thêm cột, không xoá hay sửa dữ liệu. Áp dụng **trước** khi chạy bản mới: thiếu cột này thì mọi thao tác đọc prompt đều lỗi. Rollback thủ công nằm trong comment của file (mất mọi Hint/Example đã lưu).
 
+   Thêm `supabase/migrations/0009_authenticated_grants.sql` và `0010_prompt_variables_size.sql` (sau `0008`, cùng cách áp dụng; **chưa áp dụng** trên project hosted hiện tại): `0009` cấp quyền đọc/ghi tường minh cho `authenticated` trên `categories`, `prompts`, `generator_sessions` (bắt buộc với project Supabase mới, tạo từ 2026-05-30, vì không còn các quyền này theo mặc định; nếu thiếu thì app báo lỗi 42501); `0010` giới hạn kích thước `prompts.variables`. Không file nào sửa hay xoá dữ liệu. Câu SQL kiểm tra trước khi chạy và cách rollback: [`docs/runbook.md`](docs/runbook.md).
+
    > **Không dùng `supabase db push` với repo này khi nó đang như hiện tại**: lịch sử migration trên remote dùng version dạng timestamp, không khớp 0001..0004 local, nên push bị từ chối, hoặc sau một lần `migration repair` sai sẽ chạy lại 0001/0002 và 0002 `TRUNCATE` prompt.
 
    `supabase/migrations/0004_library_sync_prune.sql` (chỉ thay hàm `sync_library`, không đổi bảng) **không còn được bản Library hiện tại dùng**: project mới không cần chạy nó (chạy cũng vô hại). Story Library mới (LMAN) không thêm migration nào. Trên project hosted hiện tại 0004 **đã được áp dụng** ngày 2026-12-09 theo chỉ định của user, qua `apply_migration` của Supabase connector (tên `library_sync_prune`, version remote `20261209083527`): không áp dụng lại. Quyết định của user 2026-12-09: user giờ có thể thả mục từ UI nên không cần script sync, và **không còn bước vận hành nào**: không rollback 0004, không xoá SQL các dòng cũ. Xoá dòng cũ ngay trên trang Library (Select all / Delete); xoá mục cũ trước khi Add item lại, nếu không sẽ có dòng trùng. File rollback `supabase/rollback/0004_library_sync_prune.down.sql` chỉ để tham khảo; chi tiết: `.team/docs/runbooks/prompt-store.md` mục 1c. Hàm `sync_library` và các cột `missing`, `last_seen_at`, `details` thành dead code vô hại (dọn ở một story sau).
@@ -200,7 +202,7 @@ src/app/           App shell, router, layout, theme
 src/features/      auth, prompts, categories, library, generator
 src/components/    Component dùng chung (HealthBadge, CopyButton, ui/ ...)
 src/lib/           Supabase client, env, bridge client
-supabase/          migrations/0001_init.sql, 0002_library_catalog.sql, 0003_prompt_variables.sql, 0004_library_sync_prune.sql, 0005_library_argument_hint.sql, 0006_prompt_source_session.sql, 0007_prompt_tags.sql, rollback/0004_library_sync_prune.down.sql, tests/ (live RLS, SQL)
+supabase/          migrations/0001_init.sql, 0002_library_catalog.sql, 0003_prompt_variables.sql, 0004_library_sync_prune.sql, 0005_library_argument_hint.sql, 0006_prompt_source_session.sql, 0007_prompt_tags.sql, 0009_authenticated_grants.sql, 0010_prompt_variables_size.sql, rollback/0004_library_sync_prune.down.sql, tests/ (live RLS, SQL)
 docs/runbook.md    Runbook phát hành bản Library (tiếng Anh)
 vite.config.ts     Dev server (cổng 4717, strictPort; không proxy /api)
 vitest.config.ts   Projects: unit, bridge

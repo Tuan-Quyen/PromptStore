@@ -73,17 +73,6 @@
       "desc": "vite.config.ts:6 still imports './shared/constants' without extension. Warning not re-observed in triage."
     },
     {
-      "id": "I10",
-      "title": "No explicit table grants to authenticated",
-      "type": "debt",
-      "status": "open",
-      "severity": "minor",
-      "priority": "P3",
-      "area": "DB",
-      "source": "prompt-store-m1#F7",
-      "desc": "Hosted works (test:live 26/26, 2026-12-20). 0001 has no table grants and relies on Supabase default privileges; matters only when migrating a new project."
-    },
-    {
       "id": "I11",
       "title": "Plain insert before RPC suppresses Other",
       "type": "bug",
@@ -587,17 +576,6 @@
       "desc": "PromptEditor.tsx:captureSelection runs when the field opens; editing Content before Add can put {{name}} over other text."
     },
     {
-      "id": "I72",
-      "title": "No DB-side size cap on prompts.variables",
-      "type": "debt",
-      "status": "open",
-      "severity": "trivial",
-      "priority": "P3",
-      "area": "DB",
-      "source": "prompts-template-editor F3, F4",
-      "desc": "0003 checks only jsonb object; owner-only writes."
-    },
-    {
       "id": "I73",
       "title": "Live check quick use: hint, e.g., star, focus",
       "type": "debt",
@@ -748,17 +726,6 @@
       "area": "DB",
       "source": "PAGE gates 2026-12-11",
       "desc": "Server-side tag filter has no GIN index on prompts.tags. Revisit past ~5k prompts per user (0007 comment)."
-    },
-    {
-      "id": "I88",
-      "title": "useSaveDraft leaves tag chip counts stale",
-      "type": "bug",
-      "status": "open",
-      "severity": "trivial",
-      "priority": "P3",
-      "area": "PROMPTS",
-      "source": "PAGE gates 2026-12-11",
-      "desc": "src/features/inbox/hooks.ts:32 invalidates promptKeys.lists only, not viewTagsAll or tags (prompts/hooks.ts:refreshLists)."
     },
     {
       "id": "I89",
