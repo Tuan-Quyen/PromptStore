@@ -98,7 +98,7 @@ The dictionary (32 domains, 1,299 keywords) is stored in Supabase, never bundled
 
 ## Migration 0009 (explicit grants to authenticated)
 
-- NOT applied. Grants `authenticated` select, insert, update, delete on `categories`, `prompts` and `generator_sessions`. Expected to change nothing on hosted, where Supabase's old defaults should already grant them (not checked on hosted). A new Supabase project (since 2026-05-30) does not grant them by default and needs it before the first sign-in (else 42501).
+- Applied on the hosted project on 2026-12-24. Grants `authenticated` select, insert, update, delete on `categories`, `prompts` and `generator_sessions`. It changed nothing there: Supabase's old defaults already granted them (checked before applying). A new Supabase project (since 2026-05-30) does not grant them by default and needs it before the first sign-in (else 42501).
 - Apply only after a separate, explicit OK: Supabase connector `apply_migration` with `supabase/migrations/0009_authenticated_grants.sql`, or the SQL editor (never `supabase db push`).
 - Verify: the app lists prompts, categories and Generator history as before.
 - Rollback: `supabase/rollback/0009_authenticated_grants.down.sql`. First run this read-only query:
@@ -110,7 +110,7 @@ The dictionary (32 domains, 1,299 keywords) is stored in Supabase, never bundled
 
 ## Migration 0010 (size cap on prompts.variables)
 
-- NOT applied. Adds check `prompts_variables_size_check`: `variables` printed as text is at most 40,000,000 bytes. The largest value the app can save is 35,993,333 (calculation in the file's header).
+- Applied on the hosted project on 2026-12-24 (no row was over the cap). Adds check `prompts_variables_size_check`: `variables` printed as text is at most 40,000,000 bytes. The largest value the app can save is 35,993,333 (calculation in the file's header).
 - Before applying, list the rows over the cap (read-only). Expect no row:
   ```sql
   select id, user_id, octet_length(variables::text) as bytes from public.prompts where octet_length(variables::text) > 40000000 order by bytes desc;
@@ -122,7 +122,7 @@ The dictionary (32 domains, 1,299 keywords) is stored in Supabase, never bundled
 
 ## Migration 0011 (trimmed category names, "Other" always there)
 
-- NOT applied. A trigger trims `categories.name` on every insert and update (the whitespace of JavaScript's `trim()`), old names are cleaned, and `ensure_default_categories()` always leaves one system "Other".
+- Applied on the hosted project on 2026-12-24 (no name changed, every user already had "Other"). A trigger trims `categories.name` on every insert and update (the whitespace of JavaScript's `trim()`), old names are cleaned, and `ensure_default_categories()` always leaves one system "Other".
 - Before applying, list the rows that will change (read-only) and keep the output, as the rollback does not restore old names:
   ```sql
   select id, user_id, to_json(name) as name, is_system from public.categories where name <> btrim(name, E' \t\n\x0B\f\r\u00A0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF');
