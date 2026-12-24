@@ -2,7 +2,7 @@
 
 > Generated from `.team/stories/*.json` and `.team/backlog.json` by the plugin — do not edit; the hooks move statuses.
 
-Next ID: I97
+Next ID: I98
 
 | ID | Title | Type | Severity | Priority | Area | Status | Story | Source |
 |---|---|---|---|---|---|---|---|---|
@@ -46,6 +46,7 @@ Next ID: I97
 | I77 | Verify 0003 applied as prompt_variables; run live asserts | debt | minor | P3 | DB | wontfix | – | prompts-template-editor qa notRun, migration name differs |
 | I80 | verifyDist tests skip secret-key and CSP hash checks | debt | minor | P3 | TEST | fixed | TCI | DEPLOY#F8 |
 | I95 | Closing some dialogs drops focus to body | bug | minor | P3 | UI | fixed | FOCUS | LIVE#F1, live check 2026-12-24 |
+| I97 | Editor loses focus in two dialog cases | bug | minor | P3 | PROMPTS | open | – | live check 2026-12-24 after merging batch B6 |
 | I7 | Category name stored untrimmed | bug | trivial | P3 | DB | open | – | prompt-store-m1#F5 |
 | I8 | Migration lock note understates auth.users lock | debt | trivial | P3 | DB | open | – | prompt-store-m1#F6 |
 | I9 | Vite config extensionless imports warn on start | debt | trivial | P3 | SETUP | open | – | prompt-store-m1 qa run, spec-17 |

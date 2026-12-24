@@ -1,6 +1,6 @@
 {
   "v": 2,
-  "nextIssue": 97,
+  "nextIssue": 98,
   "sprint": {
     "current": null,
     "next": null
@@ -724,6 +724,17 @@
       "area": "SETUP",
       "source": "TCI gates 2026-12-24 (batch B3)",
       "desc": "scripts/verifyDist.ts SECRET_KEY matches only sb_secret_; a service_role JWT set as the publishable key would ship and bypass RLS. Reproduced with a fake JWT."
+    },
+    {
+      "id": "I97",
+      "title": "Editor loses focus in two dialog cases",
+      "type": "bug",
+      "status": "open",
+      "severity": "minor",
+      "priority": "P3",
+      "area": "PROMPTS",
+      "source": "live check 2026-12-24 after merging batch B6",
+      "desc": "PromptEditor.tsx: focus drops to body after Esc on Discard unsaved changes, and after inserting a Library item identical to the selected text. Reproduced live."
     }
   ]
 }
