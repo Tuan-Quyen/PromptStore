@@ -98,6 +98,70 @@ describe('GET /api/library/scan result (LIB-AC8)', () => {
   })
 })
 
+describe('GET /api/library/scan concurrent requests (I62)', () => {
+  /** A scan that stays open until the test settles it. */
+  function heldScan() {
+    let resolve!: (outcome: ScanOutcome) => void
+    let reject!: (error: Error) => void
+    const promise = new Promise<ScanOutcome>((res, rej) => {
+      resolve = res
+      reject = rej
+    })
+    return { promise, resolve, reject }
+  }
+  const appWith = (libraryScan: () => Promise<ScanOutcome>) =>
+    createApp({ token: TOKEN, allowed, port: BRIDGE_PORT, libraryScan })
+  /** Fires three requests and returns once all of them are waiting. */
+  async function threeRequests(app: ReturnType<typeof createApp>) {
+    const pending = [1, 2, 3].map(() => app.request('/api/library/scan', { headers }))
+    await new Promise((r) => setTimeout(r, 20))
+    return pending
+  }
+
+  it('run one scan and all get its result; a request after it settles scans again', async () => {
+    const held = heldScan()
+    const libraryScan = vi.fn(() => held.promise)
+    const app = appWith(libraryScan)
+    const pending = await threeRequests(app)
+    expect(libraryScan).toHaveBeenCalledTimes(1)
+    held.resolve(empty)
+    for (const res of await Promise.all(pending)) {
+      expect(res.status).toBe(200)
+      expect(await res.json()).toEqual(emptyScan)
+    }
+    expect((await app.request('/api/library/scan', { headers })).status).toBe(200)
+    expect(libraryScan).toHaveBeenCalledTimes(2)
+  })
+
+  it('a failed shared scan answers the fixed 500 to every waiter and the next request scans again', async () => {
+    const held = heldScan()
+    const libraryScan = vi.fn<() => Promise<ScanOutcome>>(async () => empty).mockImplementationOnce(() => held.promise)
+    const app = appWith(libraryScan)
+    const pending = await threeRequests(app)
+    expect(libraryScan).toHaveBeenCalledTimes(1)
+    held.reject(new Error('EACCES /home/secret/.claude'))
+    for (const res of await Promise.all(pending)) {
+      expect(res.status).toBe(500)
+      expect(await res.json()).toEqual({ error: { code: 'internal_error', message: 'Internal error' } })
+    }
+    expect((await app.request('/api/library/scan', { headers })).status).toBe(200)
+    expect(libraryScan).toHaveBeenCalledTimes(2)
+  })
+
+  it('a scan that throws synchronously answers the fixed 500 and is not kept', async () => {
+    const libraryScan = vi
+      .fn(async () => empty)
+      .mockImplementationOnce(() => {
+        throw new Error('EACCES /home/secret/.claude')
+      })
+    const app = appWith(libraryScan)
+    const res = await app.request('/api/library/scan', { headers })
+    expect(res.status).toBe(500)
+    expect(await res.text()).not.toContain('secret')
+    expect((await app.request('/api/library/scan', { headers })).status).toBe(200)
+  })
+})
+
 describe('GET /api/library/scan end to end on a temp home', () => {
   const get = setupFixture()
 

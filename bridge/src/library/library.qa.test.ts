@@ -8,9 +8,7 @@ import { scanLibrary } from './scan'
 import { setupFixture, type Fixture } from './testFixture'
 
 // QA acceptance of the Library scan through the real app (guard chain + route + scanner) on temp-dir fixtures.
-// The known open finding (F2) runs under `it.fails`: the suite stays green, the entry flips red once a fix
-// lands (then drop the guard). Run `QA_KNOWN=1 npx vitest run --project bridge library.qa` to see them fail.
-const known = process.env.QA_KNOWN === '1' ? it : it.fails
+// The findings F2 and F4 are fixed; their tests stay as regression tests.
 
 const TOKEN = 'unit-test-token-0123456789abcdef0123'
 const allowed = parseAllowedOrigin('http://localhost:5199')
@@ -109,8 +107,8 @@ describe('QA E8, R11: a junction out of the root is not followed (Windows)', () 
   })
 })
 
-describe('QA findings (F2 open, non-blocking; F4 fixed)', () => {
-  known('F2: two concurrent GET /api/library/scan run the scanner once', async () => {
+describe('QA findings (F2, F4 fixed)', () => {
+  it('F2 (fixed): two concurrent GET /api/library/scan run the scanner once', async () => {
     const libraryScan = vi.fn(async () => {
       await new Promise((r) => setTimeout(r, 20))
       return { found: true as const, response: emptyScan }

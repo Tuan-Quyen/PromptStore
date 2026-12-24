@@ -136,9 +136,21 @@ describe('cleanDescription invisible Unicode (AC4)', () => {
   it('returns null when only invisible text remains', () => {
     expect(cleanDescription('\u200B\u202E\u{E0041}')).toEqual({ text: null, cut: false })
   })
-  it('does not strip neighbours of the ranges', () => {
-    expect(cleanDescription('a\u2029b\u2065c\u2000d').text).toContain('a')
-    expect(cleanDescription('\u2065').text).toBe('\u2065')
+  const ignorable = [
+    '\u17B4', '\u17B5', '\u2065', '\uFFF0', '\uFFF1', '\uFFF2', '\uFFF3', '\uFFF4', '\uFFF5', '\uFFF6',
+    '\uFFF7', '\uFFF8',
+  ]
+  it.each(ignorable)('strips default-ignorable code point #%# (I83)', (ch) => {
+    expect(cleanDescription(`a${ch}b`).text).toBe('ab')
+    expect(cleanArgumentHint(`a${ch}b`)).toBe('ab')
+  })
+  it('keeps ordinary Khmer text and the visible neighbours of those code points', () => {
+    // "Khmer language" (with the coeng U+17D2 and a vowel), then U+17B6, then visible neighbours.
+    const khmer = '\u1797\u17B6\u179F\u17B6\u1781\u17D2\u1798\u17C2\u179A'
+    for (const s of [khmer, 'a\u17B3b', 'a\u17B6b', 'a\uFFFCb', 'a\uFFFDb']) {
+      expect(cleanDescription(s).text).toBe(s)
+      expect(cleanArgumentHint(s)).toBe(s)
+    }
   })
 })
 

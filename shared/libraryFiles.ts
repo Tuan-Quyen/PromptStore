@@ -110,10 +110,11 @@ export type Description = { text: string | null; cut: boolean }
 
 /**
  * Format characters (\p{Cf}: zero-width, bidi marks and controls, soft hyphen, U+061C, U+180E, invisible operators,
- * interlinear annotation, tag characters ...), variation selectors, tag block U+E0000-E007F, the Hangul fillers
- * and U+034F: all render as nothing and can hide text from a reader.
+ * interlinear annotation, tag characters ...), variation selectors, tag block U+E0000-E007F, the Hangul fillers,
+ * U+034F, the Khmer inherent vowels U+17B4/U+17B5 and the unassigned default-ignorables U+2065 and U+FFF0-FFF8:
+ * all render as nothing and can hide text from a reader.
  */
-const INVISIBLE = /[\p{Cf}\p{Variation_Selector}\u{E0000}-\u{E007F}\u115F\u1160\u3164\uFFA0]|\u034F/u
+const INVISIBLE = /[\p{Cf}\p{Variation_Selector}\u{E0000}-\u{E007F}\u115F\u1160\u3164\uFFA0\u2065\uFFF0-\uFFF8]|\u034F|\u17B4|\u17B5/u
 
 function cleanText(value: unknown, max: number): Description {
   if (typeof value !== 'string') return { text: null, cut: false }
@@ -134,7 +135,7 @@ function cleanText(value: unknown, max: number): Description {
 }
 
 /**
- * Trim, drop control characters and invisible Unicode (format characters, variation selectors, Hangul fillers; newline and tab stay),
+ * Trim, drop control characters and invisible Unicode (format characters, variation selectors, Hangul fillers and the other code points of `INVISIBLE`; newline and tab stay),
  * cut to `LIBRARY_MAX_DESCRIPTION` with a closing "…" without splitting a surrogate pair; empty -> null.
  * Exported so the bridge can clean text stored before this existed.
  */

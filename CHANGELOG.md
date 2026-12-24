@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed (BLIB: bridge and Library)
+
+- **The bridge no longer stalls on text with many consecutive `user_data_N` names** (I17): the data tag is picked in one pass; the tags chosen are the same.
+- **Concurrent `GET /api/library/scan` requests share one running scan** (I62); nothing is cached after it settles.
+- **Descriptions and argument hints also drop U+17B4, U+17B5, U+2065 and U+FFF0 to U+FFF8** (I83), which render as nothing. Ordinary Khmer text is unchanged.
+- No schema change, no new migration.
+
 ### Breaking (UIMF)
 
 - **Migration `0007_prompt_tags.sql`** (additive, no data change): adds `prompts.tags text[] not null default '{}'` with a check (`prompt_tags_valid`: at most 10 tags, each 1-32 chars, lowercase, no duplicates) and makes a tags-only update keep `updated_at`. Apply it BEFORE deploying this build: the build selects `tags`, so without the column every prompt list and read fails (42703). Builds before this one ignore the column, so applying early is safe. Apply through the Supabase connector's `apply_migration`, never `supabase db push` (see Database below). Rollback: `supabase/rollback/0007_prompt_tags.down.sql` (drops the column; every stored tag is lost). Already applied on the hosted project (version `20261210170005`, 2026-12-10, with the user's OK; live tests 24/24 on 2026-12-11).
@@ -194,7 +201,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Known issues
 
-- I62 Scan route lacks single-flight
 - I63 Truncated alert always says Too many items
 - I64 Quadratic comment regex stalls frontmatter parse
 - I65 NUL in scanned description fails whole Sync (found on the old Sync; `TODO(verify)`: not re-checked on the Import reader)

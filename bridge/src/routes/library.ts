@@ -12,10 +12,17 @@ export type LibraryRouteDeps = {
  * and no header of the request, spawns no Claude, and answers a fixed text on failure so no path leaks.
  */
 export function libraryRoute({ scan }: LibraryRouteDeps) {
+  // Concurrent requests share one running scan; nothing is kept once it settles.
+  let running: Promise<ScanOutcome> | null = null
+  const sharedScan = () =>
+    (running ??= (async () => scan())().finally(() => {
+      running = null
+    }))
+
   return new Hono().get('/library/scan', async (c) => {
     let outcome: ScanOutcome
     try {
-      outcome = await scan()
+      outcome = await sharedScan()
     } catch {
       return c.json(errorBody('internal_error', 'Internal error'), 500)
     }

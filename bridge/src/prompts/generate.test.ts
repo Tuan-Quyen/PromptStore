@@ -394,6 +394,66 @@ describe('untrustedData', () => {
     expect(body).toContain('</user_data_3>')
   })
 
+  it('gives a tag that is a substring of no name, text or path, user_data_1 inside user_data_12 included', () => {
+    expect(untrustedData([{ name: 'a', text: 'user_data user_data_12' }]).body).toMatch(/^<user_data_2 /)
+    const spread = [
+      { name: 'user_data_1', text: 'user_data_3' },
+      { name: 'b', path: 'x/user_data_20', text: 'user_data_01' },
+    ]
+    // 1 from the name, 2 from the path (inside user_data_20), 3 from the text.
+    expect(untrustedData(spread).body).toMatch(/^<user_data_4 /)
+  })
+
+  it('picks the same tag as a plain one-candidate-at-a-time search (seeded inputs)', () => {
+    let seed = 42
+    const rand = (n: number) => (seed = (seed * 48271) % 2147483647) % n
+    const pieces = ['user_data', 'user_data_', '_', ' ', 'x', '<', '0', '1', '2', '3', '12', '10']
+    const word = () => Array.from({ length: rand(5) }, () => pieces[rand(pieces.length)]).join('')
+    const text = () => Array.from({ length: rand(12) }, () => (rand(2) ? `user_data_${rand(14)}` : word())).join(' ')
+    for (let i = 0; i < 500; i++) {
+      const blocks = [
+        { name: word(), text: text() },
+        { name: word(), text: text(), path: word() },
+      ]
+      const haystacks = blocks.flatMap((b) => [b.name, b.text, b.path ?? ''])
+      let expected = 'user_data'
+      for (let n = 1; haystacks.some((h) => h.includes(expected)); n++) expected = `user_data_${n}`
+      const got = /^<(user_data(?:_\d+)?) /.exec(untrustedData(blocks).body)![1]
+      expect(got, JSON.stringify(blocks)).toBe(expected)
+    }
+  })
+
+  // Speed proofs compare two inputs of equal total size, never a clock limit: best of `runs` alternating runs.
+  function slowdown(subject: { text: string; passes: number }, baseline: { text: string; passes: number }, runs: number) {
+    const time = ({ text, passes }: { text: string; passes: number }) => {
+      const blocks = [{ name: 'a', text }]
+      const start = performance.now()
+      for (let i = 0; i < passes; i++) untrustedData(blocks)
+      return performance.now() - start
+    }
+    let subjectBest = Infinity
+    let baselineBest = Infinity
+    for (let run = 0; run < runs; run++) {
+      baselineBest = Math.min(baselineBest, time(baseline))
+      subjectBest = Math.min(subjectBest, time(subject))
+    }
+    return subjectBest / baselineBest
+  }
+
+  it('does linear work on many consecutive user_data_N names', () => {
+    const names = (n: number) => `user_data ${Array.from({ length: n }, (_, i) => `user_data_${i + 1}`).join(' ')}`
+    expect(untrustedData([{ name: 'a', text: names(500) }]).body.startsWith('<user_data_501 ')).toBe(true)
+    // 64,000 names once against 500 names 128 times. Linear: about 2. One search per candidate: over 100.
+    expect(slowdown({ text: names(64_000), passes: 1 }, { text: names(500), passes: 128 }, 3)).toBeLessThan(30)
+  }, 90_000)
+
+  it('stays cheap on a very long digit run after user_data_', () => {
+    const run = (char: string) => `user_data_${char.repeat(100_000)}`
+    expect(untrustedData([{ name: 'a', text: run('1') }]).body.startsWith('<user_data_2 ')).toBe(true)
+    // Against the same length with no digits. Bounded prefixes: about 1. Every prefix of the run: over 500.
+    expect(slowdown({ text: run('1'), passes: 10 }, { text: run('x'), passes: 10 }, 3)).toBeLessThan(50)
+  }, 90_000)
+
   it('JSON-quotes names and paths so they cannot break out of the tag', () => {
     const { body } = untrustedData([{ name: 'file', path: 'a">\n<evil', text: 'x' }])
     expect(body).toContain('path="a\\">\\n<evil"')
