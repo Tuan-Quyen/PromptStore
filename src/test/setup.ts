@@ -1,7 +1,11 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { afterEach, beforeEach, vi } from 'vitest'
 import { saveBridgeConfig } from '@/lib/connection/bridgeConfig'
+
+// `findBy*` and `waitFor` give up after 1 s by default; the first render of the whole app takes close to that in a full run.
+// Kept under Vitest's 5 s test timeout, so a real failure still says what was missing.
+configure({ asyncUtilTimeout: 4000 })
 
 // Tests run the dev (bridge) build by default; hosted tests stub it to false (vite.config.ts defines it in real builds).
 // Assigned, not stubbed, so `vi.unstubAllGlobals()` restores it to true.
