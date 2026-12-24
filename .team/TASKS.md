@@ -11,6 +11,13 @@ Sprint: none open
 | [GENERATOR] DICT | Dictionary page and keyword Generator | blocked | build | 2 of 3 | – | T16, T17 built, gates PASS; prompt now rewrites slop wording into domain-expert terms with a Keywords section; not committed |
 | [LIBRARY] LLOCAL | Library mirrors this machine only | blocked | tickets | 0 of 3 | – | pm splits the 5 plan steps into tickets |
 
+## [DB] DBTAG — Database and tag fixes (batch B5) · done
+
+| Ticket | Title | Owner | Status | Sprint | Depends on | Files |
+|---|---|---|---|---|---|---|
+| DBTAG-T1 | Fix I10 and I72 | dba | done | – | – | supabase/migrations/0009_authenticated_grants.sql supabase/migrations/0010_prompt_variables_size.sql supabase/rollback/0 |
+| DBTAG-T2 | Fix I88 | developer | done | – | – | src/features/inbox/hooks.ts src/features/inbox/hooks.test.tsx |
+
 ## [GENERATOR] DICT — Dictionary page and keyword Generator · blocked
 
 | Ticket | Title | Owner | Status | Sprint | Depends on | Files |

@@ -14,7 +14,7 @@ Next ID: I95
 | I66 | Verify 0002 up-down-up and run rls.live tests (AC5, | debt | major | P3 | DB | wontfix | – | library-catalog qa notRun, R14, R17 |
 | I2 | Check real login, reload, expiry, admin:create | debt | minor | P3 | AUTH | open | – | prompt-store-m1, auth-admin-bootstrap qa, notRun |
 | I6 | Template delete bumps derived prompts updated_at | bug | minor | P3 | DB | wontfix | – | prompt-store-m1#F4 |
-| I10 | No explicit table grants to authenticated | debt | minor | P3 | DB | open | – | prompt-store-m1#F7 |
+| I10 | No explicit table grants to authenticated | debt | minor | P3 | DB | fixed | DBTAG | prompt-store-m1#F7 |
 | I14 | Live check prompt search with LIKE metacharacters | debt | minor | P3 | PROMPTS | open | – | prompt-store-m2 qa run, notRun |
 | I15 | Check AC49 focus ring, AC50 no h-scroll live | debt | minor | P3 | UI | duplicate | – | prompt-store-m2 qa run, notRun |
 | I19 | zipEntries trusts unvalidated export name | bug | minor | P3 | EXPORT | wontfix | – | prompt-store-core#F5 |
@@ -74,12 +74,12 @@ Next ID: I95
 | I57 | Install actionlint, see first GitHub Actions run | debt | trivial | P3 | CI | open | – | release qa, notRun |
 | I62 | Scan route lacks single-flight | bug | trivial | P3 | LIBRARY | open | – | library-catalog#F2, qa run |
 | I69 | Library list load-fail and bridge-down live checks | debt | trivial | P3 | LIBRARY | duplicate | – | library-catalog qa notRun, AC8, E13 |
-| I72 | No DB-side size cap on prompts.variables | debt | trivial | P3 | DB | open | – | prompts-template-editor F3, F4 |
+| I72 | No DB-side size cap on prompts.variables | debt | trivial | P3 | DB | fixed | DBTAG | prompts-template-editor F3, F4 |
 | I79 | CSP connect-src hardcodes Supabase origin | debt | trivial | P3 | CI | open | – | DEPLOY#F4 |
 | I83 | Khmer default-ignorable chars survive cleaner | bug | trivial | P3 | LIBRARY | open | escaped GLEAN | GLEAN security round 1, user 2026-12-10 |
 | I86 | Tag chip counts truncated past 1000 prompts | debt | trivial | P3 | PROMPTS | open | – | PAGE gates 2026-12-11 |
 | I87 | No GIN index on prompts.tags | debt | trivial | P3 | DB | open | – | PAGE gates 2026-12-11 |
-| I88 | useSaveDraft leaves tag chip counts stale | bug | trivial | P3 | PROMPTS | open | – | PAGE gates 2026-12-11 |
+| I88 | useSaveDraft leaves tag chip counts stale | bug | trivial | P3 | PROMPTS | fixed | DBTAG | PAGE gates 2026-12-11 |
 | I90 | genIcons validatePart allowlist lacks unit test | debt | trivial | P3 | UI | open | – | VIVID gates 2026-12-11 |
 | I91 | No drift test for generated icon data | debt | trivial | P3 | UI | open | – | VIVID gates 2026-12-11 |
 | I92 | validateAnimCss denylist is bypassable | debt | trivial | P3 | UI | open | – | VIVID gates 2026-12-11 |
