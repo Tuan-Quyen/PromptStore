@@ -13,8 +13,10 @@
 // Every insert records any id it returns (track), so afterAll leaves nothing behind even if a rejection regresses.
 // Needs, in .env:
 //   VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY,
-//   LIVE_TEST_USER_A_EMAIL, LIVE_TEST_USER_A_PASSWORD, LIVE_TEST_USER_B_EMAIL, LIVE_TEST_USER_B_PASSWORD.
-// Two existing, confirmed users; every row this test creates is removed in afterAll ("Other" stays:
+//   LIVE_TEST_USER_A_EMAIL, LIVE_TEST_USER_A_PASSWORD; optional: LIVE_TEST_USER_B_EMAIL, LIVE_TEST_USER_B_PASSWORD.
+// Without a working B (not set, or its sign-in is refused) A stands in for B, and only the checks that need two
+// accounts are left out (hasB). 'one account' below still proves that A reads and writes no other user's rows.
+// Existing, confirmed users; every row this test creates is removed in afterAll ("Other" stays:
 // it is undeletable by design). AC19 concurrency is only proven on a user's first run (no categories yet).
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -26,8 +28,6 @@ const REQUIRED = [
   'VITE_SUPABASE_PUBLISHABLE_KEY',
   'LIVE_TEST_USER_A_EMAIL',
   'LIVE_TEST_USER_A_PASSWORD',
-  'LIVE_TEST_USER_B_EMAIL',
-  'LIVE_TEST_USER_B_PASSWORD',
 ] as const
 
 const DEFAULT_CATEGORIES = ['Engineer', 'Research', 'Marketing', 'Video', 'Writing', 'Other']
@@ -35,7 +35,7 @@ const RUN = Date.now().toString(36)
 
 type Row = Record<string, unknown> & { id: string }
 
-function env(name: (typeof REQUIRED)[number]): string {
+function env(name: string): string {
   return process.env[name] ?? ''
 }
 
@@ -52,6 +52,18 @@ async function signedIn(email: string, password: string): Promise<{ client: Supa
   return { client, userId: data.user.id }
 }
 
+/** Account B, or null when it is not set or Auth refuses its sign-in; any other failure (network) fails the run. */
+async function signedInB(): Promise<{ client: SupabaseClient; userId: string } | null> {
+  const email = env('LIVE_TEST_USER_B_EMAIL')
+  const password = env('LIVE_TEST_USER_B_PASSWORD')
+  if (!email || !password) return null
+  const client = newClient()
+  const { data, error } = await client.auth.signInWithPassword({ email, password })
+  if (error?.code === 'invalid_credentials') return null
+  if (error || !data.user) throw new Error(`sign-in failed for account B: ${error?.message ?? 'no user'}`)
+  return { client, userId: data.user.id }
+}
+
 /** Unwraps a PostgREST result, failing the test with the server message. */
 function ok<T>(result: { data: T | null; error: { message: string } | null }): T {
   if (result.error) throw new Error(result.error.message)
@@ -64,6 +76,13 @@ let b: SupabaseClient
 let anon: SupabaseClient
 let userA = ''
 let userB = ''
+let hasB = false
+const NO_B = 'no account B: check between two accounts skipped, nothing written'
+/** Clients that must not reach the other account's rows: account `who`, when there are two accounts, and anon. */
+function outsiders(who: 'A' | 'B'): (readonly [string, SupabaseClient])[] {
+  const other = who === 'A' ? a : b
+  return hasB ? [[who, other], ['anon', anon]] : [['anon', anon]]
+}
 const created = { prompts: [] as string[], categories: [] as string[], sessions: [] as string[], library: [] as string[] }
 let schema0002 = false
 let schema0003 = false
@@ -158,8 +177,11 @@ beforeAll(async () => {
     throw new Error(`live test env missing: ${missing.join(', ')} (.env)`)
   }
   const sa = await signedIn(env('LIVE_TEST_USER_A_EMAIL'), env('LIVE_TEST_USER_A_PASSWORD'))
-  const sb = await signedIn(env('LIVE_TEST_USER_B_EMAIL'), env('LIVE_TEST_USER_B_PASSWORD'))
-  if (sa.userId === sb.userId) throw new Error('LIVE_TEST_USER_A and LIVE_TEST_USER_B must be different users')
+  const second = await signedInB()
+  hasB = second !== null
+  if (!hasB) console.warn('test:live: no account B, the checks between two accounts are skipped')
+  const sb = second ?? sa
+  if (hasB && sa.userId === sb.userId) throw new Error('LIVE_TEST_USER_A and LIVE_TEST_USER_B must be different users')
   a = sa.client
   b = sb.client
   userA = sa.userId
@@ -181,7 +203,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   // A row may belong to A or B (a regressed rejection); RLS lets each owner delete only its own, so both try.
-  const owners = [a, b].filter((client): client is SupabaseClient => Boolean(client))
+  const owners = [...new Set([a, b])].filter((client): client is SupabaseClient => Boolean(client))
   for (const client of owners) {
     // Prompts first, so category deletes move nothing; then sessions and categories.
     if (created.prompts.length) await client.from('prompts').delete().in('id', created.prompts)
@@ -220,7 +242,7 @@ describe('rls.live', () => {
   })
 
   it('ensure-defaults: six defaults exactly once, concurrent and repeated calls add nothing (AC19)', async () => {
-    for (const client of [a, b]) {
+    for (const client of new Set([a, b])) {
       const before = ok(await client.from('categories').select('id, name'))
       const calls = await Promise.all([
         client.rpc('ensure_default_categories'),
@@ -288,7 +310,7 @@ describe('rls.live', () => {
     ]
 
     for (const { table, ids, id, patch, insert } of targets) {
-      for (const [who, client] of [['B', b], ['anon', anon]] as const) {
+      for (const [who, client] of outsiders('B')) {
         const read = await client.from(table).select('id').eq('id', id)
         expect(read.data ?? [], `${who} select ${table}`).toEqual([])
 
@@ -309,7 +331,25 @@ describe('rls.live', () => {
     }
   })
 
-  it('isolation: B cannot point its prompt at A category or template (same-owner FK)', async () => {
+  it('one account: A reads only its own rows and cannot insert a row for another user', async (ctx) => {
+    ctx.skip(!schema0002, NO_0002)
+    const stranger = crypto.randomUUID()
+    const targets = [
+      { table: 'categories', ids: created.categories, insert: { name: `Forged ${RUN}` } },
+      { table: 'prompts', ids: created.prompts, insert: { title: 'x', content: 'x' } },
+      { table: 'generator_sessions', ids: created.sessions, insert: { intent: 'x' } },
+      { table: 'library_items', ids: created.library, insert: draft('skill', 'stranger') },
+    ]
+    for (const { table, ids, insert } of targets) {
+      // Fails on any foreign row; it proves isolation only while other users have rows (the owner's account does).
+      expect(ok(await a.from(table).select('id').neq('user_id', userA).limit(1)), `A reads foreign ${table}`).toEqual([])
+      const forged = track(ids, await a.from(table).insert({ ...insert, user_id: stranger }).select('id'))
+      expect(forged.error?.code, `A inserts ${table} for another user`).toBe('42501')
+    }
+  })
+
+  it('isolation: B cannot point its prompt at A category or template (same-owner FK)', async (ctx) => {
+    ctx.skip(!hasB, NO_B)
     const category = await createCategory(a, `Fk ${RUN}`)
     const template = await createPrompt(a, { is_template: true })
 
@@ -522,7 +562,7 @@ describe('rls.live', () => {
     const added = track(created.library, await b.from('library_items').insert(draft('skill', 'iso', '', 'mine')).select('id'))
     const [row] = ok(added)
 
-    for (const [who, client] of [['A', a], ['anon', anon]] as const) {
+    for (const [who, client] of outsiders('A')) {
       const read = await client.from('library_items').select('id').eq('id', row.id)
       expect(read.data ?? [], `${who} select`).toEqual([])
 
@@ -623,6 +663,7 @@ describe('rls.live', () => {
 
   it('library_items merge upsert: same identity as another user creates or updates only the own row; user_id never moves (LMAN-AC30, LIB-AC27)', async (ctx) => {
     ctx.skip(!schema0002, NO_0002)
+    ctx.skip(!hasB, NO_B)
     // A holds `skill||xusr`; the only Library row this suite writes as A.
     const [rowA] = ok(
       track(created.library, await a.from('library_items').insert(draft('skill', 'xusr', '', 'A keeps')).select('id')),
@@ -695,7 +736,7 @@ describe('rls.live', () => {
     expect(upd.error?.code, 'update variables array').toBe('23514')
 
     // Owner-only through the existing prompts policies: B and anon neither read nor change A's variables.
-    for (const [who, client] of [['B', b], ['anon', anon]] as const) {
+    for (const [who, client] of outsiders('B')) {
       const read = await client.from('prompts').select('variables').eq('id', plain.id)
       expect(read.data ?? [], `${who} select variables`).toEqual([])
       const write = await client.from('prompts').update({ variables: { hacked: {} } }).eq('id', plain.id).select('id')
@@ -727,14 +768,16 @@ describe('rls.live', () => {
     // B cannot link to A's session, on insert or update (same-owner composite FK; FK checks bypass RLS).
     // The session is already linked to A's prompt: B must still get 23503, never 23505, or it would learn
     // that A's session is linked (unique index is per user: (user_id, source_session_id)).
-    const steal = track(
-      created.prompts,
-      await b.from('prompts').insert({ title: 'x', content: 'x', source_session_id: session.id }).select('id'),
-    )
-    expect(steal.error?.code, 'B insert onto A session').toBe('23503')
-    const own = await createPrompt(b)
-    const move = await b.from('prompts').update({ source_session_id: session.id }).eq('id', own.id).select('id')
-    expect(move.error?.code, 'B update onto A session').toBe('23503')
+    if (hasB) {
+      const steal = track(
+        created.prompts,
+        await b.from('prompts').insert({ title: 'x', content: 'x', source_session_id: session.id }).select('id'),
+      )
+      expect(steal.error?.code, 'B insert onto A session').toBe('23503')
+      const own = await createPrompt(b)
+      const move = await b.from('prompts').update({ source_session_id: session.id }).eq('id', own.id).select('id')
+      expect(move.error?.code, 'B update onto A session').toBe('23503')
+    }
 
     // A link change alone keeps updated_at (unlink, then relink).
     const unlinked = ok(
@@ -773,7 +816,7 @@ describe('rls.live', () => {
     const tags = ['gỡ lỗi', 'frontend', mine]
     const tagged = await createPrompt(a, { tags })
     expect(tagged.tags).toEqual(tags)
-    const theirs = await createPrompt(b, { tags: [mine] })
+    const theirs = hasB ? await createPrompt(b, { tags: [mine] }) : null
     const visibleToA = ok(await a.from('prompts').select('id').contains('tags', [mine]))
     expect(visibleToA.map((r) => r.id)).toEqual([tagged.id])
 
@@ -824,14 +867,14 @@ describe('rls.live', () => {
     expect(Date.parse(String(edited.updated_at))).toBeGreaterThan(Date.parse(String(tagged.updated_at)))
 
     // Per owner through the existing prompts policies: B and anon neither read nor change A's tags.
-    for (const [who, client] of [['B', b], ['anon', anon]] as const) {
+    for (const [who, client] of outsiders('B')) {
       const read = await client.from('prompts').select('tags').eq('id', tagged.id)
       expect(read.data ?? [], `${who} select tags`).toEqual([])
       const write = await client.from('prompts').update({ tags: ['hacked'] }).eq('id', tagged.id).select('id')
       expect(write.data ?? [], `${who} update tags`).toEqual([])
     }
     expect((await getPrompt(a, tagged.id)).tags).toEqual([])
-    expect((await getPrompt(b, theirs.id)).tags).toEqual([mine])
+    if (theirs) expect((await getPrompt(b, theirs.id)).tags).toEqual([mine])
   })
 
   it('dictionary: signed-in users read every row, anon reads nothing, no app role writes or runs replace_dictionary (DICT-AC7)', async (ctx) => {

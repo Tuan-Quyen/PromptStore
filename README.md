@@ -71,7 +71,7 @@ cp .env.example .env     # Windows PowerShell: Copy-Item .env.example .env
 | `ADMIN_EMAIL` | Chỉ cho `npm run admin:create` | Email của tài khoản admin cần tạo hoặc gán role. Không có tiền tố `VITE_`; không còn là đầu vào của build và **không cần trên Vercel**. |
 | `ADMIN_PASSWORD` | Chỉ cho `npm run admin:create` | Mật khẩu của admin **mới**, tối thiểu 8 ký tự, dùng đúng như viết (không trim). Chỉ ở phía server, không vào bundle. Nếu chứa `#` hoặc khoảng trắng, đặt trong dấu nháy. Admin đã tồn tại giữ nguyên mật khẩu. |
 | `SUPABASE_SECRET_KEY` | Chỉ cho `npm run admin:create` | Secret key (`sb_secret_...`, hoặc legacy `service_role`) ở Dashboard → Project Settings → API Keys. Bỏ qua RLS: **không bao giờ** đặt tiền tố `VITE_`, không commit, không dán vào chat. |
-| `LIVE_TEST_USER_A_EMAIL`, `LIVE_TEST_USER_A_PASSWORD`, `LIVE_TEST_USER_B_EMAIL`, `LIVE_TEST_USER_B_PASSWORD` | Chỉ cho `npm run test:live` | Hai user Supabase đã tồn tại và đã xác nhận, khác nhau (dùng tài khoản dùng thử, không dùng mật khẩu thật). Dev và `npm test` bỏ qua các biến này. |
+| `LIVE_TEST_USER_A_EMAIL`, `LIVE_TEST_USER_A_PASSWORD`, `LIVE_TEST_USER_B_EMAIL`, `LIVE_TEST_USER_B_PASSWORD` | Chỉ cho `npm run test:live` | User Supabase đã tồn tại và đã xác nhận (dùng tài khoản dùng thử, không dùng mật khẩu thật). Chỉ bắt buộc A; B tùy chọn và phải khác A: không có B, hoặc B không đăng nhập được, thì các phần kiểm tra giữa hai tài khoản bị bỏ qua. Dev và `npm test` bỏ qua các biến này. |
 
 Đã chuyển khỏi `.env`: `BRIDGE_TOKEN`, `BRIDGE_PORT`, `BRIDGE_ALLOWED_ORIGIN`, `BRIDGE_CLAUDE_TIMEOUT_MS` và `LIBRARY_EXTRA_PLUGIN_DIRS` nay nằm trong `.data/bridge.json` (mục 3a). Dòng còn sót trong `.env` bị bỏ qua và `npm run dev` cảnh báo kèm tên biến: hãy xoá chúng.
 
@@ -172,7 +172,7 @@ Khi `npm run dev` đang chạy, bất kỳ phiên Claude Code nào (ở mọi th
 | Lệnh | Tác dụng |
 |---|---|
 | `npm test` | Chạy Vitest project `unit` (jsdom, `src/**` và `shared/**`) và `bridge` (node, `bridge/**`). Dùng biến môi trường giả, không đọc `.env`, không gọi Supabase hay Claude thật. |
-| `npm run test:live` | Chạy project `live` (`supabase/tests/**/*.live.test.ts`): kiểm tra RLS trên **Supabase thật**. Cần `.env` có `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` và bốn biến `LIVE_TEST_USER_A/B_*`, và đã áp dụng `0001`, `0002` và `0003`. Không nằm trong `npm test`. |
+| `npm run test:live` | Chạy project `live` (`supabase/tests/**/*.live.test.ts`): kiểm tra RLS trên **Supabase thật**. Cần `.env` có `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` và hai biến `LIVE_TEST_USER_A_*` (`LIVE_TEST_USER_B_*` tùy chọn), và đã áp dụng `0001`, `0002` và `0003`. Không nằm trong `npm test`. |
 | `npm run admin:create` | Tạo user admin trong Supabase Auth thật hoặc gán `app_metadata.role = "admin"` cho user đã có (Admin API, đọc `.env`: `VITE_SUPABASE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `SUPABASE_SECRET_KEY`). Không bao giờ đổi mật khẩu user đã có. Chỉ in tên biến khi cấu hình sai, không in giá trị. |
 | `npm run dictionary:seed` | Nạp Dictionary vào Supabase từ `supabase/seed/dictionary.json` (đọc `.env`: `VITE_SUPABASE_URL`, `SUPABASE_SECRET_KEY`). Mặc định chỉ chạy thử: kiểm tra file, in host và số lượng, không ghi gì. `npm run dictionary:seed -- --apply` thay **toàn bộ** dictionary, kể cả chỉnh sửa tay trên Supabase dashboard. Cần áp dụng `0008` trước. Xem [`docs/runbook.md`](docs/runbook.md). |
 | `npm run bridge:token` | In địa chỉ và token của bridge (tạo `.data/bridge.json` nếu chưa có) để dán vào Settings → Bridge. |

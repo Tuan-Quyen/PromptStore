@@ -18,7 +18,7 @@ When: first checkout, new machine, or after changing `.env` or `.data/bridge.jso
 6. Copy `.env.example` to `.env` (git-ignored; never commit it or paste its values anywhere). Variables, by name:
    - Optional defaults: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (used when nothing is saved in the browser; both must be set; also read by `admin:create` and `test:live`; required on Vercel).
    - Only for `npm run admin:create`: `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `SUPABASE_SECRET_KEY` (server-only, `sb_secret_...`).
-   - Only for `npm run test:live`: `LIVE_TEST_USER_A_EMAIL`, `LIVE_TEST_USER_A_PASSWORD`, `LIVE_TEST_USER_B_EMAIL`, `LIVE_TEST_USER_B_PASSWORD`.
+   - Only for `npm run test:live`: `LIVE_TEST_USER_A_EMAIL`, `LIVE_TEST_USER_A_PASSWORD`; optional: `LIVE_TEST_USER_B_EMAIL`, `LIVE_TEST_USER_B_PASSWORD`.
    - Gone: `BRIDGE_TOKEN`, `BRIDGE_PORT`, `BRIDGE_ALLOWED_ORIGIN`, `BRIDGE_CLAUDE_TIMEOUT_MS` now live in `.data/bridge.json` (section 1a); `LIBRARY_EXTRA_PLUGIN_DIRS` is gone for good (no extra plugin folders). A leftover in `.env` is ignored; `npm run dev` warns naming it. `.env` may be empty.
 7. `npm run dev`. `bridge/src/checkEnv.ts` runs first: it refuses a forbidden `VITE_*` variable, warns about leftover bridge names, and creates `.data/bridge.json` on the first run (exit 1 naming the field if the file is invalid). Then Vite and the bridge start together. No Supabase variable is required.
 
@@ -91,9 +91,9 @@ Troubleshooting table: `README.md` section "Xử lý sự cố" (bridge unreacha
 |---|---|---|
 | `npm run check` | `typecheck` + `lint` + `npm test`, in that order, stops at the first failure. CI runs the same three, then `build` and `verify:dist`. | nothing |
 | `npm test` | Vitest projects `unit` and `bridge`. Fake env pinned in `vitest.config.ts`; `.env` is not read; no Supabase, no Claude. | nothing |
-| `npm run test:live` | Loads its own config `vitest.live.config.ts`, the only one with project `live` (`supabase/tests/**/*.live.test.ts`): RLS isolation on a real Supabase project. Manual only, never in CI. | `.env` (or `.env.local`, `.env.live-test[.local]`) with `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, four `LIVE_TEST_*` values; migration applied; two existing confirmed throwaway users |
+| `npm run test:live` | Loads its own config `vitest.live.config.ts`, the only one with project `live` (`supabase/tests/**/*.live.test.ts`): RLS isolation on a real Supabase project. Manual only, never in CI. | `.env` (or `.env.local`, `.env.live-test[.local]`) with `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `LIVE_TEST_USER_A_*`; migration applied; one existing confirmed throwaway user (a second one, `LIVE_TEST_USER_B_*`, adds the checks between two accounts) |
 
-Run `npm run check` before every push. Run `test:live` after changing the migration or any RLS policy.
+Run `npm run check` before every push. Run `test:live` for every check that needs the real Supabase, and after changing a migration or any RLS policy (user's rule, 2026-12-24).
 
 ## 3. CI
 
