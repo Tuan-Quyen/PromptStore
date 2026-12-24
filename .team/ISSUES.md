@@ -21,8 +21,8 @@ Next ID: I97
 | I19 | zipEntries trusts unvalidated export name | bug | minor | P3 | EXPORT | wontfix | – | prompt-store-core#F5 |
 | I20 | Template regex quadratic on unclosed {{a/ | bug | minor | P3 | PROMPTS | open | – | prompt-store-core#F7 |
 | I23 | Check Linux/macOS kill and real client-disconnect abort | debt | minor | P3 | BRIDGE | wontfix | – | prompt-store-core qa run, notRun |
-| I25 | Live Generator walkthrough with Library links, real Supabase | debt | minor | P3 | GENERATOR | open | – | prompt-store-genui, -finish qa, notRun |
-| I26 | Check dark theme, keyboard focus, 1024px, screen reader | debt | minor | P3 | UI | open | – | builder/genui/finish qa runs, notRun |
+| I25 | Live Generator walkthrough with Library links, real Supabase | debt | minor | P3 | GENERATOR | open | LIVE | prompt-store-genui, -finish qa, notRun |
+| I26 | Check dark theme, keyboard focus, 1024px, screen reader | debt | minor | P3 | UI | open | LIVE | builder/genui/finish qa runs, notRun |
 | I27 | Edited files skip size cap before save/refine | bug | minor | P3 | GENERATOR | fixed | GENB | prompt-store-genui#F1 |
 | I34 | BridgeProgress does not focus Cancel button | bug | minor | P3 | GENERATOR | fixed | GENB | prompt-store-genui leftovers |
 | I43 | Export disabled on any dirty field | bug | minor | P3 | EXPORT | wontfix | – | prompt-store-finish, stricter than AC58 |
@@ -39,12 +39,13 @@ Next ID: I97
 | I65 | NUL in scanned description fails whole Sync | bug | minor | P3 | LIBRARY | wontfix | – | library-catalog#F5, qa run |
 | I67 | Live Generator turn with Library items on real | debt | minor | P3 | GENERATOR | duplicate | – | library-catalog qa notRun, R12, R13 |
 | I68 | Live check Library scan on real ~/.claude | debt | minor | P3 | LIBRARY | open | – | library-catalog qa notRun, R9, R10 |
-| I73 | Live check quick use: hint, e.g., star, focus | debt | minor | P3 | PROMPTS | open | – | prompts-template-editor qa notRun, AC18-AC22 |
+| I73 | Live check quick use: hint, e.g., star, focus | debt | minor | P3 | PROMPTS | open | LIVE | prompts-template-editor qa notRun, AC18-AC22 |
 | I74 | Live visual check: login, session, fallback, inbox, history | debt | minor | P3 | UI | open | – | prompts-template-editor qa notRun, AC30-32, E11, E17 |
 | I75 | Live check ui-refresh: login, inbox drafts, history rows | debt | minor | P3 | UI | duplicate | – | ui-refresh qa notRun |
 | I76 | Live check card star click, focus after failed | debt | minor | P3 | PROMPTS | duplicate | – | prompts-quick-use qa notRun, PQU-E1 |
 | I77 | Verify 0003 applied as prompt_variables; run live asserts | debt | minor | P3 | DB | wontfix | – | prompts-template-editor qa notRun, migration name differs |
 | I80 | verifyDist tests skip secret-key and CSP hash checks | debt | minor | P3 | TEST | fixed | TCI | DEPLOY#F8 |
+| I95 | Closing some dialogs drops focus to body | bug | minor | P3 | UI | fixed | FOCUS | LIVE#F1, live check 2026-12-24 |
 | I7 | Category name stored untrimmed | bug | trivial | P3 | DB | open | – | prompt-store-m1#F5 |
 | I8 | Migration lock note understates auth.users lock | debt | trivial | P3 | DB | open | – | prompt-store-m1#F6 |
 | I9 | Vite config extensionless imports warn on start | debt | trivial | P3 | SETUP | open | – | prompt-store-m1 qa run, spec-17 |
@@ -52,7 +53,7 @@ Next ID: I97
 | I12 | Design docs still say security invoker, UPDATE-only trigger | debt | trivial | P3 | DOCS | open | – | fix-i3-i5 qa run, spec drift |
 | I13 | Typed asterisk in search also matches any char | bug | trivial | P3 | PROMPTS | open | – | prompt-store-m2#F4 |
 | I16 | Search query can span title/content boundary | bug | trivial | P3 | DB | open | – | prompt-store-m2 qa run, AC17 |
-| I17 | Quadratic pickTag blocks bridge event loop | bug | trivial | P3 | BRIDGE | open | – | prompt-store-core#F3 |
+| I17 | Quadratic pickTag blocks bridge event loop | bug | trivial | P3 | BRIDGE | fixed | BLIB | prompt-store-core#F3 |
 | I18 | History message payload and at unbounded | bug | trivial | P3 | GENERATOR | open | – | prompt-store-core#F4 |
 | I21 | checkFiles throws on non-string file value | bug | trivial | P3 | GENERATOR | fixed | GENB | prompt-store-core#F8 |
 | I22 | Live check Windows claude.exe tree kill | debt | trivial | P3 | BRIDGE | wontfix | – | prompt-store-core qa run, notRun |
@@ -73,11 +74,11 @@ Next ID: I97
 | I52 | CI checkout leaves GITHUB_TOKEN in .git/config | debt | trivial | P3 | CI | fixed | TCI | prompt-store#S2, security |
 | I55 | README says dev checks .env, only bridge vars | debt | trivial | P3 | DOCS | wontfix | – | release devops, README section 4 |
 | I57 | Install actionlint, see first GitHub Actions run | debt | trivial | P3 | CI | wontfix | – | release qa, notRun |
-| I62 | Scan route lacks single-flight | bug | trivial | P3 | LIBRARY | open | – | library-catalog#F2, qa run |
+| I62 | Scan route lacks single-flight | bug | trivial | P3 | LIBRARY | fixed | BLIB | library-catalog#F2, qa run |
 | I69 | Library list load-fail and bridge-down live checks | debt | trivial | P3 | LIBRARY | duplicate | – | library-catalog qa notRun, AC8, E13 |
 | I72 | No DB-side size cap on prompts.variables | debt | trivial | P3 | DB | fixed | DBTAG | prompts-template-editor F3, F4 |
 | I79 | CSP connect-src hardcodes Supabase origin | debt | trivial | P3 | CI | open | – | DEPLOY#F4 |
-| I83 | Khmer default-ignorable chars survive cleaner | bug | trivial | P3 | LIBRARY | open | escaped GLEAN | GLEAN security round 1, user 2026-12-10 |
+| I83 | Khmer default-ignorable chars survive cleaner | bug | trivial | P3 | LIBRARY | fixed | BLIB | GLEAN security round 1, user 2026-12-10 |
 | I86 | Tag chip counts truncated past 1000 prompts | debt | trivial | P3 | PROMPTS | open | – | PAGE gates 2026-12-11 |
 | I87 | No GIN index on prompts.tags | debt | trivial | P3 | DB | open | – | PAGE gates 2026-12-11 |
 | I88 | useSaveDraft leaves tag chip counts stale | bug | trivial | P3 | PROMPTS | fixed | DBTAG | PAGE gates 2026-12-11 |

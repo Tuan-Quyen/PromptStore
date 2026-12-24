@@ -9,7 +9,14 @@ Sprint: none open
 | Story | Title | Status | Step | Round | Open blockers | Next |
 |---|---|---|---|---|---|---|
 | [GENERATOR] DICT | Dictionary page and keyword Generator | blocked | build | 2 of 3 | – | T16, T17 built, gates PASS; prompt now rewrites slop wording into domain-expert terms with a Keywords section; not committed |
+| [TEST] LIVE | Live checks after fixes (batch B6) | todo | live check | 0 of 3 | – | User accepts or runs by hand: real screen reader, successful copy, plain-card click |
 | [LIBRARY] LLOCAL | Library mirrors this machine only | blocked | tickets | 0 of 3 | – | pm splits the 5 plan steps into tickets |
+
+## [BRIDGE] BLIB — Bridge and Library fixes (batch B4) · done
+
+| Ticket | Title | Owner | Status | Sprint | Depends on | Files |
+|---|---|---|---|---|---|---|
+| BLIB-T1 | Fix I17, I62 and I83 | developer | done | – | – | bridge/src/prompts/shared.ts bridge/src/prompts/generate.test.ts bridge/src/routes/library.ts bridge/src/routes/library. |
 
 ## [DB] DBTAG — Database and tag fixes (batch B5) · done
 
@@ -39,6 +46,12 @@ Sprint: none open
 | DICT-T15 | Refine summary language, no unnamed vendors | developer | doing | – | DICT-T12 | bridge/src/prompts/refine.ts bridge/src/prompts/refine.test.ts bridge/src/prompts/shared.ts bridge/src/prompts/keywords. |
 | DICT-T16 | Keywords guide the prompt, never become features | developer | doing | – | DICT-T15 | bridge/src/prompts/generate.ts bridge/src/prompts/generate.test.ts bridge/src/prompts/shared.ts bridge/src/prompts/keywo |
 | DICT-T17 | Keywords as builder references in the prompt | developer | doing | – | DICT-T16 | bridge/src/prompts/generate.ts bridge/src/prompts/generate.test.ts bridge/src/prompts/shared.ts bridge/src/prompts/refin |
+
+## [UI] FOCUS — Dialogs return focus to their button · done
+
+| Ticket | Title | Owner | Status | Sprint | Depends on | Files |
+|---|---|---|---|---|---|---|
+| FOCUS-T1 | Fix I95 | developer | done | – | – | src/features/generator/ResultView.tsx src/features/generator/SaveToStoreDialog.tsx src/features/generator/tests/result/R |
 
 ## [GENERATOR] GENB — Generator fixes (batch B2) · done
 
@@ -85,6 +98,14 @@ Sprint: none open
 |---|---|---|---|---|---|---|
 | ICON-T1 | Icon component, generator and icon data | developer | done | – | – | scripts/genIcons.ts scripts/icons/source.json src/components/icons/data.ts src/components/icons/motion.css src/component |
 | ICON-T2 | Move call sites to Icon, drop lucide-react | developer | done | – | ICON-T1 | src/app/ src/components/ src/features/ scripts/noLucide.test.ts package.json package-lock.json |
+
+## [TEST] LIVE — Live checks after fixes (batch B6) · todo
+
+| Ticket | Title | Owner | Status | Sprint | Depends on | Files |
+|---|---|---|---|---|---|---|
+| LIVE-T1 | Live Generator walkthrough (I25) | developer | todo | – | – | – |
+| LIVE-T2 | Check theme, keyboard, 1024px, accessibility (I26) | developer | todo | – | – | – |
+| LIVE-T3 | Check quick use dialog, star, focus (I73) | developer | todo | – | LIVE-T1 | – |
 
 ## [LIBRARY] LLOCAL — Library mirrors this machine only · blocked
 
