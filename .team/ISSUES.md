@@ -6,9 +6,9 @@ Next ID: I95
 
 | ID | Title | Type | Severity | Priority | Area | Status | Story | Source |
 |---|---|---|---|---|---|---|---|---|
-| I33 | Interrupted alert flashes before autostart | bug | minor | P2 | GENERATOR | open | – | prompt-store-genui#F3 |
-| I48 | Bare npx vitest run starts live project | debt | minor | P2 | TEST | open | – | prompt-store-finish qa incident |
-| I56 | Run npm audit | debt | minor | P2 | SETUP | open | – | release qa, notRun |
+| I33 | Interrupted alert flashes before autostart | bug | minor | P2 | GENERATOR | fixed | GENB | prompt-store-genui#F3 |
+| I48 | Bare npx vitest run starts live project | debt | minor | P2 | TEST | fixed | TCI | prompt-store-finish qa incident |
+| I56 | Run npm audit | debt | minor | P2 | SETUP | fixed | TCI | release qa, notRun |
 | I71 | Quick-add inserts at stale selection range | bug | minor | P2 | PROMPTS | open | – | prompts-template-editor F2 |
 | I1 | Run RLS live test and apply migration | debt | major | P3 | DB | wontfix | – | prompt-store-m1, -finish qa, notRun |
 | I66 | Verify 0002 up-down-up and run rls.live tests (AC5, | debt | major | P3 | DB | wontfix | – | library-catalog qa notRun, R14, R17 |
@@ -22,8 +22,8 @@ Next ID: I95
 | I23 | Check Linux/macOS kill and real client-disconnect abort | debt | minor | P3 | BRIDGE | open | – | prompt-store-core qa run, notRun |
 | I25 | Live Generator walkthrough with Library links, real Supabase | debt | minor | P3 | GENERATOR | open | – | prompt-store-genui, -finish qa, notRun |
 | I26 | Check dark theme, keyboard focus, 1024px, screen reader | debt | minor | P3 | UI | open | – | builder/genui/finish qa runs, notRun |
-| I27 | Edited files skip size cap before save/refine | bug | minor | P3 | GENERATOR | open | – | prompt-store-genui#F1 |
-| I34 | BridgeProgress does not focus Cancel button | bug | minor | P3 | GENERATOR | open | – | prompt-store-genui leftovers |
+| I27 | Edited files skip size cap before save/refine | bug | minor | P3 | GENERATOR | fixed | GENB | prompt-store-genui#F1 |
+| I34 | BridgeProgress does not focus Cancel button | bug | minor | P3 | GENERATOR | fixed | GENB | prompt-store-genui leftovers |
 | I43 | Export disabled on any dirty field | bug | minor | P3 | EXPORT | wontfix | – | prompt-store-finish, stricter than AC58 |
 | I45 | __proto__ path dropped from zip | bug | minor | P3 | EXPORT | wontfix | – | prompt-store-finish#F1, security |
 | I46 | .env.example BRIDGE_TOKEN example looks real | bug | minor | P3 | SETUP | wontfix | – | prompt-store-finish#F2, security |
@@ -43,7 +43,7 @@ Next ID: I95
 | I75 | Live check ui-refresh: login, inbox drafts, history rows | debt | minor | P3 | UI | duplicate | – | ui-refresh qa notRun |
 | I76 | Live check card star click, focus after failed | debt | minor | P3 | PROMPTS | duplicate | – | prompts-quick-use qa notRun, PQU-E1 |
 | I77 | Verify 0003 applied as prompt_variables; run live asserts | debt | minor | P3 | DB | wontfix | – | prompts-template-editor qa notRun, migration name differs |
-| I80 | verifyDist tests skip secret-key and CSP hash checks | debt | minor | P3 | TEST | open | – | DEPLOY#F8 |
+| I80 | verifyDist tests skip secret-key and CSP hash checks | debt | minor | P3 | TEST | fixed | TCI | DEPLOY#F8 |
 | I7 | Category name stored untrimmed | bug | trivial | P3 | DB | open | – | prompt-store-m1#F5 |
 | I8 | Migration lock note understates auth.users lock | debt | trivial | P3 | DB | open | – | prompt-store-m1#F6 |
 | I9 | Vite config extensionless imports warn on start | debt | trivial | P3 | SETUP | open | – | prompt-store-m1 qa run, spec-17 |
@@ -53,7 +53,7 @@ Next ID: I95
 | I16 | Search query can span title/content boundary | bug | trivial | P3 | DB | open | – | prompt-store-m2 qa run, AC17 |
 | I17 | Quadratic pickTag blocks bridge event loop | bug | trivial | P3 | BRIDGE | open | – | prompt-store-core#F3 |
 | I18 | History message payload and at unbounded | bug | trivial | P3 | GENERATOR | open | – | prompt-store-core#F4 |
-| I21 | checkFiles throws on non-string file value | bug | trivial | P3 | GENERATOR | open | – | prompt-store-core#F8 |
+| I21 | checkFiles throws on non-string file value | bug | trivial | P3 | GENERATOR | fixed | GENB | prompt-store-core#F8 |
 | I22 | Live check Windows claude.exe tree kill | debt | trivial | P3 | BRIDGE | open | – | prompt-store-core qa run, notRun |
 | I24 | Install gitleaks and run secret scan | debt | trivial | P3 | SETUP | open | – | prompt-store-core qa run, notRun |
 | I28 | Preview drops value of __proto__ variable | bug | trivial | P3 | PROMPTS | open | – | prompt-store-builder#F1 |
@@ -61,15 +61,15 @@ Next ID: I95
 | I32 | Cancel during assistant write leaves orphan pair | bug | trivial | P3 | GENERATOR | open | – | prompt-store-genui#F2, not reproduced |
 | I35 | Copy disabled without hint on blank render | enhancement | trivial | P3 | PROMPTS | open | – | prompt-store-builder leftovers |
 | I37 | RefineChat panel not collapsible | enhancement | trivial | P3 | GENERATOR | open | – | prompt-store-genui leftovers |
-| I38 | healthCopy duplicates HealthBadge reasons | debt | trivial | P3 | GENERATOR | open | – | prompt-store-genui leftovers |
+| I38 | healthCopy duplicates HealthBadge reasons | debt | trivial | P3 | GENERATOR | fixed | GENB | prompt-store-genui leftovers |
 | I39 | Router test heading assertion race-prone | debt | trivial | P3 | TEST | open | – | prompt-store-genui#F4 |
 | I40 | src/main.test.tsx timed out once under load | debt | trivial | P3 | TEST | open | – | genui, finish full-run flake |
 | I41 | Three react-refresh lint warnings in generator | debt | trivial | P3 | GENERATOR | open | – | genui, finish lint |
 | I42 | Stale test name in generatorFlow test | debt | trivial | P3 | TEST | open | – | prompt-store-genui#F5 |
 | I49 | CI runs twice on PR branches | debt | trivial | P3 | CI | open | – | prompt-store#F1, infra review |
-| I50 | CI cancel-in-progress also cancels main runs | debt | trivial | P3 | CI | open | – | prompt-store#F2, infra review |
+| I50 | CI cancel-in-progress also cancels main runs | debt | trivial | P3 | CI | fixed | TCI | prompt-store#F2, infra review |
 | I51 | CI actions pinned by tag, not SHA | debt | trivial | P3 | CI | open | – | prompt-store#S1, security |
-| I52 | CI checkout leaves GITHUB_TOKEN in .git/config | debt | trivial | P3 | CI | open | – | prompt-store#S2, security |
+| I52 | CI checkout leaves GITHUB_TOKEN in .git/config | debt | trivial | P3 | CI | fixed | TCI | prompt-store#S2, security |
 | I55 | README says dev checks .env, only bridge vars | debt | trivial | P3 | DOCS | wontfix | – | release devops, README section 4 |
 | I57 | Install actionlint, see first GitHub Actions run | debt | trivial | P3 | CI | open | – | release qa, notRun |
 | I62 | Scan route lacks single-flight | bug | trivial | P3 | LIBRARY | open | – | library-catalog#F2, qa run |

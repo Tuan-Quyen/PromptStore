@@ -33,6 +33,18 @@ Sprint: none open
 | DICT-T16 | Keywords guide the prompt, never become features | developer | doing | – | DICT-T15 | bridge/src/prompts/generate.ts bridge/src/prompts/generate.test.ts bridge/src/prompts/shared.ts bridge/src/prompts/keywo |
 | DICT-T17 | Keywords as builder references in the prompt | developer | doing | – | DICT-T16 | bridge/src/prompts/generate.ts bridge/src/prompts/generate.test.ts bridge/src/prompts/shared.ts bridge/src/prompts/refin |
 
+## [GENERATOR] GENB — Generator fixes (batch B2) · done
+
+| Ticket | Title | Owner | Status | Sprint | Depends on | Files |
+|---|---|---|---|---|---|---|
+| GENB-T1 | Fix I33, I27, I21, I34, I38 | developer | done | – | – | src/features/generator/SessionPage.tsx src/features/generator/machine.ts src/features/generator/ResultView.tsx src/featu |
+
+## [GENERATOR] GENK — Repeated key must not cancel a new run · done
+
+| Ticket | Title | Owner | Status | Sprint | Depends on | Files |
+|---|---|---|---|---|---|---|
+| GENK-T1 | Guard Cancel against repeated keys | developer | done | – | – | src/features/generator/BridgeProgress.tsx src/features/generator/tests/clarify/BridgeProgress.test.tsx |
+
 ## [GENERATOR] GLINK — Generator session saves update its linked prompt · done
 
 | Ticket | Title | Owner | Status | Sprint | Depends on | Files |
@@ -124,6 +136,19 @@ Sprint: none open
 | Ticket | Title | Owner | Status | Sprint | Depends on | Files |
 |---|---|---|---|---|---|---|
 | TAGV-T1 | Add build and media to tag vocabulary | developer | done | – | – | shared/tags.ts shared/tags.test.ts bridge/src/prompts/shared.ts bridge/src/prompts/generate.test.ts bridge/src/prompts/_ |
+
+## [CI] TCI — Test and CI fixes (batch B3) · done
+
+| Ticket | Title | Owner | Status | Sprint | Depends on | Files |
+|---|---|---|---|---|---|---|
+| TCI-T1 | Fix I48 and I80 | developer | done | – | – | vitest.config.ts vitest.live.config.ts package.json tsconfig.json README.md scripts/verifyDist.test.ts |
+| TCI-T2 | Fix I50, I52 and I56 | devops | done | – | TCI-T1 | .github/workflows/ci.yml package.json package-lock.json docs/runbook.md |
+
+## [PROMPTS] TMPLB — Editor and prompt template fixes (batch B1) · done
+
+| Ticket | Title | Owner | Status | Sprint | Depends on | Files |
+|---|---|---|---|---|---|---|
+| TMPLB-T1 | Fix I71, I20, I28, I30, I35 | developer | done | – | – | src/features/prompts/PromptEditor.tsx src/features/prompts/VariablePanel.tsx src/features/prompts/tests/templateConfig/T |
 
 ## [UI] UIMF — UI motion, material, theme, prompt facets · done
 
