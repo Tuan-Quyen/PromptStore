@@ -104,6 +104,7 @@ type Props = {
   sessionId?: string;
   /** Mount the dialog only while it is open: its fields reset with it. */
   onClose: () => void;
+  onCloseAutoFocus?: (event: Event) => void;
 };
 
 /**
@@ -120,6 +121,7 @@ export function SaveToStoreDialog({
   tags: suggestedInput,
   sessionId,
   onClose,
+  onCloseAutoFocus,
 }: Props) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -277,6 +279,7 @@ export function SaveToStoreDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && !pending && onClose()}>
       <DialogContent
+        onCloseAutoFocus={onCloseAutoFocus}
         onEscapeKeyDown={(event) => {
           // Esc belongs to the tag field first: it closes its suggestions, then clears its text.
           const target = event.target;
