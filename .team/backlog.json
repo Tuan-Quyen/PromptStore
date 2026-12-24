@@ -226,28 +226,6 @@
       "desc": "Triage recommends wontfix: user 2026-12-09 'ko cần cài git leaks chỉ để làm việc này' (said on another story). Waits for the user's call."
     },
     {
-      "id": "I25",
-      "title": "Live Generator walkthrough with Library links, real Supabase",
-      "type": "debt",
-      "status": "open",
-      "severity": "minor",
-      "priority": "P3",
-      "area": "GENERATOR",
-      "source": "prompt-store-genui, -finish qa, notRun",
-      "desc": "One live pass: idea that matches an installed item, generate, refine, Save to store and update. Covers I67. Builder part dropped (page removed)."
-    },
-    {
-      "id": "I26",
-      "title": "Check dark theme, keyboard focus, 1024px, screen reader",
-      "type": "debt",
-      "status": "open",
-      "severity": "minor",
-      "priority": "P3",
-      "area": "UI",
-      "source": "builder/genui/finish qa runs, notRun",
-      "desc": "Covers Tab order, AC49 focus ring and AC50 no horizontal scroll (from I15)."
-    },
-    {
       "id": "I28",
       "title": "Preview drops value of __proto__ variable",
       "type": "bug",
@@ -596,17 +574,6 @@
       "area": "DB",
       "source": "prompts-template-editor F3, F4",
       "desc": "0003 checks only jsonb object; owner-only writes."
-    },
-    {
-      "id": "I73",
-      "title": "Live check quick use: hint, e.g., star, focus",
-      "type": "debt",
-      "status": "open",
-      "severity": "minor",
-      "priority": "P3",
-      "area": "PROMPTS",
-      "source": "prompts-template-editor qa notRun, AC18-AC22",
-      "desc": "One pass on the prompt list: hint and e.g. in the fill dialog (AC18-AC22), card star click, focus after a failed copy (PQU-E1, from I76)."
     },
     {
       "id": "I74",
