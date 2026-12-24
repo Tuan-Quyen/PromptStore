@@ -99,6 +99,15 @@ Sprint: none open
 | ICON-T1 | Icon component, generator and icon data | developer | done | – | – | scripts/genIcons.ts scripts/icons/source.json src/components/icons/data.ts src/components/icons/motion.css src/component |
 | ICON-T2 | Move call sites to Icon, drop lucide-react | developer | done | – | ICON-T1 | src/app/ src/components/ src/features/ scripts/noLucide.test.ts package.json package-lock.json |
 
+## [FIX] LEFT — Leftover small bugs before push (batch B7) · done
+
+| Ticket | Title | Owner | Status | Sprint | Depends on | Files |
+|---|---|---|---|---|---|---|
+| LEFT-T1 | Trim category names, always create Other | dba | done | – | – | supabase/migrations/0011_category_invariants.sql supabase/rollback/0011_category_invariants.down.sql supabase/tests/cate |
+| LEFT-T2 | Search literally, per field | developer | done | – | – | src/lib/searchPattern.ts src/features/prompts/api.ts src/features/prompts/fakePromptsDb.ts |
+| LEFT-T3 | Refuse service_role JWT, limit history messages | developer | done | – | – | scripts/verifyDist.ts scripts/verifyDist.test.ts shared/generator/schemas.ts bridge/src/routes/generator.ts |
+| LEFT-T4 | Fix cancel during save and editor focus | developer | done | – | – | src/features/generator/useGeneratorSession.ts src/features/prompts/PromptEditor.tsx |
+
 ## [TEST] LIVE — Live checks after fixes (batch B6) · todo
 
 | Ticket | Title | Owner | Status | Sprint | Depends on | Files |

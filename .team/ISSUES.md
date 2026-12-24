@@ -10,7 +10,7 @@ Next ID: I98
 | I48 | Bare npx vitest run starts live project | debt | minor | P2 | TEST | fixed | TCI | prompt-store-finish qa incident |
 | I56 | Run npm audit | debt | minor | P2 | SETUP | fixed | TCI | release qa, notRun |
 | I71 | Quick-add inserts at stale selection range | bug | minor | P2 | PROMPTS | open | – | prompts-template-editor F2 |
-| I96 | verify:dist misses legacy service_role JWT | bug | minor | P2 | SETUP | open | – | TCI gates 2026-12-24 (batch B3) |
+| I96 | verify:dist misses legacy service_role JWT | bug | minor | P2 | SETUP | fixed | LEFT | TCI gates 2026-12-24 (batch B3) |
 | I1 | Run RLS live test and apply migration | debt | major | P3 | DB | wontfix | – | prompt-store-m1, -finish qa, notRun |
 | I66 | Verify 0002 up-down-up and run rls.live tests (AC5, | debt | major | P3 | DB | wontfix | – | library-catalog qa notRun, R14, R17 |
 | I2 | Check real login, reload, expiry, admin:create | debt | minor | P3 | AUTH | open | – | prompt-store-m1, auth-admin-bootstrap qa, notRun |
@@ -46,22 +46,22 @@ Next ID: I98
 | I77 | Verify 0003 applied as prompt_variables; run live asserts | debt | minor | P3 | DB | wontfix | – | prompts-template-editor qa notRun, migration name differs |
 | I80 | verifyDist tests skip secret-key and CSP hash checks | debt | minor | P3 | TEST | fixed | TCI | DEPLOY#F8 |
 | I95 | Closing some dialogs drops focus to body | bug | minor | P3 | UI | fixed | FOCUS | LIVE#F1, live check 2026-12-24 |
-| I97 | Editor loses focus in two dialog cases | bug | minor | P3 | PROMPTS | open | – | live check 2026-12-24 after merging batch B6 |
-| I7 | Category name stored untrimmed | bug | trivial | P3 | DB | open | – | prompt-store-m1#F5 |
+| I97 | Editor loses focus in two dialog cases | bug | minor | P3 | PROMPTS | fixed | LEFT | live check 2026-12-24 after merging batch B6 |
+| I7 | Category name stored untrimmed | bug | trivial | P3 | DB | fixed | LEFT | prompt-store-m1#F5 |
 | I8 | Migration lock note understates auth.users lock | debt | trivial | P3 | DB | open | – | prompt-store-m1#F6 |
 | I9 | Vite config extensionless imports warn on start | debt | trivial | P3 | SETUP | open | – | prompt-store-m1 qa run, spec-17 |
-| I11 | Plain insert before RPC suppresses Other | bug | trivial | P3 | DB | open | – | fix-i3-i5#F3 dba review |
+| I11 | Plain insert before RPC suppresses Other | bug | trivial | P3 | DB | fixed | LEFT | fix-i3-i5#F3 dba review |
 | I12 | Design docs still say security invoker, UPDATE-only trigger | debt | trivial | P3 | DOCS | open | – | fix-i3-i5 qa run, spec drift |
-| I13 | Typed asterisk in search also matches any char | bug | trivial | P3 | PROMPTS | open | – | prompt-store-m2#F4 |
-| I16 | Search query can span title/content boundary | bug | trivial | P3 | DB | open | – | prompt-store-m2 qa run, AC17 |
+| I13 | Typed asterisk in search also matches any char | bug | trivial | P3 | PROMPTS | fixed | LEFT | prompt-store-m2#F4 |
+| I16 | Search query can span title/content boundary | bug | trivial | P3 | DB | fixed | LEFT | prompt-store-m2 qa run, AC17 |
 | I17 | Quadratic pickTag blocks bridge event loop | bug | trivial | P3 | BRIDGE | fixed | BLIB | prompt-store-core#F3 |
-| I18 | History message payload and at unbounded | bug | trivial | P3 | GENERATOR | open | – | prompt-store-core#F4 |
+| I18 | History message payload and at unbounded | bug | trivial | P3 | GENERATOR | fixed | LEFT | prompt-store-core#F4 |
 | I21 | checkFiles throws on non-string file value | bug | trivial | P3 | GENERATOR | fixed | GENB | prompt-store-core#F8 |
 | I22 | Live check Windows claude.exe tree kill | debt | trivial | P3 | BRIDGE | wontfix | – | prompt-store-core qa run, notRun |
 | I24 | Install gitleaks and run secret scan | debt | trivial | P3 | SETUP | open | – | prompt-store-core qa run, notRun |
 | I28 | Preview drops value of __proto__ variable | bug | trivial | P3 | PROMPTS | open | – | prompt-store-builder#F1 |
 | I30 | Preview differs from Copy for U+E000, {{ a | bug | trivial | P3 | PROMPTS | open | – | prompt-store-builder#F3 |
-| I32 | Cancel during assistant write leaves orphan pair | bug | trivial | P3 | GENERATOR | open | – | prompt-store-genui#F2, not reproduced |
+| I32 | Cancel during assistant write leaves orphan pair | bug | trivial | P3 | GENERATOR | fixed | LEFT | prompt-store-genui#F2, not reproduced |
 | I35 | Copy disabled without hint on blank render | enhancement | trivial | P3 | PROMPTS | open | – | prompt-store-builder leftovers |
 | I37 | RefineChat panel not collapsible | enhancement | trivial | P3 | GENERATOR | open | – | prompt-store-genui leftovers |
 | I38 | healthCopy duplicates HealthBadge reasons | debt | trivial | P3 | GENERATOR | fixed | GENB | prompt-store-genui leftovers |
