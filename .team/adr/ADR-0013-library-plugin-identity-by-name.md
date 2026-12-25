@@ -2,7 +2,7 @@
 
 Status: superseded by story LMAN / ADR-0015 (2026-12-09; the code was removed, never shipped) · was: accepted (user 2026-12-09 "Duyệt, Q1 hiểu đúng") · Date: 2026-12-09 · Story: LFOLD
 
-> Owner: **team-architect**. File: `.team/adr/ADR-0013-library-plugin-identity-by-name.md`. Amends ADR-0006 (scan picks among in-use copies only) and ADR-0007 (`library_items.marketplace` no longer defines plugin identity; `sync_library` may delete). Detail: `.team/system-design/library-folder-picker.md`.
+> Owner: **team-architect**. File: `.team/adr/ADR-0013-library-plugin-identity-by-name.md`. Amends ADR-0006 (scan picks among in-use copies only) and ADR-0007 (`library_items.marketplace` no longer defines plugin identity; `sync_library` may delete). Detail: `.team/archive/library-folder-picker/system-design/library-folder-picker.md`.
 
 ## Context
 - User 2026-12-09, verbatim: "Q1: ko scan marketplace, chỉ scan plugin đang dùng và đã bật cài cho project và user scope(mặc định sẽ có user scope)"; "Q2: B: Sync tự xoá (Recommended)".

@@ -2,7 +2,7 @@
 
 Status: accepted (built; migration 0003 and `prompts/template/` checked against the decisions, 2026-12-09) · Date: 2026-12-02 · Item: prompts-template-editor
 
-> Owner: **team-architect**. File: `.team/adr/ADR-0008-template-variable-metadata.md`. Detail: `.team/system-design/prompts-template-editor.md` § Contracts, § Data and migrations.
+> Owner: **team-architect**. File: `.team/adr/ADR-0008-template-variable-metadata.md`. Detail: `.team/archive/prompts-template-editor/system-design/prompts-template-editor.md` § Contracts, § Data and migrations.
 
 ## Context
 - User decision 2026-12-02: a Hint and an Example per template variable, stored per variable in a new `variables jsonb` column of `prompts` (needs a Supabase migration the user applies by hand).

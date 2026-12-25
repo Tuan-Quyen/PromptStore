@@ -1,0 +1,164 @@
+{"id":"BLIB-T1","story":"BLIB","title":"Fix I17, I62 and I83","status":"done","closed":"2026-12-24"}
+{"id":"I17","story":"BLIB","title":"Quadratic pickTag blocks bridge event loop","type":"bug","priority":"P3","status":"fixed","closed":"2026-12-24"}
+{"id":"I62","story":"BLIB","title":"Scan route lacks single-flight","type":"bug","priority":"P3","status":"fixed","closed":"2026-12-24"}
+{"id":"I83","story":"BLIB","title":"Khmer default-ignorable chars survive cleaner","type":"bug","priority":"P3","status":"fixed","closed":"2026-12-24"}
+{"id":"DBTAG-T1","story":"DBTAG","title":"Fix I10 and I72","status":"done","closed":"2026-12-24"}
+{"id":"DBTAG-T2","story":"DBTAG","title":"Fix I88","status":"done","closed":"2026-12-24"}
+{"id":"I10","story":"DBTAG","title":"No explicit table grants to authenticated","type":"debt","priority":"P3","status":"fixed","closed":"2026-12-24"}
+{"id":"I72","story":"DBTAG","title":"No DB-side size cap on prompts.variables","type":"debt","priority":"P3","status":"fixed","closed":"2026-12-24"}
+{"id":"I88","story":"DBTAG","title":"useSaveDraft leaves tag chip counts stale","type":"bug","priority":"P3","status":"fixed","closed":"2026-12-24"}
+{"id":"DICT-T1","story":"DICT","title":"Dictionary seed JSON and shared module","status":"done","priority":"P1","closed":"2026-12-24"}
+{"id":"DICT-T2","story":"DICT","title":"Generator shared contracts: keywords and links","status":"done","priority":"P1","closed":"2026-12-24"}
+{"id":"DICT-T3","story":"DICT","title":"Dictionary read path, page, route, nav, icon","status":"done","priority":"P1","closed":"2026-12-24"}
+{"id":"DICT-T4","story":"DICT","title":"Bridge: drop P1, keyword rules, call lines","status":"done","priority":"P1","closed":"2026-12-24"}
+{"id":"DICT-T5","story":"DICT","title":"Generator core: picks, links, session payload","status":"done","priority":"P1","closed":"2026-12-24"}
+{"id":"DICT-T6","story":"DICT","title":"Generator UI: keyword and link pickers","status":"done","priority":"P1","closed":"2026-12-24"}
+{"id":"DICT-T7","story":"DICT","title":"Dictionary tables, RLS and replace function","status":"done","priority":"P1","closed":"2026-12-24"}
+{"id":"DICT-T8","story":"DICT","title":"Dictionary seed script, dist gate, runbook","status":"done","priority":"P1","closed":"2026-12-24"}
+{"id":"DICT-T9","story":"DICT","title":"Apply 0008, seed and live-test on hosted","status":"done","priority":"P1","closed":"2026-12-24"}
+{"id":"DICT-T10","story":"DICT","title":"Gate fixes: search, seed script, pickers","status":"done","priority":"P1","closed":"2026-12-24"}
+{"id":"DICT-T11","story":"DICT","title":"Tighten 0008 checks to the reader","status":"done","priority":"P1","closed":"2026-12-24"}
+{"id":"DICT-T12","story":"DICT","title":"Bridge chooses keywords from the idea","status":"done","priority":"P1","closed":"2026-12-24"}
+{"id":"DICT-T13","story":"DICT","title":"Generator: idea only, no pickers","status":"done","priority":"P1","closed":"2026-12-24"}
+{"id":"DICT-T14","story":"DICT","title":"Remove Keywords used from the result page","status":"done","priority":"P1","closed":"2026-12-24"}
+{"id":"DICT-T15","story":"DICT","title":"Refine summary language, no unnamed vendors","status":"done","priority":"P2","closed":"2026-12-24"}
+{"id":"DICT-T16","story":"DICT","title":"Keywords guide the prompt, never become features","status":"done","priority":"P1","closed":"2026-12-24"}
+{"id":"DICT-T17","story":"DICT","title":"Keywords as builder references in the prompt","status":"done","priority":"P1","closed":"2026-12-24"}
+{"id":"FOCUS-T1","story":"FOCUS","title":"Fix I95","status":"done","closed":"2026-12-24"}
+{"id":"I95","story":"FOCUS","title":"Closing some dialogs drops focus to body","type":"bug","priority":"P3","status":"fixed","closed":"2026-12-24"}
+{"id":"GENB-T1","story":"GENB","title":"Fix I33, I27, I21, I34, I38","status":"done","closed":"2026-12-23"}
+{"id":"I21","story":"GENB","title":"checkFiles throws on non-string file value","type":"bug","priority":"P3","status":"fixed","closed":"2026-12-23"}
+{"id":"I27","story":"GENB","title":"Edited files skip size cap before save/refine","type":"bug","priority":"P3","status":"fixed","closed":"2026-12-23"}
+{"id":"I33","story":"GENB","title":"Interrupted alert flashes before autostart","type":"bug","priority":"P2","status":"fixed","closed":"2026-12-23"}
+{"id":"I34","story":"GENB","title":"BridgeProgress does not focus Cancel button","type":"bug","priority":"P3","status":"fixed","closed":"2026-12-23"}
+{"id":"I38","story":"GENB","title":"healthCopy duplicates HealthBadge reasons","type":"debt","priority":"P3","status":"fixed","closed":"2026-12-23"}
+{"id":"GENK-T1","story":"GENK","title":"Guard Cancel against repeated keys","status":"done","closed":"2026-12-23"}
+{"id":"GLINK-T1","story":"GLINK","title":"Migration 0006 prompts.source_session_id","status":"done","closed":"2026-12-10"}
+{"id":"GLINK-T2","story":"GLINK","title":"Save dialog updates the linked prompt","status":"done","closed":"2026-12-10"}
+{"id":"GSPLIT-T1","story":"GSPLIT","title":"Refine golden snapshots, move shared prompt pieces","status":"done","closed":"2026-12-10"}
+{"id":"GSPLIT-T2","story":"GSPLIT","title":"P1/P2/P3 schemas and prompt builders","status":"done","closed":"2026-12-10"}
+{"id":"GSPLIT-T3","story":"GSPLIT","title":"Route runs the three-call chain","status":"done","closed":"2026-12-10"}
+{"id":"GVIET-T1","story":"GVIET","title":"Language and variable-name rules in generator prompts","status":"done","closed":"2026-12-10"}
+{"id":"I94-T1","story":"I94","title":"FavoriteToggle heart never turns pink on hover","status":"done","closed":"2026-12-11"}
+{"id":"I94","story":"I94","title":"FavoriteToggle heart never turns pink on hover","type":"bug","status":"fixed","closed":"2026-12-11"}
+{"id":"ICON-T1","story":"ICON","title":"Icon component, generator and icon data","status":"done","closed":"2026-12-11"}
+{"id":"ICON-T2","story":"ICON","title":"Move call sites to Icon, drop lucide-react","status":"done","closed":"2026-12-11"}
+{"id":"LEFT-T1","story":"LEFT","title":"Trim category names, always create Other","status":"done","closed":"2026-12-24"}
+{"id":"LEFT-T2","story":"LEFT","title":"Search literally, per field","status":"done","closed":"2026-12-24"}
+{"id":"LEFT-T3","story":"LEFT","title":"Refuse service_role JWT, limit history messages","status":"done","closed":"2026-12-24"}
+{"id":"LEFT-T4","story":"LEFT","title":"Fix cancel during save and editor focus","status":"done","closed":"2026-12-24"}
+{"id":"I7","story":"LEFT","title":"Category name stored untrimmed","type":"bug","priority":"P3","status":"fixed","closed":"2026-12-24"}
+{"id":"I11","story":"LEFT","title":"Plain insert before RPC suppresses Other","type":"bug","priority":"P3","status":"fixed","closed":"2026-12-24"}
+{"id":"I13","story":"LEFT","title":"Typed asterisk in search also matches any char","type":"bug","priority":"P3","status":"fixed","closed":"2026-12-24"}
+{"id":"I16","story":"LEFT","title":"Search query can span title/content boundary","type":"bug","priority":"P3","status":"fixed","closed":"2026-12-24"}
+{"id":"I18","story":"LEFT","title":"History message payload and at unbounded","type":"bug","priority":"P3","status":"fixed","closed":"2026-12-24"}
+{"id":"I96","story":"LEFT","title":"verify:dist misses legacy service_role JWT","type":"bug","priority":"P2","status":"fixed","closed":"2026-12-24"}
+{"id":"I32","story":"LEFT","title":"Cancel during assistant write leaves orphan pair","type":"bug","priority":"P3","status":"fixed","closed":"2026-12-24"}
+{"id":"I97","story":"LEFT","title":"Editor loses focus in two dialog cases","type":"bug","priority":"P3","status":"fixed","closed":"2026-12-24"}
+{"id":"LIVE-T1","story":"LIVE","title":"Live Generator walkthrough (I25)","status":"done","closed":"2026-12-24"}
+{"id":"LIVE-T2","story":"LIVE","title":"Check theme, keyboard, 1024px, accessibility (I26)","status":"done","closed":"2026-12-24"}
+{"id":"LIVE-T3","story":"LIVE","title":"Check quick use dialog, star, focus (I73)","status":"done","closed":"2026-12-24"}
+{"id":"I25","story":"LIVE","title":"Live Generator walkthrough with Library links, real Supabase","type":"debt","priority":"P3","status":"fixed","closed":"2026-12-24"}
+{"id":"I26","story":"LIVE","title":"Check dark theme, keyboard focus, 1024px, screen reader","type":"debt","priority":"P3","status":"fixed","closed":"2026-12-24"}
+{"id":"I73","story":"LIVE","title":"Live check quick use: hint, e.g., star, focus","type":"debt","priority":"P3","status":"fixed","closed":"2026-12-24"}
+{"id":"LLOCAL-T1","story":"LLOCAL","title":"Scan contract and bridge reader","status":"done","priority":"P1","closed":"2026-12-24"}
+{"id":"LLOCAL-T2","story":"LLOCAL","title":"Library from scan, mirror page","status":"done","priority":"P1","closed":"2026-12-24"}
+{"id":"LLOCAL-T3","story":"LLOCAL","title":"Generator copy and flow on scan","status":"done","priority":"P2","closed":"2026-12-24"}
+{"id":"LLOCAL-T4","story":"LLOCAL","title":"Editor picker and chips on scan","status":"done","priority":"P2","closed":"2026-12-24"}
+{"id":"LLOCAL-T5","story":"LLOCAL","title":"Hosted: no Library route or nav","status":"done","priority":"P2","closed":"2026-12-24"}
+{"id":"LLOCAL-T6","story":"LLOCAL","title":"Cleanup gate leftovers","status":"done","priority":"P3","closed":"2026-12-24"}
+{"id":"LNOMCP-T1","story":"LNOMCP","title":"Drop mcp from schema, bridge, generator","status":"done","closed":"2026-12-10"}
+{"id":"LNOMCP-T2","story":"LNOMCP","title":"Drop MCP from Library UI","status":"done","closed":"2026-12-10"}
+{"id":"LSKILL-T1","story":"LSKILL","title":"Read .skill zip in Add item","status":"done","closed":"2026-12-11"}
+{"id":"LSKILL-T2","story":"LSKILL","title":"Nested SKILL.md and missing archive tests","status":"done","closed":"2026-12-11"}
+{"id":"PAGE-T2","story":"PAGE","title":"Pager component and pagination helpers","status":"done","closed":"2026-12-11"}
+{"id":"PAGE-T3","story":"PAGE","title":"Prompts paged data layer","status":"done","closed":"2026-12-11"}
+{"id":"PAGE-T4","story":"PAGE","title":"Library paged data layer","status":"done","closed":"2026-12-11"}
+{"id":"PAGE-T5","story":"PAGE","title":"Prompt list pager UI","status":"done","closed":"2026-12-11"}
+{"id":"PAGE-T6","story":"PAGE","title":"Library pager UI","status":"done","closed":"2026-12-11"}
+{"id":"PTAG-T1","story":"PTAG","title":"Share tag normalizer and result tag schema","status":"done","closed":"2026-12-10"}
+{"id":"PTAG-T4","story":"PTAG","title":"Add bulk tag edit data layer","status":"done","closed":"2026-12-10"}
+{"id":"PTAG-T2","story":"PTAG","title":"Add tag block and rules to bridge prompts","status":"done","closed":"2026-12-10"}
+{"id":"PTAG-T3","story":"PTAG","title":"Send tags and prefill Save to store","status":"done","closed":"2026-12-10"}
+{"id":"PTAG-T5","story":"PTAG","title":"Add bulk tag dialogs to prompt list","status":"done","closed":"2026-12-10"}
+{"id":"TAGU-T1","story":"TAGU","title":"Shared task/domain vocabulary and generator tag rule","status":"done","closed":"2026-12-10"}
+{"id":"TAGU-T2","story":"TAGU","title":"Drop facet chips; vocabulary in tag input","status":"done","closed":"2026-12-10"}
+{"id":"TAGV-T1","story":"TAGV","title":"Add build and media to tag vocabulary","status":"done","closed":"2026-12-10"}
+{"id":"TCI-T1","story":"TCI","title":"Fix I48 and I80","status":"done","closed":"2026-12-23"}
+{"id":"TCI-T2","story":"TCI","title":"Fix I50, I52 and I56","status":"done","closed":"2026-12-23"}
+{"id":"I48","story":"TCI","title":"Bare npx vitest run starts live project","type":"debt","priority":"P2","status":"fixed","closed":"2026-12-23"}
+{"id":"I50","story":"TCI","title":"CI cancel-in-progress also cancels main runs","type":"debt","priority":"P3","status":"fixed","closed":"2026-12-23"}
+{"id":"I52","story":"TCI","title":"CI checkout leaves GITHUB_TOKEN in .git/config","type":"debt","priority":"P3","status":"fixed","closed":"2026-12-23"}
+{"id":"I56","story":"TCI","title":"Run npm audit","type":"debt","priority":"P2","status":"fixed","closed":"2026-12-23"}
+{"id":"I80","story":"TCI","title":"verifyDist tests skip secret-key and CSP hash checks","type":"debt","priority":"P3","status":"fixed","closed":"2026-12-23"}
+{"id":"TMPLB-T1","story":"TMPLB","title":"Fix I71, I20, I28, I30, I35","status":"done","closed":"2026-12-24"}
+{"id":"I20","story":"TMPLB","title":"Template regex quadratic on unclosed {{a|","type":"bug","priority":"P3","status":"fixed","closed":"2026-12-24"}
+{"id":"I28","story":"TMPLB","title":"Preview drops value of __proto__ variable","type":"bug","priority":"P3","status":"fixed","closed":"2026-12-24"}
+{"id":"I30","story":"TMPLB","title":"Preview differs from Copy for U+E000, {{ a","type":"bug","priority":"P3","status":"fixed","closed":"2026-12-24"}
+{"id":"I35","story":"TMPLB","title":"Copy disabled without hint on blank render","type":"enhancement","priority":"P3","status":"fixed","closed":"2026-12-24"}
+{"id":"I71","story":"TMPLB","title":"Quick-add inserts at stale selection range","type":"bug","priority":"P2","status":"fixed","closed":"2026-12-24"}
+{"id":"UIMF-T1","story":"UIMF","title":"Theme, elevation and motion tokens","status":"done","priority":"P1","closed":"2026-12-10"}
+{"id":"UIMF-T2","story":"UIMF","title":"UI kit material and motion","status":"done","priority":"P2","closed":"2026-12-10"}
+{"id":"UIMF-T3","story":"UIMF","title":"Route transitions and feature touch points","status":"done","priority":"P2","closed":"2026-12-10"}
+{"id":"UIMF-T7","story":"UIMF","title":"Migration 0007 prompt tags and live tests","status":"done","priority":"P1","closed":"2026-12-10"}
+{"id":"UIMF-T8","story":"UIMF","title":"Tags model, TagChip and data layer","status":"done","priority":"P1","closed":"2026-12-10"}
+{"id":"UIMF-T9","story":"UIMF","title":"TagInput, editor Details, Save dialog tags","status":"done","priority":"P1","closed":"2026-12-10"}
+{"id":"UIMF-T10","story":"UIMF","title":"List tag chips, derived facets and card","status":"done","priority":"P1","closed":"2026-12-10"}
+{"id":"UIMF-T11","story":"UIMF","title":"Favorite heart overshoot keyframes","status":"done","priority":"P3","closed":"2026-12-10"}
+{"id":"UIMF-T12","story":"UIMF","title":"Library chips restyle and touch points","status":"done","priority":"P2","closed":"2026-12-10"}
+{"id":"VIVID-T1","story":"VIVID","title":"Generator and Icon: new data, vivid effects","status":"done","closed":"2026-12-11"}
+{"id":"VIVID-T2","story":"VIVID","title":"Cards and list rows play on hover","status":"done","closed":"2026-12-11"}
+{"id":"I1","title":"Run RLS live test and apply migration","type":"debt","priority":"P3","status":"wontfix"}
+{"id":"I2","title":"Check real login, reload, expiry, admin:create","type":"check","priority":"P3","status":"verified","closed":"2026-12-24"}
+{"id":"I6","title":"Template delete bumps derived prompts updated_at","type":"bug","priority":"P3","status":"wontfix"}
+{"id":"I8","title":"Migration lock note understates auth.users lock","type":"debt","priority":"P3","status":"wontfix","closed":"2026-12-24"}
+{"id":"I9","title":"Vite config extensionless imports warn on start","type":"debt","priority":"P3","status":"wontfix","closed":"2026-12-24"}
+{"id":"I12","title":"Design docs still say security invoker, UPDATE-only trigger","type":"debt","priority":"P3","status":"wontfix","closed":"2026-12-24"}
+{"id":"I14","title":"Live check prompt search with metacharacters","type":"check","priority":"P2","status":"verified","closed":"2026-12-24"}
+{"id":"I15","title":"Check AC49 focus ring, AC50 no h-scroll live","type":"debt","priority":"P3","status":"duplicate"}
+{"id":"I19","title":"zipEntries trusts unvalidated export name","type":"bug","priority":"P3","status":"wontfix"}
+{"id":"I22","title":"Live check Windows claude.exe tree kill","type":"debt","priority":"P3","status":"wontfix"}
+{"id":"I23","title":"Check Linux/macOS kill and real client-disconnect abort","type":"debt","priority":"P3","status":"wontfix"}
+{"id":"I24","title":"Install gitleaks and run secret scan","type":"check","priority":"P3","status":"wontfix","closed":"2026-12-24"}
+{"id":"I37","title":"RefineChat panel not collapsible","type":"enhancement","priority":"P3","status":"wontfix","closed":"2026-12-24"}
+{"id":"I39","title":"Router test heading assertion race-prone","type":"debt","priority":"P3","status":"wontfix","closed":"2026-12-24"}
+{"id":"I40","title":"src/main.test.tsx timed out once under load","type":"debt","priority":"P3","status":"wontfix","closed":"2026-12-24"}
+{"id":"I41","title":"Three react-refresh lint warnings in generator","type":"debt","priority":"P3","status":"wontfix","closed":"2026-12-24"}
+{"id":"I42","title":"Stale test name in generatorFlow test","type":"debt","priority":"P3","status":"wontfix","closed":"2026-12-24"}
+{"id":"I43","title":"Export disabled on any dirty field","type":"bug","priority":"P3","status":"wontfix"}
+{"id":"I45","title":"__proto__ path dropped from zip","type":"bug","priority":"P3","status":"wontfix"}
+{"id":"I46","title":".env.example BRIDGE_TOKEN example looks real","type":"bug","priority":"P3","status":"wontfix"}
+{"id":"I47","title":"Run npm run dev check (AC51, SHA256 guard)","type":"debt","priority":"P3","status":"duplicate"}
+{"id":"I49","title":"CI runs twice on PR branches","type":"debt","priority":"P3","status":"wontfix"}
+{"id":"I51","title":"CI actions pinned by tag, not SHA","type":"debt","priority":"P3","status":"wontfix"}
+{"id":"I53","title":"DB rollback leaves 0001 schema_migrations row","type":"debt","priority":"P3","status":"wontfix"}
+{"id":"I55","title":"README says dev checks .env, only bridge vars","type":"debt","priority":"P3","status":"wontfix"}
+{"id":"I57","title":"Install actionlint, see first GitHub Actions run","type":"debt","priority":"P3","status":"wontfix"}
+{"id":"I58","title":"Bare 422 treated as admin exists","type":"bug","priority":"P3","status":"wontfix"}
+{"id":"I59","title":"getEnv throw leaves auth status loading","type":"bug","priority":"P3","status":"wontfix"}
+{"id":"I60","title":"Admin email SHA-256 guessable by dictionary","type":"enhancement","priority":"P3","status":"wontfix"}
+{"id":"I61","title":"Specs still name VITE_ADMIN_EMAIL","type":"debt","priority":"P3","status":"wontfix"}
+{"id":"I63","title":"Truncated alert always says Too many items","type":"bug","priority":"P3","status":"wontfix"}
+{"id":"I64","title":"Quadratic comment regex stalls frontmatter parse","type":"bug","priority":"P3","status":"wontfix"}
+{"id":"I65","title":"NUL in scanned description fails whole Sync","type":"bug","priority":"P3","status":"wontfix"}
+{"id":"I66","title":"Verify 0002 up-down-up and run rls.live tests (AC5,","type":"debt","priority":"P3","status":"wontfix"}
+{"id":"I67","title":"Live Generator turn with Library items on real","type":"debt","priority":"P3","status":"duplicate"}
+{"id":"I68","title":"Live check Library scan on real ~/.claude","type":"check","priority":"P2","status":"verified","closed":"2026-12-24"}
+{"id":"I69","title":"Library list load-fail and bridge-down live checks","type":"debt","priority":"P3","status":"duplicate"}
+{"id":"I74","title":"Live visual check: login, session, fallback, inbox, history","type":"check","priority":"P3","status":"wontfix","closed":"2026-12-24"}
+{"id":"I75","title":"Live check ui-refresh: login, inbox drafts, history rows","type":"debt","priority":"P3","status":"duplicate"}
+{"id":"I76","title":"Live check card star click, focus after failed","type":"debt","priority":"P3","status":"duplicate"}
+{"id":"I77","title":"Verify 0003 applied as prompt_variables; run live asserts","type":"debt","priority":"P3","status":"wontfix"}
+{"id":"I78","title":"Hosted bundle still ships library scan sync mutation","type":"debt","status":"wontfix"}
+{"id":"I79","title":"CSP connect-src hardcodes Supabase origin","type":"debt","priority":"P3","status":"wontfix","closed":"2026-12-24"}
+{"id":"I81","title":"Removed frontmatter argument-hint is never cleared","type":"bug","status":"wontfix"}
+{"id":"I82","title":"Second empty-Library turn gets stale reminder","type":"bug","status":"wontfix"}
+{"id":"I84","title":"Library search or() escaping unverified live","type":"debt","status":"duplicate"}
+{"id":"I85","title":"listPage awaits commands head count serially","type":"debt","status":"wontfix"}
+{"id":"I86","title":"Tag chip counts truncated past 1000 prompts","type":"debt","priority":"P3","status":"wontfix","closed":"2026-12-24"}
+{"id":"I87","title":"No GIN index on prompts.tags","type":"debt","priority":"P3","status":"wontfix","closed":"2026-12-24"}
+{"id":"I89","title":"servePage test double sorts by localeCompare, DB differs","type":"debt","status":"wontfix"}
+{"id":"I90","title":"genIcons validatePart allowlist lacks unit test","type":"debt","priority":"P3","status":"wontfix","closed":"2026-12-24"}
+{"id":"I91","title":"No drift test for generated icon data","type":"debt","priority":"P3","status":"wontfix","closed":"2026-12-24"}
+{"id":"I92","title":"validateAnimCss denylist is bypassable","type":"debt","priority":"P3","status":"wontfix","closed":"2026-12-24"}
+{"id":"I93","title":"CopyButton copied check icon has no motion","type":"enhancement","priority":"P3","status":"wontfix","closed":"2026-12-24"}

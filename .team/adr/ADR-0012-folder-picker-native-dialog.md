@@ -2,7 +2,7 @@
 
 Status: superseded by story LMAN / ADR-0015 (2026-12-09; the code was removed, never shipped) · was: accepted (user 2026-12-09 "Duyệt") · Date: 2026-12-09 · Story: LFOLD
 
-> Owner: **team-architect**. File: `.team/adr/ADR-0012-folder-picker-native-dialog.md`. Extends ADR-0003 (the bridge spawns a second, non-Claude program) and ADR-0010 (settings a token holder can change). Detail: `.team/system-design/library-folder-picker.md`.
+> Owner: **team-architect**. File: `.team/adr/ADR-0012-folder-picker-native-dialog.md`. Extends ADR-0003 (the bridge spawns a second, non-Claude program) and ADR-0010 (settings a token holder can change). Detail: `.team/archive/library-folder-picker/system-design/library-folder-picker.md`.
 
 ## Context
 - User request 2026-12-09: a "Choose folder" button for extra plugin folders, several folders (LFOLD-AC1..AC7).

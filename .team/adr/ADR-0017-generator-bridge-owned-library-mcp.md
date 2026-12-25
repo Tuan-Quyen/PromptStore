@@ -2,7 +2,7 @@
 
 Status: superseded by ADR-0023 (2026-12-19; never built) · was: proposed · Date: 2026-12-10 · Story: GMCP · Amends: ADR-0003 §3-4, ADR-0004, ADR-0006
 
-> Owner: **team-architect**. Contracts, threat model, gate checklist and plan: `.team/system-design/generator-library-mcp.md`.
+> Owner: **team-architect**. Contracts, threat model, gate checklist and plan: `.team/archive/generator-library-mcp/system-design/generator-library-mcp.md`.
 
 ## Context
 - ADR-0003 gives `claude -p` no tools; since GLIB the browser sends the whole Library inline (name + description), which grows without control (user, 2026-12-10).

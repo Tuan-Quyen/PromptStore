@@ -2,7 +2,7 @@
 
 Status: accepted (user 2026-12-19 "Duyệt cả 4 (a)", then changed by the user's Supabase and "don't need user choose" decisions; 0008 and the seed applied on hosted 2026-12-20) · Date: 2026-12-19 · Story: DICT
 
-> Owner: **team-architect**. Amends ADR-0020 (P1 removed). Supersedes ADR-0017 (proposed, never built). Keeps ADR-0004 and ADR-0022. Detail: `.team/system-design/dictionary-generator.md`.
+> Owner: **team-architect**. Amends ADR-0020 (P1 removed). Supersedes ADR-0017 (proposed, never built). Keeps ADR-0004 and ADR-0022. Detail: `.team/archive/dictionary-generator/system-design/dictionary-generator.md`.
 
 ## Context
 - User 2026-12-18: skills, plugins and MCP reach Claude as title plus one call line, never the list or descriptions. ADR-0020 P1 reads the whole catalog with descriptions.

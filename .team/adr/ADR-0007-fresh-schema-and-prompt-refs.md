@@ -2,7 +2,7 @@
 
 Status: accepted (built and shipped, checked against `supabase/migrations/0002_library_catalog.sql`, 2026-12-09) · Date: 2026-12-02 · Item: library-catalog
 
-> Owner: **team-architect**. File: `.team/adr/ADR-0007-fresh-schema-and-prompt-refs.md`. Detail: `.team/system-design/library-catalog.md` § Contracts, § Data and migrations.
+> Owner: **team-architect**. File: `.team/adr/ADR-0007-fresh-schema-and-prompt-refs.md`. Detail: `.team/archive/library-catalog/system-design/library-catalog.md` § Contracts, § Data and migrations.
 
 ## Context
 - User decisions 2026-12-02: kinds skill/plugin/mcp/set and zip export removed ("Gỡ hết"); all existing prompts and Generator sessions deleted, no migration or backup ("xóa hoàn toàn"); categories kept (ba [A]).

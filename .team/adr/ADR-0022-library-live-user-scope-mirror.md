@@ -2,7 +2,7 @@
 
 Status: accepted (user approved the plan 2026-12-19, "Duyệt Q1b và Q2a") · Date: 2026-12-18 · Story: LLOCAL
 
-> Owner: **team-architect**. Supersedes ADR-0015. Amends ADR-0019 (MCP back, names only) and ADR-0009 (no Library on hosted). Keeps ADR-0006 (route, guards, caps). Detail: `.team/system-design/library-local-scan.md`.
+> Owner: **team-architect**. Supersedes ADR-0015. Amends ADR-0019 (MCP back, names only) and ADR-0009 (no Library on hosted). Keeps ADR-0006 (route, guards, caps). Detail: `.team/archive/library-local-scan/system-design/library-local-scan.md`.
 
 ## Context
 - User decision 2026-12-18: "change logic library that don't be work on vecel or superbase anymore. This library only work when user ran on local machine that will be mimic list skills, plugins, mcps that user already installed in userscope."

@@ -4,11 +4,8 @@
   "slug": "library-local-scan",
   "title": "Library mirrors this machine only",
   "area": "LIBRARY",
-  "status": "blocked",
+  "status": "done",
   "pipeline": "feature",
-  "step": "tickets",
-  "next": "pm splits the 5 plan steps into tickets",
-  "round": 0,
   "gates": [
     "code-reviewer",
     "security",
@@ -36,8 +33,7 @@
       "id": "LLOCAL-T1",
       "title": "Scan contract and bridge reader",
       "owner": "developer",
-      "status": "blocked",
-      "desc": "LibraryScan contract, user-scope reader incl. claudeAiMcpEverConnected names (names only); drop Import dialogs.",
+      "status": "done",
       "files": [
         "shared/library.ts",
         "shared/libraryFiles.ts",
@@ -66,14 +62,13 @@
       "tests": [
         "bridge/src/routes/library.test.ts::the serialized scan response has no MCP command, url, env or header value"
       ],
-      "built": false
+      "closed": "2026-12-24"
     },
     {
       "id": "LLOCAL-T2",
       "title": "Library from scan, mirror page",
       "owner": "developer",
-      "status": "doing",
-      "desc": "Scan query, flattened entries, mirror page, refStatus; delete the Supabase Library code. Deletes: api.ts, servePage.ts, AddItemDialog, ImportDialog, ItemTickList, DeleteLibraryItemsDialog, skillArchive*, github.ts, addSources.ts, dropFiles.ts, lman tests.",
+      "status": "done",
       "files": [
         "src/features/library/hooks.ts",
         "src/features/library/model.ts",
@@ -102,14 +97,13 @@
       ],
       "priority": "P1",
       "group": "G2",
-      "built": true
+      "closed": "2026-12-24"
     },
     {
       "id": "LLOCAL-T3",
       "title": "Generator copy and flow on scan",
       "owner": "developer",
-      "status": "doing",
-      "desc": "Idea line copy and flow tests read the scan catalog; turned-off items and MCP names stay out.",
+      "status": "done",
       "files": [
         "src/features/generator/IdeaPage.tsx",
         "src/features/generator/SessionPage.tsx",
@@ -128,14 +122,13 @@
       "tests": [
         "src/features/generator/tests/core/catalog.test.ts::turned-off plugin items and MCP names are not in the catalog"
       ],
-      "built": true
+      "closed": "2026-12-24"
     },
     {
       "id": "LLOCAL-T4",
       "title": "Editor picker and chips on scan",
       "owner": "developer",
-      "status": "doing",
-      "desc": "Picker and chips read the scan; Insert local only; remove unused multi mode.",
+      "status": "done",
       "files": [
         "src/features/library/LibraryPicker.tsx",
         "src/features/library/LibraryPicker.test.tsx",
@@ -153,14 +146,13 @@
       "tests": [
         "src/features/prompts/PromptEditorPage.test.tsx::chips show missing only after a complete scan; MCP can be inserted"
       ],
-      "built": true
+      "closed": "2026-12-24"
     },
     {
       "id": "LLOCAL-T5",
       "title": "Hosted: no Library route or nav",
       "owner": "developer",
-      "status": "doing",
-      "desc": "Library route and nav bridge-only; copy Import to the Library; verifyDist forbids library_items.",
+      "status": "done",
       "files": [
         "src/app/router.tsx",
         "src/app/navigation.ts",
@@ -183,14 +175,13 @@
       "tests": [
         "scripts/verifyDist.test.ts::hosted dist has no library_items"
       ],
-      "built": true
+      "closed": "2026-12-24"
     },
     {
       "id": "LLOCAL-T6",
       "title": "Cleanup gate leftovers",
       "owner": "developer",
-      "status": "doing",
-      "desc": "Non-blocking gate findings: stale Import copy, dead AUTH_CODES, unused constants, LibraryScan schema out of hosted bundle.",
+      "status": "done",
       "files": [
         "src/features/generator/BridgeProgress.tsx",
         "src/features/generator/tests/clarify/BridgeProgress.test.tsx",
@@ -207,10 +198,9 @@
       "acs": [],
       "priority": "P3",
       "group": "G4",
-      "built": true
+      "closed": "2026-12-24"
     }
   ],
-  "questions": [],
   "decisions": [
     {
       "date": "2026-12-18",
@@ -233,18 +223,8 @@
       "text": "Dọn rồi commit — fix the 4 non-blocking findings, update ADRs, then commit"
     }
   ],
-  "notes": [],
   "suggest": [
     "devops"
   ],
-  "verdicts": {
-    "code-reviewer": {
-      "v": "PASS",
-      "round": 0
-    },
-    "security": {
-      "v": "PASS",
-      "round": 0
-    }
-  }
+  "closed": "2026-12-24"
 }

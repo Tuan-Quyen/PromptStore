@@ -5,7 +5,7 @@ Status: accepted · Date: 2026-12-02 · Item: prompt-store
 > Owner: **team-architect**. File: `.team/adr/ADR-0001-stack.md`.
 
 ## Context
-- The user named the full stack in the request (`.team/requirements/prompt-store.md` § Source, verbatim 2026-12-02); it is not open for re-proposal.
+- The user named the full stack in the request (`.team/archive/prompt-store/requirements/prompt-store.md` § Source, verbatim 2026-12-02); it is not open for re-proposal.
 - Local-only, single admin, no deploy; Windows dev machine; repo is greenfield.
 
 ## Decision

@@ -2,7 +2,7 @@
 
 Status: accepted · Date: 2026-12-09 · Story: DEPLOY
 
-> Owner: **team-architect**. File: `.team/adr/ADR-0009-hosted-build-without-bridge.md`. Extends ADR-0001 (no-deploy assumption lifted for the SPA only); ADR-0002 and ADR-0003 stay in force for local dev, unchanged. Story: `.team/stories/DEPLOY.json`. Amended by ADR-0022: no Library on hosted.
+> Owner: **team-architect**. File: `.team/adr/ADR-0009-hosted-build-without-bridge.md`. Extends ADR-0001 (no-deploy assumption lifted for the SPA only); ADR-0002 and ADR-0003 stay in force for local dev, unchanged. Story: DEPLOY, closed (`.team/archive/closed-2026-12-10.jsonl`). Amended by ADR-0022: no Library on hosted.
 
 ## Context
 - The user wants the SPA reachable on Vercel (static, Production only) against the existing Supabase project `prompt-store` (user decision 2026-12-09, verbatim "OK, làm theo đề xuất").

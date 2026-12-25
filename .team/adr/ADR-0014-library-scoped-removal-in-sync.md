@@ -2,7 +2,7 @@
 
 Status: superseded by story LMAN / ADR-0015 (2026-12-09; LPROJ dropped, never built) · was: proposed · Date: 2026-12-09 · Story: LPROJ
 
-> Owner: **team-architect**. Detail: `.team/system-design/library-project-scope.md` § Contracts, § Data and migrations.
+> Owner: **team-architect**. Detail: `.team/archive/library-project-scope/system-design/library-project-scope.md` § Contracts, § Data and migrations.
 
 ## Context
 - User Q3 B: Sync deletes rows of projects no longer chosen; vanished items of chosen projects stay "Not found" (LPROJ-AC21–AC23a).

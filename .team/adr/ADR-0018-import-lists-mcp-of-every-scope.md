@@ -2,7 +2,7 @@
 
 Status: Superseded by ADR-0019 · Date: 2026-12-10 · Story: LCOL
 
-> Owner: **team-architect**. Amends ADR-0015 (Decision line "the scan reads user scope only"; "one-shot user-scope import") and ADR-0006 (scan sources). Detail: `.team/system-design/library-collapse-mcp-import.md`; requirements `.team/requirements/library-collapse-mcp-import.md` (LCOL-AC11..AC23).
+> Owner: **team-architect**. Amends ADR-0015 (Decision line "the scan reads user scope only"; "one-shot user-scope import") and ADR-0006 (scan sources). Detail: `.team/archive/library-collapse-mcp-import/system-design/library-collapse-mcp-import.md`; requirements `.team/archive/library-collapse-mcp-import/requirements/library-collapse-mcp-import.md` (LCOL-AC11..AC23).
 
 ## Context
 - Import showed 0 MCP servers: user `mcpServers` in `~/.claude.json` is empty; the CLI's servers are local (`projects[<path>].mcpServers`), project (`<path>/.mcp.json`), plugins installed at `scope: local`/`project`, and claude.ai connectors (account-side; on disk only the name history `claudeAiMcpEverConnected`).

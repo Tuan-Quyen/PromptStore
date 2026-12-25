@@ -1,6 +1,6 @@
 # Design system
 
-> Owner: **team-designer**. UI rules for every screen; per-item screens in `frontend-design/<slug>.md` (glass + template editor: `prompts-template-editor.md`; motion, material, theme, tag filter row: `ui-motion-material-facets.md`, its derived facet chips retired by TAGU).
+> Owner: **team-designer**. UI rules for every screen; per-item screens in `frontend-design/<slug>.md`, closed ones in `.team/archive/<slug>/` (glass + template editor: `prompts-template-editor.md`; motion, material, theme, tag filter row: `ui-motion-material-facets.md`, its derived facet chips retired by TAGU).
 > **Budget:** ≤ 150 lines. Tables; no per-screen detail; change → rewrite in place. Stack: Tailwind v4 + shadcn/ui (Radix) + tw-animate-css + Lucide + Inter. No motion library: CSS + View Transitions API (React Router `viewTransition`).
 > Style: calm, dense liquid glass on warm paper. Warm stone neutrals (hue 60), one ink-teal accent (hue 215), soft petrol / apricot / sage backdrop fields; coloured icons; no neon, glow, gradient text, purple-blue "AI" gradients, sparkles or emoji.
 

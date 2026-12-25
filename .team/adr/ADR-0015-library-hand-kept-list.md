@@ -2,7 +2,7 @@
 
 Status: Superseded by ADR-0022 (2026-12-19) · Date: 2026-12-09 · Story: LMAN
 
-> Owner: **team-architect**. Detail: `.team/system-design/library-manual-list.md`.
+> Owner: **team-architect**. Detail: `.team/archive/library-manual-list/system-design/library-manual-list.md`.
 
 ## Context
 - The Library mirrored `~/.claude` through Sync (`sync_library`, `missing`, keep scopes, 0004 prune, marketplace/enabled/project rules, extra folders). The user found it confusing and not useful.

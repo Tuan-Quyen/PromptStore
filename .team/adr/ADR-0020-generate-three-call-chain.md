@@ -2,7 +2,7 @@
 
 Status: accepted, amended by ADR-0023 (2026-12-19) · Date: 2026-12-10 · Story: GSPLIT
 
-> Owner: **team-architect**. File: `.team/adr/ADR-0020-generate-three-call-chain.md`. Detail: `.team/system-design/generator-split-generate-prompt.md` § Contracts. Amended by ADR-0023: P1 and the Library block are removed; generate = P2 → P3, and P2's session id is returned.
+> Owner: **team-architect**. File: `.team/adr/ADR-0020-generate-three-call-chain.md`. Detail: `.team/archive/generator-split-generate-prompt/generator-split-generate-prompt.md` § Contracts. Amended by ADR-0023: P1 and the Library block are removed; generate = P2 → P3, and P2's session id is returned.
 
 ## Context
 - User 2026-12-10 agreed to split step generate into P1 chon-library-item → P2 viet-prompt-spec → P3 dong-goi-ket-qua; "Chỉ tách và tổ chức lại, không thêm tính năng mới": HTTP contract and `PromptResult` unchanged.

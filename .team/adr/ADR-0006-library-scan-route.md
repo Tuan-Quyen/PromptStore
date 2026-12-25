@@ -2,7 +2,7 @@
 
 Status: accepted (built and shipped, checked against `bridge/src/routes/library.ts`, `library/scan.ts`, 2026-12-09) · Date: 2026-12-02 · Item: library-catalog
 
-> Owner: **team-architect**. File: `.team/adr/ADR-0006-library-scan-route.md`. Extends ADR-0003 (guard chain, BR-9). Detail: `.team/system-design/library-catalog.md` § Contracts.
+> Owner: **team-architect**. File: `.team/adr/ADR-0006-library-scan-route.md`. Extends ADR-0003 (guard chain, BR-9). Detail: `.team/archive/library-catalog/system-design/library-catalog.md` § Contracts.
 
 ## Context
 - Library must list the admin's plugins (commands, skills), skills and MCP servers from the local Claude Code install (LIB-AC1–AC4); only a local process can read `~/.claude`.

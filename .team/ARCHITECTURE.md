@@ -154,7 +154,7 @@ Supabase Postgres; schema in `supabase/migrations/` (0001–0011 on the remote; 
 - No Claude child inherits the bridge env: every spawn/execFile passes `env: childEnv(process.env)` (case-insensitive allowlist; `CLAUDE_CODE_*` only an explicit list; ADR-0003 §7); bridge secrets never use `CLAUDE_` / `ANTHROPIC_` prefixes.
 
 ## Library
-A live, read-only mirror of Claude Code **user scope** on this machine, read from the bridge on each use; nothing stored in Supabase or the browser. Dev build only. ADR-0022 (decision), ADR-0006 (scan route); design `.team/system-design/library-local-scan.md`, story `.team/stories/LLOCAL.json`.
+A live, read-only mirror of Claude Code **user scope** on this machine, read from the bridge on each use; nothing stored in Supabase or the browser. Dev build only. ADR-0022 (decision), ADR-0006 (scan route); design `.team/archive/library-local-scan/system-design/library-local-scan.md`, story `.team/archive/library-local-scan/story.json`.
 - Building blocks:
   - Bridge: `routes/library.ts:libraryRoute` (`GET /api/library/scan`, reads nothing from the request, 404 `claude_dir_not_found`, 500 fixed text; concurrent requests share one running scan, no cache); `library/scan.ts` (read-only user-scope reader, fixed roots, field-by-field projection, caps), `library/frontmatter.ts`.
   - Shared: `shared/library.ts` (strict `LibraryScan`, `ScanConnector`, `SkippedEntry`, `scanEntryCount`, `PromptRef`, `refKey`, `LIBRARY_NAME`, `referenceText`, limits), `shared/libraryFiles.ts` (frontmatter parsers, `cleanDescription`).
@@ -167,7 +167,7 @@ A live, read-only mirror of Claude Code **user scope** on this machine, read fro
 - **Data**: `library_items` (0002, 0005) and `sync_library` (0004) stay in the DB, unread and unwritten; dropping them needs a user OK and a dba plan. `prompts.refs` and `generator_sessions.library_items` (`library_refs_valid`, allows `mcp`) unchanged; new sessions store `[]`.
 
 ## Dictionary
-Reference data in Supabase, read-only in the app, no copy in any build (ADR-0023). Design `.team/system-design/dictionary-generator.md`.
+Reference data in Supabase, read-only in the app, no copy in any build (ADR-0023). Design `.team/archive/dictionary-generator/system-design/dictionary-generator.md`.
 - Source `supabase/seed/dictionary.json` → `npm run dictionary:seed` (dry run; `-- --apply` writes) → `replace_dictionary`. Steps: `docs/runbook.md`.
 - Read: `dictionary/api.ts:loadDictionary` pages to the exact count and throws on a short read; one query per page load, shared by `/dictionary` and the Generator.
 - Both builds; `verify:dist` rejects dictionary data in the bundle. Without 0008 and the seed on the connected Supabase project, the page shows its error or empty state and the Generator runs without keywords.
@@ -198,7 +198,7 @@ Reference data in Supabase, read-only in the app, no copy in any build (ADR-0023
 - 2026-12-02 · Unit tests load no `.env*` file; Health caches only a found CLI, no `?fresh` param · Vitest mode `test` would load the real env file; Check again must see a fresh install
 - 2026-12-02 · `npm run dev` runs `checkEnv.ts` before `concurrently` · `tsx watch` stays up after a config exit, so kill-others-on-fail never fired
 - 2026-12-02 · Turn write order, messages-only derive, `/cancel` waits for settle, uuid `claudeSessionId`, missing `structured_output` = 502, bounds in `TurnRequest`, `.`/`..` segments rejected · qa pre-check D3, D5, N1–N3, N7
-- 2026-12-02 · Builder feature removed; template pieces move into prompts; Hint/Example in `prompts.variables` · user decision; ADR-0008, `.team/system-design/prompts-template-editor.md`
+- 2026-12-02 · Builder feature removed; template pieces move into prompts; Hint/Example in `prompts.variables` · user decision; ADR-0008, `.team/archive/prompts-template-editor/system-design/prompts-template-editor.md`
 - 2026-12-09 · SPA also deployed to Vercel with bridge features off, keyed on Vite command; shared Supabase project; no tunnel, no server-side generator · user decision; ADR-0009
 - 2026-12-11 · Tags by use from shared `TAG_TASKS` / `TAG_DOMAINS` (generator rule, `TagInput`); only `tag=` filters stay, derived facets and their params dropped; PTAG bulk tags and result tag suggestions built; GSPLIT closed · user: derived facets mean nothing to users (TAGU)
 - 2026-12-11 · Both lists page server-side (range + exact count); prompt tag filter in the DB; Library search via the tested `library/api.ts:orSearch`, no migration, the one PROM-E9 exception · user decisions (PAGE); `.team/archive/list-pagination/system-design.md`
