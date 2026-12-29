@@ -1,0 +1,67 @@
+{
+  "v": 2,
+  "key": "LAUNCH",
+  "slug": "launch-desktop-icon",
+  "title": "Desktop icon starts Prompt Store",
+  "pipeline": "feature",
+  "status": "done",
+  "gates": [
+    "code-reviewer"
+  ],
+  "contract": {
+    "scope": "npm run app:install creates a Prompt Store icon on macOS, Windows and Ubuntu that starts the dev server and bridge in the background, opens the default browser tab, and can stop what it started.",
+    "accept": [
+      "scripts/installApp.test.ts::creates the shortcuts of each OS with the project icon",
+      "scripts/launcher.test.ts::starts vite and bridge, waits until ready, then opens the default browser",
+      "scripts/launcher.test.ts::already running only opens the tab",
+      "scripts/launcher.test.ts::stop ends only the server the launcher started",
+      "scripts/launcher.test.ts::a failed start shows a message with the log path",
+      "On macOS: opening ~/Applications/Prompt Store.app opens the app in a browser tab; Quit stops the server"
+    ],
+    "out": [
+      "Electron or Tauri, and .exe, .dmg or .deb installers",
+      "Start at login",
+      "Favicon or web UI changes",
+      "A live run on Windows and Ubuntu: unit tests only, the user tries them"
+    ]
+  },
+  "tickets": [
+    {
+      "id": "LAUNCH-T1",
+      "title": "Launcher and shortcut installer for three OSes",
+      "owner": "developer",
+      "status": "done",
+      "files": [
+        "scripts/launcher.ts",
+        "scripts/launcher.test.ts",
+        "scripts/installApp.ts",
+        "scripts/installApp.test.ts",
+        "scripts/launcher/PromptStore.applescript",
+        "assets/icons/icon.png",
+        "assets/icons/icon.icns",
+        "assets/icons/icon.ico",
+        "assets/icons/icon-512.png",
+        "package.json",
+        "README.md"
+      ],
+      "closed": "2026-12-29"
+    }
+  ],
+  "issues": [],
+  "decisions": [
+    {
+      "date": "2026-12-29",
+      "by": "user",
+      "text": "mở bằng tab trình duyệt, hỗ trợ chạy được cho macos, windows, ubuntu linux."
+    },
+    {
+      "date": "2026-12-29",
+      "by": "user",
+      "text": "Duyệt, làm đi. Viết đủ cho cả ba hệ điều hành, cài và mở thử thật trên macOS"
+    }
+  ],
+  "suggest": [
+    "writer"
+  ],
+  "closed": "2026-12-29"
+}

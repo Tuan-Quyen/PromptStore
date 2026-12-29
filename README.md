@@ -115,6 +115,21 @@ npm run dev
 
 Mở đúng URL mà Vite in ra terminal (http://localhost:4717), kết nối Supabase nếu là lần đầu, đăng nhập bằng tài khoản admin, rồi ghép cặp bridge (mục 3a). Trạng thái bridge hiển thị ở Settings → Bridge và huy hiệu trong giao diện.
 
+### Icon mở nhanh (macOS, Windows, Ubuntu)
+
+`npm run app:install` (sau `npm install`) tạo icon **Prompt Store** theo hệ điều hành đang chạy. Bấm icon: dev server và bridge chạy ngầm, rồi app mở trong một tab của trình duyệt mặc định; đang chạy rồi thì chỉ mở thêm tab.
+
+| Hệ điều hành | Icon ở đâu | Tắt server |
+|---|---|---|
+| macOS | `~/Applications/Prompt Store.app` | Quit app |
+| Windows | Desktop và Start Menu | **Stop Prompt Store** trong Start Menu |
+| Ubuntu | Menu ứng dụng (`~/.local/share/applications`) | Chuột phải icon → **Stop** |
+
+- Tắt chỉ dừng server do icon khởi động; `npm run dev` bạn tự chạy vẫn giữ nguyên.
+- Log: `.data/launcher.log`. Khởi động lỗi sẽ có thông báo kèm đường dẫn log.
+- Chạy lại `npm run app:install` sau khi đổi thư mục dự án, đổi bản Node hoặc đổi `PATH`.
+- macOS: nếu dự án nằm trong Documents, Desktop hoặc Downloads, lần mở đầu (và sau mỗi lần cài lại) hệ thống hỏi quyền truy cập thư mục: chọn **Allow**.
+
 **Bản hosted (Vercel)**: cùng SPA nhưng không có bridge (không có Generator, Inbox, nút Import from Claude, mục Bridge). Library dùng đầy đủ: thêm (Add item, kể cả từ URL GitHub), xoá (từng dòng và chọn nhiều), chỉ thiếu Import. Biến môi trường trên Vercel chỉ gồm `VITE_SUPABASE_URL` và `VITE_SUPABASE_PUBLISHABLE_KEY` (không cần `ADMIN_EMAIL`); CSP ghim vào đúng một project Supabase. Xem `.team/docs/runbooks/deploy-vercel.md`.
 
 Các trang chính: `/prompts` (thư viện prompt), `/library` (Library), `/inbox`, `/generator`, `/generator/history`. Trang Builder `/prompts/:id/build` đã bị gỡ (giờ ra trang 404).
@@ -175,6 +190,7 @@ Khi `npm run dev` đang chạy, bất kỳ phiên Claude Code nào (ở mọi th
 | `npm run test:live` | Chạy project `live` (`supabase/tests/**/*.live.test.ts`): kiểm tra RLS trên **Supabase thật**. Cần `.env` có `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` và hai biến `LIVE_TEST_USER_A_*` (`LIVE_TEST_USER_B_*` tùy chọn), và đã áp dụng `0001`, `0002` và `0003`. Không nằm trong `npm test`. |
 | `npm run admin:create` | Tạo user admin trong Supabase Auth thật hoặc gán `app_metadata.role = "admin"` cho user đã có (Admin API, đọc `.env`: `VITE_SUPABASE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `SUPABASE_SECRET_KEY`). Không bao giờ đổi mật khẩu user đã có. Chỉ in tên biến khi cấu hình sai, không in giá trị. |
 | `npm run dictionary:seed` | Nạp Dictionary vào Supabase từ `supabase/seed/dictionary.json` (đọc `.env`: `VITE_SUPABASE_URL`, `SUPABASE_SECRET_KEY`). Mặc định chỉ chạy thử: kiểm tra file, in host và số lượng, không ghi gì. `npm run dictionary:seed -- --apply` thay **toàn bộ** dictionary, kể cả chỉnh sửa tay trên Supabase dashboard. Cần áp dụng `0008` trước. Xem [`docs/runbook.md`](docs/runbook.md). |
+| `npm run app:install` | Tạo (hoặc thay) icon **Prompt Store** để mở app một chạm trên macOS, Windows, Ubuntu (mục 4). |
 | `npm run bridge:token` | In địa chỉ và token của bridge (tạo `.data/bridge.json` nếu chưa có) để dán vào Settings → Bridge. |
 | `npm run icons:gen` | Sinh lại `src/components/icons/data.ts` và `motion.css` từ `scripts/icons/source.json` (hai file sinh ra, không sửa tay). `npm run icons:gen -- --trim <thư mục>` dựng lại `source.json` từ `data.json`, `fill.json` và `mapping.tsv` của artifact "Lucide icon motion" (giữ nguyên `scenes` và `fx` hiện có; động từ `burst` được hỗ trợ; cột 2 của `mapping.tsv` là danh sách key icon; các file này không nằm trong repo). Xem "Icon" bên dưới. |
 | `npm run typecheck` | `tsc -p tsconfig.json --noEmit`. |
